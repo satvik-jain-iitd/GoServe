@@ -62,7 +62,7 @@ describe("the push service worker", () => {
     const w = run({ title: "GoServe", body: "Your order is ready." });
     await w.done();
     expect(w.shown).toEqual([{ title: "GoServe", options: expect.objectContaining({ body: "Your order is ready." }) }]);
-    const call = w.fetchMock.mock.calls.find(([u]) => (u as string).endsWith("push_latest")) as unknown as [string, { body: string; headers: Record<string, string> }];
+    const call = (w.fetchMock.mock.calls as any[]).find((c) => String(c?.[0]).endsWith("push_latest")) as [string, { body: string; headers: Record<string, string> }];
     expect(call).toBeDefined();
     const [url, init] = call;
     expect(url).toBe("https://db.test/rest/v1/rpc/push_latest");

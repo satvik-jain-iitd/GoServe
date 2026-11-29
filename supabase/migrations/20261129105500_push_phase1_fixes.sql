@@ -2,6 +2,9 @@
 -- 1. push_latest() returns status-based verb titles so iOS WebKit does not render "GoServe from GoServe".
 -- 2. save_push() allows guest customers to register push subscriptions using p_session when auth.uid() is null.
 
+alter table push_subscriptions add column if not exists session_id text;
+alter table push_subscriptions alter column user_id drop not null;
+
 create or replace function push_latest(p_endpoint text) returns jsonb
 language plpgsql
 security definer
@@ -56,9 +59,6 @@ $$;
 
 revoke execute on function push_latest(text) from public;
 grant execute on function push_latest(text) to anon, authenticated;
-
-alter table push_subscriptions add column if not exists session_id text;
-alter table push_subscriptions alter column user_id drop not null;
 
 create or replace function save_push(
   p_endpoint text,
