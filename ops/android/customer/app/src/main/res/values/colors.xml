@@ -15,4 +15,14 @@
 -->
 <resources>
     <color name="shortcut_background">#F5F5F5</color>
+    <!-- GoServe Brand Design Tokens -->
+    <color name="goserve_deep_green">#45654E</color>
+    <color name="goserve_ink_green">#1C2A20</color>
+    <color name="goserve_card_bg">#131B15</color>
+    <color name="goserve_lime">#C8D888</color>
+    <color name="goserve_warm_yellow">#FFDE59</color>
+    <color name="goserve_sage">#BFCFB4</color>
+    <color name="goserve_paper">#FFFFFF</color>
+    <color name="goserve_text_muted">#8E9E92</color>
+    <color name="goserve_border_subtle">#1FFFFFFF</color>
 </resources>
