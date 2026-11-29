@@ -15,8 +15,7 @@ const b64url = (bytes: Uint8Array): string => {
 
 const pemToDer = (pem: string): ArrayBuffer => {
   const b64 = pem
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/-----[^-]+-----/g, "")
     .replace(/\s+/g, "");
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
