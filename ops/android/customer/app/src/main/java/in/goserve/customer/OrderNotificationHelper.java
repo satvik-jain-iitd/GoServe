@@ -5,45 +5,58 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.view.View;
+import android.widget.RemoteViews;
 import android.net.Uri;
 import android.os.Build;
-import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 /**
- * OrderNotificationHelper manages native ongoing live tracking notifications
- * for GoServe TWA customer wrapper.
+ * OrderNotificationHelper manages pure native ongoing live tracking notifications
+ * for GoServe TWA customer wrapper (symmetric system card, progress bar, action buttons).
  */
 public class OrderNotificationHelper {
 
     public static final String CHANNEL_ID = "goserve_live_tracking";
     public static final String CHANNEL_NAME = "Live Order Tracking";
+    public static final String TWA_CHANNEL_ID = "twa_notification_channel";
+    public static final String TWA_CHANNEL_NAME = "Order Alerts";
     public static final String DEFAULT_HOST = "https://goserve-app.pages.dev/customer/";
     public static final String DEFAULT_SUPPORT_PHONE = "+919876543210";
     public static final int NOTIFICATION_ID = 4821;
+    private static final int GOSERVE_GREEN = 0xFF45654E;
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH
-            );
-            channel.setDescription("Real-time live delivery and cooking tracking on lock screen");
-            channel.enableVibration(true);
-            channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             if (manager != null) {
-                manager.createNotificationChannel(channel);
+                NotificationChannel liveChannel = new NotificationChannel(
+                        CHANNEL_ID,
+                        CHANNEL_NAME,
+                        NotificationManager.IMPORTANCE_HIGH
+                );
+                liveChannel.setDescription("Real-time live delivery and cooking tracking on lock screen");
+                liveChannel.enableVibration(true);
+                liveChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+                manager.createNotificationChannel(liveChannel);
+
+                NotificationChannel twaChannel = new NotificationChannel(
+                        TWA_CHANNEL_ID,
+                        TWA_CHANNEL_NAME,
+                        NotificationManager.IMPORTANCE_HIGH
+                );
+                twaChannel.setDescription("Order alerts and status updates");
+                twaChannel.enableVibration(true);
+                twaChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+                manager.createNotificationChannel(twaChannel);
             }
         }
     }
 
     /**
-     * Build and display ongoing notification conforming to approved minimalist design.
+     * Build and display ongoing notification with minimalist stage icon + ETA below it above progress bar.
      */
     public static void showLiveNotification(
             Context context,
@@ -58,39 +71,28 @@ public class OrderNotificationHelper {
     ) {
         createNotificationChannel(context);
 
-        RemoteViews remoteViews = new RemoteViews(context.getPackageName(), R.layout.notification_order_ongoing);
-
-        // 1. Header: Brand + Kitchen
-        String kitchen = (kitchenName != null && !kitchenName.isEmpty()) ? kitchenName : "Aunty's Rasoi";
-        remoteViews.setTextViewText(R.id.tv_brand_kitchen, "GoServe • " + kitchen);
-
-        // 2. Main Copy: Headline & Status
-        remoteViews.setTextViewText(R.id.tv_eta_headline, headline != null ? headline : "Order Confirmed");
-        remoteViews.setTextViewText(R.id.tv_order_status, statusText != null ? statusText : "Preparing fresh meal");
-
-        // 3. Progress
-        remoteViews.setProgressBar(R.id.pb_order_progress, 100, Math.max(5, Math.min(progressPercent, 100)), false);
-
-        // 4. Stage Icon & Action Configuration
         boolean isDelivered = "delivered".equalsIgnoreCase(stage) || "arrived".equalsIgnoreCase(stage);
+        boolean isCancelled = "cancelled".equalsIgnoreCase(stage);
+        boolean isDone = isDelivered || isCancelled;
         boolean isCooking = "cooking".equalsIgnoreCase(stage);
         boolean isTransit = "transit".equalsIgnoreCase(stage);
 
+        int stageIconRes;
+        String primaryLabel;
         if (isDelivered) {
-            remoteViews.setImageViewResource(R.id.iv_stage_icon, R.drawable.ic_stage_delivered);
-            remoteViews.setTextViewText(R.id.btn_action_primary, "Rate Meal");
+            stageIconRes = R.drawable.ic_stage_delivered;
+            primaryLabel = "Rate Meal";
         } else if (isTransit) {
-            remoteViews.setImageViewResource(R.id.iv_stage_icon, R.drawable.ic_stage_transit);
-            remoteViews.setTextViewText(R.id.btn_action_primary, "Call Rider");
+            stageIconRes = R.drawable.ic_stage_transit;
+            primaryLabel = "Call Rider";
         } else if (isCooking) {
-            remoteViews.setImageViewResource(R.id.iv_stage_icon, R.drawable.ic_stage_cooking);
-            remoteViews.setTextViewText(R.id.btn_action_primary, "Call Rider");
+            stageIconRes = R.drawable.ic_stage_cooking;
+            primaryLabel = "Call Rider";
         } else {
-            remoteViews.setImageViewResource(R.id.iv_stage_icon, R.drawable.ic_stage_placed);
-            remoteViews.setTextViewText(R.id.btn_action_primary, "Call Kitchen");
+            stageIconRes = R.drawable.ic_stage_placed;
+            primaryLabel = "Call Kitchen";
         }
 
-        // Primary Action PendingIntent
         PendingIntent primaryPendingIntent;
         if (isDelivered) {
             Intent rateIntent = new Intent(context, LauncherActivity.class);
@@ -109,9 +111,7 @@ public class OrderNotificationHelper {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
             );
         }
-        remoteViews.setOnClickPendingIntent(R.id.btn_action_primary, primaryPendingIntent);
 
-        // Secondary Action: Order Details (Deep link into TWA LauncherActivity)
         Intent detailsIntent = new Intent(context, LauncherActivity.class);
         detailsIntent.setAction(Intent.ACTION_VIEW);
         detailsIntent.setData(Uri.parse(DEFAULT_HOST + (orderId != null ? "?order_id=" + orderId : "")));
@@ -120,20 +120,46 @@ public class OrderNotificationHelper {
                 context, 203, detailsIntent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
-        remoteViews.setOnClickPendingIntent(R.id.btn_action_secondary, detailsPendingIntent);
-        remoteViews.setOnClickPendingIntent(R.id.card_root, detailsPendingIntent);
 
-        // Build Notification
+        int clampedProgress = Math.max(5, Math.min(progressPercent, 100));
+        String title = headline != null ? headline : "Order Update";
+        String body = statusText != null ? statusText : "Your order has an update.";
+        String etaLabel = (!isDone && kitchenName != null && !kitchenName.isEmpty()) ? kitchenName : "";
+
+        RemoteViews remoteViews = new RemoteViews(context.getPackageName(), R.layout.notification_order_ongoing);
+        remoteViews.setTextViewText(R.id.tv_eta_headline, title);
+        remoteViews.setTextViewText(R.id.tv_order_status, body);
+        remoteViews.setImageViewResource(R.id.iv_stage_icon, stageIconRes);
+        if (!etaLabel.isEmpty()) {
+            remoteViews.setViewVisibility(R.id.tv_eta_right, View.VISIBLE);
+            remoteViews.setTextViewText(R.id.tv_eta_right, etaLabel);
+        } else {
+            remoteViews.setViewVisibility(R.id.tv_eta_right, View.GONE);
+        }
+        if (!isDone) {
+            remoteViews.setViewVisibility(R.id.pb_order_progress, View.VISIBLE);
+            remoteViews.setProgressBar(R.id.pb_order_progress, 100, clampedProgress, false);
+        } else {
+            remoteViews.setViewVisibility(R.id.pb_order_progress, View.GONE);
+        }
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_icon)
+                .setColor(GOSERVE_GREEN)
                 .setCustomContentView(remoteViews)
                 .setCustomBigContentView(remoteViews)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setContentIntent(detailsPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setOngoing(!isDelivered)
-                .setAutoCancel(isDelivered);
+                .setOngoing(!isDone)
+                .setAutoCancel(isDone);
+
+        if (!isDone || isDelivered) {
+            builder.addAction(0, primaryLabel, primaryPendingIntent);
+        }
+        builder.addAction(0, "Order Details", detailsPendingIntent);
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
