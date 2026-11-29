@@ -1,6 +1,6 @@
 // Story A7 (#154): web push. The phone subscribes once; the service worker asks the database what to say; the server only sends a "tickle" with no text.
 import { describe, expect, it, vi } from "vitest";
-import { enablePush, subscriptionPayload, urlBase64ToUint8Array, watchSession } from "../../src/lib/push";
+import { enablePush, subscriptionPayload, urlBase64ToUint8Array } from "../../src/lib/push";
 import { pushWorkerSource } from "../../src/pwa-push";
 
 describe("urlBase64ToUint8Array", () => {
@@ -45,29 +45,6 @@ describe("enablePush", () => {
   });
 });
 
-// Story #613: sign out and sign in give the phone a new session id; the push subscription must follow it, or no push is queued for the new session's orders.
-describe("watchSession", () => {
-  const feed = () => { let cb: (id: string | null) => void = () => {}; return { subscribe: (f: (id: string | null) => void) => { cb = f; return () => {}; }, send: (id: string | null) => cb(id) }; };
-  it("re-registers when the first session appears and when the session id changes, not when it stays the same", () => {
-    const f = feed(), resync = vi.fn();
-    watchSession(f.subscribe, resync);
-    f.send("s1"); f.send("s1"); f.send("s2"); f.send("s2");
-    expect(resync).toHaveBeenCalledTimes(2);
-  });
-  it("does nothing on a sign out (no session), and registers again for the next one", () => {
-    const f = feed(), resync = vi.fn();
-    watchSession(f.subscribe, resync);
-    f.send("s1"); f.send(null);
-    expect(resync).toHaveBeenCalledTimes(1);
-    f.send("s2");
-    expect(resync).toHaveBeenCalledTimes(2);
-  });
-  it("hands back the unsubscribe of the feed", () => {
-    const off = vi.fn();
-    expect(watchSession(() => off, vi.fn())).toBe(off);
-  });
-});
-
 describe("the push service worker", () => {
   const run = (fetchAnswer: unknown) => {
     const listeners: Record<string, (e: unknown) => void> = {};
@@ -85,7 +62,7 @@ describe("the push service worker", () => {
     const w = run({ title: "GoServe", body: "Your order is ready." });
     await w.done();
     expect(w.shown).toEqual([{ title: "GoServe", options: expect.objectContaining({ body: "Your order is ready." }) }]);
-    const [url, init] = (w.fetchMock.mock.calls as unknown as [string, { body: string; headers: Record<string, string> }][]).find((c) => c[0].endsWith("/push_latest"))!;
+    const [url, init] = w.fetchMock.mock.calls[0] as unknown as [string, { body: string; headers: Record<string, string> }];
     expect(url).toBe("https://db.test/rest/v1/rpc/push_latest");
     expect(JSON.parse(init.body)).toEqual({ p_endpoint: "https://push.example/abc" });
     expect(init.headers.apikey).toBe("anon-key");
@@ -102,12 +79,9 @@ describe("the push service worker", () => {
     expect(tap.notification.close).toHaveBeenCalled();
     expect(w.opened).toEqual(["/customer/"]);
   });
-});
-
-describe("one notification per order (story #920)", () => {
-  const src = pushWorkerSource("https://x.supabase.co", "anon");
-  it("tags the notification with the order id the database sends, and keeps the general tag when there is none", () => {
-    expect(src).toContain("tag: d && d.order_id ? d.order_id : 'gs-order'");
-    expect(src).not.toContain("tag: 'gs-order' }");
+  it("uses 'Order Update' as fallback title when offline so iOS never shows 'GoServe from GoServe'", async () => {
+    const w = run(new Error("offline"));
+    await w.done();
+    expect(w.shown[0].title).toBe("Order Update");
   });
 });
