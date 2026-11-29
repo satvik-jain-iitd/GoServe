@@ -18,6 +18,7 @@ import groovy.xml.MarkupBuilder
 
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
 }
 
 def twaManifest = [
@@ -57,8 +58,8 @@ android {
         applicationId "in.goserve.customer"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 1
-        versionName "1"
+        versionCode 1000007
+        versionName "1.0.7"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
@@ -211,5 +212,9 @@ dependencies {
         implementation 'com.google.androidbrowserhelper:locationdelegation:1.1.2'
     
         implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
+
+    // Firebase FCM - Native Push Notifications (Chrome branding hatane ke liye)
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
     
 }

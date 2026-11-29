@@ -1,7 +1,115 @@
-// PLACEHOLDER (owner click): FCM — this file is empty on purpose (story #351). It is the one file to fill once the owner has a Firebase project (docs/product/founder-checklist.md).
-// It must export `fcm(): Push` (see push.ts) using FCM_SERVICE_ACCOUNT, then set PUSH_PROVIDER=real.
-import type { Push } from "./push.ts";
+// Real FCM HTTP v1 adapter using Web Crypto RS256 JWT signing from FCM_SERVICE_ACCOUNT.
+import type { Message, Platform, Push } from "./push.ts";
+
+type ServiceAccount = {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+};
+
+const b64url = (bytes: Uint8Array): string => {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+const pemToDer = (pem: string): ArrayBuffer => {
+  const b64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+};
 
 export const fcm = (): Push => {
-  throw new Error("fcm adapter not built yet: owner click pending");
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  if (!raw) throw new Error("FCM_SERVICE_ACCOUNT is not set");
+  const sa = JSON.parse(raw) as ServiceAccount;
+  if (!sa.project_id || !sa.client_email || !sa.private_key) {
+    throw new Error("FCM_SERVICE_ACCOUNT missing required fields");
+  }
+
+  let cachedToken = "";
+  let expiresAt = 0;
+
+  const getAccessToken = async (): Promise<string> => {
+    const now = Math.floor(Date.now() / 1000);
+    if (cachedToken && now < expiresAt - 60) return cachedToken;
+
+    const enc = new TextEncoder();
+    const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+    const claim = b64url(
+      enc.encode(
+        JSON.stringify({
+          iss: sa.client_email,
+          scope: "https://www.googleapis.com/auth/firebase.messaging",
+          aud: "https://oauth2.googleapis.com/token",
+          iat: now,
+          exp: now + 3600,
+        }),
+      ),
+    );
+    const signingInput = `${header}.${claim}`;
+    const key = await crypto.subtle.importKey(
+      "pkcs8",
+      pemToDer(sa.private_key),
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(signingInput));
+    const jwt = `${signingInput}.${b64url(new Uint8Array(sig))}`;
+
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt,
+      }),
+    });
+    if (!res.ok) throw new Error(`oauth token failed: ${res.status}`);
+    const data = await res.json();
+    cachedToken = data.access_token;
+    expiresAt = now + Number(data.expires_in ?? 3600);
+    return cachedToken;
+  };
+
+  return {
+    send: async (_platform: Platform, token: string, m: Message): Promise<{ gone: boolean }> => {
+      const accessToken = await getAccessToken();
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            android: { priority: "HIGH" },
+            data: {
+              title: m.title,
+              body: m.body,
+              ...(m.status ? { status: m.status } : {}),
+              ...(m.order_id ? { order_id: m.order_id } : {}),
+              ...(m.eta_min != null && m.eta_min > 0 ? { eta_min: String(m.eta_min) } : {}),
+            },
+          },
+        }),
+      });
+      if (res.status === 404 || res.status === 410) return { gone: true };
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        if (text.includes("UNREGISTERED") || text.includes("Requested entity was not found")) {
+          return { gone: true };
+        }
+        throw new Error(`fcm send failed: ${res.status}`);
+      }
+      return { gone: false };
+    },
+  };
 };
