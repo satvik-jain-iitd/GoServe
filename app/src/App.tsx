@@ -284,8 +284,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     let ok = false;
     setAlertsError(null);
     writeOff(window.localStorage, false);
-    const native = await wrapperToken(window);   // story #554: a phone wrapper also registers its device token, with its platform
-    if (native && !(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+    const native = await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
+    if (native) {
+      if (!(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+      navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
+      setReminder("on");
+      return true;
+    }
     await pushWith(() => Notification.requestPermission()).then((r) => {
       track("push_subscribe", r, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (r === "denied") return setReminder("none");

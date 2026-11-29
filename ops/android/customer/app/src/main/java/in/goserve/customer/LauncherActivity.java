@@ -15,10 +15,13 @@
  */
 package in.goserve.customer;
 
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+
+import com.google.firebase.messaging.FirebaseMessaging;
 
 
 
@@ -46,15 +49,26 @@ public class LauncherActivity
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1001);
             }
         }
+        OrderNotificationHelper.createNotificationChannel(this);
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+            if (token != null && !token.isEmpty()) {
+                getSharedPreferences("goserve_fcm", MODE_PRIVATE)
+                        .edit()
+                        .putString("token", token)
+                        .apply();
+            }
+        });
     }
 
     @Override
     protected Uri getLaunchingUrl() {
         // Get the original launch Url.
         Uri uri = super.getLaunchingUrl();
-
-        
-
+        SharedPreferences prefs = getSharedPreferences("goserve_fcm", MODE_PRIVATE);
+        String fcmToken = prefs.getString("token", null);
+        if (fcmToken != null && !fcmToken.isEmpty()) {
+            return uri.buildUpon().appendQueryParameter("fcm_token", fcmToken).build();
+        }
         return uri;
     }
 }
