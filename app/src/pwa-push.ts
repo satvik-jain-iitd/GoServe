@@ -18,7 +18,7 @@ function gsLog(event, result, text) {
 self.addEventListener('push', function (event) {
   var logs = [gsLog('push_received', 'ok')];   // started now, not awaited: the notification must not wait for a log call
   event.waitUntil((async function () {
-    var title = 'GoServe';
+    var title = 'Order Update';
     var body = 'Your order has an update.';
     var d = null;
     // Story #1067: the words come inside the push (encrypted, sent at once by the database). Only a push with no words (MAIN 34's empty ones) asks the database.

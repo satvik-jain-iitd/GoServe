@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Rising aroma steam waves -->
+    <path
+        android:pathData="M18,12c-1,-2 1,-3 0,-5 M24,12c-1,-2 1,-3 0,-5"
+        android:strokeColor="#C8D888"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+    <!-- Pan outer rim -->
+    <path
+        android:pathData="M21,20 a14,6 0 1,0 0.01,0 Z"
+        android:fillColor="#263528"
+        android:strokeColor="#45654E"
+        android:strokeWidth="2" />
+    <!-- Pan inner golden sizzle glow -->
+    <path
+        android:pathData="M21,22 a11,4 0 1,0 0.01,0 Z"
+        android:fillColor="#FFDE59"
+        android:fillAlpha="0.35" />
+    <!-- Central sizzle spark -->
+    <path
+        android:pathData="M21,24 a2,2 0 1,0 0.01,0 Z"
+        android:fillColor="#C8D888" />
+    <!-- Handle -->
+    <path
+        android:pathData="M33,24 L42,18"
+        android:strokeColor="#45654E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M41,18 a1.5,1.5 0 1,0 0.01,0 Z"
+        android:fillColor="#C8D888" />
+</vector>

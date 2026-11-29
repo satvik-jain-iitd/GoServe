@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Receipt Paper Silhouette -->
+    <path
+        android:pathData="M13,10 h22 v28 l-4,-2 l-4,2 l-4,-2 l-4,2 l-3,-1 l-3,1 V10 Z"
+        android:fillColor="#45654E"
+        android:strokeColor="#BFCFB4"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round" />
+    <!-- Receipt text lines -->
+    <path
+        android:pathData="M18,17 h12 M18,22 h8 M18,27 h10"
+        android:strokeColor="#E4E6D9"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+    <!-- Verified check circle badge -->
+    <path
+        android:pathData="M32,24 a7,7 0 1,0 0.01,0 Z"
+        android:fillColor="#C8D888"
+        android:strokeColor="#1C2A20"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M30,31 l1.5,1.5 l3,-3"
+        android:strokeColor="#1C2A20"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
