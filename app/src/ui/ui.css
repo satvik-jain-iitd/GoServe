@@ -1151,3 +1151,5 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-fit-page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--md-background); }
 /* Item 17 draft: in the styleguide the three discs sit in a row, not over a slip. */
 .sg-icons .ui-hero-abs { position: static; margin: 0; transform: none; left: auto; right: auto; }
+.ui-welcome-thali .ui-bellbadge { position: static; margin: 76px 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
+@media (max-height: 760px) { .ui-welcome-thali .ui-bellbadge { margin-top: 0; } }

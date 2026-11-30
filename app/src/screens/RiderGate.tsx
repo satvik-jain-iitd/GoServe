@@ -5,6 +5,8 @@ import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateSt
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { SignIn } from "./SignIn";
 import { Skeleton, StaffLanding } from "../ui";
+import { GoogleWelcome } from "./OtpSheet";
+import { ScooterIcon } from "../ui/LineIcons";
 
 export function RiderGate({ children }: { children: (gate: RiderGateState) => ReactNode }) {
   const [rider, setRider] = useState<RiderRow | null | undefined>(undefined);   // undefined: still loading
@@ -53,21 +55,16 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
   if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><div className="ui-pad"><Skeleton lines={3} /></div></>;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
-    <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right={anonymous ? "Google" : "Signed in"} label={anonymous ? "Sign in" : "Not a rider"} error={error}>
-          {anonymous ? (
-            <>
-              <h2 className="ui-slip-title">Sign in to ride</h2>
-              <SignIn mode="signin" big filled />
-            </>
-          ) : (
+    anonymous ? <GoogleWelcome kicker="Rider app · one delivery at a time" title="Sign in to ride" sub="Then: your next delivery shows here." art={<ScooterIcon />} error={error} /> : (
+    <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right="Signed in" label="Not a rider" error={error}>
             <>
               <h2 className="ui-slip-title">Not a rider yet</h2>
               <p role="status">This Google account is not on the rider list. Ask the admin to add it, then open this page again.</p>
               <button type="button" className="ui-btn big" onClick={() => window.location.reload()}>Check again</button>
               <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
             </>
-          )}
     </StaffLanding>
+    )
   );
   const flip = async () => {
     if (!uid) return;
