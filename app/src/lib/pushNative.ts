@@ -53,3 +53,9 @@ export async function registerNative(d: Native): Promise<boolean> {
     return false;
   }
 }
+
+// Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.
+export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = registerNative, web: () => Promise<unknown>): Promise<void> {
+  const t = await wrapperToken(w);
+  if (t) await native(t); else await web();
+}
