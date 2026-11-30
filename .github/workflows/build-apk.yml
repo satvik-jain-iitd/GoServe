@@ -1,6 +1,6 @@
 name: Build the signed APK
 
-# Story #251 (epic E22). A published release builds the customer APK with Bubblewrap, signs it, and attaches it to the release
+# Story #251 (epic E22). A published release builds the customer APK with gradle (story 1846), signs it, and attaches it to the release
 # as goserve-<version>.apk, with a QR picture of the download link. The page app/public/get/ shows the latest one.
 # Story #254: the signed bundle (.aab) is attached too and sent to the Play INTERNAL testing track, never to production.
 # Add the secret once, after the owner makes the Play Console app and a service account: PLAY_SERVICE_ACCOUNT_JSON (the whole JSON key).
@@ -58,36 +58,33 @@ jobs:
           test -n "$ANDROID_KEYSTORE_B64" || { echo "Secret ANDROID_KEYSTORE_B64 is not set"; exit 1; }
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/goserve-upload.jks"
           chmod 600 "$RUNNER_TEMP/goserve-upload.jks"
-          jq --arg p "$RUNNER_TEMP/goserve-upload.jks" '.signingKey.path = $p' ops/android/customer/twa-manifest.json > "$RUNNER_TEMP/m.json"
-          mv "$RUNNER_TEMP/m.json" ops/android/customer/twa-manifest.json
 
-      - name: Bubblewrap and the Android SDK
+      - name: The Android SDK
         run: |
-          npm install -g @bubblewrap/cli@1.27.0
-          mkdir -p ~/.bubblewrap
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$ANDROID_HOME" > ~/.bubblewrap/config.json
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          # Bubblewrap 1.27 wants <sdk>/tools or <sdk>/bin. The runner has only cmdline-tools/latest/bin, so link it (run 40175699981).
-          sudo ln -sfn "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/bin"
           sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" > /dev/null
 
+      # Story 1846: gradle on the committed project. The project holds our own code (FCM bridge, notification card, LauncherActivity);
+      # a regenerate step could overwrite it, so none is run (scripts/test_build_apk_workflow.py fails if one comes back).
       - name: Build
         working-directory: ops/android/customer
         env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        # The version and keystore steps changed twa-manifest.json. `update` applies it to the project (otherwise Bubblewrap asks a question and keeps versionCode 1).
+          GS_KEYSTORE: ${{ runner.temp }}/goserve-upload.jks
+          GS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          bubblewrap update --skipVersionUpgrade < /dev/null
-          bubblewrap build --skipPwaValidation < /dev/null
+          CODE=$(jq -r .appVersionCode twa-manifest.json)
+          chmod +x ./gradlew
+          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" assembleRelease bundleRelease
 
       - name: Name the files and make the QR
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           sudo apt-get install -y qrencode > /dev/null
-          cp ops/android/customer/app-release-signed.apk "goserve-${VERSION}.apk"
-          cp ops/android/customer/app-release-bundle.aab "goserve-${VERSION}.aab"
+          cp ops/android/customer/app/build/outputs/apk/release/app-release.apk "goserve-${VERSION}.apk"
+          cp ops/android/customer/app/build/outputs/bundle/release/app-release.aab "goserve-${VERSION}.aab"
           qrencode -s 8 -m 2 -o goserve-qr.png "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/goserve-${VERSION}.apk"
           ls -l "goserve-${VERSION}.apk" "goserve-${VERSION}.aab" goserve-qr.png
 

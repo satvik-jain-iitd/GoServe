@@ -14,8 +14,8 @@ describe("the native push seam", () => {
     expect(await wrapperToken({ GoServeNative: { platform: "android", pushToken: async () => "" } })).toBeNull();
     expect(await wrapperToken({ GoServeNative: { platform: "android", pushToken: async () => { throw new Error("denied"); } } })).toBeNull();
   });
-  it("seam: switched on while the bridge is the placeholder is wrong", () => {
-    expect(placeholderLeft({ VITE_PUSH_NATIVE: "real" })).toBe(true);
+  it("seam: switched on with the bridge built is not a placeholder", () => {
+    expect(placeholderLeft({ VITE_PUSH_NATIVE: "real" })).toBe(false);
     expect(placeholderLeft({})).toBe(false);
   });
   it("seam: the env this run was started with must not hold the placeholder with the native push on", () => {

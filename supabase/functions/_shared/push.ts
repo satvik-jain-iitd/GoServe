@@ -2,7 +2,7 @@
 // The real adapters are `fcm.ts` (Android) and `apns.ts` (iOS), both empty but named. When the owner's clicks are done (FCM project, Apple Developer key):
 // fill those files, set PUSH_PROVIDER=real and the keys.
 export type Platform = "android" | "ios";
-export type Message = { title: string; body: string };
+export type Message = { title: string; body: string; status?: string; order_id?: string; eta_min?: number | null };
 // gone = the push service says the token is dead (forget it); any other failure throws.
 export type Push = { send: (platform: Platform, token: string, m: Message) => Promise<{ gone: boolean }> };
 
@@ -22,8 +22,14 @@ export class FakePush implements Push {
 export const pushFromEnv = async (): Promise<Push> => {
   if (Deno.env.get("PUSH_PROVIDER") === "real") {
     const [{ fcm }, { apns }] = await Promise.all([import("./fcm.ts"), import("./apns.ts")]);
-    const [a, i] = [fcm(), apns()];
-    return { send: (platform, token, m) => (platform === "android" ? a : i).send(platform, token, m) };
+    let a: Push | null = null;
+    let i: Push | null = null;
+    return {
+      send: (platform, token, m) => {
+        if (platform === "android") return (a ??= fcm()).send(platform, token, m);
+        return (i ??= apns()).send(platform, token, m);
+      },
+    };
   }
   return new FakePush();
 };
