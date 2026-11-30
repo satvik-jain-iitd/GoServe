@@ -24,6 +24,7 @@ export type Deps = {
   register: (session: string, platform: Platform, token: string) => Promise<{ ok: true } | Refusal>;
   job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; devices: { platform: Platform; token: string }[] } | Refusal>;
   forget: (token: string) => Promise<void>;
+  trace?: (order: string, status: string, sent: number, failed: number, forgotten: number) => Promise<void>;   // item 5: one trace line per native send
   secret: () => string;
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +87,7 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
           if ((await deps.push.send(d.platform, d.token, m)).gone) { await deps.forget(d.token); forgotten++; } else sent++;
         } catch { failed++; }
       }
+      try { await deps.trace?.(b.order_id, job.status, sent, failed, forgotten); } catch { /* a trace line must never fail a push */ }
       return json(200, { ok: true, sent, failed, forgotten });
     }
     const session = await deps.session(req);
@@ -125,6 +127,7 @@ const live = async (): Promise<Deps> => {
   register: (session, platform, token) => rpc("register_push_device_v2", { p_session: session, p_platform: platform, p_token: token }),
   job: (order) => rpc("push_job_v2", { p_order: order }),
   forget: async (token) => { await rpc("push_device_forget_v2", { p_token: token }); },
+  trace: async (order, status, sent, failed, forgotten) => { await rpc("push_native_trace_v2", { p_order: order, p_status: status, p_sent: sent, p_failed: failed, p_forgotten: forgotten }); },
   secret: () => Deno.env.get("PUSH_NOTIFY_SECRET") ?? "",
   };
 };

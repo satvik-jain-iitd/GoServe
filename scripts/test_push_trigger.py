@@ -81,5 +81,20 @@ class PushArrivingFcm(unittest.TestCase):
         self.assertEqual(r["s"], "arriving", r)
 
 
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class PushNativeTrace(unittest.TestCase):
+    """Item 5: the push function reports each native send; order_trace gets one line with the counts."""
+    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201130000_push_native_trace.sql")).read()
+    LINES = f"(select coalesce(jsonb_agg(jsonb_build_object('event', event, 'result', result, 'detail', detail) order by id), '[]'::jsonb) from order_trace where order_id = '{O}') as lines"
+
+    def test_a_native_send_leaves_one_line_with_the_counts(self):
+        r = run([self.MIG], f"select push_native_trace_v2('{O}', 'accepted', 1, 0, 0)", final=self.LINES)
+        self.assertEqual(r["lines"][-1], {"event": "push_sent", "result": "accepted", "detail": {"text": "native: 1 sent, 0 failed, 0 forgotten"}}, r)   # the order's own placed line comes first
+
+    def test_all_failed_is_push_failed(self):
+        r = run([self.MIG], f"select push_native_trace_v2('{O}', 'ready', 0, 2, 1)", final=self.LINES)
+        self.assertEqual(r["lines"][-1]["event"], "push_failed", r)
+
+
 if __name__ == "__main__":
     unittest.main()

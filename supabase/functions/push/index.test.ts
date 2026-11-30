@@ -172,3 +172,13 @@ Deno.test("item 26 notify: the status arriving says the rider is at the door", a
   assertEquals((await res.json()).sent, 1);
   assertEquals(fake.sent.map((s) => s.body), ["Your rider is at your door."]);
 });
+
+Deno.test("item 5 notify: every native send leaves one trace line with the counts; a failing trace does not fail the push", async () => {
+  reset();
+  const lines: unknown[][] = [];
+  const res = await post(makeHandler(deps({ trace: async (...a) => { lines.push(a); } })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals((await res.json()).sent, 2);
+  assertEquals(lines, [[O, "accepted", 2, 0, 0]]);
+  const res2 = await post(makeHandler(deps({ trace: async () => { throw new Error("db down"); } })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals(res2.status, 200);
+});
