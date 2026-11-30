@@ -1,12 +1,12 @@
 # Story sim-seed-16: the Simulator seed builds the 12 kitchens and 14 dishes that prod has, with 1 rider per kitchen. Every check ends in ROLLBACK.
 # The migration is run inside each transaction first, so this passes before and after it is applied. SKIP_MIG=1 runs against the database as it is (the red run).
-# Run: set -a; . ~/Desktop/Secrets/infrastructure_and_cloud/02_databases.env; set +a; python3 -m unittest scripts/test_sim_seed_16.py
+# Run: set -a; . ~/Desktop/Secrets/infrastructure_and_cloud/02_databases.env; set +a; python3 -m unittest scripts/test_sim_seed_12.py
 import json, os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 
 _MIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations")
-MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(_MIGS, "20261130100000_sim_seed_16_kitchens.sql")).read()
+MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(_MIGS, "20261130100000_sim_seed_12_kitchens.sql")).read()
 
 
 def run(*stmts):
@@ -17,7 +17,7 @@ SEED = ["select sim_reset()", "select sim_seed('{}'::jsonb)"]
 
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
-class SimSeed16(unittest.TestCase):
+class SimSeed12(unittest.TestCase):
     def test_12_kitchens_14_dishes_each_12_riders(self):
         r = run(*SEED, "select (select count(*) from kitchens where synthetic) k, (select count(*) from riders where synthetic) r, (select count(*) from menu_items where synthetic) d")
         self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (12, 12, 168), r)

@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 
 _MIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations")
-MIG = "" if os.environ.get("SKIP_MIG") else "; ".join(open(os.path.join(_MIGS, f)).read() for f in ("20261104120000_sim_groups.sql", "20261104140000_sim_clear_in_slices.sql", "20261130100000_sim_seed_16_kitchens.sql"))
+MIG = "" if os.environ.get("SKIP_MIG") else "; ".join(open(os.path.join(_MIGS, f)).read() for f in ("20261104120000_sim_groups.sql", "20261104140000_sim_clear_in_slices.sql", "20261130100000_sim_seed_12_kitchens.sql"))
 
 
 def run(*stmts):
