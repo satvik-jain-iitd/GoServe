@@ -2,10 +2,10 @@
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { shortId, statusLabel, trackerSteps } from "../lib/kitchen";
-import { etaView, type Eta } from "../lib/eta";
+import { etaView, holdView, type Eta } from "../lib/eta";
 import type { OrderBill, PlacedOrder } from "../lib/orders";
 import type { RiderCard } from "../lib/supabase";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PAY_WINDOW_S, PAY_METHODS, type PayMethod } from "../lib/payments";
 import { devHelperOn } from "../lib/payGateway";
 import { Timeline, TornTop } from "../ui";
@@ -94,7 +94,10 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const [askCancel, setAskCancel] = useState(false);   // story #1227: the cancel sheet
   const steps = trackerSteps(status);
   const { now, online } = useNowOnline();
-  const view = etaView(eta, now, status);
+  const lastShown = useRef<{ id: string; min?: number }>({ id: order.id });   // item 33b: the last minute shown for this order
+  if (lastShown.current.id !== order.id) lastShown.current = { id: order.id };
+  const view = holdView(etaView(eta, now, status), lastShown.current.min, status);
+  if (view.kind === "time") lastShown.current.min = view.min;
   const placed = new Date(placedAt);
   const delivered = status === "delivered";
   const cancelled = status === "cancelled";

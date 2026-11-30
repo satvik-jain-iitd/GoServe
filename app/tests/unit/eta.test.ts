@@ -1,6 +1,6 @@
 // Story #1015 (board E2a): the delivery time line is built only from what the server gave.
 import { describe, it, expect } from "vitest";
-import { etaView } from "../../src/lib/eta";
+import { etaView, holdView } from "../../src/lib/eta";
 
 const AT = "2026-11-08T14:00:00Z";
 const t = (min: number) => new Date(AT).getTime() + min * 60_000;
@@ -32,5 +32,13 @@ describe("etaView", () => {
     expect(etaView(e(25, 9), t(20), "preparing")).toMatchObject({ min: 9, line: "Waiting on the kitchen" });
     expect(etaView(e(8, 12), t(0), "ready")).toMatchObject({ min: 8 });   // never more than the last answer
     expect(etaView(e(25, 1), t(40), "out_for_delivery")).toEqual({ kind: "time", min: 1, line: "Waiting on the rider" });
+  });
+  it("item 33b: the number the customer saw never goes up; the line says who the order waits on while the true time is above it", () => {
+    const up = { kind: "time" as const, min: 13, line: "On time" };   // Ready: ride 9 + rider 4; the screen showed 9
+    expect(holdView(up, 9, "ready")).toEqual({ kind: "time", min: 9, line: "Waiting on the rider" });
+    expect(holdView(up, 9, "preparing")).toEqual({ kind: "time", min: 9, line: "Waiting on the kitchen" });
+    expect(holdView({ kind: "time", min: 8, line: "On time" }, 9, "ready")).toEqual({ kind: "time", min: 8, line: "On time" });   // it fell: show it
+    expect(holdView(up, undefined, "ready")).toEqual(up);   // nothing shown yet
+    expect(holdView({ kind: "working" }, 9, "ready")).toEqual({ kind: "working" });
   });
 });

@@ -22,3 +22,9 @@ export function etaView(eta: Eta | null | undefined, now: number, status?: strin
   const held = raw < eta.floor;
   return { kind: "time", min: Math.max(1, Math.min(eta.lo, Math.max(eta.floor, raw))), line: held ? waiting : "On time" };
 }
+
+// Item 33b (rule 32): the number the customer saw never goes up. `last` is the last minute shown for this order; a new answer above it is held at it, and the line says who the order waits on.
+export function holdView(view: EtaView, last: number | undefined, status?: string): EtaView {
+  if (view.kind !== "time" || last === undefined || view.min <= last) return view;
+  return { kind: "time", min: last, line: status === "ready" || status === "out_for_delivery" ? "Waiting on the rider" : "Waiting on the kitchen" };
+}
