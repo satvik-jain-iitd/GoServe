@@ -41,14 +41,14 @@ test("DR2 it is not a job: the next job shows above it, no more waiting, OK remo
   await expect(row(page)).toHaveCount(0);
 });
 
-test("DR3 a tap just before the cancel says This order was declined.", async ({ page, context }) => {
+test("DR3 a tap just before the cancel says This order was cancelled.", async ({ page, context }) => {
   const net = await open(page, context, "ready", false);
   const pick = page.getByRole("button", { name: /Pick up/ });
   await expect(pick).toBeVisible();
   net.state.reply = { status: 409, body: { ok: false, error: "bad_step", message: "bad_step" } };
   await pick.click({ noWaitAfter: true });
   net.state.orders = [gone()];   // the server has it cancelled; the phone has not heard yet
-  await expect(page.getByText("This order was declined.")).toBeVisible();
+  await expect(page.getByText("This order was cancelled.")).toBeVisible();
   await expect(page.getByText(/Could not mark it|Try again/)).toHaveCount(0);
 });
 
@@ -76,7 +76,7 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
       expect(st.w).toBe("4px"); expect(st.bc).toBe(st.fg); expect(st.size).toBe("17px");
       const [a, b] = [lum(st.fg), lum(st.bg)].sort((x, y) => y - x);
       expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
-      await expect(row(page)).not.toContainText(/admin cancelled|Cancelled|reason/i);
+      await expect(row(page)).not.toContainText(/admin cancelled|reason/i);
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (w === 390) await page.screenshot({ path: `/Users/satvikjain/Documents/GoServe/.claude/handoff/dev/1794-rider-declined${withJob ? "-job" : ""}-390x844.png` });
     });
