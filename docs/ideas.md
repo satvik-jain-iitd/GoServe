@@ -126,3 +126,4 @@ Every idea from the owner or from Claude, dated, one line, with status (open / t
 - IDEA ID462 (2026-11-23, taken, #1785): Reuse the pan screen for no internet everywhere, for consistency.
 - IDEA ID463 (2026-11-23, open): Build and test fast, hold the merges, and merge one train at the end of the day.
 - IDEA ID464 (2026-11-23, open): Many subagents in parallel, one story each, isolated so no file is shared.
+- IDEA ID465 (2026-11-30, open): Show the admin one weekly number: people cost per Rs 1 of food sold. Trigger: Swish's reported people cost (Rs 55.7 cr) beat its food sales (Rs 47.6 cr); we watch the same ratio from day one. Note `docs/research/swish-people-cost-2026-11-30.md`.
