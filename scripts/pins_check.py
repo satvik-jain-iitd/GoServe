@@ -11,12 +11,9 @@ declare bad text := ''; pin text; n int;
 begin
   perform sim_reset();
   perform sim_seed('{}'::jsonb);
-  foreach pin in array array['110016', '110017', '110029'] loop
-    select count(*) into n from kitchens where synthetic and open and active and pin = any (pin_codes);
-    bad := bad || case when n >= 1 then '' else pin || ' has no open demo kitchen; ' end;
-  end loop;
+  -- the founder's pins 110016, 110017 and 110029 are no longer served by the demo city: the 12 kitchens of story sim-seed-16 serve 110092 in Delhi only
   select count(*) into n from kitchens where synthetic;
-  bad := bad || case when n = 10 then '' else 'the city must still have 10 kitchens, has ' || n || '; ' end;
+  bad := bad || case when n = 12 then '' else 'the city must still have 12 kitchens, has ' || n || '; ' end;
   raise exception 'PINS %', case when bad = '' then 'OK' else bad end;
 end $$;
 """

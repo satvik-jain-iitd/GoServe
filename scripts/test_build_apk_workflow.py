@@ -32,22 +32,33 @@ class Workflow(unittest.TestCase):
         self.assertRegex(self.t, r"rm -f .*\.jks")
         self.assertRegex(self.t, r"permissions:\s*\n\s*contents:\s*write")
 
-    def test_the_manifest_is_applied_before_the_build_with_no_terminal(self):
-        # The version step and the keystore step rewrite twa-manifest.json; without `update` Bubblewrap asks a question and keeps the old versionCode.
-        u = self.t.index("bubblewrap update --skipVersionUpgrade < /dev/null")
-        b = self.t.index("bubblewrap build --skipPwaValidation < /dev/null")
-        self.assertLess(u, b)
+    # Story 1846 (30 Nov 2026): the project in ops/android/customer is committed and carries our own code (the FCM bridge, the notification card, LauncherActivity).
+    # "bubblewrap update" regenerates the project from twa-manifest.json and can overwrite it, so the release is built with gradlew on the committed project.
+    def test_the_release_is_built_with_gradlew_on_the_committed_project_never_bubblewrap(self):
+        self.assertNotRegex(self.t, r"(?i)bubblewrap\s+(update|build|init)")
+        self.assertNotIn("@bubblewrap/cli", self.t)
+        self.assertRegex(self.t, r"\./gradlew [^\n]*assembleRelease[^\n]*bundleRelease")
+        self.assertIn("working-directory: ops/android/customer", self.t)
 
-    def test_the_sdk_path_passes_bubblewrap_and_build_tools_are_installed(self):
-        # Bubblewrap 1.27 wants <sdk>/tools or <sdk>/bin; the runner has only cmdline-tools/latest/bin. Run 40175699981 failed on it.
-        self.assertRegex(self.t, r'ln -sfn "\$ANDROID_HOME/cmdline-tools/latest/bin" "\$ANDROID_HOME/bin"')
+    def test_gradle_gets_the_version_and_the_keystore_from_the_workflow(self):
+        self.assertRegex(self.t, r"-PgsVersionCode=")
+        self.assertRegex(self.t, r"-PgsVersionName=")
+        for e in ["GS_KEYSTORE:", "GS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", "GS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}"]:
+            self.assertIn(e, self.t)
+        g = (W.parent.parent.parent / "ops/android/customer/app/build.gradle").read_text()
+        self.assertIn('findProperty("gsVersionCode")', g)
+        self.assertIn('System.getenv("GS_KEYSTORE")', g)
+        self.assertRegex(g, r"signingConfig\s+signingConfigs\.release")
+
+    def test_the_sdk_licences_and_build_tools_are_ready_before_gradle(self):
+        self.assertRegex(self.t, r'sdkmanager"? --licenses')
         self.assertRegex(self.t, r'sdkmanager[^\n]*"build-tools;36\.1\.0"')
-        self.assertLess(self.t.index('ln -sfn'), self.t.index("bubblewrap update"))
+        self.assertLess(self.t.index("--licenses"), self.t.index("./gradlew"))
 
     # Story #254: the bundle goes to the Play internal testing track. Never to production.
     def test_the_bundle_is_attached_and_sent_to_the_internal_track_only(self):
         self.assertIn("goserve-${VERSION}.aab", self.t)
-        self.assertIn("app-release-bundle.aab", self.t)
+        self.assertIn("app/build/outputs/bundle/release/app-release.aab", self.t)
         # The action receives the Play key, so it is pinned to the commit of v1.1.5, not to a tag that can move.
         self.assertRegex(self.t, r"uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1\.1\.5")
         self.assertRegex(self.t, r"tracks: internal\s*\n")
