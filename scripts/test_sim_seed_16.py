@@ -98,6 +98,13 @@ class SimSeed16(unittest.TestCase):
 "110092"
 ],
 [
+"Pooja's Kitchen",
+"Kankarbagh, Patna, Bihar",
+25.6018853,
+85.1666591,
+"800020"
+],
+[
 "Rachna's Kitchen",
 "Chhatarpur, Madhya Pradesh",
 24.9204657,
@@ -131,13 +138,6 @@ class SimSeed16(unittest.TestCase):
 28.4453686,
 77.0257583,
 "122001"
-],
-[
-"Suresh's Kitchen",
-"HSR Layout Sector 7, Bengaluru, Karnataka",
-12.9095089,
-77.6274591,
-"560102,560068"
 ],
 [
 "Usha's Kitchen",

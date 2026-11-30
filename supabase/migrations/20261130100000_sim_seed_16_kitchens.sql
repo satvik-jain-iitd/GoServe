@@ -17,10 +17,10 @@ declare
     {"n": 6, "name": "Geeta's Kitchen", "address": "Shakarpur, East Delhi", "lat": 28.6294888, "lng": 77.2810607, "opens": "00:00", "closes": "23:59", "pins": ["110092"]},
     {"n": 7, "name": "Lakshmi's Kitchen", "address": "HSR Layout Sector 1, Bengaluru, Karnataka", "lat": 12.9231694, "lng": 77.6516854, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
     {"n": 8, "name": "Shanti's Kitchen", "address": "Near Agara Lake, HSR Layout, Bengaluru, Karnataka", "lat": 12.9201739, "lng": 77.6418242, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
-    {"n": 9, "name": "Suresh's Kitchen", "address": "HSR Layout Sector 7, Bengaluru, Karnataka", "lat": 12.9095089, "lng": 77.6274591, "opens": "00:00", "closes": "23:59", "pins": ["560102", "560068"]},
     {"n": 10, "name": "Rachna's Kitchen", "address": "Chhatarpur, Madhya Pradesh", "lat": 24.9204657, "lng": 79.5839755, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
     {"n": 12, "name": "Usha's Kitchen", "address": "Mahalaxmi Nagar, Indore, Madhya Pradesh", "lat": 22.7569735, "lng": 75.912106, "opens": "00:00", "closes": "23:59", "pins": ["452010"]},
     {"n": 14, "name": "Shantilal's Kitchen", "address": "Mithapur, Patna, Bihar", "lat": 25.599394, "lng": 85.1340436, "opens": "00:00", "closes": "23:59", "pins": ["800001"]},
+    {"n": 15, "name": "Pooja's Kitchen", "address": "Kankarbagh, Patna, Bihar", "lat": 25.6018853, "lng": 85.1666591, "opens": "00:00", "closes": "23:59", "pins": ["800020"]},
     {"n": 17, "name": "Sanika's Kitchen", "address": "Charmi's Ganesh Nilayam, Vittal Rao Nagar, Madhapur, Hyderabad, Telangana", "lat": 17.4423412, "lng": 78.3859239, "opens": "00:00", "closes": "23:59", "pins": ["500081"]},
     {"n": 18, "name": "Vikas's Kitchen", "address": "Andheri West, Mumbai, Maharashtra", "lat": 19.1172495, "lng": 72.833968, "opens": "00:00", "closes": "23:59", "pins": ["400053", "400058"]}
   ]$city$;
@@ -93,7 +93,7 @@ insert into pin_points (pin, lat, lng) values
   ('452010', 22.7569735, 75.912106),
   ('471001', 24.9204657, 79.5839755),
   ('500081', 17.4423412, 78.3859239),
-  ('560068', 12.9095089, 77.6274591),
   ('560102', 12.9231694, 77.6516854),
-  ('800001', 25.599394, 85.1340436)
+  ('800001', 25.599394, 85.1340436),
+  ('800020', 25.6018853, 85.1666591)
 on conflict (pin) do nothing;
