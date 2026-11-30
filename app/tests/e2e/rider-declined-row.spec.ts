@@ -12,7 +12,7 @@ const open = async (page: Page, context: BrowserContext, status: string, arrivin
   await page.goto("/rider/");
   return net;
 };
-const row = (page: Page) => page.getByRole("status").filter({ hasText: "Order declined" });
+const row = (page: Page) => page.getByRole("status").filter({ hasText: "Order cancelled" });
 
 for (const [name, [status, arriving]] of Object.entries(stage)) {
   test(`DR1 rider ${name}: the cancelled order is one Declined line with OK, no step buttons`, async ({ page, context }) => {

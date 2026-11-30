@@ -44,7 +44,7 @@ export function RiderScreen({ onCodeDelivered, orders, loading, error, busyId, a
   const declined = orders.filter((o) => o.status === "cancelled" && o.cancelled_by === "admin" && o.rider_id && !okIds.includes(o.id) && Date.now() - Date.parse(o.updated_at) < 86_400_000);
   const declinedRows = declined.map((o) => (
     <div key={o.id} className="ui-declined ui-rx-declined" role="status">
-      <div><b className="ui-rx-declined-h">Order declined</b><span className="mono">No. {shortId(o.id)}</span></div>
+      <div><b className="ui-rx-declined-h">Order cancelled</b><span className="mono">No. {shortId(o.id)}</span></div>
       <button type="button" className="ui-link" onClick={() => okDeclined(o.id)}>OK</button>
     </div>
   ));
