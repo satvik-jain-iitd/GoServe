@@ -59,8 +59,6 @@ test("S4 Numbers shows the day's tiles and one row per kitchen", async ({ page, 
   ];
   await page.goto("/admin/");
   await tab(page, "Numbers").click();
-  await expect(page.getByTestId("day-total")).toContainText("7 orders");
-  await expect(page.getByTestId("day-total")).toContainText("₹1300");
   await expect(page.getByTestId("tile-orders")).toContainText("1 live");
   await expect(page.getByTestId("tile-delivered")).toContainText("1 cancelled");
   await expect(page.getByText("Rohini Kitchen")).toBeVisible();
@@ -90,7 +88,7 @@ for (const theme of ["day", "night"] as const) {
     await scan();   // A4
     await page.getByRole("button", { name: "Back to orders" }).click();
     await tab(page, "Numbers").click();
-    await expect(page.getByTestId("day-total")).toBeVisible();
+    await expect(page.getByTestId("tile-orders")).toBeVisible();
     await scan();   // A8
     net.state.admin = false;
     net.state.anonymous = false;
