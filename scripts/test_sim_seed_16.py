@@ -1,7 +1,7 @@
 # Story sim-seed-16: the Simulator seed builds the 16 kitchens and 14 dishes that prod has, with 2 riders in each of 7 cities. Every check ends in ROLLBACK.
 # The migration is run inside each transaction first, so this passes before and after it is applied. SKIP_MIG=1 runs against the database as it is (the red run).
 # Run: set -a; . ~/Desktop/Secrets/infrastructure_and_cloud/02_databases.env; set +a; python3 -m unittest scripts/test_sim_seed_16.py
-import os, sys, unittest
+import json, os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 
@@ -35,7 +35,7 @@ class SimSeed16(unittest.TestCase):
     def test_the_kitchens_are_in_7_cities_and_every_pin_has_a_drop_point(self):
         r = run(*SEED, "select (select count(distinct pc) from kitchens, unnest(pin_codes) pc where synthetic) pins, "
                        "(select count(*) from (select unnest(pin_codes) pc from kitchens where synthetic) x where pc not in (select pin from pin_points)) missing, "
-                       "(select count(*) from kitchens where synthetic and name = 'Mohan''s Kitchen' and address like '%Patna%') mohan")
+                       "(select count(*) from kitchens where synthetic and name = 'Shantilal''s Kitchen' and address like '%Patna%') mohan")
         self.assertEqual((r[-1]["pins"], r[-1]["missing"], r[-1]["mohan"]), (11, 0, 1), r)
 
     def test_2_riders_per_city_near_a_kitchen(self):
@@ -65,6 +65,147 @@ class SimSeed16(unittest.TestCase):
         self.assertEqual(len(r), 14, r)
         for x in r:
             self.assertEqual((x["n"], x["u"], x["url"].rsplit("/", 1)[1] if x["url"] else None), (16, 1, want[x["name"]]), x)
+
+    def test_the_16_kitchens_are_exactly_the_prod_rows(self):
+        # parity with prod, read by qa on 30 Nov 2026: name, address, lat, lng, pins, hours, radius, prep time, active, open
+        want = [
+[
+"Geeta's Kitchen",
+"Shakarpur, East Delhi",
+28.6294888,
+77.2810607,
+"110092"
+],
+[
+"Kamla's Kitchen",
+"RSEB Colony, Kota, Rajasthan",
+25.2003478738389,
+75.83904504776,
+"324008"
+],
+[
+"Lakshmi's Kitchen",
+"HSR Layout Sector 1, Bengaluru, Karnataka",
+12.9231694,
+77.6516854,
+"560102"
+],
+[
+"Madhav's Kitchen",
+"Sector 33, Gurugram, Haryana",
+28.4384785,
+77.0251655,
+"122001"
+],
+[
+"Meena's Kitchen",
+"Laxmi Nagar, East Delhi",
+28.6305974,
+77.277523,
+"110092"
+],
+[
+"Neha's Kitchen",
+"South Chhatarpur, Madhya Pradesh",
+24.9105,
+79.5935,
+"471001"
+],
+[
+"Pooja's Kitchen",
+"Kankarbagh, Patna, Bihar",
+25.6018853,
+85.1666591,
+"800020"
+],
+[
+"Rachna's Kitchen",
+"Chhatarpur, Madhya Pradesh",
+24.9204657,
+79.5839755,
+"471001"
+],
+[
+"Ram's Kitchen",
+"Sakatpura, Kota, Rajasthan",
+25.179724,
+75.824257,
+"324007,324008"
+],
+[
+"Rekha's Kitchen",
+"Rajendra Nagar, Patna, Bihar",
+25.6005216,
+85.1640085,
+"800016"
+],
+[
+"Shanti's Kitchen",
+"Near Agara Lake, HSR Layout, Bengaluru, Karnataka",
+12.9201739,
+77.6418242,
+"560102"
+],
+[
+"Shantilal's Kitchen",
+"Mithapur, Patna, Bihar",
+25.599394,
+85.1340436,
+"800001"
+],
+[
+"Sunita's Kitchen",
+"Hans Enclave, Sector 33, Gurugram, Haryana",
+28.4453686,
+77.0257583,
+"122001"
+],
+[
+"Suresh's Kitchen",
+"HSR Layout Sector 7, Bengaluru, Karnataka",
+12.9095089,
+77.6274591,
+"560102,560068"
+],
+[
+"Usha's Kitchen",
+"Mahalaxmi Nagar, Indore, Madhya Pradesh",
+22.7569735,
+75.912106,
+"452010"
+],
+[
+"Vijay's Kitchen",
+"Near Bombay Hospital, Indore, Madhya Pradesh",
+22.7546725,
+75.9034903,
+"452010"
+]
+]
+        r = run(*SEED, "select name, address, lat, lng, array_to_string(pin_codes, ',') pins, opens_at::text o, closes_at::text c, radius_m, prep_minutes, active, open from kitchens where synthetic order by name")
+        self.assertEqual([[x["name"], x["address"], x["lat"], x["lng"], x["pins"]] for x in r], want, r)
+        self.assertTrue(all((x["o"], x["c"], x["radius_m"], x["prep_minutes"], x["active"], x["open"]) == ("00:00:00", "23:59:00", 3000, 20, True, True) for x in r), r)
+
+    def test_the_dishes_have_the_prod_descriptions(self):
+        want = {
+"Veg Thali": "2 rotis, dal, one sabzi, rice, salad and pickle.",
+"Mix Daal": "Five dals cooked together with a ghee tadka.",
+"Yellow Daal": "Arhar dal with a jeera tadka.",
+"Rajma chawal": "Slow-cooked rajma over steamed rice.",
+"Plain roti": "Fresh whole wheat roti.",
+"Mix Veg": "Seasonal vegetables, home-style.",
+"Plain rice": "Steamed basmati rice.",
+"Matar Paneer": "Paneer and green peas in a tomato gravy.",
+"Non Veg Thali": "2 rotis, home-style chicken curry, dal, rice and salad.",
+"Jeera Rice": "Basmati rice with cumin.",
+"Butter Roti": "Whole wheat roti with butter.",
+"Chana Fry": "Dry kala chana with onion and spices.",
+"Kadhai paneer": "Paneer with capsicum and onion in a kadhai masala.",
+"Chhole Chawal": "Punjabi chhole over steamed rice."
+}
+        r = run(*SEED, "select name, count(*) n, count(distinct description) d, min(description) t from menu_items where synthetic group by name")
+        self.assertEqual({x["name"]: x["t"] for x in r}, want, r)
+        self.assertTrue(all(x["d"] == 1 and x["n"] == 16 for x in r), r)
 
     def test_seed_twice_gives_the_same_ids(self):
         r = run(*SEED, "create temp table a as select id from kitchens where synthetic", "select sim_seed('{}'::jsonb)",
