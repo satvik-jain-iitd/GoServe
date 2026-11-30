@@ -62,7 +62,7 @@ import { otpLoginOn, rememberOtpSetting } from "./lib/otpGate";
 import { watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { registerNative, wrapperToken } from "./lib/pushNative";
+import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
@@ -386,7 +386,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (lock !== "customer" || typeof Notification === "undefined") return;
     return watchSession(
       (cb) => { const { data } = getClient().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); },
-      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void pushWith(async () => "granted"); },
+      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void resaveAlerts(window, registerNative, () => pushWith(async () => "granted")); },
     );
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
