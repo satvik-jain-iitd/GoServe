@@ -138,7 +138,7 @@ test("S12 story 1852: the bill foot has a line, the page background, a row 'To p
   await expect(foot.getByTestId("bill-foot-total")).toContainText("₹");
   const st = await foot.evaluate((el) => { const c = getComputedStyle(el); return { top: c.borderTopWidth, bg: c.backgroundColor, w: el.getBoundingClientRect().width, vw: window.innerWidth }; });
   expect(st.top).toBe("1px");
-  expect(st.bg).not.toBe("rgba(0, 0, 0, 0)");
+  expect(st.bg).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));   // the page background
   expect(st.w).toBe(st.vw);
   const rowBox = await foot.locator(".bill-foot-row").boundingBox(), btnBox = await btn.boundingBox();
   expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(btnBox!.y);
