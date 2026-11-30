@@ -212,3 +212,10 @@ describe("cancelLine", () => {
   });
 });
 
+
+it("item 2: an old stuck job never hides the new one: orders from the last 12 hours come first, the stuck ones after", () => {
+  const o = (id: string, status: string, created_at: string) => ({ id, session_id: "s", status, address: "", items: [], total_paise: 1, created_at, updated_at: created_at });
+  const now = Date.parse("2026-11-30T20:00:00Z");
+  const list = [o("stuck", "out_for_delivery", "2026-11-29T20:00:00Z"), o("new-b", "ready", "2026-11-30T19:50:00Z"), o("new-a", "ready", "2026-11-30T19:40:00Z")];
+  expect(riderOrders(list, now).map((r) => r.id)).toEqual(["new-a", "new-b", "stuck"]);
+});

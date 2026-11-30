@@ -211,7 +211,7 @@ export const sumNumbers = (rows: DayNumbers[]) =>
 
 export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
   const base = "id, kitchen_id, status, created_at, updated_at, total_paise, items, address, customer_name, customer_phone, cancel_reason, rider_id, bill";
-  const read = (cols: string) => c.from("orders").select(cols).gte("created_at", istDayStart(new Date())).order("created_at", { ascending: false });
+  const read = (cols: string) => c.from("orders").select(cols).or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
   let { data, error } = await read(`${base}, money_due_reason, money_due_note`);
   if (error) ({ data, error } = await read(base));   // story #1319: a database without the money-due columns yet still lists the orders (the mark just does not show)
   if (error) throw error;
