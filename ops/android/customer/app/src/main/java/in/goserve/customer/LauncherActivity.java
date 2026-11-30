@@ -43,11 +43,10 @@ public class LauncherActivity
         } else {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1001);
-            }
+        // Story 1846: the dialog is asked here, and the launch of Chrome waits for the answer (see shouldLaunchImmediately and
+        // onRequestPermissionsResult). Before, both happened at once and Chrome covered the dialog 0.26 s later.
+        if (mustAskForNotifications()) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
         }
         OrderNotificationHelper.createNotificationChannel(this);
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
@@ -58,6 +57,29 @@ public class LauncherActivity
                         .apply();
             }
         });
+    }
+
+    private static final int REQUEST_NOTIFICATIONS = 1001;
+
+    /** Android 13 and later, not allowed yet, and not asked before on this install (after a "no" the app opens at once; alerts can be turned on later). */
+    private boolean mustAskForNotifications() {
+        return Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && !getSharedPreferences("goserve_fcm", MODE_PRIVATE).getBoolean("notif_asked", false);
+    }
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        return !mustAskForNotifications();   // hold Chrome while the dialog is due; onRequestPermissionsResult opens it
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            getSharedPreferences("goserve_fcm", MODE_PRIVATE).edit().putBoolean("notif_asked", true).apply();   // asked once per install
+            launchTwa();   // allowed or not: a "no" still opens the app
+        }
     }
 
     @Override
