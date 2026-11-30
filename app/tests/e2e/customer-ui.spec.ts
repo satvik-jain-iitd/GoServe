@@ -114,3 +114,12 @@ for (const theme of ["day", "night"]) {
     expect(await page.getByTestId("rider-card").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(38, 53, 40)");
   });
 }
+
+for (const st of ["placed", "preparing", "ready"] as const) {
+  test(`item 13: the order number shows once, on the slip, when the order is ${st}`, async ({ page, context }) => {
+    await setup(context, page, [order(st, "2020-01-01T10:02:00Z")]);
+    await page.goto("/customer/");
+    await expect(page.locator(".ui-slip-head")).toContainText(`No. ${ID.slice(0, 8)}`);
+    await expect(page.getByText(`No. ${ID.slice(0, 8)}`, { exact: false })).toHaveCount(1);
+  });
+}
