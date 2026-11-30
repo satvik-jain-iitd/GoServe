@@ -63,3 +63,19 @@ test("S6 once the order is cancelled the time line is gone", async ({ page, cont
   await expect(page.getByText("25 min", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Working out the time")).toHaveCount(0);
 });
+
+test("item 38 rule 28/23: the waiting line has a pause mark and weight 600; On time has none; both keep one height", async ({ page, context }) => {
+  const heights: number[] = [];
+  for (const late of [false, true]) {
+    const net = await setup(context, page, [order("out_for_delivery", "2020-01-01T10:05:00Z")]);
+    net.state.tracking = row(8, late);
+    await page.clock.setFixedTime(NOW);
+    await page.goto("/customer/");
+    const line = page.locator(".ui-eta-line");
+    await expect(line).toHaveText(late ? "Waiting on the rider" : "On time");
+    await expect(line.locator("svg")).toHaveCount(late ? 1 : 0);
+    expect(await line.evaluate((el) => getComputedStyle(el).fontWeight)).toBe(late ? "600" : "400");
+    heights.push((await line.boundingBox())!.height);
+  }
+  expect(heights[0]).toBe(heights[1]);
+});

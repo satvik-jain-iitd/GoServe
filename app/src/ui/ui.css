@@ -817,7 +817,8 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 /* Story 1015, board E2a: one big number of minutes under the stamp, the clock time under it. */
 .ui-eta-big { margin: 10px 0 0 0; text-align: center; font-size: 48px; color: var(--md-primary); }
 .ui-eta-by { margin-top: 4px; color: var(--gs-text-muted); }
-.ui-eta-late { color: var(--gs-nonveg); }
+.ui-eta-line { min-height: 24px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--gs-text); }   /* items 32, 38: one height for On time and the waiting line (rule 23) */
+.ui-eta-wait { font-weight: 600; }   /* rule 28: the waiting line is seen: full ink, weight 600, a pause mark in front */
 
 /* Story 1049 part 2, board N0: the bell in a soft lime circle. */
 .ui-bellbadge { width: 96px; height: 96px; border-radius: var(--gs-radius-pill); background: var(--gs-lime-soft); display: flex; align-items: center; justify-content: center; color: var(--md-primary); margin: 8px auto; }
