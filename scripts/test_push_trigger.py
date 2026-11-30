@@ -54,3 +54,27 @@ class PushTrigger(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class PushArrivingFcm(unittest.TestCase):
+    """Item 26: the rider's Arriving tap queues one FCM job, once per order, and push_job_v2 says 'arriving'."""
+    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201110000_push_arriving_fcm.sql")).read()
+    EV = f"insert into order_events (order_id, kitchen_id, session_id, event) select id, kitchen_id, session_id, 'order.arriving' from orders where id = '{O}'"
+
+    def run_mig(self, *stmts, final):
+        return run([self.MIG], *stmts, final=final)
+
+    def test_arriving_queues_one_job_for_a_customer_with_a_device(self):
+        r = self.run_mig(DEV, status("out_for_delivery"), self.EV, self.EV, final=JOBS)
+        self.assertEqual(r["jobs"], ["out_for_delivery", "arriving"], r)
+
+    def test_no_device_no_job(self):
+        r = self.run_mig(status("out_for_delivery"), self.EV, final=JOBS)
+        self.assertEqual(r["jobs"], [], r)
+
+    def test_push_job_v2_says_arriving_only_after_the_event_and_while_out_for_delivery(self):
+        r = self.run_mig(DEV, status("out_for_delivery"), final=f"(select push_job_v2('{O}')->>'status') as s")
+        self.assertEqual(r["s"], "out_for_delivery", r)
+        r = self.run_mig(DEV, status("out_for_delivery"), self.EV, final=f"(select push_job_v2('{O}')->>'status') as s")
+        self.assertEqual(r["s"], "arriving", r)

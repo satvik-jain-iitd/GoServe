@@ -165,3 +165,10 @@ Deno.test("parseBody: an empty answer (a function that returns nothing) is null,
   assertEquals(parseBody(""), null);
   assertEquals(parseBody('{"ok":true}'), { ok: true });
 });
+
+Deno.test("item 26 notify: the status arriving says the rider is at the door", async () => {
+  reset();
+  const res = await post(makeHandler(deps({ job: async () => ({ ok: true, status: "arriving", devices: [{ platform: "android", token: "tok-a" }] }) })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals((await res.json()).sent, 1);
+  assertEquals(fake.sent.map((s) => s.body), ["Your rider is at your door."]);
+});

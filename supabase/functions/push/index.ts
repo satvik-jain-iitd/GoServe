@@ -30,7 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS: Record<string, number> = { order_not_found: 404, invalid_request: 400 };
 const TEXT: Record<string, string> = {
   placed: "Your order is placed.", accepted: "The kitchen accepted your order.", preparing: "Your order is being cooked.", ready: "Your order is ready.",
-  out_for_delivery: "Your order is on the way.", delivered: "Your order was delivered.", cancelled: "Your order was cancelled.",
+  out_for_delivery: "Your order is on the way.", arriving: "Your rider is at your door.", delivered: "Your order was delivered.", cancelled: "Your order was cancelled.",
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: r.error, message: r.message });
