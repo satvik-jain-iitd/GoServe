@@ -62,6 +62,7 @@ class KitchenAlert(unittest.TestCase):
         age = lambda m: f"update orders set created_at = now() - interval '{m} minutes' where id = '{O}'"
         self.assertEqual(run(SUB(KITCHEN), age(9), "select kitchen_alert_again_v1()")["rows"], [])
         self.assertEqual(run(SUB(KITCHEN), age(11), f"update orders set status = 'accepted' where id = '{O}'", "select kitchen_alert_again_v1()")["rows"], [])
+        self.assertEqual(run(SUB(KITCHEN), age(11), f"update orders set status = 'cancelled' where id = '{O}'", "select kitchen_alert_again_v1()")["rows"], [])
         self.assertEqual(run(SUB(KITCHEN), age(130), "select kitchen_alert_again_v1()")["rows"], [])
 
     def test_j_nobody_but_the_server_can_run_it_and_a_named_minute_job_does(self):
