@@ -214,11 +214,11 @@ test("F12 the Delivery value is the same slim bar when the fee could not be read
   all.forEach(slim);
 });
 
-test("F13 the bar on the bottom button can be seen: 3 to 1 against the button's own fill", async ({ page, context }) => {
+test("F13 the bar in the bill foot can be seen: 3 to 1 against the foot's own fill", async ({ page, context }) => {
   await open(context, page, { quoteDelay: 2500 });
   await toBill(page);
   await expect(total(page)).toHaveAttribute("aria-label", "Price loading");
-  const c = await page.evaluate(() => { const el = document.querySelector(".bill-foot .ui-pending")!; return { bar: getComputedStyle(el, "::after").backgroundColor, fill: getComputedStyle(el.closest("button")!).backgroundColor }; });
+  const c = await page.evaluate(() => { const el = document.querySelector(".bill-foot .ui-pending")!; return { bar: getComputedStyle(el, "::after").backgroundColor, fill: getComputedStyle(el.closest(".bill-foot")!).backgroundColor }; });
   const bar = parse(c.bar), fill = parse(c.fill);
   const over = bar.rgb.map((v, i) => Math.round(v * bar.a + fill.rgb[i] * (1 - bar.a)));   // the bar's colour laid over the fill
   expect(contrast(over, fill.rgb), JSON.stringify(c)).toBeGreaterThanOrEqual(3);
