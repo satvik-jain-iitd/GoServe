@@ -11,12 +11,18 @@ describe("etaView", () => {
     expect(etaView({ lo: null, late: false, at: AT }, t(0))).toEqual({ kind: "working" });
   });
   it("S2 the server's lo minutes and the clock they land on; the number counts down between answers and stops at 1", () => {
-    expect(etaView({ lo: 25, late: false, at: AT }, t(0))).toEqual({ kind: "time", min: 25 });
+    expect(etaView({ lo: 25, late: false, at: AT }, t(0))).toMatchObject({ kind: "time", min: 25 });
     expect(etaView({ lo: 25, late: false, at: AT }, t(10))).toMatchObject({ min: 15 });
     expect(etaView({ lo: 25, late: false, at: AT }, t(10.5))).toMatchObject({ min: 15 });   // part of a minute rounds up
     expect(etaView({ lo: 25, late: false, at: AT }, t(40))).toMatchObject({ min: 1 });
   });
-  it("S3 past the promise the line says running late, whatever the number", () => {
-    expect(etaView({ lo: 25, late: true, at: AT }, t(0))).toEqual({ kind: "late" });
+  it("S3 item 32/38: late keeps the number and the countdown; the line says who it waits on, never a sorry", () => {
+    expect(etaView({ lo: 25, late: true, at: AT }, t(10), "preparing")).toEqual({ kind: "time", min: 15, line: "Waiting on the kitchen" });
+    expect(etaView({ lo: 25, late: true, at: AT }, t(0), "placed")).toMatchObject({ kind: "time", min: 25, line: "Waiting on the kitchen" });
+    expect(etaView({ lo: 25, late: true, at: AT }, t(0), "ready")).toMatchObject({ line: "Waiting on the rider" });
+    expect(etaView({ lo: 25, late: true, at: AT }, t(40), "out_for_delivery")).toEqual({ kind: "time", min: 1, line: "Waiting on the rider" });
+  });
+  it("S4 item 38: on time has the one line On time", () => {
+    expect(etaView({ lo: 25, late: false, at: AT }, t(0), "preparing")).toEqual({ kind: "time", min: 25, line: "On time" });
   });
 });

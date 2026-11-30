@@ -4,16 +4,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Eta = { lo: number | null; late: boolean; at: string };
-export type EtaView = { kind: "working" } | { kind: "late" } | { kind: "time"; min: number };
+// Story items 32, 38: the number stays while the order is late; one line under it says On time, or who the order waits on.
+export type EtaView = { kind: "working" } | { kind: "time"; min: number; line: string };
 
 export async function readEta(client: SupabaseClient, orderId: string): Promise<Eta | null> {
   const { data, error } = await client.from("order_tracking").select("eta_lo_min, eta_late, updated_at").eq("order_id", orderId).maybeSingle();
   return error || !data ? null : { lo: data.eta_lo_min ?? null, late: !!data.eta_late, at: data.updated_at };
 }
 
-export function etaView(eta: Eta | null | undefined, now: number): EtaView {
+export function etaView(eta: Eta | null | undefined, now: number, status?: string): EtaView {
   if (!eta || eta.lo === null) return { kind: "working" };
-  if (eta.late) return { kind: "late" };
   const start = new Date(eta.at).getTime();
-  return { kind: "time", min: Math.max(1, Math.ceil(eta.lo - (now - start) / 60_000)) };
+  const line = !eta.late ? "On time" : status === "ready" || status === "out_for_delivery" ? "Waiting on the rider" : "Waiting on the kitchen";
+  return { kind: "time", min: Math.max(1, Math.ceil(eta.lo - (now - start) / 60_000)), line };
 }

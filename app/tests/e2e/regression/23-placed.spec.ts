@@ -67,10 +67,10 @@ test("TC 23.2 Look: the kitchen accepts, the yellow Cooking stamp, the big 25 mi
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 });
 
-test("TC 23.3 Look: the late order says Running late, sorry under the stamp", async ({ page, context }) => {
+test("TC 23.3 Look: the late order says Waiting on the rider under the stamp", async ({ page, context }) => {
   await STEPS["eta-late"](context, page, PATH);
   const stamp = stampOf(page, "On the way");
-  const late = page.getByRole("status").filter({ hasText: "Running late, sorry" });
+  const late = page.getByRole("status").filter({ hasText: "Waiting on the rider" });
   await expect(stamp).toBeVisible();   // proves the screen shows before the position is checked
   await expect(late).toBeVisible();
   const s = (await stamp.boundingBox())!;

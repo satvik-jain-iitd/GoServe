@@ -36,7 +36,7 @@ for (const [w, h] of SIZES) {
 
   test(`the late state is unchanged (${w}x${h})`, async ({ page, context }) => {
     await open(page, context, "out_for_delivery", row(25, true), w, h);
-    await expect(page.getByText("Running late, sorry")).toBeVisible();
+    await expect(page.getByText("Waiting on the rider")).toBeVisible();
   });
 }
 

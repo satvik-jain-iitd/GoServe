@@ -28,13 +28,14 @@ test("S2 a new row over realtime changes the number without a reload", async ({ 
   await expect(page.getByText("By 12:59 pm")).toHaveCount(0);
 });
 
-test("S3 past the promise the line says running late", async ({ page, context }) => {
+test("S3 past the promise the number stays and the line says Waiting on the rider (items 32, 38)", async ({ page, context }) => {
   const net = await setup(context, page, [order("out_for_delivery", "2020-01-01T10:05:00Z")]);
   net.state.tracking = row(8, true);
   await page.clock.setFixedTime(NOW);
   await page.goto("/customer/");
-  await expect(page.getByText("Running late, sorry")).toBeVisible();
-  await expect(page.getByText("8 min", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Waiting on the rider")).toBeVisible();
+  await expect(page.getByText("Running late, sorry")).toHaveCount(0);
+  await expect(page.getByText(/^\d+ min$/)).toBeVisible();
 });
 
 test("S4 no number from the server yet: working it out, never a fixed 20", async ({ page, context }) => {
