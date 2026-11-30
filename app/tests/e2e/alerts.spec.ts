@@ -54,6 +54,27 @@ test("S2 a phone wrapper that hands over a device token is registered with its p
   await expect(page.getByText("On for this phone")).toBeVisible();
 });
 
+test("S2b a phone app with a token but notifications blocked: alerts stay off, nothing is registered, the web subscription is kept (story 1846, review of the train)", async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true });
+    (Notification as unknown as { requestPermission: () => Promise<string> }).requestPermission = async () => "denied";   // the Android popup answered no, or the permission is blocked
+    const w = window as unknown as { __unsubscribed: number; GoServeNative: unknown; PushManager: unknown };
+    w.__unsubscribed = 0;
+    const sub = { endpoint: "https://push.example/abc", unsubscribe: async () => { w.__unsubscribed++; return true; }, toJSON: () => ({ endpoint: "https://push.example/abc", keys: { p256dh: "PKEY", auth: "AKEY" } }) };
+    const fake = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+    Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve(fake), configurable: true });
+    w.PushManager = function () {};
+    w.GoServeNative = { platform: "android", pushToken: async () => "tok-a" };
+  });
+  await setup(context, page);
+  const seen = await registerRoute(context);
+  await toYou(page);
+  await page.getByRole("switch", { name: /Order alerts/ }).click();
+  await expect(page.getByRole("switch", { name: /Order alerts/ })).not.toBeChecked();
+  expect(seen).toHaveLength(0);   // no token is registered for a phone that cannot show anything
+  expect(await page.evaluate(() => (window as unknown as { __unsubscribed: number }).__unsubscribed)).toBe(0);   // the web subscription that worked is kept
+});
+
 test("S3 when the device cannot be registered the row says so and stays off", async ({ page, context }) => {
   await stubWebPush(context);
   await context.addInitScript(() => { (window as unknown as { GoServeNative: unknown }).GoServeNative = { platform: "ios", pushToken: async () => "tok-i" }; });

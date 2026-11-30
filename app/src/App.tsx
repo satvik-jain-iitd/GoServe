@@ -286,6 +286,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     writeOff(window.localStorage, false);
     const native = await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
     if (native) {
+      // Review of the train (story 1846): the phone must allow notifications first. In the app this raises the Android popup, or says no at once when it is blocked.
+      // Only then is the device token registered and the web push dropped; otherwise the row says Off, nothing is registered and the web subscription stays.
+      const p: NotificationPermission = typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+      track("push_subscribe", `native_${p}`, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
+      if (p !== "granted") { setReminder("none"); return false; }
       if (!(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
       navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
       setReminder("on");
