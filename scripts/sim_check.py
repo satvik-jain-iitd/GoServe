@@ -49,10 +49,9 @@ def dream_ok():
     if not (isinstance(k, list) and isinstance(d, list) and s < 400 and isinstance(pp, list)):
         return False
     pins = {x["pin"] for x in pp}
-    s2, ph, _ = call("GET", "/rest/v1/dish_photos?select=dish_n")   # #292: every photo row ends up on a seeded dish (none yet is fine)
-    s3, withp, _ = call("GET", "/rest/v1/menu_items?select=id,image_url&synthetic=eq.true&image_url=not.is.null")
-    # owner, 25 Oct: photos cost storage, so at most 12 different pictures; every kitchen shows the same 12 dishes with the same photos
-    if not (s2 < 400 and isinstance(ph, list) and isinstance(withp, list) and len({x["image_url"] for x in withp}) <= 12 and len(withp) == 16 * len(ph)):
+    # story 1845: every dish of every kitchen has the photo of its own name: 14 different pictures, one per dish name
+    s3, withp, _ = call("GET", "/rest/v1/menu_items?select=name,image_url&synthetic=eq.true&image_url=not.is.null")
+    if not (isinstance(withp, list) and len(withp) == 16 * 14 and len({x["image_url"] for x in withp}) == 14 and len({(x["name"], x["image_url"]) for x in withp}) == 14):
         return False
     per = {x["id"]: sum(1 for y in d if y["kitchen_id"] == x["id"]) for x in k}
     return (all(1 <= len(x["pin_codes"]) <= 2 and all(c in pins and not c.startswith("9") for c in x["pin_codes"]) for x in k)

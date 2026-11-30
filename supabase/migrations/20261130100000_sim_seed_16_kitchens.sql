@@ -2,7 +2,8 @@
 -- Names are made up ("<Owner>'s Kitchen"); addresses are localities only; lat and lng are public OpenStreetMap points. Every kitchen is active and open 00:00 to 23:59.
 -- A new forward migration: 0034, 0037, 0038, 0042 and 20261104120000 stay as they were. Same body as 20261104120000 (the p.part switch) with new data.
 -- Kitchen n, dish j and rider i keep the old md5 keys, so Seed updates the rows of the old city in place. Riders 15 and up of the old city stay until Reset: run Reset first.
--- p.riders_per_kitchen now means riders per city (default 2, so 14). The dish photo still comes from dish_photos by the dish's number (sort), as before.
+-- p.riders_per_kitchen now means riders per city (default 2, so 14). The dish photo goes by the dish NAME (the sixth value of each dish below: the photo of that dish on prod),
+-- not by its number: dish_photos has no row for these 14 names. Photos of prod have no credit line, so image_credit is null.
 create or replace function sim_seed(p jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -28,20 +29,20 @@ declare
     {"n": 16, "name": "Rekha's Kitchen", "address": "Rajendra Nagar, Patna", "lat": 25.6005216, "lng": 85.1640085, "opens": "00:00", "closes": "23:59", "pins": ["800016"]}
   ]$city$;
   v_menu jsonb := $menu$[
-    [1, "Veg Thali", "Thali", true, 135],
-    [2, "Non Veg Thali", "Thali", false, 225],
-    [3, "Rajma chawal", "Mini Meals", true, 125],
-    [4, "Chhole Chawal", "Mini Meals", true, 90],
-    [5, "Kadhai paneer", "Vegetable", true, 210],
-    [6, "Matar Paneer", "Vegetable", true, 200],
-    [7, "Chana Fry", "Vegetable", true, 140],
-    [8, "Mix Veg", "Vegetable", true, 110],
-    [9, "Yellow Daal", "Daal", true, 70],
-    [10, "Mix Daal", "Daal", true, 75],
-    [11, "Jeera Rice", "Rice", true, 95],
-    [12, "Plain rice", "Rice", true, 80],
-    [13, "Butter Roti", "Chapati", true, 12],
-    [14, "Plain roti", "Chapati", true, 8]
+    [1, "Veg Thali", "Thali", true, 135, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/72797868-c7cc-4fd8-84cb-1bef08b1b2d9.jpg"],
+    [2, "Non Veg Thali", "Thali", false, 225, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/a63bc1be-f4dd-4adb-b616-617a1be7f693.jpg"],
+    [3, "Rajma chawal", "Mini Meals", true, 125, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/10b3ad2c-b01e-408d-ab4d-a45b08507486.png"],
+    [4, "Chhole Chawal", "Mini Meals", true, 90, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/1b3f3ceb-3e92-448e-9a91-f7607dd6df8e.jpg"],
+    [5, "Kadhai paneer", "Vegetable", true, 210, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/fcddb4ee-764d-4d29-9f24-8172a574a460.jpg"],
+    [6, "Matar Paneer", "Vegetable", true, 200, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/4eb77556-56c0-43cd-bdfe-9617481208f9.jpg"],
+    [7, "Chana Fry", "Vegetable", true, 140, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/e9324f86-2d02-48b2-87c6-cc0cf167249b.jpg"],
+    [8, "Mix Veg", "Vegetable", true, 110, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/e2074144-2c10-4262-9988-5486c33745eb.jpg"],
+    [9, "Yellow Daal", "Daal", true, 70, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/636f3fbd-deac-4aaf-aac1-105c70778d59.jpg"],
+    [10, "Mix Daal", "Daal", true, 75, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/1e3fe904-4696-4238-b4e6-6efe548591f0.jpg"],
+    [11, "Jeera Rice", "Rice", true, 95, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/c13b5527-428c-4d29-b5b5-920068e6ffb9.jpg"],
+    [12, "Plain rice", "Rice", true, 80, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/1584d5d8-4326-453e-a361-d893e13646e3.jpg"],
+    [13, "Butter Roti", "Chapati", true, 12, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/a4fdeda7-9d15-439d-9156-2f301e680d41.jpg"],
+    [14, "Plain roti", "Chapati", true, 8, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/a95072a5-26ce-49b3-be3e-71c53cf95fde.jpg"]
   ]$menu$;
   v_rcities jsonb := $rc$[
     {"lat": 28.4453686, "lng": 77.0257583},
@@ -70,7 +71,7 @@ begin
       v_j := (v_d->>0)::integer;
       insert into menu_items (id, kitchen_id, session_id, name, price_paise, available, category, veg, sort, synthetic, image_url, image_credit)
       values (md5('dream-dish-' || v_n || '-' || v_j)::uuid, v_kid, 'sim', v_d->>1, (v_d->>4)::integer * 100, true, v_d->>2, (v_d->>3)::boolean, v_j, true,
-              (select p.image_url from dish_photos p where p.dish_n = v_j), (select p.image_credit from dish_photos p where p.dish_n = v_j))
+              v_d->>5, null)
       on conflict (id) do update set name = excluded.name, price_paise = excluded.price_paise, available = true, category = excluded.category,
         veg = excluded.veg, sort = excluded.sort, synthetic = true, image_url = excluded.image_url, image_credit = excluded.image_credit;
     end loop;

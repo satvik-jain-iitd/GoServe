@@ -43,6 +43,29 @@ class SimSeed16(unittest.TestCase):
                        "count(*) n from riders where synthetic")
         self.assertEqual((r[-1]["near"], r[-1]["n"]), (14, 14), r)
 
+    def test_every_dish_has_the_photo_of_its_own_name_in_all_16_kitchens(self):
+        # story 1845: the photo goes by the dish name, not by its number. The file name at the end of the address is the photo of that dish on prod.
+        want = {
+    "Butter Roti": "a4fdeda7-9d15-439d-9156-2f301e680d41.jpg",
+    "Chana Fry": "e9324f86-2d02-48b2-87c6-cc0cf167249b.jpg",
+    "Chhole Chawal": "1b3f3ceb-3e92-448e-9a91-f7607dd6df8e.jpg",
+    "Jeera Rice": "c13b5527-428c-4d29-b5b5-920068e6ffb9.jpg",
+    "Kadhai paneer": "fcddb4ee-764d-4d29-9f24-8172a574a460.jpg",
+    "Matar Paneer": "4eb77556-56c0-43cd-bdfe-9617481208f9.jpg",
+    "Mix Daal": "1e3fe904-4696-4238-b4e6-6efe548591f0.jpg",
+    "Mix Veg": "e2074144-2c10-4262-9988-5486c33745eb.jpg",
+    "Non Veg Thali": "a63bc1be-f4dd-4adb-b616-617a1be7f693.jpg",
+    "Plain rice": "1584d5d8-4326-453e-a361-d893e13646e3.jpg",
+    "Plain roti": "a95072a5-26ce-49b3-be3e-71c53cf95fde.jpg",
+    "Rajma chawal": "10b3ad2c-b01e-408d-ab4d-a45b08507486.png",
+    "Veg Thali": "72797868-c7cc-4fd8-84cb-1bef08b1b2d9.jpg",
+    "Yellow Daal": "636f3fbd-deac-4aaf-aac1-105c70778d59.jpg"
+        }
+        r = run(*SEED, "select name, count(*) n, count(distinct image_url) u, min(image_url) url from menu_items where synthetic group by name")
+        self.assertEqual(len(r), 14, r)
+        for x in r:
+            self.assertEqual((x["n"], x["u"], x["url"].rsplit("/", 1)[1] if x["url"] else None), (16, 1, want[x["name"]]), x)
+
     def test_seed_twice_gives_the_same_ids(self):
         r = run(*SEED, "create temp table a as select id from kitchens where synthetic", "select sim_seed('{}'::jsonb)",
                 "select (select count(*) from kitchens where synthetic and id not in (select id from a)) changed, (select count(*) from kitchens where synthetic) n")
