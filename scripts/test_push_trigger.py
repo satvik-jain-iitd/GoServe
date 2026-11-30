@@ -52,8 +52,9 @@ class PushTrigger(unittest.TestCase):
                 self.assertIn("permission denied", str(r), (role, stmt))
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+
+OUT = [status("accepted"), status("preparing"), status("ready"), status("out_for_delivery")]
 
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
@@ -66,15 +67,19 @@ class PushArrivingFcm(unittest.TestCase):
         return run([self.MIG], *stmts, final=final)
 
     def test_arriving_queues_one_job_for_a_customer_with_a_device(self):
-        r = self.run_mig(DEV, status("out_for_delivery"), self.EV, self.EV, final=JOBS)
-        self.assertEqual(r["jobs"], ["out_for_delivery", "arriving"], r)
+        r = self.run_mig(DEV, *OUT, self.EV, self.EV, final=JOBS)
+        self.assertEqual(r["jobs"], ["accepted", "preparing", "ready", "out_for_delivery", "arriving"], r)
 
     def test_no_device_no_job(self):
-        r = self.run_mig(status("out_for_delivery"), self.EV, final=JOBS)
+        r = self.run_mig(*OUT, self.EV, final=JOBS)
         self.assertEqual(r["jobs"], [], r)
 
     def test_push_job_v2_says_arriving_only_after_the_event_and_while_out_for_delivery(self):
-        r = self.run_mig(DEV, status("out_for_delivery"), final=f"(select push_job_v2('{O}')->>'status') as s")
+        r = self.run_mig(DEV, *OUT, final=f"(select push_job_v2('{O}')->>'status') as s")
         self.assertEqual(r["s"], "out_for_delivery", r)
-        r = self.run_mig(DEV, status("out_for_delivery"), self.EV, final=f"(select push_job_v2('{O}')->>'status') as s")
+        r = self.run_mig(DEV, *OUT, self.EV, final=f"(select push_job_v2('{O}')->>'status') as s")
         self.assertEqual(r["s"], "arriving", r)
+
+
+if __name__ == "__main__":
+    unittest.main()
