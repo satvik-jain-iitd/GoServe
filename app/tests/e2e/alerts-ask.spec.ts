@@ -72,7 +72,7 @@ test("TC 2.1 Turn on alerts always moves on, even when the phone never answers (
 
 // Issue #1849 (QA 30 Nov, emulator 360x640): on the alert ask and the location step nothing may sit on another part. Measured in a real browser: every pair of visible boxes of the slip
 // (title, line, hero, sample chip, lane, note, buttons) must not intersect. PROOF=/tmp/art/proof/<tag> also writes the pictures; SWEEP=1 runs heights from 640 to 880.
-const SIZES: readonly (readonly [number, number])[] = process.env.SWEEP ? [640, 680, 700, 701, 720, 740, 760, 780, 800, 820, 840, 880].map((h) => [360, h] as const) : [[360, 640], [412, 915], [360, 560], [360, 740]];
+const SIZES: readonly (readonly [number, number])[] = process.env.SWEEP ? [640, 680, 700, 701, 720, 740, 760, 780, 800, 820, 840, 880].map((h) => [360, h] as const) : [[360, 560], [360, 640], [360, 740], [412, 915]];
 const PARTS = ".ui-slip-title, .ui-slip-why, .ui-hero-abs, .ui-alert-sample, .ui-lane, .ui-loc-note, .ui-slip-later, .ui-slip-body > button";
 
 async function partsOf(page: Page) {
@@ -80,6 +80,14 @@ async function partsOf(page: Page) {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
     return { name: (e.className || e.tagName) + ":" + (e.textContent ?? "").trim().slice(0, 24), x: r.x, y: r.y, w: r.width, h: r.height, shown: r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" };
   }).filter((b) => b.shown), PARTS);
+}
+// Rule 11 and rule 2: no scroll, the slip fully on the screen, the title inside the slip.
+async function fits(page: Page) {
+  return page.evaluate(() => {
+    const d = document.documentElement; const sl = document.querySelector(".ui-slip")!.getBoundingClientRect(); const t = document.querySelector(".ui-slip-title")!.getBoundingClientRect();
+    const land = document.querySelector(".ui-landing") as HTMLElement;
+    return { scroll: Math.max(d.scrollHeight - d.clientHeight, land.scrollHeight - land.clientHeight), slipTop: sl.top, slipBottom: sl.bottom, vh: window.innerHeight, titleInside: t.top >= sl.top };
+  });
 }
 function overlapsOf(bs: Awaited<ReturnType<typeof partsOf>>) {
   const hit: string[] = [];
@@ -114,11 +122,21 @@ for (const [w, h] of SIZES) {
     await alertsAskScreen(context, page);
     await proofShot(page, `alerts-${w}x${h}`);
     expect(overlapsOf(await partsOf(page))).toEqual([]);
+    const f = await fits(page);
+    expect(f.scroll).toBeLessThanOrEqual(1);
+    expect(f.slipTop).toBeGreaterThanOrEqual(0);
+    expect(f.slipBottom).toBeLessThanOrEqual(f.vh);
+    expect(f.titleInside).toBe(true);
   });
   test(`location step with a note at ${w}x${h}: the hero does not cover the note`, async ({ page, context }) => {
     await page.setViewportSize({ width: w, height: h });
     await locationError(context, page);
     await proofShot(page, `location-${w}x${h}`);
     expect(overlapsOf(await partsOf(page))).toEqual([]);
+    const f = await fits(page);
+    expect(f.scroll).toBeLessThanOrEqual(1);
+    expect(f.slipTop).toBeGreaterThanOrEqual(0);
+    expect(f.slipBottom).toBeLessThanOrEqual(f.vh);
+    expect(f.titleInside).toBe(true);
   });
 }
