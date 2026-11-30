@@ -9,7 +9,7 @@ import { webSender, type WebSend, type WebSub } from "../_shared/webpush.ts";
 
 type Refusal = { ok: false; error: string; message: string };
 // Story #1067: web push at once. The database asks route /web with an outbox row; the function claims it, sends one VAPID push per subscription with the words inside, forgets dead ones and reports.
-export type WebMessage = { title?: string; body?: string; order_id?: string; status?: string } | null;
+export type WebMessage = { title?: string; body?: string; order_id?: string; status?: string; url?: string } | null;
 export type WebJob = { ok: true; done: boolean; subscriptions: (WebSub & { message: WebMessage })[] };
 export type WebDeps = {
   send: WebSend | null;   // null: the VAPID secrets are not set, so the function does not claim anything
@@ -55,7 +55,7 @@ async function web(w: WebDeps | undefined, outbox: unknown): Promise<Response> {
   let sent = 0, failed = 0, forgotten = 0, note: string | undefined;   // note: why the last send failed (a status or the error's name and start), for the trace line; never a key or an address
   for (const s of job.subscriptions) {
     const m = s.message ?? {};
-    const payload = JSON.stringify({ title: m.title ?? "GoServe", body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null });
+    const payload = JSON.stringify({ title: m.title ?? "GoServe", body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null, url: m.url ?? null });
     try {
       const { status } = await w.send({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload);
       if (GONE.has(status)) { await w.forget(s.endpoint); forgotten++; } else if (status >= 200 && status < 300) sent++; else { failed++; note = `status ${status}`; }
