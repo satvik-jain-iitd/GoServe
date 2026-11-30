@@ -60,7 +60,7 @@ describe("kitchenOrders and labels", () => {
 });
 
 // ---- Story #50: rider steps and the customer tracker ----
-import { riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
+import { hhmm, riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
 
 describe("rider steps", () => {
   it("S1 a ready order can be picked up; an order on the road can be marked arriving or delivered", () => {
@@ -218,4 +218,19 @@ it("item 2: an old stuck job never hides the new one: orders from the last 12 ho
   const now = Date.parse("2026-11-30T20:00:00Z");
   const list = [o("stuck", "out_for_delivery", "2026-11-29T20:00:00Z"), o("new-b", "ready", "2026-11-30T19:50:00Z"), o("new-a", "ready", "2026-11-30T19:40:00Z")];
   expect(riderOrders(list, now).map((r) => r.id)).toEqual(["new-a", "new-b", "stuck"]);
+});
+
+describe("item 18: a kitchen row of another day shows its date", () => {
+  const at = (d: number, h: number, m: number) => new Date(2026, 10, d, h, m).toISOString();   // local time, so the test holds in any zone
+  const now = new Date(2026, 10, 30, 21, 0).getTime();
+  it("today shows the time only, as before", () => { expect(hhmm(at(30, 19, 0), now)).toBe("19:00"); });
+  it("yesterday and older show the date and the time, 24 hour", () => {
+    expect(hhmm(at(29, 19, 0), now)).toBe("29 Nov 19:00");
+    expect(hhmm(at(1, 8, 5), now)).toBe("1 Nov 08:05");
+  });
+  it("across midnight: 23:50 last night is yesterday, 00:10 this morning is today", () => {
+    const midnight = new Date(2026, 11, 1, 0, 30).getTime();
+    expect(hhmm(new Date(2026, 10, 30, 23, 50).toISOString(), midnight)).toBe("30 Nov 23:50");
+    expect(hhmm(new Date(2026, 11, 1, 0, 10).toISOString(), midnight)).toBe("00:10");
+  });
 });
