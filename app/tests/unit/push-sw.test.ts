@@ -47,7 +47,7 @@ describe("push event", () => {
 describe("item: a kitchen push opens the kitchen app, never the customer screen", () => {
   const build = () => {
     const handlers: Record<string, (e: unknown) => void> = {};
-    const shown: { opts: { data?: { url?: string }; requireInteraction?: boolean } }[] = [];
+    const shown: { opts: { data?: { url?: string }; requireInteraction?: boolean; icon?: string } }[] = [];
     const opened: string[] = [];
     const self = { addEventListener: (n: string, f: (e: unknown) => void) => { handlers[n] = f; }, registration: { pushManager: { getSubscription: async () => null }, showNotification: async (_t: string, opts: { data?: { url?: string }; requireInteraction?: boolean }) => { shown.push({ opts }); } } };
     new Function("self", "fetch", "clients", pushWorkerSource("https://x.supabase.co", "anon"))(self, async () => ({ ok: true, json: async () => null }), { openWindow: async (u: string) => { opened.push(u); } });
@@ -71,5 +71,25 @@ describe("item: a kitchen push opens the kitchen app, never the customer screen"
     w.handlers.notificationclick({ notification: { close: () => undefined, data: undefined }, waitUntil: (p: Promise<unknown>) => clicks.push(p) });
     await Promise.all(clicks);
     expect(w.opened).toEqual(["/customer/"]);
+  });
+  it("only a same-site path is opened: https://evil.example, //x and /\\x fall back to the customer app", async () => {
+    for (const bad of ["https://evil.example", "//x", "/\\x", "javascript:alert(1)", 5]) {
+      const w = build();
+      const waits: Promise<unknown>[] = [];
+      w.handlers.push({ data: { json: () => ({ title: "t", body: "b", url: bad }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+      await Promise.all(waits);
+      expect(w.shown[0].opts.data?.url, String(bad)).toBe("/customer/");
+    }
+  });
+  it("a kitchen url gets the kitchen icon, others keep the customer icon", async () => {
+    const icons: Record<string, string> = {};
+    for (const url of ["/kitchen/", "/customer/"]) {
+      const w = build();
+      const waits: Promise<unknown>[] = [];
+      w.handlers.push({ data: { json: () => ({ title: "t", body: "b", url }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+      await Promise.all(waits);
+      icons[url] = (w.shown[0].opts as { icon?: string }).icon ?? "";
+    }
+    expect(icons).toEqual({ "/kitchen/": "/icons/kitchen-192.png", "/customer/": "/icons/customer-192.png" });
   });
 });
