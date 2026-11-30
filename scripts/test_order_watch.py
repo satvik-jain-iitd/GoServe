@@ -4,6 +4,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 from test_order_tracking import O, RIDER, SETUP, make_order, ping
+from test_payments import CUST
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIG = open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
 
@@ -35,8 +36,18 @@ class OrderWatch(unittest.TestCase):
     def test_not_accepted_for_31_minutes_is_cancelled_for_the_customer(self):
         r = run(make_order("placed"), AGE(31), WATCH, final=ALARMS + ", " + ORD)
         self.assertEqual((r["ord"]["status"], r["ord"]["cancelled_by"]), ("cancelled", "admin"), r)
-        self.assertIn("did not accept", r["ord"]["cancel_reason"], r)
+        self.assertEqual(r["ord"]["cancel_reason"], "The kitchen did not answer in 30 minutes.", r)
         self.assertEqual(r["alarms"], [], r)   # a cancelled order has no open alarm
+
+    def test_the_auto_cancel_is_a_real_cancel_event_and_queues_the_customer_push(self):
+        dev = f"insert into push_devices (session_id, platform, token) values ('{CUST}', 'android', 'tok-a')"
+        r = run(make_order("placed"), dev, AGE(31), WATCH, final=f"(select coalesce(jsonb_agg(jsonb_build_object('actor', actor, 'reason', reason)), '[]'::jsonb) from order_events where order_id = '{O}' and event = 'order.cancelled') as ev, (select coalesce(jsonb_agg(status), '[]'::jsonb) from push_jobs where order_id = '{O}') as jobs")
+        self.assertEqual(r["ev"], [{"actor": "system", "reason": "The kitchen did not answer in 30 minutes."}], r)
+        self.assertIn("cancelled", r["jobs"], r)
+
+    def test_a_persons_cancel_still_works_through_the_core(self):
+        r = run(make_order("placed"), f"select cancel_order_core('{O}', 'customer', null)", final=ORD + f", (select actor from order_events where order_id = '{O}' and event = 'order.cancelled') as actor")
+        self.assertEqual((r["ord"]["status"], r["ord"]["cancelled_by"], r["actor"]), ("cancelled", "customer", "customer"), r)
 
     def test_an_accepted_order_is_never_cancelled_by_the_watch(self):
         r = run(make_order("accepted"), AGE(90), WATCH, final=ORD)

@@ -1,10 +1,57 @@
 -- Slice (d) of the QA fix train (items 1, 3, 21 to 24): a watcher that runs every minute and looks at the live orders.
---   not_accepted  the kitchen has not accepted after 10 minutes: an alarm row. After 30 minutes the order is cancelled for the customer (cancelled_by admin, a reason that says it was automatic).
+--   not_accepted  the kitchen has not accepted after 10 minutes: an alarm row. After 30 minutes the order is cancelled through cancel_order_core, the same body as a person's cancel (cancelled_by admin so the customer reads GoServe's words, the event actor is system).
 --   no_rider      food Ready and no rider for 5 minutes: an alarm row and the dispatch runs again, every minute until a rider takes it.
 --   slow          picked up and past dispatch_rules.slow_ratio (2) times the ride time: an alarm row.
 --   no_ping       out for delivery and no place from the rider for dispatch_rules.ping_max_s (90) seconds: an alarm row.
 -- An alarm is one row per order and kind (order_alarms). The admin and kitchen screens that show them come in their own commit, after the owner sees the frames.
 -- Dev first. Prod needs the owner's yes. The customer is told only facts (rule 32): the cancel says the kitchen did not accept.
+-- One cancel, two callers. The body of cancel_order's last step (the status change and the order.cancelled event) lives here, with no check of who asks: cancel_order checks the person, the watcher is the system.
+create function cancel_order_core(p_order uuid, p_cancelled_by text, p_reason text, p_event_actor text default null) returns orders
+language plpgsql security definer set search_path = public as $$
+declare
+  v orders;
+begin
+  update orders set status = 'cancelled', cancel_reason = p_reason, cancelled_by = p_cancelled_by where id = p_order returning * into v;
+  insert into order_events (order_id, kitchen_id, session_id, event, actor, reason)
+  values (v.id, v.kitchen_id, v.session_id, 'order.cancelled', coalesce(p_event_actor, p_cancelled_by), case when p_cancelled_by = 'admin' then p_reason end);
+  return v;
+end $$;
+revoke all on function cancel_order_core(uuid, text, text, text) from public, anon, authenticated;
+
+create or replace function cancel_order(p_order uuid, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v orders;
+  v_actor text;
+  v_reason text := nullif(trim(p_reason), '');
+begin
+  select * into v from orders where id = p_order for update;
+  if v.id is null then
+    raise exception 'order_not_found';
+  end if;
+  v_actor := cancel_actor(v.session_id, v.kitchen_id, v_reason);
+  if v_actor is null then
+    raise exception 'not_allowed';
+  end if;
+  if v_actor = 'admin' then
+    if v.status = 'cancelled' then raise exception 'already_done'; end if;
+    if v.status = 'delivered' then raise exception 'already_delivered'; end if;
+    if v_reason is null then raise exception 'reason_required'; end if;
+    if char_length(v_reason) > 200 then raise exception 'reason_too_long'; end if;
+  else
+    if v.status not in ('placed', 'accepted') then
+      raise exception 'cannot_cancel: %', v.status;
+    end if;
+    if v_actor <> 'customer' and v_reason is null then
+      raise exception 'reason_required';
+    end if;
+  end if;
+  v := cancel_order_core(v.id, v_actor, v_reason);
+  return jsonb_build_object('order', to_jsonb(v));
+end $$;
+revoke execute on function cancel_order(uuid, text) from public, anon;
+grant execute on function cancel_order(uuid, text) to authenticated;
+
 create table order_alarms (
   id bigint generated always as identity primary key,
   order_id uuid not null references orders (id) on delete cascade,
@@ -30,8 +77,7 @@ declare
 begin
   -- 24: not accepted in 30 minutes, the order is cancelled.
   for v_o in select * from orders where status = 'placed' and created_at < now() - interval '30 minutes' loop
-    update orders set status = 'cancelled', cancelled_by = 'admin', cancel_reason = 'auto: the kitchen did not accept in 30 minutes' where id = v_o.id;
-    insert into order_events (order_id, kitchen_id, session_id, event, actor, reason) values (v_o.id, v_o.kitchen_id, v_o.session_id, 'order.cancelled', 'system', 'auto: the kitchen did not accept in 30 minutes');
+    perform cancel_order_core(v_o.id, 'admin', 'The kitchen did not answer in 30 minutes.', 'system');   -- the same cancel as a person's, the event actor says system
     v_cancelled := v_cancelled + 1;
   end loop;
   -- 24: not accepted in 10 minutes.
