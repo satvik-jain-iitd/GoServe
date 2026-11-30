@@ -43,3 +43,33 @@ describe("push event", () => {
     expect(w.fetched.some((u) => u.endsWith("push_latest"))).toBe(true);
   });
 });
+
+describe("item: a kitchen push opens the kitchen app, never the customer screen", () => {
+  const build = () => {
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const shown: { opts: { data?: { url?: string }; requireInteraction?: boolean } }[] = [];
+    const opened: string[] = [];
+    const self = { addEventListener: (n: string, f: (e: unknown) => void) => { handlers[n] = f; }, registration: { pushManager: { getSubscription: async () => null }, showNotification: async (_t: string, opts: { data?: { url?: string }; requireInteraction?: boolean }) => { shown.push({ opts }); } } };
+    new Function("self", "fetch", "clients", pushWorkerSource("https://x.supabase.co", "anon"))(self, async () => ({ ok: true, json: async () => null }), { openWindow: async (u: string) => { opened.push(u); } });
+    return { handlers, shown, opened };
+  };
+  it("the push carries its url; the click opens it", async () => {
+    const w = build();
+    const waits: Promise<unknown>[] = [];
+    w.handlers.push({ data: { json: () => ({ title: "New order", body: "No. 1043aaaa · 3 items", url: "/kitchen/" }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+    await Promise.all(waits);
+    expect(w.shown[0].opts.data?.url).toBe("/kitchen/");
+    expect(w.shown[0].opts.requireInteraction).toBe(true);   // a kitchen alert stays until a person acts
+    const clicks: Promise<unknown>[] = [];
+    w.handlers.notificationclick({ notification: { close: () => undefined, data: w.shown[0].opts.data }, waitUntil: (p: Promise<unknown>) => clicks.push(p) });
+    await Promise.all(clicks);
+    expect(w.opened).toEqual(["/kitchen/"]);
+  });
+  it("a customer push with no url still opens the customer app", async () => {
+    const w = build();
+    const clicks: Promise<unknown>[] = [];
+    w.handlers.notificationclick({ notification: { close: () => undefined, data: undefined }, waitUntil: (p: Promise<unknown>) => clicks.push(p) });
+    await Promise.all(clicks);
+    expect(w.opened).toEqual(["/customer/"]);
+  });
+});
