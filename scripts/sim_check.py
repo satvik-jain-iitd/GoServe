@@ -42,7 +42,7 @@ def counts():
 
 
 def dream_ok():
-    """The fixed city (story sim-seed-16): 16 kitchens in 7 cities on 1 or 2 real pins each, the same 14 dishes each, pin 110092 served, and a drop point for every pin served."""
+    """The fixed city (story sim-seed-16): 12 kitchens in 9 cities on 1 or 2 real pins each, the same 14 dishes each, pin 110092 served, and a drop point for every pin served."""
     _, k, _ = call("GET", "/rest/v1/kitchens?select=id,name,pin_codes&synthetic=eq.true")
     _, d, _ = call("GET", "/rest/v1/menu_items?select=kitchen_id,category,veg&synthetic=eq.true")
     s, pp, _ = call("GET", "/rest/v1/pin_points?select=pin,lat,lng")
@@ -51,7 +51,7 @@ def dream_ok():
     pins = {x["pin"] for x in pp}
     # story 1845: every dish of every kitchen has the photo of its own name: 14 different pictures, one per dish name
     s3, withp, _ = call("GET", "/rest/v1/menu_items?select=name,image_url&synthetic=eq.true&image_url=not.is.null")
-    if not (isinstance(withp, list) and len(withp) == 16 * 14 and len({x["image_url"] for x in withp}) == 14 and len({(x["name"], x["image_url"]) for x in withp}) == 14):
+    if not (isinstance(withp, list) and len(withp) == 12 * 14 and len({x["image_url"] for x in withp}) == 14 and len({(x["name"], x["image_url"]) for x in withp}) == 14):
         return False
     per = {x["id"]: sum(1 for y in d if y["kitchen_id"] == x["id"]) for x in k}
     return (all(1 <= len(x["pin_codes"]) <= 2 and all(c in pins and not c.startswith("9") for c in x["pin_codes"]) for x in k)
@@ -121,7 +121,7 @@ def main():
     s, st, _ = call("POST", "/rest/v1/rpc/sim_status", {})   # H7: what the admin tab reads
     print(f"status: {s} {st}")
     status_ok = isinstance(st, dict) and st.get("enabled") is False and st.get("kitchens") == 0 and st.get("riders") == 0 and st.get("dishes") == 0
-    ok = ids1 == ids2 and a.get("kitchens") == 16 and a.get("riders") == 14 and a.get("dishes") == 224 and dream and serve is not False \
+    ok = ids1 == ids2 and a.get("kitchens") == 12 and a.get("riders") == 12 and a.get("dishes") == 168 and dream and serve is not False \
         and all(after[k][0] == before[k][0] for k in before) and all(after[k][1] == 0 for k in after) and tick_ok and status_ok
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1

@@ -1,32 +1,28 @@
--- Story sim-seed-16. The Simulator seed builds the same 16 kitchens and 14 dishes that prod now has, in 7 cities, with 2 riders per city.
--- The 16 rows are the kitchens of prod (read by qa on 30 Nov 2026): names, addresses, lat, lng, pins; radius 3000 and prep 20 minutes as prod. Dish descriptions are prod's. Every kitchen is active and open 00:00 to 23:59.
+-- Story sim-seed-16. The Simulator seed builds the same 12 kitchens and 14 dishes that prod now has, in 9 cities, with 1 rider per kitchen.
+-- The 12 rows are the kitchens of prod (read by qa on 30 Nov 2026, after the owner cut the set from 16 to 12): names, addresses, lat, lng, pins; radius 3000 and prep 20 minutes as prod. Dish descriptions are prod's. Every kitchen is active and open 00:00 to 23:59.
 -- A new forward migration: 0034, 0037, 0038, 0042 and 20261104120000 stay as they were. Same body as 20261104120000 (the p.part switch) with new data.
 -- Kitchen n, dish j and rider i keep the old md5 keys, so Seed updates the rows of the old city in place. Riders 15 and up of the old city stay until Reset: run Reset first.
--- p.riders_per_kitchen now means riders per city (default 2, so 14). The dish photo goes by the dish NAME (the sixth value of each dish below: the photo of that dish on prod),
+-- p.riders_per_kitchen works as before; the default is 1, so 12 riders, each near its own kitchen (the rider's start is its kitchen's point, a little off).
 -- not by its number: dish_photos has no row for these 14 names. Photos of prod have no credit line, so image_credit is null.
 create or replace function sim_seed(p jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_per integer := least(greatest(coalesce((p->>'riders_per_kitchen')::integer, 2), 1), 20);
+  v_per integer := least(greatest(coalesce((p->>'riders_per_kitchen')::integer, 1), 1), 20);
   v_online integer := least(greatest(coalesce((p->>'online_pct')::integer, 70), 0), 100);
   v_names text[] := array['Sachin Tendulkar', 'Virat Kohli', 'Kapil Dev', 'MS Dhoni', 'Sunil Gavaskar', 'Rahul Dravid', 'Sourav Ganguly', 'Mithali Raj', 'PV Sindhu', 'Mary Kom', 'Neeraj Chopra', 'Milkha Singh', 'Dhyan Chand', 'Abhinav Bindra', 'Saina Nehwal', 'Vishwanathan Anand', 'APJ Abdul Kalam', 'CV Raman', 'Homi Bhabha', 'Vikram Sarabhai', 'Srinivasa Ramanujan', 'Satyendra Nath Bose', 'Kalpana Chawla', 'Jagadish Chandra Bose', 'Amitabh Bachchan', 'Shah Rukh Khan', 'Dilip Kumar', 'Raj Kapoor', 'Madhubala', 'Nargis', 'Lata Mangeshkar', 'Kishore Kumar', 'Mohammed Rafi', 'Asha Bhosle', 'AR Rahman', 'Satyajit Ray', 'Ravi Shankar', 'Zakir Hussain', 'Bismillah Khan', 'Rabindranath Tagore'];
   v_city jsonb := $city$[
     {"n": 1, "name": "Sunita's Kitchen", "address": "Hans Enclave, Sector 33, Gurugram, Haryana", "lat": 28.4453686, "lng": 77.0257583, "opens": "00:00", "closes": "23:59", "pins": ["122001"]},
-    {"n": 2, "name": "Madhav's Kitchen", "address": "Sector 33, Gurugram, Haryana", "lat": 28.4384785, "lng": 77.0251655, "opens": "00:00", "closes": "23:59", "pins": ["122001"]},
     {"n": 3, "name": "Kamla's Kitchen", "address": "RSEB Colony, Kota, Rajasthan", "lat": 25.2003478738389, "lng": 75.83904504776, "opens": "00:00", "closes": "23:59", "pins": ["324008"]},
-    {"n": 4, "name": "Ram's Kitchen", "address": "Sakatpura, Kota, Rajasthan", "lat": 25.179724, "lng": 75.824257, "opens": "00:00", "closes": "23:59", "pins": ["324007", "324008"]},
     {"n": 5, "name": "Meena's Kitchen", "address": "Laxmi Nagar, East Delhi", "lat": 28.6305974, "lng": 77.277523, "opens": "00:00", "closes": "23:59", "pins": ["110092"]},
     {"n": 6, "name": "Geeta's Kitchen", "address": "Shakarpur, East Delhi", "lat": 28.6294888, "lng": 77.2810607, "opens": "00:00", "closes": "23:59", "pins": ["110092"]},
     {"n": 7, "name": "Lakshmi's Kitchen", "address": "HSR Layout Sector 1, Bengaluru, Karnataka", "lat": 12.9231694, "lng": 77.6516854, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
     {"n": 8, "name": "Shanti's Kitchen", "address": "Near Agara Lake, HSR Layout, Bengaluru, Karnataka", "lat": 12.9201739, "lng": 77.6418242, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
     {"n": 9, "name": "Suresh's Kitchen", "address": "HSR Layout Sector 7, Bengaluru, Karnataka", "lat": 12.9095089, "lng": 77.6274591, "opens": "00:00", "closes": "23:59", "pins": ["560102", "560068"]},
     {"n": 10, "name": "Rachna's Kitchen", "address": "Chhatarpur, Madhya Pradesh", "lat": 24.9204657, "lng": 79.5839755, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
-    {"n": 11, "name": "Neha's Kitchen", "address": "South Chhatarpur, Madhya Pradesh", "lat": 24.9105, "lng": 79.5935, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
     {"n": 12, "name": "Usha's Kitchen", "address": "Mahalaxmi Nagar, Indore, Madhya Pradesh", "lat": 22.7569735, "lng": 75.912106, "opens": "00:00", "closes": "23:59", "pins": ["452010"]},
-    {"n": 13, "name": "Vijay's Kitchen", "address": "Near Bombay Hospital, Indore, Madhya Pradesh", "lat": 22.7546725, "lng": 75.9034903, "opens": "00:00", "closes": "23:59", "pins": ["452010"]},
     {"n": 14, "name": "Shantilal's Kitchen", "address": "Mithapur, Patna, Bihar", "lat": 25.599394, "lng": 85.1340436, "opens": "00:00", "closes": "23:59", "pins": ["800001"]},
-    {"n": 15, "name": "Pooja's Kitchen", "address": "Kankarbagh, Patna, Bihar", "lat": 25.6018853, "lng": 85.1666591, "opens": "00:00", "closes": "23:59", "pins": ["800020"]},
-    {"n": 16, "name": "Rekha's Kitchen", "address": "Rajendra Nagar, Patna, Bihar", "lat": 25.6005216, "lng": 85.1640085, "opens": "00:00", "closes": "23:59", "pins": ["800016"]}
+    {"n": 17, "name": "Sanika's Kitchen", "address": "Charmi's Ganesh Nilayam, Vittal Rao Nagar, Madhapur, Hyderabad, Telangana", "lat": 17.4423412, "lng": 78.3859239, "opens": "00:00", "closes": "23:59", "pins": ["500081"]},
+    {"n": 18, "name": "Vikas's Kitchen", "address": "Andheri West, Mumbai, Maharashtra", "lat": 19.1172495, "lng": 72.833968, "opens": "00:00", "closes": "23:59", "pins": ["400053", "400058"]}
   ]$city$;
   v_menu jsonb := $menu$[
     [1, "Veg Thali", "Thali", true, 135, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/72797868-c7cc-4fd8-84cb-1bef08b1b2d9.jpg", "2 rotis, dal, one sabzi, rice, salad and pickle."],
@@ -44,20 +40,11 @@ declare
     [13, "Butter Roti", "Chapati", true, 12, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/a4fdeda7-9d15-439d-9156-2f301e680d41.jpg", "Whole wheat roti with butter."],
     [14, "Plain roti", "Chapati", true, 8, "https://vpuumnslnionplrxmqlf.supabase.co/storage/v1/object/public/menu/d863e2de-b3d7-4174-a578-c5d4f495ee08/a95072a5-26ce-49b3-be3e-71c53cf95fde.jpg", "Fresh whole wheat roti."]
   ]$menu$;
-  v_rcities jsonb := $rc$[
-    {"lat": 28.4453686, "lng": 77.0257583},
-    {"lat": 28.6305974, "lng": 77.277523},
-    {"lat": 25.2003478738389, "lng": 75.83904504776},
-    {"lat": 12.9231694, "lng": 77.6516854},
-    {"lat": 24.9204657, "lng": 79.5839755},
-    {"lat": 22.7569735, "lng": 75.912106},
-    {"lat": 25.599394, "lng": 85.1340436}
-  ]$rc$;   -- Gurugram, Delhi Laxmi Nagar, Kota, HSR Bengaluru, Chhatarpur MP, Indore, Patna: the first kitchen of each
   v_part text := coalesce(p->>'part', 'both');   -- 'kitchens' or 'riders' seeds one group; anything else seeds both
-  v_k jsonb; v_d jsonb; v_kid uuid; v_lat double precision; v_lng double precision; v_n integer; v_j integer; v_i integer; v_cities integer;
+  v_k jsonb; v_d jsonb; v_kid uuid; v_lat double precision; v_lng double precision; v_n integer; v_j integer; v_i integer; v_kitchens integer;
 begin
   perform setseed(0.42);
-  v_cities := jsonb_array_length(v_rcities);
+  v_kitchens := jsonb_array_length(v_city);
   if v_part in ('both', 'kitchens') then
   for v_k in select value from jsonb_array_elements(v_city) loop
     v_n := (v_k->>'n')::integer;   -- the id comes from the kitchen's own number, so dropping one never moves another
@@ -78,9 +65,9 @@ begin
   end loop;
   end if;
   if v_part in ('both', 'riders') then
-  for v_i in 1..(v_per * v_cities) loop
+  for v_i in 1..(v_per * v_kitchens) loop
     select (value->>'lat')::double precision, (value->>'lng')::double precision into v_lat, v_lng
-      from jsonb_array_elements(v_rcities) with ordinality as t(value, ord) where ord = 1 + ((v_i - 1) % v_cities);
+      from jsonb_array_elements(v_city) with ordinality as t(value, ord) where ord = 1 + ((v_i - 1) % v_kitchens);
     insert into riders (user_id, name, phone, online, lat, lng, updated_at, synthetic)
     values (md5('dream-rider-' || v_i)::uuid, coalesce(v_names[v_i], 'Rider ' || v_i), to_char(9000001000 + v_i, 'FM9999999999'), random() * 100 < v_online,
             v_lat + (random() - 0.5) * 0.01, v_lng + (random() - 0.5) * 0.01, now(), true)
@@ -100,13 +87,13 @@ grant execute on function sim_seed(jsonb) to service_role;
 -- A drop point for every pin the new kitchens serve (the first kitchen's point). "do nothing": a point that exists, on dev or on prod, is never moved.
 insert into pin_points (pin, lat, lng) values
   ('122001', 28.4453686, 77.0257583),
-  ('324007', 25.179724, 75.824257),
   ('324008', 25.2003478738389, 75.83904504776),
+  ('400053', 19.1172495, 72.833968),
+  ('400058', 19.1172495, 72.833968),
   ('452010', 22.7569735, 75.912106),
   ('471001', 24.9204657, 79.5839755),
+  ('500081', 17.4423412, 78.3859239),
   ('560068', 12.9095089, 77.6274591),
   ('560102', 12.9231694, 77.6516854),
-  ('800001', 25.599394, 85.1340436),
-  ('800016', 25.6005216, 85.1640085),
-  ('800020', 25.6018853, 85.1666591)
+  ('800001', 25.599394, 85.1340436)
 on conflict (pin) do nothing;

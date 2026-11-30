@@ -11,9 +11,9 @@ declare bad text := ''; pin text; n int;
 begin
   perform sim_reset();
   perform sim_seed('{}'::jsonb);
-  -- the founder's pins 110016, 110017 and 110029 are no longer served by the demo city: the 16 kitchens of story sim-seed-16 serve 110092 in Delhi only
+  -- the founder's pins 110016, 110017 and 110029 are no longer served by the demo city: the 12 kitchens of story sim-seed-16 serve 110092 in Delhi only
   select count(*) into n from kitchens where synthetic;
-  bad := bad || case when n = 16 then '' else 'the city must still have 16 kitchens, has ' || n || '; ' end;
+  bad := bad || case when n = 12 then '' else 'the city must still have 12 kitchens, has ' || n || '; ' end;
   raise exception 'PINS %', case when bad = '' then 'OK' else bad end;
 end $$;
 """
