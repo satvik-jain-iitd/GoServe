@@ -1,6 +1,6 @@
 // Story A2 (#149): the admin screen's input rules.
 import { describe, expect, it } from "vitest";
-import { parsePins, removeKitchen, turnKitchenOn } from "../../src/lib/admin";
+import { cityCount, kitchenLine, parsePins, removeKitchen, turnKitchenOn } from "../../src/lib/admin";
 
 describe("parsePins", () => {
   it("reads pin codes separated by commas or spaces and drops repeats", () => {
@@ -233,5 +233,22 @@ describe("turnKitchenOn", () => {
     expect(await turnKitchenOn(client({ data: null, error: { message: "TypeError: Failed to fetch", code: "" } }), "k-1")).toBe("Could not reach GoServe. Check your connection and try again.");
     expect(await turnKitchenOn(client({ data: null, error: { message: "boom", code: "XX000" } }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
     expect(await turnKitchenOn(client({ data: { ok: false, error: "not_found" }, error: null }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
+  });
+});
+
+describe("story 1855: the city on the Admin City screen", () => {
+  it("counts the different cities, ignoring blanks and spelling case", () => {
+    expect(cityCount([{ city: "Delhi" }, { city: "delhi " }, { city: "Kota" }, { city: null }, {}])).toBe(2);
+  });
+  it("the header says the count: 9 cities, 1 city, nothing when none is set", () => {
+    expect(cityCount([])).toBe(0);
+  });
+  it("a row line starts with the city, then pins, staff and invites", () => {
+    expect(kitchenLine({ city: "Delhi", pin_codes: ["110092"] }, [], 1)).toBe("Delhi · 110092 · 1 invited");
+  });
+  it("a kitchen with no city shows no empty dot", () => {
+    expect(kitchenLine({ city: null, pin_codes: ["110092"] }, ["Asha"], 0)).toBe("110092 · Asha");
+    expect(kitchenLine({ city: "", pin_codes: [] }, [], 0)).toBe("No pin code yet");
+    expect(kitchenLine({ city: "Kota", pin_codes: [] }, [], 0)).toBe("Kota");
   });
 });
