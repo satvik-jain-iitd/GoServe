@@ -25,4 +25,12 @@ describe("etaView", () => {
   it("S4 item 38: on time has the one line On time", () => {
     expect(etaView({ lo: 25, late: false, at: AT }, t(0), "preparing")).toEqual({ kind: "time", min: 25, line: "On time" });
   });
+  it("item 33: the number never falls below the floor and never rises above the last answer; the waiting line shows only while the floor holds the number", () => {
+    const e = (lo: number, floor: number | null, late = false) => ({ lo, late, at: AT, floor });
+    expect(etaView(e(25, 9), t(0), "ready")).toEqual({ kind: "time", min: 25, line: "On time" });
+    expect(etaView(e(25, 9), t(20), "ready")).toEqual({ kind: "time", min: 9, line: "Waiting on the rider" });   // the countdown said 5; the floor holds 9
+    expect(etaView(e(25, 9), t(20), "preparing")).toMatchObject({ min: 9, line: "Waiting on the kitchen" });
+    expect(etaView(e(8, 12), t(0), "ready")).toMatchObject({ min: 8 });   // never more than the last answer
+    expect(etaView(e(25, 1), t(40), "out_for_delivery")).toEqual({ kind: "time", min: 1, line: "Waiting on the rider" });
+  });
 });
