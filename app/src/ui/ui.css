@@ -1153,3 +1153,13 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .sg-icons .ui-hero-abs { position: static; margin: 0; transform: none; left: auto; right: auto; }
 .ui-welcome-thali .ui-bellbadge { position: static; margin: 76px 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
 @media (max-height: 760px) { .ui-welcome-thali .ui-bellbadge { margin-top: 0; } }
+
+/* Issue #1849 (QA 30 Nov): the hero, the sample chip and the rider lane are placed from the slip top, but the note, the later line and the buttons are anchored to the slip foot, so on a
+   short phone the foot rose into them. One shared rule: the line under the title keeps a margin as tall as the hero zone, so the foot can never start above it, however short the phone.
+   --gs-hero-end is the hero's bottom from the slip top (top 220 + 96); --gs-slot-end the bottom of the chip or the lane under it. The title block ends at 74 px. */
+.ui-landing { --gs-hero-end: 316px; --gs-slot-end: 390px; }
+@media (max-height: 820px) { .ui-landing { --gs-slot-end: 380px; } }
+@media (max-height: 700px) { .ui-landing { --gs-hero-end: 286px; --gs-slot-end: 350px; } }
+@media (max-height: 600px) { .ui-landing { --gs-hero-end: 232px; --gs-slot-end: 296px; } }
+.ui-landing .ui-slip-body:has(> .ui-hero-abs) > .ui-slip-why { margin-bottom: calc(var(--gs-hero-end) - 74px + 10px); }
+.ui-landing .ui-slip-body:has(> .ui-hero-abs) > .ui-slip-why:has(~ .ui-alert-sample, ~ .ui-lane) { margin-bottom: calc(var(--gs-slot-end) - 74px + 4px); }
