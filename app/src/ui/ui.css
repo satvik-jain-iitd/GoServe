@@ -1101,7 +1101,10 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-btn .ui-pending::after { background: color-mix(in srgb, var(--md-on-primary) 55%, transparent); }
 
 /* Story 1766: the Bill has no price. The foot is the anchor of the one line above the button (it was static), so the line sits over the content and moves nothing. */
-.ui-sticky.float.bill-foot { position: relative; }
+.ui-sticky.float.bill-foot { position: relative; flex-direction: column; align-items: stretch; background: var(--md-background); border-top: 1px solid var(--md-outline-variant); }   /* story 1852: one full-width line above, the page background, the same line as above the tabs */
+.bill-foot-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gs-space-3); max-width: 26rem; width: 100%; margin: 0 auto var(--gs-space-2); color: var(--gs-text); font-size: var(--gs-text-sm); }
+.bill-foot-row .mono { font-weight: 700; font-size: var(--gs-text-md, 1rem); }
+.ui-sticky.float.bill-foot .ui-btn.bar { justify-content: center; align-self: center; width: 100%; }
 .ui-bar-fail { color: var(--gs-text); font-size: var(--gs-text-sm); font-weight: 600; border-top: 1px solid var(--gs-sage); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .ui-bar-fail .ui-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 50%; font-size: 12px; line-height: 1; font-weight: 700; }
 .ui-slip-total span.ui-noprice { font-size: var(--gs-text-sm); color: var(--gs-text-muted); display: inline-flex; align-items: center; min-height: calc(var(--gs-mono-xl) * 1.46); }   /* the frame: small, mono, muted, in the same slot as the total */
