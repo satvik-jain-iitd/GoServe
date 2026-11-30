@@ -162,8 +162,8 @@ describe("the read of the nearest pin says when it failed (story 1548)", () => {
   });
 });
 
-// Story 1610: Safari on iPhone says "prompt" after a grant, so the phone keeps its own mark (gs-loc-ok) and the app reads by itself when the mark is set.
-describe("findPhone with no tap and the mark gs-loc-ok (story 1610)", () => {
+// Item 14 (1 Dec): with no tap the phone is read only when permissions.query says "granted" now. The old mark gs-loc-ok is ignored.
+describe("findPhone with no tap (item 14)", () => {
   const phone = (perm: string | null, answer: { coords: object } | { code: number }) => {
     const kept = new Map<string, string>();
     const read = vi.fn((ok: (p: unknown) => void, bad: (e: unknown) => void) => ("coords" in answer ? ok(answer) : bad(answer)));
@@ -173,40 +173,30 @@ describe("findPhone with no tap and the mark gs-loc-ok (story 1610)", () => {
   };
   const HERE = { coords: { latitude: 28.5, longitude: 77.2, accuracy: 20, speed: null } };
 
-  it("prompt or no permissions.query, no mark: the phone is not read", async () => {
-    for (const perm of ["prompt", null]) {
-      const { read } = phone(perm, HERE);
+  it("prompt or no permissions.query: the phone is not read, even with the old mark set", async () => {
+    for (const perm of ["prompt", null]) for (const mark of [false, true]) {
+      const { kept, read } = phone(perm, HERE);
+      if (mark) kept.set("gs-loc-ok", "1");
       expect(await findPhone(false)).toBe("ask");
       expect(read).not.toHaveBeenCalled();
     }
   });
-  it("prompt or no permissions.query, the mark set: the phone is read and found", async () => {
-    for (const perm of ["prompt", null]) {
-      const { kept, read } = phone(perm, HERE);
-      kept.set("gs-loc-ok", "1");
-      expect(await findPhone(false)).toMatchObject({ lat: 28.5, lng: 77.2 });
-      expect(read).toHaveBeenCalledTimes(1);
-    }
+  it("granted: the phone is read and found", async () => {
+    const { read } = phone("granted", HERE);
+    expect(await findPhone(false)).toMatchObject({ lat: 28.5, lng: 77.2 });
+    expect(read).toHaveBeenCalledTimes(1);
   });
-  it("denied never reads, even with the mark set", async () => {
+  it("denied never reads, even with the old mark set", async () => {
     const { kept, read } = phone("denied", HERE);
     kept.set("gs-loc-ok", "1");
     expect(await findPhone(false)).toBe("denied");
     expect(read).not.toHaveBeenCalled();
   });
-  it("any find that worked sets the mark: a tap, and a find with no tap", async () => {
+  it("a find sets no mark any more", async () => {
     for (const tap of [true, false]) {
       const { kept } = phone(tap ? "prompt" : "granted", HERE);
       await findPhone(tap);
-      expect(kept.get("gs-loc-ok")).toBe("1");
-    }
-  });
-  it("code 1 clears the mark; too slow and off keep it", async () => {
-    for (const [code, left] of [[1, undefined], [2, "1"], [3, "1"]] as const) {
-      const { kept } = phone("prompt", { code });
-      kept.set("gs-loc-ok", "1");
-      await findPhone(false);
-      expect(kept.get("gs-loc-ok")).toBe(left);
+      expect(kept.get("gs-loc-ok")).toBeUndefined();
     }
   });
   it("the box on Deliver to: never for ask; slow and none only after a tap; blocked and off always", () => {
