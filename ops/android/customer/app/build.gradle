@@ -58,8 +58,9 @@ android {
         applicationId "in.goserve.customer"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 1000007
-        versionName "1.0.7"
+        // Story 1846: the release workflow passes -PgsVersionCode and -PgsVersionName (from the release tag); a local build keeps these.
+        versionCode((project.findProperty("gsVersionCode") ?: 1000007).toInteger())
+        versionName((project.findProperty("gsVersionName") ?: "1.0.7").toString())
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
@@ -151,9 +152,23 @@ android {
 
         
     }
+    // Story 1846: the upload keystore comes from the environment (the release workflow, from GitHub secrets). Without it the release build stays unsigned.
+    signingConfigs {
+        release {
+            if (System.getenv("GS_KEYSTORE")) {
+                storeFile file(System.getenv("GS_KEYSTORE"))
+                storePassword System.getenv("GS_KEYSTORE_PASSWORD")
+                keyAlias "goserve"
+                keyPassword System.getenv("GS_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            if (System.getenv("GS_KEYSTORE")) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {
