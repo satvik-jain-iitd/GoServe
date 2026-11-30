@@ -46,7 +46,7 @@ export default defineConfig({
   build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
   plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*"], workbox: {
     importScripts: ["push-sw.js"],
-    // Story #1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
+    // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
     ignoreURLParametersMatching: [/.*/],
     // Second guard: a role address never falls back to the story page (index.html).
     navigateFallbackDenylist: [/^\/(customer|kitchen|rider|admin)(\/|$)/],
