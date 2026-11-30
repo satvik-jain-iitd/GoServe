@@ -20,7 +20,7 @@ declare
     {"n": 7, "name": "Lakshmi's Kitchen", "address": "HSR Layout Sector 1, Bengaluru", "lat": 12.9231694, "lng": 77.6516854, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
     {"n": 8, "name": "Shanti's Kitchen", "address": "Near Agara Lake, HSR Layout, Bengaluru", "lat": 12.9201739, "lng": 77.6418242, "opens": "00:00", "closes": "23:59", "pins": ["560102"]},
     {"n": 9, "name": "Suresh's Kitchen", "address": "HSR Layout Sector 7, Bengaluru", "lat": 12.9095089, "lng": 77.6274591, "opens": "00:00", "closes": "23:59", "pins": ["560102", "560068"]},
-    {"n": 10, "name": "Kavita's Kitchen", "address": "Chhatarpur, MP", "lat": 24.9204657, "lng": 79.5839755, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
+    {"n": 10, "name": "Rachna's Kitchen", "address": "Chhatarpur, MP", "lat": 24.9204657, "lng": 79.5839755, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
     {"n": 11, "name": "Neha's Kitchen", "address": "South Chhatarpur, MP", "lat": 24.9105, "lng": 79.5935, "opens": "00:00", "closes": "23:59", "pins": ["471001"]},
     {"n": 12, "name": "Usha's Kitchen", "address": "Mahalaxmi Nagar, Indore", "lat": 22.7569735, "lng": 75.912106, "opens": "00:00", "closes": "23:59", "pins": ["452010"]},
     {"n": 13, "name": "Vijay's Kitchen", "address": "Near Bombay Hospital, Indore", "lat": 22.7546725, "lng": 75.9034903, "opens": "00:00", "closes": "23:59", "pins": ["452010"]},
