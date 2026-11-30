@@ -192,7 +192,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
       <div className="ui-bottom">   {/* story 1572: one button per line, full width, never side by side */}
         {(status === "placed" || status === "accepted") && <button type="button" className="ui-btn ghost big danger" disabled={cancelling} onClick={() => setAskCancel(true)}>Cancel order</button>}
         {riderPhone && <a href={`tel:${riderPhone}`} className="ui-btn ghost big" onClick={onCall}>Call the rider</a>}   {/* stories 1656, 1657: one call button by stage; the name is never in a button */}
-        {!riderPhone && kitchenPhone && status !== "out_for_delivery" && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
+        {!riderPhone && kitchenPhone && (status === "placed" || status === "accepted" || status === "preparing" || !!declined) && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
         {declined && <button type="button" className="ui-btn big" onClick={onMenu}>Order something else</button>}   {/* story 1458 (board T2b): the main button last, as on every end slip */}
         {(delivered || gone) && supportPhone && <a href={`tel:${supportPhone}`} className="ui-btn ghost big">Call support</a>}   {/* story 1658: a finished order has one door for help */}
         {(delivered || gone) && <button type="button" className="ui-btn big" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}>Share feedback</button>}   {/* the feedback sheet takes the open order from the app */}

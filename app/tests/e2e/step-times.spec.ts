@@ -74,3 +74,11 @@ test("T6 the Cooking screen with a kitchen that has a phone: Call the kitchen is
   await expect(page.getByRole("link", { name: "Call the kitchen" })).toHaveAttribute("href", "tel:9876543210");
   await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
 });
+
+test("item 7/12: from Ready on, the kitchen call button goes (the rider call takes its place when a rider has a phone)", async ({ page, context }) => {
+  const net = await setup(context, page, [order("ready")]);
+  net.state.kitchens = KITCHEN;
+  await page.goto("/customer/");
+  await expect(rowOf(page, "Ready")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call the kitchen" })).toHaveCount(0);
+});
