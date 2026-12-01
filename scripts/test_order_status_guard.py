@@ -38,6 +38,7 @@ class OrderStatusGuard(unittest.TestCase):
         r = run(final="(select coalesce(jsonb_agg(column_name order by column_name), '[]'::jsonb) from information_schema.columns where table_schema = 'public' and table_name = 'orders'"
                       " and not has_column_privilege('service_role', 'public.orders', column_name, 'UPDATE')) as locked")
         self.assertEqual(r["locked"], ["status"], r)
+        self.assertEqual(run(SVC, final="orders_status_guard_on_v1() as on")["on"], True)   # the probe agrees
 
     def test_s4_change_status_walks_an_order_to_delivered_with_its_events(self):
         step = lambda to: KEEP(f"change_status('{O}', '{CUST}', '{to}', 'kitchen')")
