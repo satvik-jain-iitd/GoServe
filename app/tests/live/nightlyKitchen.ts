@@ -4,7 +4,7 @@ import { assertDev, type Conn } from "./nightlyDev";
 export const NIGHTLY_KITCHEN_ID = "00000000-0000-4000-8000-00000000d864";
 export const NIGHTLY_DISH_ID = "00000000-0000-4000-8000-00000000d865";
 export const NIGHTLY_PIN = "999864";   // no seeded kitchen serves this pin, so a real order can only reach this kitchen
-// Port Blair: about 1,300 km from every seeded kitchen. Dispatch ranks online riders by distance to the order's kitchen (dispatch_candidates), so a seeded rider is never nearer to this kitchen than the nightly rider (0 m), and the nightly rider is never nearer to a seeded kitchen than that kitchen's own riders.
+// Port Blair: at least 1,600 km from every seeded kitchen (Hyderabad 1,672, Patna 1,747, Chhatarpur 2,025, Mumbai 2,287, Delhi 2,478). Dispatch ranks online riders by distance to the order's kitchen (dispatch_candidates), so a seeded rider is never nearer to this kitchen than the nightly rider (0 m), and the nightly rider is never nearer to a seeded kitchen than that kitchen's own riders.
 export const NIGHTLY_LAT = 11.6234, NIGHTLY_LNG = 92.7265;
 export type RoleIds = { kitchen: string; rider: string; admin: string };
 
