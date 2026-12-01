@@ -263,6 +263,45 @@ jobs:
 
 
   # ShipQuick's review_merge.sh merges only when a check named exactly `gate` is SUCCESS. This is the one name for the three checks above.
+  db:
+    name: DB (every database test on a throwaway database, report only)   # story #1863; not in the gate until the first-run failures are fixed or marked
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: latest
+
+      - name: Start an empty database and apply every migration in order
+        run: supabase db start
+
+      - name: Install the database driver
+        run: pip install "psycopg[binary]==3.2.*"
+
+      - name: Database tests (no real key; GS_DB_URL points at the local database)
+        env:
+          GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          APPLIED: "1"   # the migrations are already on this database; tests that would re-run a non-repeatable migration skip it
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -v -s scripts -p "test_*.py" 2>&1 | tee db-tests.log
+
+      - name: Summary (pass, fail, skip with reasons)
+        if: always()
+        run: |
+          {
+            echo "## Database tests"
+            tail -n 3 db-tests.log
+            echo
+            echo "### Skipped, by reason"
+            grep -oE "skipped '[^']*'" db-tests.log | sort | uniq -c | sort -rn || true
+            echo
+            echo "### Failed or errored"
+            grep -E "^(FAIL|ERROR): " db-tests.log || echo "none"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   gate:
     name: gate
     if: always()

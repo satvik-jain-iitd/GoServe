@@ -4,7 +4,9 @@
 import json, os, unittest, urllib.error, urllib.request
 
 REF = "tmxyizmkpwwfyazvrfhw"  # goserve-dev
-TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN")
+# Story #1863: GS_DB_URL points at a throwaway local database (CI: supabase db start). Then no real key is used and sql() talks to it directly.
+DB_URL = os.environ.get("GS_DB_URL")
+TOKEN = "local" if DB_URL else os.environ.get("SUPABASE_ACCESS_TOKEN")
 
 
 # Story 1528: dev carries the switch order_needs_point ON (rule 20: dev carries every switch prod will carry). Most tests here place an order with no point,
@@ -15,6 +17,8 @@ POINT_OFF = "update settings set value = 'false'::jsonb where name = 'order_need
 def sql(query):
     if query.startswith("begin;"):
         query = f"begin; {POINT_OFF};" + query[len("begin;"):]
+    if DB_URL:
+        return local_sql(query)
     req = urllib.request.Request(
         f"https://api.supabase.com/v1/projects/{REF}/database/query",
         data=json.dumps({"query": query}).encode(),
@@ -24,6 +28,37 @@ def sql(query):
         return json.load(urllib.request.urlopen(req))
     except urllib.error.HTTPError as e:
         return {"error": e.read().decode()}
+
+
+
+def _plain(v):
+    """A value as the Management API sends it in JSON (uuid and time as text, whole numbers as numbers)."""
+    import datetime, decimal, uuid
+    if isinstance(v, decimal.Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if isinstance(v, (uuid.UUID, datetime.date, datetime.time, datetime.timedelta)):
+        return v.isoformat() if hasattr(v, "isoformat") else str(v)
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
+def local_sql(query):
+    """Like the Management API: the rows of the last statement that returns rows, or {"error": ...}. Each call is one connection, one simple query."""
+    import psycopg
+    with psycopg.connect(DB_URL, autocommit=True) as conn, conn.cursor() as cur:
+        try:
+            cur.execute(query.encode())
+        except psycopg.Error as e:
+            diag = e.diag
+            return {"error": json.dumps({"message": f"ERROR: {diag.sqlstate}: {diag.message_primary}"})}
+        rows = []
+        while True:
+            if cur.description:
+                names = [d.name for d in cur.description]
+                rows = [dict(zip(names, map(_plain, r))) for r in cur.fetchall()]
+            if not cur.nextset():
+                return rows
 
 
 SEED = "insert into kitchens (id, name) values ('00000000-0000-0000-0000-000000000001', 'Test') ;"
