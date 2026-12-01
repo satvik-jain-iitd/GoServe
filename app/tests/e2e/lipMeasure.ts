@@ -14,7 +14,7 @@ export const lipsOverContent = (page: Page) => page.evaluate(() => {
       if (el.closest(".ui-head, .ui-top, .ui-tabs, .ui-bottom, .ui-sheet-back")) continue;   // the bars themselves and the sheet scrim are not content
       const own = [...el.childNodes].some((n) => (n.nodeType === 3 && (n.textContent ?? "").trim()) || n.nodeName === "IMG");
       const bg = getComputedStyle(el).backgroundColor;
-      const card = bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent" && el.getBoundingClientRect().width > 80;
+      const card = !/,\s*0\)$/.test(bg) && bg !== "transparent" && el.getBoundingClientRect().width > 80;
       if (!own && !card) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
