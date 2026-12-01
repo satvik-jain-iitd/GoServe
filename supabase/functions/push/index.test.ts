@@ -117,9 +117,9 @@ Deno.test("web: every subscription gets one push with the words inside (a generi
 
 Deno.test("web: a kitchen alert carries the url its tap opens, so the cook lands in /kitchen/", async () => {
   resetWeb();
-  const kitchen: WebJob = { ok: true, done: false, subscriptions: [{ endpoint: "https://p.example/a", p256dh: "k1", auth: "a1", message: { title: "GoServe Kitchen", body: "New order #abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }] };
+  const kitchen: WebJob = { ok: true, done: false, subscriptions: [{ endpoint: "https://p.example/a", p256dh: "k1", auth: "a1", message: { title: "GoServe Kitchen", body: "New order abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }] };
   await post(makeHandler(deps({ web: web({ job: async () => kitchen }) })), "web", { outbox_id: 8 }, SEC);
-  assertEquals(sentWeb, [{ endpoint: "https://p.example/a", payload: { title: "GoServe Kitchen", body: "New order #abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }]);
+  assertEquals(sentWeb, [{ endpoint: "https://p.example/a", payload: { title: "GoServe Kitchen", body: "New order abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }]);
 });
 
 Deno.test("web: a dead subscription (404 or 410) is forgotten, another failure is counted and the row is not marked sent when nothing went out", async () => {
