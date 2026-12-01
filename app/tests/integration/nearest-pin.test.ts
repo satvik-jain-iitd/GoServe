@@ -34,6 +34,11 @@ describe.skipIf(!isDev || !anon)("nearest_pin on goserve-dev (story 1192)", () =
     expect((await u.auth.signInAnonymously()).error).toBeNull();
     await ask(u, 28.6129, 77.2295);
   });
+  it("S5 the probe that marks this migration as applied is there and true", async () => {
+    const { data, error } = await c.rpc("nearest_pin_trust_on_v1");
+    expect(error).toBeNull();
+    expect(data).toBe(true);
+  });
   for (const p of PLACES) {
     it(`S2 ${p.name}: the right pin or nothing, never a wrong pin`, async () => {
       const got = await ask(c, p.lat, p.lng);

@@ -22,7 +22,7 @@ export type Deps = {
   session: (req: Request) => Promise<string | null>;
   push: Push;
   register: (session: string, platform: Platform, token: string) => Promise<{ ok: true } | Refusal>;
-  job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; devices: { platform: Platform; token: string }[] } | Refusal>;
+  job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; kitchen?: string | null; kitchen_phone?: string | null; rider_phone?: string | null; devices: { platform: Platform; token: string }[] } | Refusal>;
   forget: (token: string) => Promise<void>;
   trace?: (order: string, status: string, sent: number, failed: number, forgotten: number) => Promise<void>;   // item 5: one trace line per native send
   secret: () => string;
@@ -80,7 +80,8 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       if (!UUID.test(b?.order_id)) return json(400, { ok: false, error: "invalid_request" });
       const job = await deps.job(b.order_id);
       if (!job.ok) return refuse(job);
-      const m = { title: "GoServe", body: TEXT[job.status] ?? "Your order has an update.", status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null };
+      const body = TEXT[job.status] ?? "Your order has an update.";
+      const m = { title: "GoServe", body, status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null, kitchen: job.kitchen ?? null, line: body, kitchen_phone: job.kitchen_phone ?? null, rider_phone: job.rider_phone ?? null };   // story 1896: the Android card draws these
       let sent = 0, failed = 0, forgotten = 0;
       for (const d of job.devices) {
         try {

@@ -4,6 +4,12 @@
 -- 2. With the grant the answers were wrong: the GeoNames centroids are coarse (27 Delhi pins share one point), so the function returned one arbitrary pin of the nearest shared
 --    point, 9 km from the place (AIIMS gave 110051, Saket gave 110010). Now it answers only when the nearest centroid belongs to exactly ONE pin and lies within 1.5 km of the point;
 --    else null, and the customer types the pin as before. A wrong pin is worse than no pin: the app would fill it with full confidence.
+-- 0. A probe comes first. prod_backend_v2.py marks a file as applied when its FIRST object exists, and nearest_pin(2 args) already exists on prod (story #987), so without a probe prod would skip this file for good and keep the broken function.
+--    The probe is a pure constant, so any caller may run it (the integration test asks with the public key).
+create or replace function nearest_pin_trust_on_v1() returns boolean
+language sql immutable set search_path = public as $$ select true $$;
+grant execute on function nearest_pin_trust_on_v1() to anon, authenticated;
+
 grant execute on function distance_m(double precision, double precision, double precision, double precision) to anon, authenticated;
 
 create or replace function nearest_pin(p_lat double precision, p_lng double precision) returns text
