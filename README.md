@@ -1,6 +1,6 @@
 # GoServe
 
-GoServe is a hot-meal delivery app for home kitchens. This page says what is built today. It does not promise anything.
+GoServe is a hot-meal delivery app. It has four apps: customer, kitchen, rider and admin. This page says what is built today. It does not promise anything.
 
 Last checked: 2 Dec 2026. Each line below can be checked. A link, a file or a table backs it.
 
@@ -19,7 +19,12 @@ Live means on `main` and on the production web address.
 | A kitchen sees new orders, accepts or declines, starts cooking and marks ready. | [`KitchenScreen`](app/src/screens/KitchenScreen.tsx). |
 | A rider picks up, says arriving, collects the money and marks delivered. | [`RiderScreen`](app/src/screens/RiderScreen.tsx). |
 | An admin sees orders, the city, the numbers and the settings. | [`AdminScreen`](app/src/screens/AdminScreen.tsx). |
-| The server is Supabase (Postgres) with edge functions for orders, push, payments and more. | [`supabase/migrations`](supabase/migrations), [`supabase/functions`](supabase/functions). |
+| Orders are paid in cash at the door. | The online payment code is a placeholder and is switched off on production: [`gateway.ts`](supabase/functions/_shared/gateway.ts), [`razorpay.ts`](supabase/functions/_shared/razorpay.ts). |
+| The server is Supabase (Postgres) with edge functions for the menu, quotes, orders, order steps and push alerts. | [`supabase/migrations`](supabase/migrations), [`supabase/functions`](supabase/functions). |
+| The menu shows an order capsule for an order in progress. | [`OrderCapsule.tsx`](app/src/ui/OrderCapsule.tsx), story [#1895](https://github.com/satvik-jain-iitd/GoServe/issues/1895). |
+| Push alerts reach the Android app. Production has Firebase push set up. The Android app 1.0.9 is on Google Play (the owner's word, 2 Dec 2026). | [`supabase/functions/push`](supabase/functions/push), [`ops/android/customer`](ops/android/customer). |
+| The kitchen pickup code is on: the rider tells the kitchen a code when taking an order. | [`handoverCode.ts`](app/src/lib/handoverCode.ts). |
+| The code the rider takes from the customer exists but is switched off on production (setting `drop_code_on` is false, read on 2 Dec 2026). | [`handoverCode.ts`](app/src/lib/handoverCode.ts). |
 | The order workflows and the error alert are built in n8n. | [`ops/n8n/order`](ops/n8n/order). |
 | The Android app is built from this folder. It shows the web app and takes push messages. | [`ops/android/customer`](ops/android/customer), [`build-apk.yml`](.github/workflows/build-apk.yml). |
 | Tests run on every pull request. | [`ci.yml`](.github/workflows/ci.yml), [Actions](https://github.com/satvik-jain-iitd/GoServe/actions). |
