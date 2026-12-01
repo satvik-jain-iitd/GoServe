@@ -858,3 +858,10 @@ Rule: read this first in every session, append before saying done.
 | - | 2026-12-02 | coder | Races found two lines of the story that are not literally true: "exactly one of the two wins" (cancel is legal after Accept, both seen on dev) and "both riders tap Accept" (a rider does not accept; dispatch assigns one). Tests assert the true rule; a note is in each PR and on #1864; the story text was not edited. | #1864 comments, PRs #1916, #1917 | reviewed |
 | - | 2026-12-02 | coder | Story 1912, README says only what is built today (qa review twice: home kitchens, payments off on prod, rider code off on prod); test_readme.py rewritten for the new rule, not deleted. | PR #1915 | reviewed |
 | - | 2026-12-02 | coder | No prod step run by the coder. The four prod migrations and the push function deploy stay owner steps. The owner asked why small calls were not settled with qa: from now small calls go to qa by message; the owner gets prod, bypass and money only. | none | volunteered |
+| - | 2026-12-02 | qa | Merged to dev: #1900 (#1899), #1904 (train), #1905 (#1896), #1195 (#1192), #1907, #1910, #1913, #1914, #1916, #1917, #1918 (#1864), #1915 (#1912). Merged to documents: #1906. | see text | none |
+| - | 2026-12-02 | qa | Approved, owner merged: release #1911 to main (0663e03d). Prod site checked: the new build is served. | see text | asked |
+| - | 2026-12-02 | qa | Closed #1247 (stale, 2866 lines); kept #1195. | see text | none |
+| - | 2026-12-02 | qa | Read-only prod checks: push_devices 1 row; drop_code_on false, pickup_code_on true; four migrations missing; clear_allowed has no row. | see text | volunteered |
+| - | 2026-12-02 | qa | Ran the three nightly specs myself on dev: 3 passed. | see text | none |
+| - | 2026-12-02 | qa | Filed #1909 (prod tool vault path), #1920 (flaky WebKit test). | see text | none |
+| - | 2026-12-02 | qa |  | see text | Owner asks logged: ID534 (handover codes 6 digits, OTP boxes), README (#1912) |
