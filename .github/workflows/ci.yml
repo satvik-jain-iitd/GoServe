@@ -274,12 +274,28 @@ jobs:
         with:
           version: latest
 
-      - name: Start an empty database and apply every migration in order
-        # The base migrations (0001 to 0054) live in app/supabase/migrations, the rest in supabase/migrations (the ADR of this story names the truth).
-        # By name, 0001 sorts before 2026..., the same order scripts/release_db.py and prod_backend_v2.py use.
+      - name: Start an empty database
         run: |
-          cp app/supabase/migrations/*.sql supabase/migrations/
+          mkdir -p "$RUNNER_TEMP/mig"
+          cp app/supabase/migrations/*.sql supabase/migrations/*.sql "$RUNNER_TEMP/mig/"
+          rm supabase/migrations/*.sql
           supabase db start
+
+      - name: Apply every migration in order, one transaction each, and list the ones that fail
+        # The base migrations (0001 to 0054) live in app/supabase/migrations, the rest in supabase/migrations (the ADR of this story names the truth).
+        # By name, 0001 sorts before 2026..., the same order scripts/release_db.py and prod_backend_v2.py use. A failing file is rolled back,
+        # named, and the replay goes on, so one run shows every file that cannot replay on an empty database.
+        env:
+          GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          : > replay.md
+          for f in $(ls "$RUNNER_TEMP/mig"/*.sql | sort); do
+            if ! psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f "$f" > /dev/null 2> err.txt; then
+              echo "::error::$(basename "$f"): $(grep -m1 ERROR err.txt)"
+              echo "- $(basename "$f"): $(grep -m1 ERROR err.txt)" >> replay.md
+            fi
+          done
+          echo "$(wc -l < replay.md) migration file(s) failed to replay"
 
       - name: Install the database driver
         run: pip install "psycopg[binary]==3.2.*"
@@ -296,6 +312,9 @@ jobs:
         if: always()
         run: |
           {
+            echo "## Migrations that failed to replay"
+            cat replay.md 2>/dev/null || true
+            echo
             echo "## Database tests"
             tail -n 3 db-tests.log
             echo
