@@ -1,7 +1,7 @@
 // Story 1864 layer (a): the nightly four-role run signs in its synthetic users on the DEV project only. Nothing here is in the app: the test runner makes the users through the
 // Supabase Admin API with the dev service key, so no test sign-in exists that a customer could meet. "Prod refuses it" means this runner refuses before any call.
 export const DEV_REF = "tmxyizmkpwwfyazvrfhw";
-export type Role = "customer" | "kitchen" | "rider" | "admin";
+export type Role = "customer" | "kitchen" | "rider" | "rider2" | "admin";   // rider2: the second rider of the race test
 export type Conn = { url: string; key: string; fetch?: typeof fetch };
 export type Session = { userId: string; accessToken: string; refreshToken: string; email: string };
 
@@ -27,7 +27,7 @@ export function assertDev(url: string, key: string): void {
 }
 
 export const nightlyEmail = (role: Role): string => `nightly-${role}@example.com`;   // example.com cannot receive mail
-const NIGHTLY_EMAILS = new Set((["customer", "kitchen", "rider", "admin"] as Role[]).map(nightlyEmail));
+const NIGHTLY_EMAILS = new Set((["customer", "kitchen", "rider", "rider2", "admin"] as Role[]).map(nightlyEmail));
 
 const call = async (c: Conn, method: string, path: string, body?: unknown) => {
   assertDev(c.url, c.key);

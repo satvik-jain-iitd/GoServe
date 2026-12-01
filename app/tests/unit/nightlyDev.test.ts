@@ -42,8 +42,8 @@ describe("signInAs and cleanup", () => {
     expect(f).not.toHaveBeenCalled();
   });
   it("uses an address that cannot receive mail, one per role", () => {
-    for (const r of ["customer", "kitchen", "rider", "admin"] as const) expect(nightlyEmail(r)).toMatch(/^nightly-[a-z]+@example\.com$/);
-    expect(new Set(["customer", "kitchen", "rider", "admin"].map((r) => nightlyEmail(r as "customer"))).size).toBe(4);
+    for (const r of ["customer", "kitchen", "rider", "rider2", "admin"] as const) expect(nightlyEmail(r)).toMatch(/^nightly-[a-z0-9]+@example\.com$/);
+    expect(new Set(["customer", "kitchen", "rider", "rider2", "admin"].map((r) => nightlyEmail(r as "customer"))).size).toBe(5);
   });
   it("makes the user through the admin API marked as nightly, gives it a fresh password, and returns the session", async () => {
     const calls: { u: string; m: string; b: any }[] = [];

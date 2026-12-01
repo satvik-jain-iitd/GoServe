@@ -97,3 +97,16 @@ describe("actOnOrder", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe("two riders (race 2)", () => {
+  it("seeds a second rider row and cleanup removes both riders", async () => {
+    const a = rec();
+    await seedNightlyKitchen(dev(a.f), { ...ids, rider2: "r2-user" });
+    const riders = a.calls.filter((c) => c.m === "POST" && c.p.startsWith("/rest/v1/riders"));
+    expect(riders.map((c) => c.b.user_id)).toEqual(["r-user", "r2-user"]);
+    const b = rec();
+    await cleanupNightlyKitchen(dev(b.f), { ...ids, rider2: "r2-user" });
+    const gone = b.calls.filter((c) => c.m === "DELETE" && c.p.startsWith("/rest/v1/riders")).map((c) => c.p);
+    expect(gone).toEqual(["/rest/v1/riders?user_id=eq.r-user", "/rest/v1/riders?user_id=eq.r2-user"]);
+  });
+});
