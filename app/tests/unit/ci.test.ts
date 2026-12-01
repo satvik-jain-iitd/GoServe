@@ -57,6 +57,6 @@ describe("ci.yml (story #895)", () => {
   });
   it("a PR with base dev runs every job: the gate lets a skipped browser shard pass only when the base is train/* (story 1891)", () => {
     expect(jobs.gate).toContain("startsWith(github.base_ref, 'train/')");
-    expect(jobs.gate).toMatch(/needs\.browser\.result[\s\S]*skipped[\s\S]*train/);
+    expect(jobs.gate).toMatch(/needs\.browser\.result[\s\S]*skipped[\s\S]*\$TO_TRAIN/);
   });
 });

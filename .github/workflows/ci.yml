@@ -347,9 +347,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Every check passed
+        env:
+          TO_TRAIN: ${{ startsWith(github.base_ref, 'train/') }}   # through env, never inline in run (test_workflow_perms)
         run: |
           echo '${{ toJSON(needs) }}'
           browser="${{ needs.browser.result }}"
           # story 1891: a layer PR into train/* skips the browser shards; skipped counts as passed there and nowhere else
-          if [ "$browser" = skipped ] && [ "${{ startsWith(github.base_ref, 'train/') }}" = true ]; then browser=success; fi
+          if [ "$browser" = skipped ] && [ "$TO_TRAIN" = true ]; then browser=success; fi
           [ "${{ needs.site.result }}${{ needs.app.result }}${browser}${{ needs.guard.result }}${{ needs.db.result }}" = successsuccesssuccesssuccesssuccess ]
