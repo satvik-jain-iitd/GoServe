@@ -16,6 +16,9 @@ import { lockZoom } from "./lib/zoomLock";
 import { watchForUpdates } from "./lib/updates";
 import { initAnalytics, reportUncaught } from "./lib/analytics";
 
+// Glass layer: a phone with under 2 GB gets today's solid colours (ui.css, @layer gs-glass). Chrome only; other browsers keep glass.
+if (((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) < 2) document.documentElement.classList.add("gs-noglass");
+
 // The address picks the app (story #83). Each role page is a static file with its own manifest link and title (see vite.config.ts), so the install
 // uses the right start address. The title is set here too, for the dev server where those static pages do not exist.
 let store: Storage | null = null;
