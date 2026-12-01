@@ -231,5 +231,6 @@ dependencies {
     // Firebase FCM - Native Push Notifications (Chrome branding hatane ke liye)
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'
+    testImplementation 'junit:junit:4.13.2'   // story 1901: ./gradlew testDebugUnitTest
     
 }

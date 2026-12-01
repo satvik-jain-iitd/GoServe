@@ -11,7 +11,6 @@ type Props = {
   name: string; phone: string; address: string; far: boolean; pin: string | null; photo: string | null; email: string | null;
   onName: (v: string) => void; onPhone: (v: string) => void;
   alerts: "ask" | "on" | "off" | "none"; onAlerts: () => void; alertsError?: string | null;
-  live: { label: string; no: string; onOpen: () => void } | null;
   onGivenName: (name: string) => void;   // story 527: the Google first name fills an empty name
   onForget: () => void;
   onDeleteAccount: () => Promise<string | null>;   // story #771: deletes the account on the server; the answer is a message when it was refused, null when it worked
@@ -20,7 +19,7 @@ type Props = {
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 
-export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, live, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
+export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
   const sheetRef = useSheetFit();   // story #975: the profile sheet follows the visual viewport too
   const [photoBad, setPhotoBad] = useState(false);
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
@@ -51,7 +50,6 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
         </button>
         <h1>You</h1>
       </header>
-      {live && <button type="button" className="ui-live" onClick={live.onOpen}><span className="tag">{live.label}</span><span className="mono">No. {live.no}</span><span className="go" aria-hidden="true">›</span></button>}
       <div className="ui-account">
         <section className="ui-you-card lime ph-no-capture" aria-label="Delivery details" data-testid="account">
           <div className="ui-profile-head">
