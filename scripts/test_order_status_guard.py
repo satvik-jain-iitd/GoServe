@@ -69,6 +69,11 @@ class OrderStatusGuard(unittest.TestCase):
         self.assertEqual(r["status"], "cancelled", r)
         self.assertIn("order.cancelled", r["ev"], r)
 
+    def test_s10_no_function_that_runs_as_its_caller_writes_status(self):   # a new invoker status writer would break for the service key: make it definer or use a status function
+        r = run(final="(select coalesce(jsonb_agg(proname order by proname), '[]'::jsonb) from pg_proc where pronamespace = 'public'::regnamespace and not prosecdef"
+                      " and prosrc ~* 'update\\s+(public\\.)?orders\\s+set[^;]*\\mstatus\\s*=') as invoker_writers")
+        self.assertEqual(r["invoker_writers"], [], r)
+
 
 if __name__ == "__main__":
     unittest.main()
