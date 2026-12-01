@@ -23,6 +23,19 @@ const pemToDer = (pem: string): ArrayBuffer => {
   return bytes.buffer;
 };
 
+// Story 1896: the data map the Android card reads. Strings only (FCM data); a field that is empty is left out.
+export const fcmData = (m: Message): Record<string, string> => ({
+  title: m.title,
+  body: m.body,
+  ...(m.status ? { status: m.status } : {}),
+  ...(m.order_id ? { order_id: m.order_id } : {}),
+  ...(m.eta_min != null && m.eta_min > 0 ? { eta_min: String(m.eta_min) } : {}),
+  ...(m.kitchen ? { kitchen: m.kitchen } : {}),
+  ...(m.line ? { line: m.line } : {}),
+  ...(m.kitchen_phone ? { kitchen_phone: m.kitchen_phone } : {}),
+  ...(m.rider_phone ? { rider_phone: m.rider_phone } : {}),
+});
+
 export const fcm = (): Push => {
   const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
   if (!raw) throw new Error("FCM_SERVICE_ACCOUNT is not set");
@@ -90,13 +103,7 @@ export const fcm = (): Push => {
           message: {
             token,
             android: { priority: "HIGH" },
-            data: {
-              title: m.title,
-              body: m.body,
-              ...(m.status ? { status: m.status } : {}),
-              ...(m.order_id ? { order_id: m.order_id } : {}),
-              ...(m.eta_min != null && m.eta_min > 0 ? { eta_min: String(m.eta_min) } : {}),
-            },
+            data: fcmData(m),
           },
         }),
       });

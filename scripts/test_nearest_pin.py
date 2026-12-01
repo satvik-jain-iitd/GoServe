@@ -19,16 +19,19 @@ def ask(*stmts):
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class NearestPin(unittest.TestCase):
     def test_s1_the_owners_test_point_gives_471001_from_our_table(self):
-        self.assertEqual(ask("select nearest_pin(24.91, 79.59) as pin"), {"pin": "471001"})   # 1.7 km from the Chhatarpur centre
+        self.assertEqual(ask("select nearest_pin(24.91, 79.59) as pin"), {"pin": "471001"})   # 1.5 km from the Chhatarpur centre (1501 m, measured on dev 2 Dec); the limit is 3 km
 
     def test_s2_a_point_with_its_own_centroid_gives_that_pin(self):
         self.assertEqual(ask("select nearest_pin(28.6333, 77.2167) as pin"), {"pin": "110001"})   # Connaught Place
 
-    def test_s2b_where_many_pins_share_one_point_the_answer_is_always_the_same(self):
+    # Changed by story 1192 (it was: "the answer is always the same", 110020): where many pins share one point the function now answers null, because it cannot name one of them.
+    def test_s2b_where_many_pins_share_one_point_the_answer_is_null(self):
         # Delhi centroids are coarse (the file gives 110020 to 110029 one point), which is why the app asks the reverse lookup first and this only as the fallback
-        a = ask("select nearest_pin(28.6488, 77.1726) as pin")
-        self.assertEqual(a, ask("select nearest_pin(28.6488, 77.1726) as pin"))
-        self.assertEqual(a, {"pin": "110020"})
+        self.assertEqual(ask("select nearest_pin(28.6488, 77.1726) as pin"), {"pin": None})
+
+    def test_s2c_a_unique_centroid_far_away_is_not_trusted(self):
+        # Cyber Hub (Gurgaon, real pin 122002): the nearest unique centroid is 110045, 8 km away. A wrong pin is worse than none.
+        self.assertEqual(ask("select nearest_pin(28.495, 77.089) as pin"), {"pin": None})
 
     def test_s3_a_point_in_the_sea_gives_null(self):
         self.assertEqual(ask("select nearest_pin(10.0, 70.0) as pin"), {"pin": None})
