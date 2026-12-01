@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Story #1863: the DB job's gate. Reads the `unittest -v` log and scripts/db_known_failures.txt.
-Fails on a failure that is not listed, and on a listed test that now passes (so the list only shrinks).
+Fails on a failure that is not listed, on a listed test that now passes, is skipped or did not run (so the list only shrinks),
+and when the run ran fewer than FLOOR tests or did not run at all.
 Usage: db_known.py <log>   exit 0 = fine, 1 = problems named. Stdlib only."""
 import os, re, sys
 
 KINDS = {"stale", "needs-fixture", "suspected-bug"}
-LINE = re.compile(r"\(([\w.]+)\) \.\.\. (ok|FAIL|ERROR)\s*$", re.M)
+LINE = re.compile(r"\(([\w.]+)\) \.\.\. (ok|FAIL|ERROR|skipped)\b", re.M)
+RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
+FLOOR = 1000   # QA, 1 Dec: a crash at import or a database that is down must not pass with a handful of tests (1058 ran on 1 Dec)
 
 
 def parse_list(text):
@@ -21,10 +24,17 @@ def parse_list(text):
     return known
 
 
-def check(log, known):
+def check(log, known, floor=FLOOR):
+    ran = RAN.search(log)
+    if not ran:
+        return ["no 'Ran N tests' line: the tests did not run"]
+    if int(ran.group(1)) < floor:
+        return [f"only {ran.group(1)} tests ran, the floor is {floor}"]
     seen = {m.group(1): m.group(2) for m in LINE.finditer(log)}
-    problems = [f"new failure: {t}" for t, r in sorted(seen.items()) if r != "ok" and t not in known]
+    problems = [f"new failure: {t}" for t, r in sorted(seen.items()) if r in ("FAIL", "ERROR") and t not in known]
     problems += [f"passes now, remove its line: {t}" for t in sorted(known) if seen.get(t) == "ok"]
+    problems += [f"did not run (renamed or deleted), remove its line: {t}" for t in sorted(known) if t not in seen]
+    problems += [f"skipped, remove its line: {t}" for t in sorted(known) if seen.get(t) == "skipped"]
     return problems
 
 

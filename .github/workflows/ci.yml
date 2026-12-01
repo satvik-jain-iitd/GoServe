@@ -272,13 +272,14 @@ jobs:
 
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: latest
+          version: 3.4.0   # pinned (QA, 1 Dec): a CLI release must not turn the gate red on an unrelated PR
 
       - name: Start an empty database
         run: |
           mkdir -p "$RUNNER_TEMP/mig"
           cp app/supabase/migrations/*.sql supabase/migrations/*.sql "$RUNNER_TEMP/mig/"
           mkdir -p "$RUNNER_TEMP/keep" && mv supabase/migrations/*.sql "$RUNNER_TEMP/keep/"   # the CLI starts empty; the next step replays them
+          supabase --version
           supabase db start
           mv "$RUNNER_TEMP/keep"/*.sql supabase/migrations/   # the tests read their own migration files
 
