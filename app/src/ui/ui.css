@@ -1192,10 +1192,10 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
   .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined { box-shadow: var(--gs-elev-1); }
   /* Menu (owner, 1 Dec: option B1): one white card per category. The only layout change in this layer, owner-approved, menu only:
      the rows sit 12 px inside the card, so the content moves 8 px in and a long name may wrap. */
-  .ui-list { position: relative; isolation: isolate; padding: 4px 28px !important; margin-top: 8px; }
-  .ui-list::before { content: ""; position: absolute; inset: 0 12px; z-index: -1; background: var(--gs-card); border-radius: 10px; box-shadow: var(--gs-elev-1); }
+  .ui-list { position: relative; isolation: isolate; padding: var(--gs-space-1) calc(var(--gs-gutter) + var(--gs-space-2)) !important; margin-top: var(--gs-space-2); }
+  .ui-list::before { content: ""; position: absolute; inset: 0 var(--gs-space-3); z-index: -1; background: var(--gs-card); border-radius: var(--gs-radius-card); box-shadow: var(--gs-elev-1); }
   .ui-list .ui-tile:last-child { border-bottom: 0 !important; }
-  .ui-section { margin-left: 28px !important; margin-right: 28px !important; border-bottom: 0 !important; }
+  .ui-section { margin-left: calc(var(--gs-gutter) + var(--gs-space-2)) !important; margin-right: calc(var(--gs-gutter) + var(--gs-space-2)) !important; border-bottom: 0 !important; }
   .ui-tile img, .ui-photo, .ui-dish-thumb { border-radius: var(--gs-radius-s); box-shadow: var(--gs-elev-1); }
   .ui-btn.bar, .ui-undo-bar { box-shadow: var(--gs-elev-2); }
   .ui-bottom:has(*), .ui-sticky:not(.float), .ui-sticky.float.bill-foot { box-shadow: var(--gs-elev-up) !important; }   /* the foot keeps its 1 px top line (rule 34) and floats above the page */

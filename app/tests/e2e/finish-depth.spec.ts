@@ -70,12 +70,13 @@ test("D-menu-card: each menu category is one white card, the rows 16 px inside i
   const m = await page.locator(".ui-list").first().evaluate((l) => {
     const card = getComputedStyle(l, "::before"), lr = l.getBoundingClientRect(), tiles = l.querySelectorAll(".ui-tile");
     const t = tiles[0].getBoundingClientRect(), last = getComputedStyle(tiles[tiles.length - 1]);
-    return { inset: card.left, radius: card.borderTopLeftRadius, shadow: card.boxShadow !== "none", bg: card.backgroundColor, rowIn: t.left - (lr.left + parseFloat(card.left)), lastLine: last.borderBottomStyle };
+    const probe = document.createElement("i"); probe.style.background = "var(--gs-raised)"; document.body.append(probe); const raised = getComputedStyle(probe).backgroundColor; probe.remove();
+    return { raised, inset: card.left, radius: card.borderTopLeftRadius, shadow: card.boxShadow !== "none", bg: card.backgroundColor, rowIn: t.left - (lr.left + parseFloat(card.left)), lastLine: last.borderBottomStyle };
   });
   expect(m.inset).toBe("12px");
   expect(m.radius).toBe("10px");
   expect(m.shadow).toBe(true);
-  expect(m.bg).toBe("rgb(255, 255, 255)");   // the day card surface
+  expect(m.bg).toBe(m.raised);   // the card surface is the raised token
   expect(m.rowIn).toBe(16);
   expect(m.lastLine).toBe("none");
 });
