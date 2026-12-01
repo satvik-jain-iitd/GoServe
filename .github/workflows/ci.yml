@@ -264,7 +264,7 @@ jobs:
 
   # ShipQuick's review_merge.sh merges only when a check named exactly `gate` is SUCCESS. This is the one name for the three checks above.
   db:
-    name: DB (every database test on a throwaway database, report only)   # story #1863; not in the gate until the first-run failures are fixed or marked
+    name: DB (every database test on a throwaway database)   # story #1863; known failures live in scripts/db_known_failures.txt
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -291,12 +291,15 @@ jobs:
         run: |
           : > replay.md
           for f in $(ls "$RUNNER_TEMP/mig"/*.sql | sort); do
+            pre="scripts/db_replay/before_$(basename "$f")"   # a replay-only fix for an old file that cannot replay on an empty database (never a migration)
+            [ -f "$pre" ] && psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f "$pre"
             if ! psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f "$f" > /dev/null 2> err.txt; then
               echo "::error::$(basename "$f"): $(grep -m1 ERROR err.txt)"
               echo "- $(basename "$f"): $(grep -m1 ERROR err.txt)" >> replay.md
             fi
           done
           echo "$(wc -l < replay.md) migration file(s) failed to replay"
+          [ ! -s replay.md ]   # every file must replay; an old file that cannot gets a replay-only fix in scripts/db_replay/
 
       - name: Install the database driver
         run: pip install "psycopg[binary]==3.2.*"
@@ -308,7 +311,10 @@ jobs:
           SKIP_MIG: "1"  # the same for the older tests: run against the database as it is, the migration is already in
         run: |
           set -o pipefail
-          python3 -m unittest discover -v -s scripts -p "test_*.py" 2>&1 | tee db-tests.log
+          python3 -m unittest discover -v -s scripts -p "test_*.py" 2>&1 | tee db-tests.log || true   # the next step decides, against the known list
+
+      - name: Gate (a new failure, or a listed test that now passes, fails the job)
+        run: python3 scripts/db_known.py db-tests.log
 
       - name: Summary (pass, fail, skip with reasons)
         if: always()
@@ -330,11 +336,11 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [site, app, browser, guard]
+    needs: [site, app, browser, guard, db]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every check passed
         run: |
           echo '${{ toJSON(needs) }}'
-          [ "${{ needs.site.result }}${{ needs.app.result }}${{ needs.browser.result }}${{ needs.guard.result }}" = successsuccesssuccesssuccess ]
+          [ "${{ needs.site.result }}${{ needs.app.result }}${{ needs.browser.result }}${{ needs.guard.result }}${{ needs.db.result }}" = successsuccesssuccesssuccesssuccess ]

@@ -1,0 +1,52 @@
+# Story #1863: database tests that fail on a fresh database built from every migration (DB job, run 46615420155).
+# One line per test: module.Class.test | #issue | stale / needs-fixture / suspected-bug.
+# The DB job fails on a failure not listed here, and on a listed test that now passes: the fix PR removes its line, so the list only shrinks.
+
+test_address_near_100.AddressNear100.test_d1_a_setting_still_at_200_becomes_100 | #1879 | suspected-bug
+test_address_near_100.AddressNear100.test_d4_the_text_runs_twice | #1879 | suspected-bug
+test_cancelled_by.CancelledBy.test_s11_an_old_customer_row_with_a_reason_becomes_kitchen_and_one_without_stays_customer | #1875 | suspected-bug
+test_cancelled_by.CancelledBy.test_s5_an_old_customer_cancel_is_backfilled_to_customer_with_the_made_up_text_gone | #1875 | suspected-bug
+test_kitchen_remove.KitchenRemove.test_a_cook_of_the_kitchen_switches_it_off_and_its_staff_rows_go | #1879 | suspected-bug
+test_kitchen_remove.KitchenRemove.test_a_finished_order_does_not_block_it_and_stays_afterwards | #1879 | suspected-bug
+test_kitchen_remove.KitchenRemove.test_another_kitchen_and_its_staff_are_untouched_so_the_account_can_be_added_there | #1879 | suspected-bug
+test_kitchen_remove.KitchenRemove.test_it_refuses_while_the_kitchen_has_orders_to_finish_and_changes_nothing | #1879 | suspected-bug
+test_open_alerts.OpenAlerts.test_the_notification_names_the_kitchen_once | #1879 | suspected-bug
+test_order_actions.OrderActions.test_the_customer_confirms_cash_once_and_nobody_else_can | #1874 | suspected-bug
+test_order_codes.OrderCodes.test_the_customer_reads_only_the_drop_code | #1876 | suspected-bug
+test_order_rpc.OrderRpc.test_a_device_reads_decisions_and_runs_of_its_own_and_joined_sessions_only | #1878 | stale
+test_order_rpc.OrderRpc.test_the_phone_keys_can_join_and_reset_but_the_bare_key_cannot | #1878 | stale
+test_order_watch.OrderWatch.test_ready_for_6_minutes_with_no_rider_is_an_alarm_and_a_second_run_adds_nothing | #1879 | suspected-bug
+test_owner_admin.OwnerAdmin.test_s1_another_admin_cannot_remove_the_owner_and_the_row_stays | #1877 | needs-fixture
+test_owner_admin.OwnerAdmin.test_s2_another_admin_can_still_be_removed | #1877 | needs-fixture
+test_owner_admin.OwnerAdmin.test_s3_is_admin_is_true_for_the_owner_even_with_no_admins_row | #1877 | needs-fixture
+test_owner_admin.OwnerAdmin.test_s5_the_owner_sign_in_puts_the_admins_row_back | #1877 | needs-fixture
+test_owner_admin.OwnerAdmin.test_s6_the_migration_puts_the_owner_row_in_when_the_user_exists | #1877 | needs-fixture
+test_purge_pii.PurgePii.test_s4_the_list_matches_the_schema_so_a_new_personal_column_fails_here | #1878 | stale
+test_push_trigger.PushArrivingFcm.test_arriving_queues_one_job_for_a_customer_with_a_device | #1878 | stale
+test_push_trigger.PushArrivingFcm.test_no_device_no_job | #1878 | stale
+test_push_trigger.PushArrivingFcm.test_push_job_v2_says_arriving_only_after_the_event_and_while_out_for_delivery | #1878 | stale
+test_push_trigger.PushNativeTrace.test_a_native_send_leaves_one_line_with_the_counts | #1878 | stale
+test_push_trigger.PushNativeTrace.test_all_failed_is_push_failed | #1878 | stale
+test_schema.Schema.test_s11_yes_after_the_rider_delivered_records_cash_once | #1874 | suspected-bug
+test_schema.Schema.test_s1_tables_exist_with_kitchen_id_and_session_id | #1878 | stale
+test_schema.Schema.test_s9_yes_closes_a_ready_order_as_delivered_and_cash_and_a_second_yes_changes_nothing | #1874 | suspected-bug
+test_sim_groups.SimGroups.test_clear_empties_the_city_in_slices_and_says_how_much_went | #1877 | needs-fixture
+test_sim_groups.SimGroups.test_no_part_still_seeds_both | #1877 | needs-fixture
+test_sim_groups.SimGroups.test_seed_the_kitchens_adds_kitchens_and_dishes_and_no_riders | #1877 | needs-fixture
+test_sim_groups.SimGroups.test_seed_the_kitchens_after_a_clear_brings_the_city_back_with_photos | #1877 | needs-fixture
+test_sim_groups.SimGroups.test_seed_the_riders_adds_riders_and_leaves_the_kitchens_alone | #1877 | needs-fixture
+test_sim_groups.SimGroups.test_seed_the_riders_alone_does_not_make_kitchens | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_12_kitchens_14_dishes_each_12_riders | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_1_rider_per_kitchen_near_its_kitchen | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_every_dish_has_the_photo_of_its_own_name_in_all_12_kitchens | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_every_kitchen_is_open_all_day_and_named_owner_kitchen | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_seed_twice_gives_the_same_ids | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_the_12_kitchens_are_exactly_the_prod_rows | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_the_dishes_have_the_prod_descriptions | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_the_kitchens_are_in_9_cities_and_every_pin_has_a_drop_point | #1877 | needs-fixture
+test_sim_seed_12.SimSeed12.test_the_menu_is_the_14_prod_dishes | #1877 | needs-fixture
+test_sim_switch.SimSwitch.test_a_real_pin_still_finds_its_kitchen_and_a_synthetic_only_pin_finds_none | #1877 | needs-fixture
+test_sim_switch.SimSwitch.test_every_real_kitchen_its_menu_its_orders_and_riders_are_unchanged | #1877 | needs-fixture
+test_sim_switch.SimSwitch.test_reset_removes_every_synthetic_row_and_every_row_that_hangs_on_one | #1877 | needs-fixture
+test_sim_switch.SimSwitch.test_seed_after_reset_brings_back_the_same_city | #1877 | needs-fixture
+test_staff_invites.StaffInvites.test_a_person_already_in_another_kitchen_is_refused_and_the_kitchen_is_named | #1879 | suspected-bug
