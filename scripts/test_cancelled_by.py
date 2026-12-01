@@ -11,6 +11,7 @@ MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supab
 NEW = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261116100000_decline_is_not_cancel.sql")).read()   # story #1602
 SHOW = "select cancelled_by, cancel_reason, status from orders where id = '" + O + "'"
 STAFF_CUST = f"insert into kitchen_staff (kitchen_id, user_id) values ('{K}', '{CUST}')"   # the person who ordered is also staff of that kitchen (story #1602)
+NO_TRIGGER = "drop trigger if exists orders_cancelled_by_t on orders"   # #1875: an old row was written before the trigger existed; MIG makes it again, and the rollback keeps it
 ADMIN_CUST = f"insert into admins (user_id) values ('{CUST}')"
 
 
@@ -44,8 +45,9 @@ class CancelledBy(unittest.TestCase):
         r = run("reset role", f"update orders set status = 'cancelled', cancel_reason = 'refused_at_door' where id = '{O}'")
         self.assertEqual((r["cancelled_by"], r["cancel_reason"]), ("rider", "refused_at_door"))
 
+    @unittest.skipIf(os.environ.get("SKIP_MIG"), "a backfill test: it needs the migration text to run after the old rows (#1875)")
     def test_s5_an_old_customer_cancel_is_backfilled_to_customer_with_the_made_up_text_gone(self):
-        legacy = [f"update orders set status = 'cancelled', cancel_reason = 'cancelled by customer' where id = '{O}'",
+        legacy = [NO_TRIGGER, f"update orders set status = 'cancelled', cancel_reason = 'cancelled by customer' where id = '{O}'",
                   f"insert into order_events (order_id, kitchen_id, session_id, event, actor) values ('{O}', '00000000-0000-0000-0000-0000000000b1', '{CUST}', 'order.cancelled', 'customer')"]
         r = run(before_mig=legacy)
         self.assertEqual((r["cancelled_by"], r["cancel_reason"]), ("customer", None))
@@ -73,6 +75,7 @@ class CancelledBy(unittest.TestCase):
         r = run(cancel(CUST), before_mig=[STAFF_CUST])
         self.assertEqual((r["cancelled_by"], r["cancel_reason"], r["status"]), ("customer", None, "cancelled"))
 
+    @unittest.skipIf(os.environ.get("SKIP_MIG"), "a backfill test: it needs the migration text to run after the old rows (#1875)")
     def test_s11_an_old_customer_row_with_a_reason_becomes_kitchen_and_one_without_stays_customer(self):
         up = lambda why: f"update orders set status = 'cancelled', cancelled_by = 'customer', cancel_reason = {why} where id = '{O}'"
         r = run(before_mig=[up("'Out of paneer.'")])

@@ -46,12 +46,14 @@ test("S3 the Look chips pin Night, and Day takes the pin away; no clock chip (#2
   expect(await page.evaluate(() => localStorage.getItem("gs-theme"))).toBeNull();   // Day is the default, not a pin
 });
 
-test("S4 with an order open, You shows a strip that opens the tracker", async ({ page, context }) => {
+test("S4 with an order open, You shows no strip; the live order is the capsule on the menu (story 1895)", async ({ page, context }) => {
   await setup(context, page, [order("preparing", "2020-01-01T10:02:00Z")]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Back to menu" }).click();   // an open order lands on its tracker first
   await you(page).click();
-  await page.getByRole("button", { name: /No\. 0f0f0f0f/ }).click();
+  await expect(page.getByRole("button", { name: /No\. 0f0f0f0f/ })).toHaveCount(0);   // the tag moved to the menu
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await page.locator(".ui-capsule").click();
   await expect(page.getByRole("heading", { name: "Your order", exact: true })).toBeVisible();
 });
 

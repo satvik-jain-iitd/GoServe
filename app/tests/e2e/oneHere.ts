@@ -1,5 +1,5 @@
 // Story 1608 (owner, 17 Nov 2026): on Deliver to one row says "here", the nearest saved address inside the near distance (the setting address_near_m, 100 m).
-// Every other row keeps its own icon and says how far it is (metres under 1 km). The here row is first, then last used. Two rows show, then View all, for the saved
+// Every other row keeps its own icon and shows no distance (story #1871, rule 30: no km or m for the customer). The here row is first, then last used. Two rows show, then View all, for the saved
 // addresses and for the recent searches. The order is set when the screen opens and after "Use current location"; it does not jump while the list is open (rule 23).
 // The pick on open uses the same rule (hereRow in lib/addresses.ts; its cases are in tests/unit/addresses.test.ts). Run by Chromium (one-here.spec.ts) and by WebKit (one-here.webkit.spec.ts).
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
@@ -31,7 +31,7 @@ const labels = (page: Page) => saved(page).locator(".ui-saved-label > span:first
 const tops = (page: Page) => saved(page).evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return `${el.querySelector(".ui-saved-label > span")!.textContent} at ${Math.round(b.top)}, ${Math.round(b.height)} high`; }));
 
 export function oneHere() {
-  test("Three saved addresses inside 100 m: one row says here (the nearest), it is first, and the other two keep their own icon and say metres", async ({ page, context }) => {
+  test("Three saved addresses inside 100 m: one row says here (the nearest), it is first, and the other two keep their own icon and show no distance", async ({ page, context }) => {
     await open(context, page, [row("h1", "Home", 60, 9), row("o1", "Office", 30, 5), row("g1", "Gym", 90, 1)], PHONE);
     await expect(page.getByTitle("Change the delivery address")).toContainText("Office");   // the pick on open is the same row
     await toDeliverTo(page);
@@ -40,8 +40,8 @@ export function oneHere() {
     await expect(saved(page)).toHaveCount(3);
     expect(await labels(page)).toEqual(["Office", "Home", "Gym"]);   // the here row, then last used
     await expect(chip(saved(page).nth(0))).toHaveText("here");
-    await expect(chip(saved(page).nth(1))).toHaveText("60 m");
-    await expect(chip(saved(page).nth(2))).toHaveText("90 m");
+    await expect(chip(saved(page).nth(1))).toHaveText("");
+    await expect(chip(saved(page).nth(2))).toHaveText("");
     await expect(page.getByRole("region", { name: "Saved addresses" }).locator(ARROW)).toHaveCount(1);
     await expect(chip(saved(page).nth(0)).locator(ARROW)).toHaveCount(1);
     await expect(chip(saved(page).nth(1)).locator(HOUSE)).toHaveCount(1);   // Home keeps its house
@@ -58,11 +58,11 @@ export function oneHere() {
     await expect(chip(saved(page).first()).locator(ARROW)).toHaveCount(1);
   });
 
-  test("250 m from Home with a fix 500 m rough: Home is not the here row, it keeps its house and says 250 m", async ({ page, context }) => {
+  test("250 m from Home with a fix 500 m rough: Home is not the here row, it keeps its house and shows no distance", async ({ page, context }) => {
     const home = row("h1", "Home", 250, 5);
     await open(context, page, [home], { ...PHONE, accuracy: 500 }, { place: placeOf(home) });
     await toDeliverTo(page);
-    await expect(chip(saved(page).first())).toHaveText("250 m");
+    await expect(chip(saved(page).first())).toHaveText("");
     await expect(chip(saved(page).first()).locator(HOUSE)).toHaveCount(1);
     await expect(page.locator(ARROW)).toHaveCount(0);
   });
@@ -72,9 +72,9 @@ export function oneHere() {
     await open(context, page, [office, home], PHONE, { place: placeOf(home), quiet: true });
     await toDeliverTo(page);
     expect(await labels(page)).toEqual(["Office", "Home"]);
-    await expect(chip(saved(page).nth(0))).toHaveText("8 km");
+    await expect(chip(saved(page).nth(0))).toHaveText("");
     await expect(chip(saved(page).nth(0)).locator(CASE)).toHaveCount(1);
-    await expect(chip(saved(page).nth(1))).toHaveText("150 m");
+    await expect(chip(saved(page).nth(1))).toHaveText("");
     await expect(chip(saved(page).nth(1)).locator(HOUSE)).toHaveCount(1);
     await expect(page.locator(ARROW)).toHaveCount(0);
     await expect(page.getByText("here", { exact: true })).toHaveCount(0);
@@ -91,10 +91,10 @@ export function oneHere() {
     await expect(saved(page)).toHaveCount(4);
     await expect(page.getByRole("button", { name: "View all", exact: true })).toHaveCount(0);
     await expect(recents(page)).toHaveCount(2);
-    await expect(chip(recents(page).first())).toHaveText("200 m");   // a recent says how far it is too, and never "here"
+    await expect(chip(recents(page).first())).toHaveText("");   // a recent shows no distance (#1871), and never "here"
     await page.getByRole("button", { name: "View all recent searches" }).click();
     await expect(recents(page)).toHaveCount(4);
-    await expect(chip(recents(page).last())).toHaveText("50 m");
+    await expect(chip(recents(page).last())).toHaveText("");
     await expect(page.getByText("here", { exact: true })).toHaveCount(1);   // Home only
   });
 
@@ -104,13 +104,13 @@ export function oneHere() {
     await toDeliverTo(page);
     expect(await labels(page)).toEqual(["Home", "Office"]);   // the here row first, though Office was used last
     await expect(chip(saved(page).nth(0))).toHaveText("here");
-    await expect(chip(saved(page).nth(1))).toHaveText("300 m");
+    await expect(chip(saved(page).nth(1))).toHaveText("");
     const before = await tops(page);
     const atOffice = { latitude: office.lat, longitude: office.lng };
     await setLoc(page, { perm: "granted", pos: atOffice });
     await comeBack(page);   // the phone is read again with the list open
     await expect(chip(saved(page).nth(1))).toHaveText("here");   // the mark is true for where the phone is now
-    await expect(chip(saved(page).nth(0))).toHaveText("300 m");
+    await expect(chip(saved(page).nth(0))).toHaveText("");
     expect(await tops(page)).toEqual(before);   // rule 23: every row where it was
     await page.getByRole("button", { name: "Use current location" }).click();   // the tap: the map opens at the phone
     await page.getByRole("button", { name: "Back" }).click();

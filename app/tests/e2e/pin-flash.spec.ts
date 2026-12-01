@@ -29,7 +29,7 @@ test("S1 changing the screen size on a served pin never shows Not in our area ye
     await page.waitForTimeout(1200);
   }
   expect(await page.evaluate(() => (window as unknown as { sawRed: boolean }).sawRed)).toBe(false);
-  await expect(page.getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible();
+  await expect(page.getByText("We deliver here", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeEnabled();
   expect(serves).toEqual([]);   // the place under the pin did not change: no new lookup
 });

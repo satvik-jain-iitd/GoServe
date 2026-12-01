@@ -13,8 +13,6 @@ export const distanceM = (a: Place, b: Place): number => {   // haversine: right
 };
 export const FAR_M = 2000;   // past this the phone is far from the delivery place: the Bill says how far (story 1548, rule 11; first story 1056)
 export const NEAR_M = 100;   // the start value of the setting address_near_m (story 1608: 100, it was 200): how near the phone must be to a saved address for it to be "here"
-// Story 1608: metres to the nearest 10 under 1 km ("150 m"), then whole km. The word "here" is not said here: one row only has it (hereRow).
-export const distanceWord = (m: number): string => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${Math.max(1, Math.round(m / 1000))} km`);
 
 const byUsed = (a: SavedAddress, b: SavedAddress) => b.last_used_at.localeCompare(a.last_used_at);
 

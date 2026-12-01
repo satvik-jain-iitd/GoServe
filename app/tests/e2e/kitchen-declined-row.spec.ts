@@ -89,7 +89,7 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
     expect(b.x).toBe(20);
     expect(b.width).toBe(w - 40);
     const head = (await page.locator("header.ui-head").first().boundingBox())!;
-    const rowGap = await page.evaluate(() => { const t = document.createElement("div"); t.className = "ui-ticket"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop); t.remove(); return v; });
+    const rowGap = await page.evaluate(() => { const t = document.createElement("div"); t.className = "ui-tickets"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop); t.remove(); return v; });   // 1899: the gap above the first row is the list's own top padding (a ticket is a card now, with its own padding)
     const strip = await page.locator(".ui-kalert").boundingBox();   // 1 Dec: the alerts-off strip may sit between the header and the list; the gap counts from what is above
     const top = strip ? strip.y + strip.height + 12 : head.y + head.height;   // the strip's own bottom margin is its 12 px
     expect(Math.abs(b.y - top - rowGap)).toBeLessThanOrEqual(1);   // the same top gap the first ticket row has under the header

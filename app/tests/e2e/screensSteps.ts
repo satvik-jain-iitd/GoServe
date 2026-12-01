@@ -65,7 +65,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.addresses = [home];
     await context.addInitScript((h) => { window.localStorage.setItem("gs-place", JSON.stringify({ address: h.address, pin: h.pin_code, lat: h.lat, lng: h.lng, house: "", landmark: "", confirmed: true, id: h.id })); window.localStorage.setItem("gs-pin", h.pin_code); window.localStorage.setItem("gs-draft", JSON.stringify({ step: "bill", cart: { d1: 1 }, address: h.address, name: "", phone: "9876543210" })); }, home);
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.6139, longitude: 77.209 });
-    await page.goto(path); await expect(page.getByText("6 km from your current location")).toBeVisible();
+    await page.goto(path); await expect(page.getByText("Far from your current location")).toBeVisible();
   },
   // Story 1540 (review of PR 1546, note 16): the Bill after the place moved to another kitchen. The header line, one struck old price, one "is not made by this kitchen." row with "Take it out".
   "bill-kitchen-changed": async (context, page, path) => {
@@ -177,7 +177,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.5377, longitude: 77.2532 });
     await page.goto(path); await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible(); },
+    await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
   "location-off": async (context, page, path) => {   // story #1056, board SW3: the sheet over the menu (bug 1526, board LF-SHEET-Blocked)
     const net = await setup(context, page, [], { pin: null });
     net.state.addresses = [{ id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sample Road, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" }];
@@ -187,6 +187,10 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
     await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
+  "kitchen-dishes": async (context, page, path) => {   // story 1899: the admin's open kitchen with its dish rows (no baseline; the card-inset sweep adds it)
+    const net = await setup(context, page); net.state.admin = true; await page.goto(path);
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
+    await expect(page.getByRole("button", { name: "Edit Butter Chicken" })).toBeVisible(); },
   "dish-edit": async (context, page, path) => {   // story 936: the Edit dish sheet, board M2-DishEdit
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
@@ -217,7 +221,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.geocode = { status: 200, body: { ok: true, address: "Green Park, New Delhi, Delhi", pin: "110016", locality: "Green Park", town: "New Delhi" } };
     await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await page.goto(path); await viaSheet(page); await page.getByRole("button", { name: "Add new address" }).click();
-    await expect(page.getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible(); },
+    await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
   // Story 1051: the boards of batch B. The data is the boards' own (a phone in the sample town, the rows of C12), so the picture and the board can be laid side by side.
   "deliver-five": async (context, page, path) => {   // boards C12 (this; two rows and View all since story 1608)
     await deliverFrom(context, page, path, 5);
@@ -245,13 +249,13 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await expect(page.locator(".gs-here-dot")).toBeVisible();   // story 1502: the map follows the phone's first place; the phone moves only after that
     await context.setGeolocation({ latitude: 29.5677, longitude: 77.2432 });   // the phone moves away after the map opened: the pin is now far from it
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("Not in our area yet")).toBeVisible(); await expect(page.getByText(/km from where you are now$/)).toBeVisible(); },
+    await expect(page.getByText("Not in our area yet")).toBeVisible(); await expect(page.getByText(/^Far from your current location$/)).toBeVisible(); },
   "pin-map-far-off": async (context, page, path) => {   // board C6d-off: the pin far outside our area, the phone's location off, so no distance line
     await deliverFrom(context, page, path, 3, { serve: false, locate: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
     await expect(page.getByText("Not in our area yet")).toBeVisible();
-    await expect(page.getByText(/km from where you are now/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
+    await expect(page.getByText(/Far from your current location/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
     await expect(page.getByText(/\b0 km\b/)).toHaveCount(0); },
   "pin-details": async (context, page, path) => {   // story #1038: the details sheet over the map, board C7-PinDetails
     await STEPS["pin-map"](context, page, path);
