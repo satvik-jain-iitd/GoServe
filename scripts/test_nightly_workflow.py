@@ -33,6 +33,18 @@ class Workflow(unittest.TestCase):
     def test_two_runs_never_overlap(self):
         self.assertRegex(self.t, r"concurrency:\s*\n\s*group: nightly\s*\n\s*cancel-in-progress: false")
 
+    def test_fails_loudly_when_a_secret_is_empty(self):
+        """Every spec skips itself when the two values are empty. Without this step a missing or renamed secret would run zero tests and show green forever."""
+        self.assertRegex(self.t, r"(?s)- name: Fail loudly if a secret is empty.*?\[ -n \"\$SUPABASE_GOSERVE_DEV_URL\" \]")
+        self.assertIn('[ -n "$SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY" ]', self.t)
+        self.assertLess(self.t.index("Fail loudly if a secret is empty"), self.t.index("Run the nightly specs"), "the check comes before the run")
+        self.assertNotRegex(self.t, r"echo[^\n]*\$SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY", "a secret is never printed")
+
+    def test_fails_when_fewer_than_three_tests_ran(self):
+        self.assertIn("test-results/nightly-run.json", self.t)
+        self.assertRegex(self.t, r"- name: Fail if fewer than three tests ran")
+        self.assertRegex(self.t, r"expected\s*<\s*3|expected >= 3|ran < 3")
+
 
 if __name__ == "__main__":
     unittest.main()

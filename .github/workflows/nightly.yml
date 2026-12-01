@@ -40,8 +40,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Every spec skips itself when these two values are empty. Without this step a missing or renamed secret would run zero tests and show green forever.
+      - name: Fail loudly if a secret is empty
+        env:
+          SUPABASE_GOSERVE_DEV_URL: ${{ secrets.SUPABASE_GOSERVE_DEV_URL }}
+          SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY }}
+        run: |
+          [ -n "$SUPABASE_GOSERVE_DEV_URL" ] || { echo "::error::the secret SUPABASE_GOSERVE_DEV_URL is empty or missing"; exit 1; }
+          [ -n "$SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY" ] || { echo "::error::the secret SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY is empty or missing"; exit 1; }
+
       - name: Run the nightly specs
         env:
           SUPABASE_GOSERVE_DEV_URL: ${{ secrets.SUPABASE_GOSERVE_DEV_URL }}
           SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY }}
         run: npx playwright test -c playwright.nightly.config.ts
+
+      # A run that skipped its specs, or lost one, is not a pass: three specs must have run, none skipped, none failed.
+      - name: Fail if fewer than three tests ran
+        if: ${{ always() }}
+        run: |
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync("test-results/nightly-run.json", "utf8")).stats;
+            console.log(JSON.stringify(s));
+            if (s.expected < 3 || s.skipped > 0 || s.unexpected > 0 || s.flaky > 0) { console.error("::error::expected 3 passed tests and nothing skipped or failed"); process.exit(1); }
+          '
