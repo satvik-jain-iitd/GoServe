@@ -716,7 +716,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (actor === "rider") {   // story 1794: a tap made a moment before the admin cancelled gets the true line, never a code or "Try again"
         const { data } = await getClient().from("orders").select("id,status,updated_at,cancelled_by").eq("id", order.id);
         const row = (data as { id: string; status: string; updated_at: string; cancelled_by: string | null }[] | null)?.find((r) => r.id === order.id);
-        if (row?.status === "cancelled" && row.cancelled_by === "admin") { setOrders((cur) => mergeOrder(cur, { ...order, status: row.status, updated_at: row.updated_at, cancelled_by: row.cancelled_by })); message = "This order was declined."; }
+        if (row?.status === "cancelled" && row.cancelled_by === "admin") { setOrders((cur) => mergeOrder(cur, { ...order, status: row.status, updated_at: row.updated_at, cancelled_by: row.cancelled_by })); message = "This order was cancelled."; }
       }
       pushTrail(`error: ${message}`);
       if (!(actor === "rider" && e instanceof PlaceError && e.code === "code_required")) live.setError(message);   // story 1669: the rider's sheet says it, not a red line under the header

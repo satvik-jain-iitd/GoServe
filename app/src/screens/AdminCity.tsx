@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DangerSheet, Sheet, useSheetFit } from "../ui";
 import { useBackCloses } from "../lib/back";
-import { addKitchen, addPerson, riderProblem, setRiderDetails, cancelInvite, inviteLink, isOwner, parsePins, offInfoOf, removeKitchen, removePerson, turnKitchenOn, locOf, setKitchenLocation, setKitchenDetails, type Invite, type OffInfo, type KitchenRow, type Loc, type Person, type PersonKind, type RiderListRow } from "../lib/admin";
+import { addKitchen, addPerson, kitchenLine, riderProblem, setRiderDetails, cancelInvite, inviteLink, isOwner, parsePins, offInfoOf, removeKitchen, removePerson, turnKitchenOn, locOf, setKitchenLocation, setKitchenDetails, type Invite, type OffInfo, type KitchenRow, type Loc, type Person, type PersonKind, type RiderListRow } from "../lib/admin";
 import { kitchenProblem } from "../lib/validate";
 import { getClient } from "../lib/supabase";
 import { AddDish, AdminMenu, markLeft, restoreLeft, revealLine } from "./AdminMenu";
@@ -10,7 +10,7 @@ import { KitchenLocation } from "./KitchenLocation";
 
 type View = { kind: "list" } | { kind: "kitchen"; id: string } | { kind: "add" } | { kind: "adddish"; id: string } | { kind: "addperson" };
 type Props = { kitchens: KitchenRow[]; people: Person[]; invites: Invite[]; riders: RiderListRow[] | null; onError: (m: string | null) => void; reload: () => Promise<void>; view: View; onView: (v: View) => void };
-const EMPTY = { name: "", address: "", phone: "", pins: "", opensAt: "", closesAt: "", loc: null as Loc | null };
+const EMPTY = { name: "", address: "", city: "", phone: "", pins: "", opensAt: "", closesAt: "", loc: null as Loc | null };
 const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : null);
 /** Open (serving), Closed (the switch is off today), Off (taken out of the system, active false). */
 const stateOf = (k: KitchenRow): [string, string] => (!k.active ? ["Off", "error"] : k.open ? ["Open", "ready"] : ["Closed", "placed"]);
@@ -80,7 +80,7 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
     const problem = kitchenProblem(form);
     if (problem) return onError(problem);
     const { pins } = parsePins(form.pins);
-    const failed = await addKitchen(getClient(), { name: form.name.trim(), address: form.address.trim(), phone: form.phone.trim(), pins, opensAt: form.opensAt, closesAt: form.closesAt, loc: form.loc });
+    const failed = await addKitchen(getClient(), { name: form.name.trim(), address: form.address.trim(), city: form.city, phone: form.phone.trim(), pins, opensAt: form.opensAt, closesAt: form.closesAt, loc: form.loc });
     onError(failed);
     if (!failed) { setForm(EMPTY); await reload(); onView({ kind: "list" }); }
   };
@@ -147,6 +147,7 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
       <div className="ui-scroll">
         <div className="ui-form ui-pad">
           <div className="ui-field"><label htmlFor="k-name">Kitchen name</label><input id="k-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="ui-field"><label htmlFor="k-city">City</label><input id="k-city" type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
           <div className="ui-field"><label htmlFor="k-addr">Address</label><input id="k-addr" type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div className="ui-field"><label htmlFor="k-phone">Phone</label><input id="k-phone" className="mono-input" type="tel" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="ui-field"><label htmlFor="k-pins">Pin codes</label><input id="k-pins" className="mono-input" type="text" inputMode="numeric" value={form.pins} placeholder="123456, 123457" onChange={(e) => setForm({ ...form, pins: e.target.value })} /></div>
@@ -243,7 +244,7 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
         <h2>Kitchens <span className="mono">{open} open · {kitchens.length - open} closed</span></h2>
         {kitchens.map((x) => (
           <button key={x.id} type="button" className="ui-row" aria-label={`Open kitchen ${x.name}`} onClick={() => onView({ kind: "kitchen", id: x.id })}>
-            <span className="ui-row-label"><span>{x.name}</span><span className="ui-row-sub mono">{[...x.pin_codes, ...staffOf(x.id).map(firstName), ...(invitesOf(x.id).length ? [`${invitesOf(x.id).length} invited`] : [])].join(" · ") || "No pin code yet"}</span></span>
+            <span className="ui-row-label"><span>{x.name}</span><span className="ui-row-sub mono">{kitchenLine(x, staffOf(x.id).map(firstName), invitesOf(x.id).length)}</span></span>
             <span className={`ui-tag ${stateOf(x)[1]}`}>{stateOf(x)[0]}</span>
           </button>
         ))}
@@ -303,7 +304,7 @@ function RemoveSheet({ kitchen, onClose, onRemoved }: { kitchen: KitchenRow; onC
 // Story #990, board K-EditKitchen: the fields and words of Add a kitchen, in a sheet. Location keeps its own map.
 function KitchenSheet({ k, onClose, onDone }: { k: KitchenRow; onClose: () => void; onDone: () => Promise<void> }) {
   const fit = useSheetFit();
-  const [f, setF] = useState({ name: k.name, pins: k.pin_codes.join(", "), opensAt: hhmm(k.opens_at) ?? "", closesAt: hhmm(k.closes_at) ?? "", phone: k.phone ?? "", address: k.address ?? "" });
+  const [f, setF] = useState({ name: k.name, pins: k.pin_codes.join(", "), opensAt: hhmm(k.opens_at) ?? "", closesAt: hhmm(k.closes_at) ?? "", phone: k.phone ?? "", address: k.address ?? "", city: k.city ?? "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -311,7 +312,7 @@ function KitchenSheet({ k, onClose, onDone }: { k: KitchenRow; onClose: () => vo
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
-    const failed = await setKitchenDetails(getClient(), k.id, { name: f.name.trim(), address: f.address.trim(), phone: f.phone.trim(), pins: parsePins(f.pins).pins, opensAt: f.opensAt, closesAt: f.closesAt });
+    const failed = await setKitchenDetails(getClient(), k.id, { name: f.name.trim(), address: f.address.trim(), city: f.city, phone: f.phone.trim(), pins: parsePins(f.pins).pins, opensAt: f.opensAt, closesAt: f.closesAt });
     setBusy(false);
     if (failed) return setError(failed);
     await onDone();
@@ -336,6 +337,8 @@ function KitchenSheet({ k, onClose, onDone }: { k: KitchenRow; onClose: () => vo
         </div>
         <label className="ui-danger-label" htmlFor="ek-phone">Phone</label>
         <input id="ek-phone" className="ui-sheet-input mono-input" type="tel" inputMode="numeric" value={f.phone} onChange={set("phone")} />
+        <label className="ui-danger-label" htmlFor="ek-city">City</label>
+        <input id="ek-city" className="ui-sheet-input" type="text" value={f.city} onChange={set("city")} />
         <label className="ui-danger-label" htmlFor="ek-addr">Address</label>
         <textarea id="ek-addr" className="ui-sheet-text" rows={2} value={f.address} onChange={set("address")} />
         {error && <p role="alert" className="ui-note error">{error}</p>}

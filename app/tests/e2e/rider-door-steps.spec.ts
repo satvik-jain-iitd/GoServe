@@ -26,6 +26,7 @@ test("RY1 (board OW1, story 1452) far from the pin: the distance and the link I 
   await expect(page.getByRole("button", { name: /^Collect/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Delivered/ })).toHaveCount(0);
   await page.getByRole("button", { name: "I am at the door" }).click();
+  await page.getByRole("dialog", { name: "You are 1.2 km away. Still at the door?" }).getByRole("button", { name: "Yes" }).click();   // item 29 (1 Dec): past 300 m the tap asks first
   await expect(arriving(page)).toBeVisible();   // the way out when the pin or the phone's place is wrong
   await expect.poll(() => net.calls.rpc.filter((c) => c.name === "rider_at_door").map((c) => c.body)).toEqual([{ p_order: job().id, p_metres: expect.any(Number) }]);
   const m = net.calls.rpc.find((c) => c.name === "rider_at_door")!.body.p_metres;
@@ -109,6 +110,7 @@ test("RY7 the boards' look: a quiet underlined link, a surface card with a green
   expect(dist.color).toBe(link.color);   // both muted
   expect((await style(page.getByRole("button", { name: "Could not deliver?" }))).color).toBe(link.color);
   await page.getByRole("button", { name: "I am at the door" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes" }).click();   // item 29: 1.2 km away asks first
   await arriving(page).click();
   const card = await style(page.getByRole("region", { name: "Say at the door" }));
   expect({ left: card.left, top: card.top }).toEqual({ left: "4px", top: "1px" });
@@ -134,3 +136,31 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
     console.log(`PX1715 ${w}: w=${box.width} h=${box.height}`);
   });
 }
+
+
+test("RY1b item 29: past 300 m the link asks first; Back keeps step 1 and sends nothing; Yes goes on; Yes and Back sit side by side, Yes on the right", async ({ page, context }) => {
+  const net = await open(page, context, FAR);
+  await page.getByRole("button", { name: "I am at the door" }).click();
+  const ask = page.getByRole("dialog", { name: "You are 1.2 km away. Still at the door?" });
+  await expect(ask).toBeVisible();
+  const [back, yes] = await Promise.all([ask.getByRole("button", { name: "Back" }).boundingBox(), ask.getByRole("button", { name: "Yes" }).boundingBox()]);
+  expect(yes!.x).toBeGreaterThan(back!.x + back!.width - 1);   // forward on the right
+  expect(Math.abs(yes!.width - back!.width)).toBeLessThanOrEqual(2);   // each half the width
+  await ask.getByRole("button", { name: "Back" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "I am at the door" })).toBeVisible();   // still step 1
+  expect(net.calls.rpc.filter((c) => c.name === "rider_at_door")).toHaveLength(0);
+  await page.getByRole("button", { name: "I am at the door" }).click();
+  await ask.getByRole("button", { name: "Yes" }).click();
+  await expect(arriving(page)).toBeVisible();
+  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "rider_at_door").length).toBe(1);
+});
+
+test("RY1c item 29: within 300 m, or with no place from the phone, the link goes straight on with no question", async ({ page, context }) => {
+  const MID = { latitude: 28.5692, longitude: 77.2432 };   // about 170 m north of the pin: not near enough for Arriving, near enough for no question
+  const net = await open(page, context, MID);
+  await page.getByRole("button", { name: "I am at the door" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(arriving(page)).toBeVisible();
+  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "rider_at_door").length).toBe(1);
+});

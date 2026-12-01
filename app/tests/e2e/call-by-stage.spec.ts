@@ -27,9 +27,9 @@ for (const status of ["placed", "accepted", "preparing"]) {
   });
 }
 
-test("1656 AC-2 ready with no rider: Call the kitchen", async ({ page, context }) => {
+test("1656 AC-2 ready with no rider: no call button (item 7, 1 Dec: Ready is no longer the kitchen's to answer)", async ({ page, context }) => {
   await open(context, page, "ready");
-  await expect(kitchen(page)).toBeVisible();
+  await expect(kitchen(page)).toHaveCount(0);
   await expect(rider(page)).toHaveCount(0);
 });
 
@@ -50,8 +50,13 @@ test("1657 the foot Call the rider keeps the counted tap: one customer.call for 
 for (const size of SIZES) {
   test(`1656 AC-4 and 1657 AC-1..3 at ${size.width} by ${size.height}: the foot button has one box and the card is one line, and a long name shows as initials (story 1789)`, async ({ page, context }) => {
     await page.setViewportSize(size);
-    const net = await open(context, page, "ready");
-    const kitchenBox = (await kitchen(page).boundingBox())!;
+    const net = await open(context, page, "preparing");
+    const kitchenBox = (await kitchen(page).boundingBox())!;   // the kitchen button's box at Cooking, the one the rider button keeps
+    net.state.orders = [order("ready", "2020-01-01T10:05:00Z")];
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Order" }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");   // the Ready order has replaced the Cooking one before the next reload
+    await expect(kitchen(page)).toHaveCount(0);
     const read = async () => ({
       foot: (await rider(page).boundingBox())!,
       card: (await card(page).boundingBox())!,

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderBill } from "./orders";
 import { shrinkPhoto } from "./photo";
 
-export type KitchenRow = { id: string; name: string; address: string | null; phone: string | null; pin_codes: string[]; open: boolean; active: boolean; opens_at?: string | null; closes_at?: string | null; lat?: number | null; lng?: number | null; location_accuracy_m?: number | null; location_at?: string | null };
+export type KitchenRow = { id: string; name: string; address: string | null; city?: string | null; phone: string | null; pin_codes: string[]; open: boolean; active: boolean; opens_at?: string | null; closes_at?: string | null; lat?: number | null; lng?: number | null; location_accuracy_m?: number | null; location_at?: string | null };
 export type PersonKind = "kitchen" | "rider" | "admin";
 // Story #985: the owner account is the one superadmin, hardcoded. The database holds the same address (owner_email() in migration 20261108100000); a unit test checks the two match.
 export const OWNER_EMAIL = "satvik.jain@iitdalumni.com";
@@ -55,7 +55,7 @@ export const isAdmin = async (c: Client): Promise<boolean> => {
   return !error && data === true;
 };
 export async function listKitchens(c: Client): Promise<KitchenRow[]> {
-  const { data, error } = await c.from("kitchens").select("id, name, address, phone, pin_codes, open, active, opens_at, closes_at, lat, lng, location_accuracy_m, location_at").order("name");
+  const { data, error } = await c.from("kitchens").select("id, name, address, city, phone, pin_codes, open, active, opens_at, closes_at, lat, lng, location_accuracy_m, location_at").order("name");
   if (error) throw error;
   return (data ?? []) as KitchenRow[];
 }
@@ -64,13 +64,13 @@ export type Loc = { lat: number; lng: number; accuracy: number | null; at: strin
 const locColumns = (l: Loc) => ({ lat: l.lat, lng: l.lng, location_accuracy_m: l.accuracy, location_at: l.at });
 export const locOf = (k: Pick<KitchenRow, "lat" | "lng" | "location_accuracy_m" | "location_at">): Loc | null =>
   typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng, accuracy: k.location_accuracy_m ?? null, at: k.location_at ?? "" } : null;
-export const addKitchen = async (c: Client, k: { name: string; address: string; phone: string; pins: string[]; opensAt?: string; closesAt?: string; loc?: Loc | null }) =>
-  adminMessage((await c.from("kitchens").insert({ name: k.name, address: k.address || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null, ...(k.loc ? locColumns(k.loc) : {}) })).error);
+export const addKitchen = async (c: Client, k: { name: string; address: string; city?: string; phone: string; pins: string[]; opensAt?: string; closesAt?: string; loc?: Loc | null }) =>
+  adminMessage((await c.from("kitchens").insert({ name: k.name, address: k.address || null, city: k.city?.trim() || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null, ...(k.loc ? locColumns(k.loc) : {}) })).error);
 export const setKitchenLocation = async (c: Client, id: string, loc: Loc) => adminMessage((await c.from("kitchens").update(locColumns(loc)).eq("id", id)).error);
 // Story #990: the details of a kitchen after Add. The location has its own call above.
-export type KitchenDetails = { name: string; address: string; phone: string; pins: string[]; opensAt: string; closesAt: string };
+export type KitchenDetails = { name: string; address: string; city?: string; phone: string; pins: string[]; opensAt: string; closesAt: string };
 export const setKitchenDetails = async (c: Client, id: string, k: KitchenDetails) =>
-  adminMessage((await c.from("kitchens").update({ name: k.name, address: k.address || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null }).eq("id", id)).error);
+  adminMessage((await c.from("kitchens").update({ name: k.name, address: k.address || null, city: k.city?.trim() || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null }).eq("id", id)).error);
 export type RiderListRow = { user_id: string; name: string | null; phone: string | null; online: boolean; lat?: number | null; lng?: number | null; updated_at?: string };
 export async function listRiders(c: Client): Promise<RiderListRow[]> {
   const { data, error } = await c.from("riders").select("user_id, name, phone, online, lat, lng, updated_at").order("name");
@@ -211,11 +211,17 @@ export const sumNumbers = (rows: DayNumbers[]) =>
 
 export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
   const base = "id, kitchen_id, status, created_at, updated_at, total_paise, items, address, customer_name, customer_phone, cancel_reason, rider_id, bill";
-  const read = (cols: string) => c.from("orders").select(cols).gte("created_at", istDayStart(new Date())).order("created_at", { ascending: false });
+  const read = (cols: string) => c.from("orders").select(cols).or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
   let { data, error } = await read(`${base}, money_due_reason, money_due_note`);
   if (error) ({ data, error } = await read(base));   // story #1319: a database without the money-due columns yet still lists the orders (the mark just does not show)
   if (error) throw error;
   return (data ?? []) as unknown as AdminOrder[];
+}
+// QA call (1 Dec 2026): the open order alarms, oldest first, one plain fact each. A database without the function (or a refusal) gives none: the group simply does not show.
+export type AdminAlarm = { order_id: string; kind: "not_accepted" | "no_rider" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
+export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
+  const { data, error } = await c.rpc("admin_alarms_v1");
+  return error || !Array.isArray(data) ? [] : (data as AdminAlarm[]);
 }
 export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
   const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
@@ -224,3 +230,8 @@ export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
   return (data ?? []) as DayNumbers[];
 }
 export const cancelOrder = async (c: Client, id: string, reason: string) => adminMessage((await c.rpc("cancel_order", { p_order: id, p_reason: reason })).error);
+
+// Story #1855: the city of each kitchen on the Admin City screen. The header counts the different cities; a row's second line starts with its city.
+export const cityCount = (ks: { city?: string | null }[]): number => new Set(ks.map((k) => k.city?.trim().toLowerCase()).filter(Boolean)).size;
+export const kitchenLine = (k: { city?: string | null; pin_codes: string[] }, staff: string[], invited: number): string =>
+  [k.city?.trim() || "", ...k.pin_codes, ...staff, ...(invited ? [`${invited} invited`] : [])].filter(Boolean).join(" · ") || "No pin code yet";

@@ -18,21 +18,17 @@ async function onTheWay(page: Page, context: BrowserContext, name = "Ravi", trac
   return net;
 }
 
-test("AC-1 the title says Rider is 2.0 km away, with no name and no minutes", async ({ page, context }) => {
+test("AC-1 the title says See your rider on the map, with no name, no km and no minutes", async ({ page, context }) => {
   await onTheWay(page, context);
-  await expect(title(page)).toHaveText("Rider is 2.0 km away");
+  await expect(title(page)).toHaveText("See your rider on the map");
+  await expect(row(page)).not.toContainText("km");
   await expect(row(page)).not.toContainText("Ravi");
   await expect(row(page)).not.toContainText("min away");
 });
 
-test("AC-1 under 1 km the distance is in metres: Rider is 890 m away", async ({ page, context }) => {
-  await onTheWay(page, context, "Ravi", { rider_lat: 28.59 });
-  await expect(title(page)).toHaveText("Rider is 890 m away");
-});
-
-test("AC-1 no position on the order: Rider is on the way, no name in the row", async ({ page, context }) => {
+test("AC-1 no position on the order: the same title, no name in the row", async ({ page, context }) => {
   await onTheWay(page, context, "Ravi", { drop_lat: null, drop_lng: null });
-  await expect(title(page)).toHaveText("Rider is on the way");
+  await expect(title(page)).toHaveText("See your rider on the map");
 });
 
 test("AC-2 the sub line says updated 20 sec ago, without On the map; offline it says No connection · Last seen", async ({ page, context }) => {
@@ -56,7 +52,7 @@ for (const size of SIZES) {
     // no position: the title has no name, so a long name changes nothing in the row
     net.state.tracking = { ...net.state.tracking!, drop_lat: null, drop_lng: null };
     await page.reload();
-    await expect(title(page)).toHaveText("Rider is on the way");
+    await expect(title(page)).toHaveText("See your rider on the map");
     expect((await row(page).boundingBox())!.height).toBe(short.height);
   });
 }

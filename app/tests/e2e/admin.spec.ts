@@ -161,8 +161,7 @@ test("S10 the Numbers tab shows the day total and one line per kitchen", async (
   ];
   await page.goto("/admin/");
   await page.getByRole("button", { name: "Numbers", exact: true }).click();
-  await expect(page.getByTestId("day-total")).toContainText("7 orders");
-  await expect(page.getByTestId("day-total")).toContainText("₹1300");
+  await expect(page.getByTestId("day-total")).toHaveCount(0);   // item 20: the top line repeated the tiles and is gone
   await expect(page.getByText("Hauz Khas Kitchen")).toBeVisible();
   await expect(page.getByText("Rohini Kitchen")).toBeVisible();
 });
@@ -176,5 +175,4 @@ test("S11 the Ops app is for admins only and shows the same day numbers", async 
   net.state.admin = true;
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ops", exact: true })).toBeVisible();
-  await expect(page.getByTestId("day-total")).toContainText("5 orders");
 });

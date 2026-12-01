@@ -6,7 +6,8 @@ import { order, setup } from "./helpers";
 const NOTE = "Less spicy please. No peanuts, allergy.";
 const BILLED = { total_paise: 54000, bill: { early_friend_paise: 10000, to_pay_paise: 54000 }, customer_name: "Rahul Verma", address: "Flat 4, Green Park", instructions: NOTE };
 const open = async (page: Page, context: Parameters<typeof setup>[0], status: string) => {
-  const net = await setup(context, page, [{ ...order(status), ...BILLED }]);
+  const now = new Date().toISOString();   // item 18 (1 Dec): a ticket of another day shows its date, so the fixture is of today
+  const net = await setup(context, page, [{ ...order(status), ...BILLED, created_at: now, updated_at: now }]);
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   if (status !== "placed") await page.getByRole("button", { name: "Cooking", exact: true }).click();
