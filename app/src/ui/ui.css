@@ -57,6 +57,8 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-slip::before { content: ""; display: block; height: 8px; margin: -8px -1px 0; background: var(--md-surface); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; }   /* story 1046: one triangle per tile, round on x, so the row starts and ends with a whole triangle */
 .ui-slip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gs-space-3); padding: 6px 18px 18px; }   /* story 1557: the one column may shrink, so no child widens a slip */
 .ui-slip-head { display: flex; justify-content: space-between; gap: 12px; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+.ui-slip-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* item 18: the long date line on the right must never wrap the name: one line before and after the name arrives */
+.ui-slip-head > span:last-child { flex: none; white-space: nowrap; }
 .ui-slip-stamp { display: flex; justify-content: center; padding: 10px 0 4px; }
 .ui-clock { margin: 0; text-align: center; font-family: var(--gs-font-mono); font-size: var(--gs-mono-base); }
 .ui-clock b { font-size: var(--gs-mono-lg); font-weight: 500; }
@@ -1151,7 +1153,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-fit-page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--md-background); }
 /* Item 17 draft: in the styleguide the three discs sit in a row, not over a slip. */
 .sg-icons .ui-hero-abs { position: static; margin: 0; transform: none; left: auto; right: auto; }
-.ui-welcome-thali .ui-bellbadge { position: static; margin: 76px 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
+.ui-welcome-thali .ui-bellbadge { position: static; margin: calc(38px * 2) 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
 @media (max-height: 760px) { .ui-welcome-thali .ui-bellbadge { margin-top: 0; } }
 
 /* Issue 1849 (QA 30 Nov, review 1 Dec): the hero, the sample chip and the rider lane are placed from the slip top, but the note, the later line and the buttons are anchored to the foot, so on
