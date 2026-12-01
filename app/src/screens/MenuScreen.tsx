@@ -1,5 +1,5 @@
 // The menu of the Ink v3 boards 02, 02a, 02b, 02c and 03 (story H10b, #193): header, greeting, thali hero, sections, filter sheet, dish sheet.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SHOW_KITCHEN_NAME } from "../lib/area";
 import { useBackCloses } from "../lib/back";
 import { categoryKey, filterDishes } from "../lib/browse";
@@ -16,6 +16,7 @@ type Props = {
   qty: Record<string, number>; cartCount: number; cartTotal: number;
   onAdd: (id: string) => void; onChange: (id: string, delta: number) => void; onOpenCart: () => void;
   onChangePin: () => void; onOrders: () => void;
+  capsule?: ReactNode;   // story 1895: the live-order capsule, just above the tabs and the cart bar
   address: string; label: string; photo: string | null; onProfile: () => void;   // story #975: the top area and the circle
 };
 
@@ -103,7 +104,7 @@ export function MenuScreen(p: Props) {
           <label htmlFor="veg-top" className="ui-veg-top"><span className="mono">Veg</span><input id="veg-top" className="ui-switch small" type="checkbox" role="switch" aria-label="Veg only, whole menu" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} /></label>
         </div>
       </header>
-      <div className="ui-scroll" aria-busy={!view.ready && !p.error ? true : undefined} aria-label={!view.ready && !p.error ? "Loading the menu" : undefined}>
+      <div className={p.capsule ? "ui-scroll capsule-room" : "ui-scroll"} aria-busy={!view.ready && !p.error ? true : undefined} aria-label={!view.ready && !p.error ? "Loading the menu" : undefined}>
         <div className="ui-greet">
           {p.greetNote ? <h2 role="status" className="ui-greet-line">{p.greetNote}</h2>
             : (SHOW_KITCHEN_NAME ? p.kitchenName : "") || p.openText ? <h2 className="ui-greet-line">{[SHOW_KITCHEN_NAME ? p.kitchenName : "", p.openText].filter(Boolean).join(" · ")}</h2> : null}
@@ -163,6 +164,7 @@ export function MenuScreen(p: Props) {
         ))}
       </div>
       {empty && <div className="ui-menu-empty-foot"><button type="button" className="ui-btn ghost big" onClick={p.onChangePin}>Try another pin code</button></div>}
+      {p.capsule}   {/* story 1895: a zero-height slot, so the capsule floats 12 px above the cart bar when it shows, else above the tabs */}
       {p.cartCount > 0 && !closed && (   // story #1160: no View bill bar while the kitchen is closed
         <div className="ui-sticky float">
           <button type="button" className="ui-btn bar" aria-label={`View bill (${p.cartCount}) · ${formatRupees(p.cartTotal)}`} onClick={p.onOpenCart}>
