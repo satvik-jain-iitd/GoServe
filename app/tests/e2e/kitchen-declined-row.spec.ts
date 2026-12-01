@@ -90,7 +90,9 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
     expect(b.width).toBe(w - 40);
     const head = (await page.locator("header.ui-head").first().boundingBox())!;
     const rowGap = await page.evaluate(() => { const t = document.createElement("div"); t.className = "ui-ticket"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop); t.remove(); return v; });
-    expect(Math.abs(b.y - (head.y + head.height) - rowGap)).toBeLessThanOrEqual(1);   // the same top gap the first ticket row has under the header
+    const strip = await page.locator(".ui-kalert").boundingBox();   // 1 Dec: the alerts-off strip may sit between the header and the list; the gap counts from what is above
+    const top = strip ? strip.y + strip.height + 12 : head.y + head.height;   // the strip's own bottom margin is its 12 px
+    expect(Math.abs(b.y - top - rowGap)).toBeLessThanOrEqual(1);   // the same top gap the first ticket row has under the header
     expect(t.height).toBeLessThan(26);   // one short line
     const css = await page.evaluate(() => {
       const bx = document.querySelector(".ui-declined")!, ti = bx.querySelector(".ui-declined-title")!;

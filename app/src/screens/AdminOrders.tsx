@@ -1,6 +1,6 @@
 // Orders of the admin app on the Ink v3 boards A3 and A4 (story H12, #195; story A4): today's orders, live then done, and one order with its slip, the calls, the timeline and a cancel with a reason.
 import { useCallback, useEffect, useState } from "react";
-import { cancelOrder, doneOrders, listTodayOrders, liveOrders, type AdminOrder, type KitchenRow } from "../lib/admin";
+import { cancelOrder, doneOrders, listAlarms, listTodayOrders, liveOrders, type AdminAlarm, type AdminOrder, type KitchenRow } from "../lib/admin";
 import { dueLine, hhmm, shortId, staffLabel, trackerSteps } from "../lib/kitchen";
 import { formatRupees, linePaise } from "../lib/money";
 import { getClient } from "../lib/supabase";
@@ -19,10 +19,12 @@ type Props = { kitchens: KitchenRow[]; onError: (m: string | null) => void; open
 
 export function AdminOrders({ kitchens, onError, open, onOpen, onCount }: Props) {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [alarms, setAlarms] = useState<AdminAlarm[]>([]);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const load = useCallback(async () => {
     try { setOrders(await listTodayOrders(getClient())); } catch { onError("Could not load the orders. Try again."); }
+    setAlarms(await listAlarms(getClient()));
   }, [onError]);
   useEffect(() => { void load(); }, [load]);
   // No live channel for the admin's all-kitchens read: the list reloads every 30 seconds and when the phone comes back to the app.
@@ -50,6 +52,16 @@ export function AdminOrders({ kitchens, onError, open, onOpen, onCount }: Props)
       </span>
       <span className={`ui-tag ${TAG[o.status] ?? ""}`}>{staffLabel(o.status)}</span>
       {dueLine(o) && <span className="ui-order-due">{dueLine(o)}</span>}
+    </button>
+  );
+  const alarmRow = (a: AdminAlarm) => (   // QA call, 1 Dec: one row per open alarm; the same row tap opens the order
+    <button key={`${a.order_id}-${a.kind}`} type="button" className="ui-order-row" aria-label={`Open order ${shortId(a.order_id)}, ${a.fact}`} onClick={() => onOpen(a.order_id)}>
+      <span className="ui-order-main">
+        <span className="mono ui-order-no">No. {shortId(a.order_id)}</span>
+        <span className="ui-order-items ui-alarm-fact">{a.fact}</span>
+        <span className="ui-order-sub">{kitchen(a.kitchen_id)?.name ?? "Kitchen"}</span>
+      </span>
+      <span className="ui-tag error">Needs you</span>
     </button>
   );
   const o = open ? orders.find((x) => x.id === open) ?? null : null;
@@ -102,6 +114,7 @@ export function AdminOrders({ kitchens, onError, open, onOpen, onCount }: Props)
   }
   return (   // A3
     <div className="ui-scroll ui-orders">
+      {alarms.length > 0 && <section className="ui-group" aria-label="Needs you"><h2>Needs you <span className="mono">{alarms.length}</span></h2>{alarms.map(alarmRow)}</section>}
       <section className="ui-group" aria-label="Live"><h2>Live <span className="mono">{live.length}</span></h2>{live.length === 0 && <p className="ui-meta">No live order right now.</p>}{live.map(row)}</section>
       <section className="ui-group" aria-label="Done"><h2>Done <span className="mono">{done.length}</span></h2>{done.length === 0 && <p className="ui-meta">Nothing done yet today.</p>}{done.map(row)}</section>
     </div>

@@ -2,10 +2,10 @@
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { shortId, statusLabel, trackerSteps } from "../lib/kitchen";
-import { etaView, type Eta } from "../lib/eta";
+import { etaView, holdView, type Eta } from "../lib/eta";
 import type { OrderBill, PlacedOrder } from "../lib/orders";
 import type { RiderCard } from "../lib/supabase";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PAY_WINDOW_S, PAY_METHODS, type PayMethod } from "../lib/payments";
 import { devHelperOn } from "../lib/payGateway";
 import { Timeline, TornTop } from "../ui";
@@ -14,7 +14,7 @@ import { BackChevron } from "./BillScreen";
 import { CancelSheet } from "./CancelSheet";
 import { riderShortName } from "../lib/riderName";
 import { useDeliveryCode } from "../lib/deliveryCode";
-import { agoText, awayText, lastSeenText, metres, riderLink, type Point } from "../lib/riderMap";
+import { agoText, lastSeenText, riderLink, type Point } from "../lib/riderMap";
 import { useNowOnline } from "../lib/useNowOnline";
 import type { LatLng } from "../lib/riderTrack";
 
@@ -64,12 +64,11 @@ const GO = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fi
 // Story 1498 (owner, 14 Nov 2026): the row looks as before; the tap opens Google Maps, the route from the rider to the order's pin.
 function RiderRow({ t }: { t: Track }) {
   const { now, online } = useNowOnline();
-  const away = t.you && awayText(metres(t.rider.lat, t.rider.lng, t.you.lat, t.you.lng));
   return (
     <a className="ui-locrow ui-riderrow" aria-label="See the rider on Google Maps" href={riderLink(t.rider, t.you)} target="_blank" rel="noopener noreferrer">
       <span className="ui-locrow-icon">{MAP_ICON}</span>
       <span className="ui-locrow-words">
-        <span className="ui-locrow-title">{away ? `Rider is ${away} away` : "Rider is on the way"}</span>
+        <span className="ui-locrow-title">See your rider on the map</span>
         <span className="ui-locrow-sub mono">{online ? `updated ${agoText(t.rider.at, now)}` : `No connection · ${lastSeenText(t.rider.at, now)}`}</span>
       </span>
       <span className="ui-locrow-go">{GO}</span>
@@ -95,7 +94,10 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const [askCancel, setAskCancel] = useState(false);   // story #1227: the cancel sheet
   const steps = trackerSteps(status);
   const { now, online } = useNowOnline();
-  const view = etaView(eta, now);
+  const lastShown = useRef<{ id: string; min?: number }>({ id: order.id });   // item 33b: the last minute shown for this order
+  if (lastShown.current.id !== order.id) lastShown.current = { id: order.id };
+  const view = holdView(etaView(eta, now, status), lastShown.current.min, status);
+  if (view.kind === "time") lastShown.current.min = view.min;
   const placed = new Date(placedAt);
   const delivered = status === "delivered";
   const cancelled = status === "cancelled";
@@ -108,7 +110,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
       <header className="ui-head">
         <BackChevron label={backLabel ?? "Back to menu"} onClick={onBack} />
         <h1>{title}</h1>
-        {!delivered && !cancelled && status !== "placed" ? online ? <span className="meta ui-livemark"><span aria-hidden="true" className="ui-live-dot" />Live</span> : <span className="meta">Offline</span> : <span className="meta">No. {shortId(order.id)}</span>}
+        {!delivered && !cancelled && status !== "placed" ? online ? <span className="meta ui-livemark"><span aria-hidden="true" className="ui-live-dot" />Live</span> : <span className="meta">Offline</span> : null}
         {supportPhone && <a href={`tel:${supportPhone}`} className="ui-link ui-help">Help</a>}   {/* story 1660: one door for help, right of the Live mark */}
       </header>
       <div className="ui-scroll">
@@ -141,11 +143,10 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
         <section className="ui-slip ui-slip-pad" aria-label={delivered ? "Order, delivered" : "Order"}>
           <TornTop />
           <div className="ui-slip-body">
-            <div className="ui-slip-head"><span>{head}</span><span>{delivered || gone ? `${placed.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${clock12(placed)}` : `No. ${shortId(order.id)}`}</span></div>
+            <div className="ui-slip-head"><span>{head}</span><span>{delivered || gone ? `${placed.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${clock12(placed)} · ` : ""}{`No. ${shortId(order.id)}`}</span></div>
             <div className="ui-slip-stamp"><span className={`ui-stamp ${STAMP[status] ?? "placed"}`}>{declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
             {pay && status === "placed" && (pay.state === "ready" || pay.state === "starting" || pay.state === "waiting") && <Countdown startedAt={pay.startedAt} />}
-            {!cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p></>}
-            {!cancelled && !delivered && view.kind === "late" && <p className="ui-clock ui-eta-late" role="status">Running late, sorry</p>}
+            {!cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={view.line === "On time" ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{view.line !== "On time" && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
             {!cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
             {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b></p>}
             {delivered && confirmedAt && <p className="ui-clock">At your door <b>{clock12(new Date(confirmedAt))}</b></p>}
@@ -193,7 +194,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
       <div className="ui-bottom">   {/* story 1572: one button per line, full width, never side by side */}
         {(status === "placed" || status === "accepted") && <button type="button" className="ui-btn ghost big danger" disabled={cancelling} onClick={() => setAskCancel(true)}>Cancel order</button>}
         {riderPhone && <a href={`tel:${riderPhone}`} className="ui-btn ghost big" onClick={onCall}>Call the rider</a>}   {/* stories 1656, 1657: one call button by stage; the name is never in a button */}
-        {!riderPhone && kitchenPhone && status !== "out_for_delivery" && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
+        {!riderPhone && kitchenPhone && (status === "placed" || status === "accepted" || status === "preparing" || !!declined) && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
         {declined && <button type="button" className="ui-btn big" onClick={onMenu}>Order something else</button>}   {/* story 1458 (board T2b): the main button last, as on every end slip */}
         {(delivered || gone) && supportPhone && <a href={`tel:${supportPhone}`} className="ui-btn ghost big">Call support</a>}   {/* story 1658: a finished order has one door for help */}
         {(delivered || gone) && <button type="button" className="ui-btn big" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}>Share feedback</button>}   {/* the feedback sheet takes the open order from the app */}

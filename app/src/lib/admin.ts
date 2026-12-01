@@ -211,11 +211,17 @@ export const sumNumbers = (rows: DayNumbers[]) =>
 
 export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
   const base = "id, kitchen_id, status, created_at, updated_at, total_paise, items, address, customer_name, customer_phone, cancel_reason, rider_id, bill";
-  const read = (cols: string) => c.from("orders").select(cols).gte("created_at", istDayStart(new Date())).order("created_at", { ascending: false });
+  const read = (cols: string) => c.from("orders").select(cols).or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
   let { data, error } = await read(`${base}, money_due_reason, money_due_note`);
   if (error) ({ data, error } = await read(base));   // story #1319: a database without the money-due columns yet still lists the orders (the mark just does not show)
   if (error) throw error;
   return (data ?? []) as unknown as AdminOrder[];
+}
+// QA call (1 Dec 2026): the open order alarms, oldest first, one plain fact each. A database without the function (or a refusal) gives none: the group simply does not show.
+export type AdminAlarm = { order_id: string; kind: "not_accepted" | "no_rider" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
+export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
+  const { data, error } = await c.rpc("admin_alarms_v1");
+  return error || !Array.isArray(data) ? [] : (data as AdminAlarm[]);
 }
 export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
   const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);

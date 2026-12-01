@@ -57,6 +57,8 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-slip::before { content: ""; display: block; height: 8px; margin: -8px -1px 0; background: var(--md-surface); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; }   /* story 1046: one triangle per tile, round on x, so the row starts and ends with a whole triangle */
 .ui-slip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gs-space-3); padding: 6px 18px 18px; }   /* story 1557: the one column may shrink, so no child widens a slip */
 .ui-slip-head { display: flex; justify-content: space-between; gap: 12px; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+.ui-slip-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* item 18: the long date line on the right must never wrap the name: one line before and after the name arrives */
+.ui-slip-head > span:last-child { flex: none; white-space: nowrap; }
 .ui-slip-stamp { display: flex; justify-content: center; padding: 10px 0 4px; }
 .ui-clock { margin: 0; text-align: center; font-family: var(--gs-font-mono); font-size: var(--gs-mono-base); }
 .ui-clock b { font-size: var(--gs-mono-lg); font-weight: 500; }
@@ -643,7 +645,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 
 /* Story 935: the note for the kitchen (boards D2-BillNote and K2-TicketsNote) */
 .ui-note-count { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gs-text-muted); }
-.ui-noteband { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 4px; background: var(--md-error); color: var(--md-on-error); text-align: left; }   /* story 1276 (board K5): the error fill with its own text colour */
+.ui-noteband { margin-top: var(--gs-space-3); display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 4px; background: var(--md-error); color: var(--md-on-error); text-align: left; }   /* story 1276 (board K5): the error fill with its own text colour */
 .ui-noteband-label { font-family: var(--gs-font-mono); font-size: 12px; letter-spacing: 0.04em; font-weight: 600; }
 .ui-noteband-text { font-size: 20px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
 /* Story 972, board F1-Filter: a checkbox per category */
@@ -817,7 +819,8 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 /* Story 1015, board E2a: one big number of minutes under the stamp, the clock time under it. */
 .ui-eta-big { margin: 10px 0 0 0; text-align: center; font-size: 48px; color: var(--md-primary); }
 .ui-eta-by { margin-top: 4px; color: var(--gs-text-muted); }
-.ui-eta-late { color: var(--gs-nonveg); }
+.ui-eta-line { min-height: 24px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--md-on-surface); }   /* items 32, 38: one height for On time and the waiting line (rule 23) */
+.ui-eta-wait { font-weight: 600; }   /* rule 28: the waiting line is seen: full ink, weight 600, a pause mark in front */
 
 /* Story 1049 part 2, board N0: the bell in a soft lime circle. */
 .ui-bellbadge { width: 96px; height: 96px; border-radius: var(--gs-radius-pill); background: var(--gs-lime-soft); display: flex; align-items: center; justify-content: center; color: var(--md-primary); margin: 8px auto; }
@@ -1148,3 +1151,26 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-money-rows { display: flex; flex-direction: column; gap: 8px; }   /* story 1319: four full-width rows, one above the other */
 /* story 1700: an admin form screen (Add a dish, Add a person). Fixed over the shell and fitted to the visual viewport while a field is typed in, so the foot rides on the keyboard (1693); the foot flat line is .ui-bottom (1697). */
 .ui-fit-page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--md-background); }
+/* Item 17 draft: in the styleguide the three discs sit in a row, not over a slip. */
+.sg-icons .ui-hero-abs { position: static; margin: 0; transform: none; left: auto; right: auto; }
+.ui-welcome-thali .ui-bellbadge { position: static; margin: calc(38px * 2) 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
+@media (max-height: 760px) { .ui-welcome-thali .ui-bellbadge { margin-top: 0; } }
+
+/* Issue 1849 (QA 30 Nov, review 1 Dec): the hero, the sample chip and the rider lane are placed from the slip top, but the note, the later line and the buttons are anchored to the foot, so on
+   a short phone the foot met them. The foot stays where it is; the hero moves up and gets smaller (the 700 px rule, now up to 760 px high), the chip goes (it is decoration), and under the note
+   of the location step the hero goes when the note would meet it. */
+@media (max-height: 760px) {
+  .ui-alert-sample { display: none; }
+  .ui-landing .ui-hero-abs { top: 190px; }
+  .ui-landing .ui-bellbadge, .ui-landing .ui-pinbadge { width: 70px; height: 70px; }
+  .ui-landing .ui-bellbadge.ui-hero-abs, .ui-landing .ui-pinbadge.ui-hero-abs { top: 203px; }
+  .ui-landing .ui-bellbadge svg, .ui-landing .ui-pinbadge svg { width: 36px; height: 36px; }
+  .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 430px; }
+}
+@media (max-height: 600px) { .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 396px; } .ui-landing .ui-bellbadge.ui-hero-abs, .ui-landing .ui-pinbadge.ui-hero-abs { top: 149px; } }   /* the 320 x 568 rule above keeps its line */
+@media (max-height: 730px) { .ui-landing .ui-slip-body:has(.ui-loc-note) > .ui-hero-abs { display: none; } }
+
+/* Owner, 1 Dec 2026: the kitchen's alerts strip, under the header until the phone has alerts on. Full ink, one tap. */
+.ui-kalert { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); margin: var(--gs-space-3) var(--gs-gutter); padding: 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-size: 14px; line-height: 1.35; }
+.ui-kalert .ui-btn { flex: none; }
+.ui-alarm-fact { color: var(--md-error); font-weight: 600; }   /* QA call, 1 Dec: the one fact of an alarm in the red token (rule 31), checked for contrast like any other colour */

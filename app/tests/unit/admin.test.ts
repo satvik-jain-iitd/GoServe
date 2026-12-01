@@ -45,7 +45,7 @@ describe("photoPath", () => {
   });
 });
 
-import { filterAdminOrders, istDayStart, sumNumbers, type AdminOrder, type DayNumbers } from "../../src/lib/admin";
+import { filterAdminOrders, istDayStart, listTodayOrders, LIVE, sumNumbers, type AdminOrder, type DayNumbers } from "../../src/lib/admin";
 
 describe("istDayStart (story A4)", () => {
   it("is midnight in India, as a UTC moment", () => {
@@ -250,5 +250,15 @@ describe("story 1855: the city on the Admin City screen", () => {
     expect(kitchenLine({ city: null, pin_codes: ["110092"] }, ["Asha"], 0)).toBe("110092 · Asha");
     expect(kitchenLine({ city: "", pin_codes: [] }, [], 0)).toBe("No pin code yet");
     expect(kitchenLine({ city: "Kota", pin_codes: [] }, [], 0)).toBe("Kota");
+  });
+});
+
+describe("item 4: the admin list holds today's orders and every live order of an older day", () => {
+  it("asks for created today OR status live, newest first", async () => {
+    const seen: string[] = [];
+    const chain: any = { select: () => chain, or: (f: string) => { seen.push(f); return chain; }, order: () => Promise.resolve({ data: [], error: null }) };
+    await listTodayOrders({ from: () => chain } as any);
+    expect(seen[0]).toContain("created_at.gte.");
+    expect(seen[0]).toContain(`status.in.(${LIVE.join(",")})`);
   });
 });

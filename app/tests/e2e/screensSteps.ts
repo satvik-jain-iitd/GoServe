@@ -133,7 +133,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
   "eta-late": async (context, page, path) => {   // board E1b
     const net = await setup(context, page, [order("out_for_delivery", new Date(NINE.getTime() - 60_000).toISOString())]);
     net.state.tracking = { rider_lat: null, rider_lng: null, eta_lo_min: 8, eta_hi_min: 18, eta_late: true, updated_at: NINE.toISOString() };
-    await page.goto(path); await expect(page.getByText("Running late, sorry")).toBeVisible(); },
+    await page.goto(path); await expect(page.getByText("Waiting on the rider")).toBeVisible(); },
   "eta-working": async (context, page, path) => {   // board E1c
     const net = await setup(context, page, [order("preparing", "2020-01-01T10:02:00Z")]);
     net.state.tracking = { rider_lat: null, rider_lng: null, eta_lo_min: null, eta_hi_min: null, eta_late: false, updated_at: NINE.toISOString() };

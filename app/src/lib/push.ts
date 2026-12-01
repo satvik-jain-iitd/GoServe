@@ -40,3 +40,55 @@ export function watchSession(subscribe: (cb: (id: string | null) => void) => () 
   let last: string | null = null;
   return subscribe((id) => { if (id && id !== last) { last = id; resync(); } });
 }
+
+// The kitchen's new-order alert (owner, 1 Dec 2026): a phone notification on every new order (the push is queued by the database, migration kitchen_alert) and, while the app is open,
+// a loud ring that repeats until no order is waiting for Accept. The ring is a tone made in the browser (no sound file); a phone lets sound start only after a tap, so any tap on the
+// kitchen screen unlocks it. A closed app uses the phone's own notification sound; a native kitchen app can ring louder later.
+export const RING_EVERY_MS = 4000;
+
+/** Plays once now, then again every `every` ms until the returned stop is called. */
+export function startRing(play: () => void, every = RING_EVERY_MS): () => void {
+  play();
+  const t = setInterval(play, every);
+  return () => clearInterval(t);
+}
+
+let ctx: AudioContext | null = null;
+/** Called on any tap: makes the audio context and resumes it, so a later ring can sound. */
+export function unlockSound(): void {
+  try {
+    const A = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!A) return;
+    ctx ??= new A();
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch { /* no audio: the notification still comes */ }
+}
+/** One ring: two short high tones and a buzz. Silent when the phone has not been tapped yet. */
+export function ringOnce(): void {
+  try {
+    if (ctx && ctx.state === "running") {
+      for (const [at, hz] of [[0, 988], [0.28, 1319]] as const) {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = "square"; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+        g.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.25);
+        o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.3);
+      }
+    }
+    navigator.vibrate?.([300, 150, 300]);
+  } catch { /* never breaks the screen */ }
+}
+
+export type AlertsState = "on" | "ask" | "blocked" | "none";
+/** What the strip says: on (nothing shown), ask (one tap turns it on), blocked (the phone's settings), none (this browser cannot). */
+export function alertsState(perm: string | undefined, supported: boolean, off: boolean): AlertsState {
+  if (!supported || perm === undefined) return "none";
+  if (perm === "denied") return "blocked";
+  if (perm === "granted" && !off) return "on";
+  return "ask";
+}
+
+type KitchenDeps = Parameters<typeof enablePush>[0];
+/** Saves this phone's subscription for the signed-in staff member. Asks the phone only when `ask` is true (the tap); otherwise it only re-saves an allowed one. */
+export function kitchenPush(d: Omit<KitchenDeps, "permission">, ask: boolean, request: () => Promise<string>, current: () => string): Promise<PushResult> {
+  return enablePush({ ...d, permission: async () => (ask && current() === "default" ? request() : current()) });
+}
