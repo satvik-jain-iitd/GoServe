@@ -864,4 +864,4 @@ Rule: read this first in every session, append before saying done.
 | - | 2026-12-02 | qa | Read-only prod checks: push_devices 1 row; drop_code_on false, pickup_code_on true; four migrations missing; clear_allowed has no row. | see text | volunteered |
 | - | 2026-12-02 | qa | Ran the three nightly specs myself on dev: 3 passed. | see text | none |
 | - | 2026-12-02 | qa | Filed #1909 (prod tool vault path), #1920 (flaky WebKit test). | see text | none |
-| - | 2026-12-02 | qa |  | see text | Owner asks logged: ID534 (handover codes 6 digits, OTP boxes), README (#1912) |
+| - | 2026-12-02 | qa | Owner asks logged: ID534 (handover codes 6 digits, OTP boxes), README (#1912). | see text | volunteered |
