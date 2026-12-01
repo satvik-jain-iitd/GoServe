@@ -105,14 +105,15 @@ class Schema(unittest.TestCase):
         r = sql(f"begin; {SEED} {ORDER}; select count(*) as n from (select change_status({A1}, 'demo', 'accepted', 'kitchen')) x; rollback;")
         self.assertNotIn("error", r)
 
-    def test_s9_yes_closes_a_ready_order_as_delivered_and_cash_and_a_second_yes_changes_nothing(self):
+    def test_s9_yes_closes_a_ready_order_as_delivered_and_a_second_yes_changes_nothing(self):
+        # #1874: the Yes leaves paid_by empty (story #1293); the rider's deliver records the method.
         r = sql(f"begin; {SEED} {ORDER}; {TO_READY} select confirm_delivery({A1}, 'demo'); "
                 f"select jsonb_build_object('second', confirm_delivery({A1}, 'demo'), 'status', (select status from orders where id={A1}), "
                 f"'paid_by', (select paid_by from orders where id={A1}), 'events', (select jsonb_agg(event order by id) from order_events where order_id={A1}), "
                 f"'actors', (select jsonb_agg(distinct actor) from order_events where order_id={A1} and event like 'order.c%')) as out; rollback;")
         self.assertIsInstance(r, list, r)
         out = r[-1]["out"]
-        self.assertEqual((out["status"], out["paid_by"]), ("delivered", "cash"))
+        self.assertEqual((out["status"], out["paid_by"]), ("delivered", None))
         self.assertTrue(out["second"]["already_done"])
         self.assertEqual(out["events"][-3:], ["order.picked_up", "order.delivered", "order.confirmed"])
         self.assertEqual(out["events"].count("order.confirmed"), 1)
@@ -124,14 +125,15 @@ class Schema(unittest.TestCase):
         r = sql(f"begin; {SEED} {ORDER}; select confirm_delivery({A1}, 'other-session'); rollback;")
         self.assertIn("order_not_found", json.dumps(r))
 
-    def test_s11_yes_after_the_rider_delivered_records_cash_once(self):
+    def test_s11_yes_after_the_rider_delivered_is_recorded_once(self):
+        # #1874: the Yes writes no paid_by (story #1293); this rider step used a plain update, so no method was recorded.
         r = sql(f"begin; {SEED} {ORDER}; {TO_READY} update orders set status='out_for_delivery' where id={A1}; update orders set status='delivered' where id={A1}; "
                 f"select confirm_delivery({A1}, 'demo'); "
                 f"select jsonb_build_object('second', confirm_delivery({A1}, 'demo'), 'paid_by', (select paid_by from orders where id={A1}), "
                 f"'confirmed', (select count(*) from order_events where order_id={A1} and event = 'order.confirmed')) as out; rollback;")
         self.assertIsInstance(r, list, r)
         out = r[-1]["out"]
-        self.assertEqual(out["paid_by"], "cash")
+        self.assertIsNone(out["paid_by"])
         self.assertEqual(out["confirmed"], 1)
         self.assertTrue(out["second"]["already_done"])
 

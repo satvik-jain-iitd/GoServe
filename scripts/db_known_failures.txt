@@ -11,7 +11,6 @@ test_kitchen_remove.KitchenRemove.test_a_finished_order_does_not_block_it_and_st
 test_kitchen_remove.KitchenRemove.test_another_kitchen_and_its_staff_are_untouched_so_the_account_can_be_added_there | #1879 | suspected-bug
 test_kitchen_remove.KitchenRemove.test_it_refuses_while_the_kitchen_has_orders_to_finish_and_changes_nothing | #1879 | suspected-bug
 test_open_alerts.OpenAlerts.test_the_notification_names_the_kitchen_once | #1879 | suspected-bug
-test_order_actions.OrderActions.test_the_customer_confirms_cash_once_and_nobody_else_can | #1874 | suspected-bug
 test_order_codes.OrderCodes.test_the_customer_reads_only_the_drop_code | #1876 | suspected-bug
 test_order_rpc.OrderRpc.test_a_device_reads_decisions_and_runs_of_its_own_and_joined_sessions_only | #1878 | stale
 test_order_rpc.OrderRpc.test_the_phone_keys_can_join_and_reset_but_the_bare_key_cannot | #1878 | stale
@@ -27,9 +26,7 @@ test_push_trigger.PushArrivingFcm.test_no_device_no_job | #1878 | stale
 test_push_trigger.PushArrivingFcm.test_push_job_v2_says_arriving_only_after_the_event_and_while_out_for_delivery | #1878 | stale
 test_push_trigger.PushNativeTrace.test_a_native_send_leaves_one_line_with_the_counts | #1878 | stale
 test_push_trigger.PushNativeTrace.test_all_failed_is_push_failed | #1878 | stale
-test_schema.Schema.test_s11_yes_after_the_rider_delivered_records_cash_once | #1874 | suspected-bug
 test_schema.Schema.test_s1_tables_exist_with_kitchen_id_and_session_id | #1878 | stale
-test_schema.Schema.test_s9_yes_closes_a_ready_order_as_delivered_and_cash_and_a_second_yes_changes_nothing | #1874 | suspected-bug
 test_sim_groups.SimGroups.test_clear_empties_the_city_in_slices_and_says_how_much_went | #1877 | needs-fixture
 test_sim_groups.SimGroups.test_no_part_still_seeds_both | #1877 | needs-fixture
 test_sim_groups.SimGroups.test_seed_the_kitchens_adds_kitchens_and_dishes_and_no_riders | #1877 | needs-fixture
