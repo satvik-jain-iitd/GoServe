@@ -4,8 +4,6 @@
 
 test_address_near_100.AddressNear100.test_d1_a_setting_still_at_200_becomes_100 | #1879 | suspected-bug
 test_address_near_100.AddressNear100.test_d4_the_text_runs_twice | #1879 | suspected-bug
-test_cancelled_by.CancelledBy.test_s11_an_old_customer_row_with_a_reason_becomes_kitchen_and_one_without_stays_customer | #1875 | suspected-bug
-test_cancelled_by.CancelledBy.test_s5_an_old_customer_cancel_is_backfilled_to_customer_with_the_made_up_text_gone | #1875 | suspected-bug
 test_kitchen_remove.KitchenRemove.test_a_cook_of_the_kitchen_switches_it_off_and_its_staff_rows_go | #1879 | suspected-bug
 test_kitchen_remove.KitchenRemove.test_a_finished_order_does_not_block_it_and_stays_afterwards | #1879 | suspected-bug
 test_kitchen_remove.KitchenRemove.test_another_kitchen_and_its_staff_are_untouched_so_the_account_can_be_added_there | #1879 | suspected-bug
