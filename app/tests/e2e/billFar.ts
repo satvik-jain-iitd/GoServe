@@ -1,4 +1,4 @@
-// Story 1548, rule 11: the Bill says how far the delivery place is from the phone, in the Deliver to row: "<n> km from your current location".
+// Story 1548, rule 11: the Bill says the delivery place is far from the phone, in the Deliver to row. Story #1871 (rule 30, no km for the customer): "Far from your current location".
 // It shows past the far distance (2 km), from the phone's last known place: opening the Bill does not read the phone again. The line takes the place of the small
 // "Deliver to" label (the reviewer's call): no empty line is kept, so the Bill of a customer who is not far is as it was. Nothing on the Bill moves when the line
 // comes or goes (owner's rule 23): the two states are laid over each other by measure. The You page's row does the same. Run by Chromium (bill-far.spec.ts) and by WebKit (bill-far.webkit.spec.ts).
@@ -9,11 +9,11 @@ const HOME = { id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, S
 const AT_HOME = { latitude: HOME.lat, longitude: HOME.lng };
 const AWAY = { latitude: 28.6139, longitude: 77.209 };   // about 6 km from Home
 const ONE_KM = { latitude: 28.5767, longitude: 77.2432 };   // about 1 km from Home
-const LINE = /^\d+ km from your current location$/;
+const LINE = /^Far from your current location$/;
 const row = (page: Page) => page.getByRole("group", { name: "Serving at" });
-const line = (page: Page) => row(page).getByText(/km from your current location/);
+const line = (page: Page) => row(page).getByText(/Far from your current location/);
 const label = (page: Page) => row(page).getByText("Serving at", { exact: true });   // the small label; the row's own name (aria-label) is "Serving at" too
-const small = (page: Page) => row(page).locator("small");   // the one small line of the row: the label, or the km line in its place
+const small = (page: Page) => row(page).locator("small");   // the one small line of the row: the label, or the far line in its place
 const spot = async (page: Page) => { const b = (await small(page).boundingBox())!; return `at ${Math.round(b.x)},${Math.round(b.y)}, ${Math.round(b.height)} high`; };
 const homePlace = { address: HOME.address, pin: HOME.pin_code, lat: HOME.lat, lng: HOME.lng, house: "", landmark: "", confirmed: true, id: HOME.id as string | null };
 
@@ -42,7 +42,7 @@ const parts = (page: Page) => page.evaluate(() => {
   [...form.children].forEach((el, i) => put(`form part ${i} (${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]})`, el));
   const group = document.querySelector("[role=group][aria-label='Serving at']")!;
   const at = (name: string, el: Element | null) => { if (!el) return void out.push(`${name} is not on the screen`); const r = el.getBoundingClientRect(); out.push(`${name} ${Math.round(r.height * 10) / 10} high at ${Math.round(r.x * 10) / 10},${Math.round(r.y * 10) / 10}`); };
-  at("deliver to small line", group.querySelector("small"));   // the label, or the km line in its place: the same spot and height (its words differ, so its width may)
+  at("deliver to small line", group.querySelector("small"));   // the label, or the far line in its place: the same spot and height (its words differ, so its width may)
   at("deliver to words", group.querySelector("span > span"));
   out.push(`deliver to row holds ${group.querySelectorAll("small").length} small line and ${group.querySelectorAll("*").length} parts`);   // no empty line kept
   put("change", group.querySelector("button"));
@@ -54,16 +54,16 @@ const parts = (page: Page) => page.evaluate(() => {
 });
 
 export function billFar() {
-  test("The Bill knows I am far: my delivery place is far from my phone, I open the Bill, and the delivery row says how many km it is from my current location", async ({ page, context }) => {
+  test("The Bill knows I am far: my delivery place is far from my phone, I open the Bill, and the delivery row says it is far from my current location", async ({ page, context }) => {
     const net = await open(context, page, { perm: "granted", pos: AWAY }, { step: "menu" });
     await whereBox(page).getByRole("button", { name: "Use another address" }).click();   // far from Home: Home is my answer
     await page.getByRole("button", { name: "Serve at Home" }).click();
     const asks = await asked(page);
     await page.getByRole("button", { name: /View bill/ }).click();
     await expect(row(page)).toContainText(HOME.address);
-    await expect(line(page)).toHaveText("6 km from your current location");
+    await expect(line(page)).toHaveText("Far from your current location");
     await expect(line(page)).toHaveText(LINE);
-    await expect(label(page)).toHaveCount(0);   // the km line is in the place of the small label
+    await expect(label(page)).toHaveCount(0);   // the far line is in the place of the small label
     await expect(small(page)).toHaveCount(1);
     await expect(page.getByText(/current address/i)).toHaveCount(0);   // "current location" is the phone's place; these words are used nowhere
     expect(await asked(page)).toBe(asks);   // the Bill did not read the phone again
@@ -84,11 +84,11 @@ export function billFar() {
       const near = await parts(page), labelAt = await spot(page);
       await setLoc(page, { perm: "granted", pos: AWAY });   // the customer comes back to the app 6 km away, with the Bill open
       await comeBack(page);
-      await expect(line(page)).toHaveText("6 km from your current location");
+      await expect(line(page)).toHaveText("Far from your current location");
       const far = await parts(page);
       expect(far).toEqual(near);   // rule 23: every part is where it was, at the same size
       await expect(label(page)).toHaveCount(0);
-      expect(await spot(page)).toBe(labelAt);   // the km line sits exactly where the label was
+      expect(await spot(page)).toBe(labelAt);   // the far line sits exactly where the label was
       await expect(page.getByRole("group", { name: "Serving at" })).toHaveCount(1);   // the row keeps its name for a screen reader
       expect(far.join(" | ")).not.toContain("is not on the screen");
       const [l, r] = [(await line(page).boundingBox())!, (await row(page).boundingBox())!];
@@ -123,10 +123,10 @@ export function billFar() {
   test("A place that is not a saved address, far from my phone: the Bill says how far it is too", async ({ page, context }) => {
     await open(context, page, { perm: "granted", pos: AWAY }, { place: { ...homePlace, address: "12B, Sample Garden Colony", id: null }, rows: [] });
     await expect(row(page)).toContainText("12B, Sample Garden Colony");
-    await expect(line(page)).toHaveText("6 km from your current location");
+    await expect(line(page)).toHaveText("Far from your current location");
   });
 
-  test("The You page: far from my place, its Deliver to row says the km in the place of the label too, and nothing on the page moves", async ({ page, context }) => {
+  test("The You page: far from my place, its Deliver to row says it is far, in the place of the label too, and nothing on the page moves", async ({ page, context }) => {
     await open(context, page, { perm: "granted", pos: AT_HOME });
     await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();
     await page.getByRole("button", { name: "Back to menu" }).click();
@@ -137,7 +137,7 @@ export function billFar() {
     const near = await rects(), labelAt = await spot(page);
     await setLoc(page, { perm: "granted", pos: AWAY });
     await comeBack(page);
-    await expect(line(page)).toHaveText("6 km from your current location");
+    await expect(line(page)).toHaveText("Far from your current location");
     await expect(label(page)).toHaveCount(0);
     expect(await rects()).toEqual(near);
     expect(await spot(page)).toBe(labelAt);

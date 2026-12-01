@@ -1,0 +1,17 @@
+// Story #1871, design rule 30 (owner, 30 Nov 2026): no km for the customer anywhere. A distance tells the customer nothing; only minutes do.
+// Every customer screen of the render list (docs/screens.txt, path /customer/) is opened in its state and its text is read: no number followed by km or m.
+// The rider's own screens may still show km (rule 30), so only /customer/ is swept.
+import { test, expect } from "@playwright/test";
+import { NINE, STEPS, screens } from "./screensSteps";
+
+const DISTANCE = /\d\s?k?m\b/;
+
+for (const s of screens.filter((x) => x.path.startsWith("/customer"))) {
+  test(`${s.name}: the customer sees no distance`, async ({ page, context }) => {
+    await page.clock.install({ time: NINE });
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await STEPS[s.step](context, page, s.path);
+    const text = await page.evaluate(() => document.body.innerText);
+    expect(text.match(DISTANCE)?.[0] ?? null, text).toBeNull();
+  });
+}

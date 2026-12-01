@@ -16,13 +16,12 @@ export function stripsFor(o: { serve: Serve | null; here: Place | null; pin: Pla
   const out: Strip[] = [];
   if (o.here) {   // board C6b: the far-from-you strip sits above the area strip
     const m = metres(o.here.lat, o.here.lng, o.pin.lat, o.pin.lng);
-    if (m > FAR_FROM_PHONE_M) out.push({ kind: "warn", text: `${m < 10_000 ? (m / 1000).toFixed(1) : Math.round(m / 1000)} km from where you are now` });
+    if (m > FAR_FROM_PHONE_M) out.push({ kind: "warn", text: "Far from your current location" });   // story #1871: no km for the customer (rule 30)
   }
-  if (o.serve?.serviceable) out.push({ kind: "ready", text: `We deliver here · the kitchen is ${o.serve.kitchenM === null ? "near" : kitchenWord(o.serve.kitchenM)} from the pin` });
+  if (o.serve?.serviceable) out.push({ kind: "ready", text: "We deliver here" });
   else if (o.serve) out.push({ kind: "error", text: "Not in our area yet" });
   return out.slice(0, 2);
 }
-const kitchenWord = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
 // One call to the serviceability function: can a kitchen reach this place, and how far is the nearest one. null = could not ask.
 export async function serveAt(p: Place, deps?: V2Deps, pin?: string | null): Promise<Serve | null> {   // story #1102: the pin the map read goes with the place
