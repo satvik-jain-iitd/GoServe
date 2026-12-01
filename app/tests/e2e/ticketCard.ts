@@ -2,6 +2,7 @@
 // Also in WebKit (ticket-card.webkit.spec.ts re-exports these). The glass lip is in glass-lip.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
 import { order, setup } from "./helpers";
+import { lipsOverContent } from "./lipMeasure";
 
 const T0 = new Date(2026, 10, 23, 20, 0, 0);
 const at = (m: number) => new Date(2026, 10, 23, 19, 50 + m).toISOString();
@@ -49,4 +50,10 @@ export function ticketCard() {
     });
   }
 
+
+  test("S2 at rest the frosted lip under the header does not lie over the first ticket", async ({ page, context }) => {
+    await openKitchen(page, context, [order("placed", at(0), at(0))]);
+    await page.waitForTimeout(250);
+    expect(await lipsOverContent(page)).toEqual([]);
+  });
 }
