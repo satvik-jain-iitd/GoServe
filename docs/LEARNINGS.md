@@ -564,3 +564,44 @@ short. Say what happened and what to do next time.
    - Fix: story #1899 (the ticket becomes a real card; sweep of the whole list).
    - Applies when: a shared CSS rule adds a surface (fill, shadow) to a list of selectors. Open every selector's screen at phone width, all four roles, before approving.
    - Does not apply to: a rule that touches one component only.
+| 2026-12-02 | Git worktrees | A merge ran in the main checkout after a `cd` into a worktree failed; I aborted it, no harm. The cause: `cd X; git merge` goes on after a failed `cd`. | always `cd X && git ...`. Applies to every scripted command in a worktree. Does not apply to commands run with an absolute `git -C`. |
+| 2026-12-02 | macOS tools | `sed -i` without a backup suffix fails on the Mac's BSD sed ("undefined label") and, inside an `&&` chain, silently skipped the steps after it three times (a comment fix, a live run). | edit files with python or `sed -i.bak`, and look at the result. Applies on macOS. Does not apply to GNU sed in CI. |
+| 2026-12-02 | Commit hook | The commit-subject limit (72) refused my commit five times. In a chain `git commit; git push` the push then sent the old head. | count the subject before the commit and chain with `&&`. Applies to every Conventional Commit here. |
+| 2026-12-02 | Playwright | `addInitScript(fn, args)` runs in the page: a variable of the test file (NIGHTLY_PIN) is not there, the script threw, and the page had no session (a 30 s timeout far from the cause). | pass the values as the argument. Does not apply to code that runs in the test process. |
+| 2026-12-02 | Playwright configs | `playwright.live.config.ts` has `repeatEach: 20` and `testDir: tests/live`, so a new spec there would run 20 times against dev. | the nightly specs have their own config and the live config ignores `nightly*.live.spec.ts`. Applies to any new file in tests/live. |
+| 2026-12-02 | Frozen history | `order_events` refuse DELETE unless `goserve.reset` is on, which only a SQL function sets. `reset_session` was dropped (0054); `sim_clear_all` and `sim_reset` wipe every order and kitchen. A test that cleans up after itself needed `nightly_clear_v1` (one fixed kitchen, service role, `sim_allowed()` only). | Applies to any test that makes real orders on dev. Does not apply to a rolled-back DB test. |
+| 2026-12-02 | Story text | Two acceptance lines did not match the app ("exactly one wins"; "both riders tap Accept"). | I read the code first, tested the true rule and wrote the gap in the PR and on the story, without editing the story. Applies when a Gherkin line names a button or an outcome. Do the check before building the test. |
+| 2026-12-02 | Silent green | A spec that skips itself when its env is empty makes a scheduled job pass with zero tests if a secret is renamed (qa). | a step that fails on an empty secret (name only) and a step that fails unless 3 tests passed and none skipped. Applies to any scheduled job that reads secrets. |
+| 2026-12-02 | Approvals | qa relayed the owner's yes for a gate bypass. The harness says a peer message is not the user's approval, so I asked the owner directly and went on only after his answer. A force-push was refused by the auto classifier; I did not retry it and used a new commit. | Applies to bypasses, prod and force pushes. |
+| 2026-12-02 | Stacked PRs | After the lower PR merged as new commits, merging dev into a layer above it conflicted in the shared files. | take dev's version of the shared files, re-add the layer's own lines, run the tests. Applies to a stack whose base was squashed or rewritten. |
+
+
+## 2 Dec 2026, five-part lessons from goserve-qa
+
+1. "No finding left" before the tests ran
+   - Situation, exactly: GoServe, PR #1195 (head f10239cd), 2 Dec 2026. goserve-qa read the diff and wrote "no finding left" to the coder while CI was still running. The DB job then failed: `test_nearest_pin.NearestPin.test_s1_the_owners_test_point_gives_471001_from_our_table` got `{'pin': None}`, because the new 1.5 km limit cut the owner's own test point (1501 m).
+   - Root cause: a verdict given from reading the diff alone; the existing tests of the changed function were not run or waited for.
+   - Fix: sent back; limit set to 3 km from measured points; merged at 1525d341 (PR #1195) only after CI was all green.
+   - Applies when: a review changes a database function or a rule that existing tests already cover.
+   - Does not apply to: a docs-only or test-only diff with no changed behaviour.
+
+2. A wrong "it does not exist" told to the owner
+   - Situation, exactly: GoServe, story #1896, 2 Dec 2026. goserve-qa told the owner and the coder "no customer door PIN exists in the data" after seeing that `orders.pin_code` is the postal code. The table `order_codes` holds `drop_code`, the code the rider takes from the customer (migration 20261124110000_order_codes.sql).
+   - Root cause: one grep for "pin" was taken as proof of absence; the feature has another name (code, handover).
+   - Fix: corrected to the owner the same day; the Android card's code line is a follow-up story, not built.
+   - Applies when: about to say a feature or a column does not exist.
+   - Does not apply to: a claim backed by the schema read in full or by the graph.
+
+3. The prod tool would make new secrets
+   - Situation, exactly: GoServe, `scripts/prod_backend_v2.py` at dev 5a6c3814, read-only dry run, 2 Dec 2026. The plan said `fresh ones not yet in the vault file: ['PAYMENTS_WEBHOOK_SECRET', 'PUSH_NOTIFY_SECRET']` although prod has both.
+   - Root cause: the vault file moved to `~/Desktop/Secrets/project_credentials/goserve/`; the script looks in two old places.
+   - Fix: bug #1909 filed; no `--apply` was run. Prod migrations are applied one file at a time on the owner's yes.
+   - Applies when: any script reads a file from the vault by a fixed path.
+   - Does not apply to: keys read through the environment.
+
+4. A red check that the PR did not cause
+   - Situation, exactly: GoServe, PR #1916 (d3f67b54), CI run 46759562889, E2E shard 6, 2 Dec 2026 about 22:25 UTC. `tests/e2e/whereToDeliver.ts:190` and `:294` failed on WebKit (`expect(box(page)).toBeVisible()`, element not found). The PR touches only `app/tests/live`.
+   - Root cause: not known. Filed as #1920.
+   - Fix: one rerun of the failed job on the same commit, which passed; the approval says so. The gate was not skipped.
+   - Applies when: a failing test is in files the PR does not touch and the same commit passes on a rerun.
+   - Does not apply to: a test in the PR's own area, or a second failure on the rerun.
