@@ -599,3 +599,6 @@ Free path if adopted: stories + our own Playwright pictures of each story (no Ch
 
 ### Verdict of 2026-11-23 | need: read a delivery fee as of a time, kept for an open app (stories #1773 to #1775) | by: coder | confidence 0.7
 `scout.py` and the GitHub topic searches found nothing that fits a time-windowed fee read inside Supabase. The design is one SQL function over the fee log we already had (ADR-026). Built in our own code. Run: scout run of 23 Nov 2026, no repo worth adopting.
+
+### Verdict of 2026-12-01 | need: run every Supabase migration and the SQL tests in GitHub Actions on a throwaway database, no real key (story #1863) | by: coder | confidence 0.8
+`scout.py` found nothing for two phrasings. The GitHub search showed the official `supabase/setup-cli` (213 stars, pushed 1 Dec 2026, not archived). Its README runs `supabase db start` to "execute all migrations on a fresh database". `usebasejump/supabase-test-helpers` (pgTAP helpers, last push May 2024) and `supabase/postgres` (the image) were read too. Adopted: setup-cli plus `supabase db start`. Our own code is only the replay loop and a 40-line gate script (`scripts/db_known.py`).
