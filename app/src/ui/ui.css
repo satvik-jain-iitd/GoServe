@@ -1179,14 +1179,24 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
    size or a line height, so no box moves (tests/e2e/finish-depth.spec.ts measures every box with and without this layer).
    Two levels: a card sits on the page (elev-1), a bar floats above it (elev-2). Built from the shadow tokens. */
 @layer gs-depth {
+  /* One token pair: the card surface over the sage page. Day: white on sage; night: the raised navy on the night page. */
   :root, [data-theme] {
-    --gs-elev-1: var(--gs-shadow-s), 0 8px 20px -12px color-mix(in srgb, var(--gs-ink-green) 30%, transparent);
-    --gs-elev-2: var(--gs-shadow-m), 0 16px 30px -14px color-mix(in srgb, var(--gs-ink-green) 40%, transparent);
+    --gs-card: var(--gs-raised);
+    --gs-elev-1: 0 1px 2px color-mix(in srgb, var(--gs-ink-green) 12%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--gs-ink-green) 18%, transparent);
+    --gs-elev-2: 0 2px 4px color-mix(in srgb, var(--gs-ink-green) 14%, transparent), 0 12px 24px -8px color-mix(in srgb, var(--gs-ink-green) 30%, transparent);
+    --gs-elev-up: 0 -1px 2px color-mix(in srgb, var(--gs-ink-green) 8%, transparent), 0 -8px 20px -10px color-mix(in srgb, var(--gs-ink-green) 26%, transparent);
   }
-  .ui-slip, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined { box-shadow: var(--gs-elev-1); }
+  /* !important only on the surface colour: a layered rule loses to the unlayered background it replaces, an important layered one wins. */
+  .ui-slip, .ui-sheet, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-tile, .ui-dish-line, .ui-ticket { background-color: var(--gs-card) !important; }
+  .ui-slip::before { background-color: var(--gs-card) !important; }   /* the torn top edge is the slip's own paper */
+  .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined { box-shadow: var(--gs-elev-1); }
+  /* Dish rows: white edge to edge, painted outside the row by a side shadow, so the row keeps its own box. */
+  .ui-tile, .ui-dish-line, .ui-ticket { box-shadow: calc(-1 * var(--gs-gutter)) 0 0 var(--gs-card), var(--gs-gutter) 0 0 var(--gs-card); }
+  .ui-tile img, .ui-photo, .ui-dish-thumb { border-radius: var(--gs-radius-s); box-shadow: var(--gs-elev-1); }
   .ui-btn.bar, .ui-undo-bar { box-shadow: var(--gs-elev-2); }
+  .ui-bottom:has(*), .ui-sticky:not(.float), .ui-sticky.float.bill-foot { box-shadow: var(--gs-elev-up) !important; }   /* the foot keeps its 1 px top line (rule 34) and floats above the page */
   .ui-btn:not(:disabled):active { filter: brightness(0.94); }
-  button.ui-row:active, a.ui-row:active, .ui-dish-line:active, a.ui-locrow:active, .ui-card-btn:not(:disabled):active { background-color: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+  button.ui-row:active, a.ui-row:active, .ui-dish-line:active, a.ui-locrow:active, .ui-card-btn:not(:disabled):active { background-color: color-mix(in srgb, var(--md-on-surface) 6%, var(--gs-card)) !important; }
 }
 /* Outside the layer on purpose: a layered rule loses to the unlayered press scale above (line 11). Reduced motion: no scale, the brightness stays. */
 @media (prefers-reduced-motion: reduce) { .ui-btn:not(:disabled):active { transform: none; } }

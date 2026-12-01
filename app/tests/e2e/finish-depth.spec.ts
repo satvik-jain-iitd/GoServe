@@ -45,7 +45,7 @@ for (const name of PICK) {
   test(`D-${name}: every box is the same with and without the depth layer`, async ({ page, context }) => {
     const s = screens.find((x) => x.name === name)!;
     await page.clock.install({ time: NINE });
-    await page.setViewportSize({ width: s.width, height: s.height });
+    await page.setViewportSize(process.env.DEPTH_SHOTS ? { width: 390, height: 844 } : { width: s.width, height: s.height });
     await STEPS[s.step](context, page, s.path);
     painted += await compare(page, name);
   });
