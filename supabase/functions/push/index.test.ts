@@ -189,3 +189,24 @@ Deno.test("item 5 notify: every native send leaves one trace line with the count
   const res2 = await post(makeHandler(deps({ trace: async () => { throw new Error("db down"); } })), "notify", { order_id: O }, { "x-push-secret": SECRET });
   assertEquals(res2.status, 200);
 });
+
+// Story 1896: the Android order card reads the kitchen, the line under the step and the two phones from the push message.
+Deno.test("notify: the message carries kitchen, line (the same words as the body), kitchen phone and, once the rider has the order, rider phone; no distance, no clock", async () => {
+  reset();
+  const job = { ok: true as const, status: "out_for_delivery", eta_min: 9, kitchen: "Hauz Khas Kitchen", kitchen_phone: "9000000001", rider_phone: "9000000002", devices: [{ platform: "android" as const, token: "tok-a" }] };
+  const res = await post(makeHandler(deps({ job: async () => job })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals(res.status, 200);
+  const m = fake.sent[0] as Record<string, unknown>;
+  assertEquals([m.kitchen, m.line, m.kitchen_phone, m.rider_phone, m.eta_min], ["Hauz Khas Kitchen", "Your order is on the way.", "9000000001", "9000000002", 9]);
+  assertEquals(m.line, m.body);   // one source for the words
+  for (const k of Object.keys(m)) assertEquals(/dist|km|clock|time|pin/i.test(k), false, k);
+});
+
+Deno.test("notify: before a rider has the order the message has no rider phone", async () => {
+  reset();
+  const job = { ok: true as const, status: "preparing", eta_min: 20, kitchen: "Hauz Khas Kitchen", kitchen_phone: "9000000001", devices: [{ platform: "android" as const, token: "tok-a" }] };
+  await post(makeHandler(deps({ job: async () => job })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  const m = fake.sent[0] as Record<string, unknown>;
+  assertEquals(m.rider_phone ?? null, null);
+  assertEquals(m.kitchen, "Hauz Khas Kitchen");
+});
