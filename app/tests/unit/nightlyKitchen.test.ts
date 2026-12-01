@@ -1,7 +1,7 @@
 // Story 1864 layer (b1): the nightly run makes its own kitchen on the DEV project through PostgREST and removes it again. Fake fetch only.
 import { describe, expect, it, vi } from "vitest";
 import { DEV_REF } from "../live/nightlyDev";
-import { NIGHTLY_KITCHEN_ID, NIGHTLY_PIN, cleanupNightlyKitchen, seedNightlyKitchen } from "../live/nightlyKitchen";
+import { CHILDREN, NIGHTLY_KITCHEN_ID, NIGHTLY_LAT, NIGHTLY_PIN, cleanupNightlyKitchen, seedNightlyKitchen } from "../live/nightlyKitchen";
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const key = (ref: string) => `${b64({ alg: "HS256" })}.${b64({ ref, role: "service_role" })}.sig`;
@@ -50,5 +50,21 @@ describe("waitForOrderStatus", () => {
   it("throws with the last status when the time limit passes (never waits forever)", async () => {
     const f = vi.fn(async () => status("placed")) as unknown as typeof fetch;
     await expect(waitForOrderStatus(dev(f), "o1", "ready", { timeoutMs: 30, everyMs: 5 })).rejects.toThrow(/placed/);
+  });
+});
+
+describe("after a full journey", () => {
+  it("cleanup deletes every child that points at orders or the kitchen before the order and the kitchen", async () => {
+    const { calls, f } = rec();
+    await cleanupNightlyKitchen(dev(f), ids);
+    const order = calls.map((c) => c.p.split("?")[0].replace("/rest/v1/", ""));
+    for (const t of ["order_events", "decision_log", "run_log", "params", "feedback"]) expect(order.indexOf(t), t).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("decision_log")).toBeLessThan(order.indexOf("orders"));
+    expect(order.indexOf("order_events")).toBeLessThan(order.indexOf("orders"));
+    expect(order.indexOf("orders")).toBeLessThan(order.indexOf("kitchens"));
+    expect(CHILDREN.length + 3).toBe(order.length);   // children, rider, admin, kitchen
+  });
+  it("the nightly point is far from Delhi, Indore, Patna, Hyderabad and Mumbai", () => {
+    expect(NIGHTLY_LAT).toBeLessThan(15);
   });
 });

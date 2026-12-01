@@ -4,6 +4,8 @@ import { assertDev, type Conn } from "./nightlyDev";
 export const NIGHTLY_KITCHEN_ID = "00000000-0000-4000-8000-00000000d864";
 export const NIGHTLY_DISH_ID = "00000000-0000-4000-8000-00000000d865";
 export const NIGHTLY_PIN = "999864";   // no seeded kitchen serves this pin, so a real order can only reach this kitchen
+// Port Blair: about 1,300 km from every seeded kitchen. Dispatch ranks online riders by distance to the order's kitchen (dispatch_candidates), so a seeded rider is never nearer to this kitchen than the nightly rider (0 m), and the nightly rider is never nearer to a seeded kitchen than that kitchen's own riders.
+export const NIGHTLY_LAT = 11.6234, NIGHTLY_LNG = 92.7265;
 export type RoleIds = { kitchen: string; rider: string; admin: string };
 
 const rest = async (c: Conn, method: string, path: string, body?: unknown) => {
@@ -12,11 +14,14 @@ const rest = async (c: Conn, method: string, path: string, body?: unknown) => {
   if (res.status >= 300) throw new Error(`nightly: ${method} ${path.split("?")[0]} failed (${res.status}) ${(await res.text()).slice(0, 200)}`);
 };
 
+// Tables with a kitchen_id foreign key that does not cascade (0001, 0008, 0011). order_events and decision_log also point at orders (order_id), so they go before orders.
+export const CHILDREN = ["order_events", "decision_log", "run_log", "params", "feedback", "orders", "menu_items", "kitchen_staff"];
+
 /** Deletes everything the nightly kitchen owns. Safe to run when nothing exists. Order: children first (foreign keys). */
 export async function cleanupNightlyKitchen(c: Conn, ids?: RoleIds): Promise<void> {
   assertDev(c.url, c.key);
   const k = `eq.${NIGHTLY_KITCHEN_ID}`;
-  for (const t of ["order_events", "orders", "menu_items", "kitchen_staff"]) await rest(c, "DELETE", `${t}?kitchen_id=${k}`);
+  for (const t of CHILDREN) await rest(c, "DELETE", `${t}?kitchen_id=${k}`);
   if (ids) {
     await rest(c, "DELETE", `riders?user_id=eq.${ids.rider}`);
     await rest(c, "DELETE", `admins?user_id=eq.${ids.admin}`);
@@ -28,10 +33,10 @@ export async function cleanupNightlyKitchen(c: Conn, ids?: RoleIds): Promise<voi
 export async function seedNightlyKitchen(c: Conn, ids: RoleIds): Promise<void> {
   assertDev(c.url, c.key);
   await cleanupNightlyKitchen(c, ids);
-  await rest(c, "POST", "kitchens", { id: NIGHTLY_KITCHEN_ID, name: "Nightly test kitchen", pin_codes: [NIGHTLY_PIN], lat: 28.5494, lng: 77.2001 });
+  await rest(c, "POST", "kitchens", { id: NIGHTLY_KITCHEN_ID, name: "Nightly test kitchen", pin_codes: [NIGHTLY_PIN], lat: NIGHTLY_LAT, lng: NIGHTLY_LNG });
   await rest(c, "POST", "menu_items", { id: NIGHTLY_DISH_ID, kitchen_id: NIGHTLY_KITCHEN_ID, name: "Nightly thali", price_paise: 10000 });
   await rest(c, "POST", "kitchen_staff", { kitchen_id: NIGHTLY_KITCHEN_ID, user_id: ids.kitchen });
-  await rest(c, "POST", "riders", { user_id: ids.rider, name: "Nightly rider", online: true, lat: 28.5494, lng: 77.2001 });
+  await rest(c, "POST", "riders", { user_id: ids.rider, name: "Nightly rider", online: true, lat: NIGHTLY_LAT, lng: NIGHTLY_LNG });
   await rest(c, "POST", "admins", { user_id: ids.admin });
 }
 
