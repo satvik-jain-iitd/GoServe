@@ -74,10 +74,12 @@ jobs:
 
       # Story 1765: the dev deploy has no VITE_OFFERS. One spec runs the Bill in a build with the offers off (its own config, port 4181); the shards build with the offers on.
       - name: The Bill with offers off (the dev deploy's switches)
+        if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: not on a train layer
         run: npx playwright test -c playwright.nooffers.config.ts
 
       # Story #1369: the screen spec runs once, in the Screens step (screens.sh --check), with the same baselines. The other browser tests run in the browser shards (story #1641).
       - name: Screens (the render gate, once)
+        if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: not on a train layer
         working-directory: ${{ github.workspace }}   # the App job defaults to app/; the script is at the repo root (run 43341870197)
         run: bash scripts/screens.sh --check
         env:
@@ -98,6 +100,7 @@ jobs:
   # Story #1168: the board-match report. Report only, not a merge gate yet (the mismatches are a warning, the check stays green): it becomes blocking once the first round of mismatches is fixed.
   boards:
     name: Boards (match the app to its approved boards, report only)
+    if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: a layer PR into a train/* branch skips this; the train's PR into dev runs it
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -133,6 +136,7 @@ jobs:
 
   regression:
     name: Regression (every screen, case by case, report only)
+    if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: a layer PR into a train/* branch skips this; the train's PR into dev runs it
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -169,6 +173,7 @@ jobs:
   # Story #1641: the browser e2e tests (all but the screen spec) run in parallel shards. Each shard builds the app itself (CI has no reused server). The shard list is the only place the number of machines lives: 1 to N, in order.
   browser:
     name: E2E (shard ${{ matrix.shard }})
+    if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: a layer PR into a train/* branch skips this; the train's PR into dev runs it
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -347,6 +352,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Every check passed
+        env:
+          TO_TRAIN: ${{ startsWith(github.base_ref, 'train/') }}   # through env, never inline in run (test_workflow_perms)
         run: |
           echo '${{ toJSON(needs) }}'
-          [ "${{ needs.site.result }}${{ needs.app.result }}${{ needs.browser.result }}${{ needs.guard.result }}${{ needs.db.result }}" = successsuccesssuccesssuccesssuccess ]
+          browser="${{ needs.browser.result }}"
+          # story 1891: a layer PR into train/* skips the browser shards; skipped counts as passed there and nowhere else
+          if [ "$browser" = skipped ] && [ "$TO_TRAIN" = true ]; then browser=success; fi
+          [ "${{ needs.site.result }}${{ needs.app.result }}${browser}${{ needs.guard.result }}${{ needs.db.result }}" = successsuccesssuccesssuccesssuccess ]
