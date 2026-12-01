@@ -74,11 +74,13 @@ test("AC-3 Share feedback opens the feedback sheet tied to this order, and Send 
 test("AC-4 the foot is the same right after delivery and when the order is opened from History", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await live(context, page);
+  await expect(foot(page).locator("a, button")).toHaveCount(2);
   const a = await boxes(page);
   await page.close();
   const p2 = await context.newPage();
   await p2.setViewportSize({ width: 390, height: 844 });
   await fromHistory(context, p2);
+  await expect(foot(p2).locator("a, button")).toHaveCount(2);   // Call support needs the support phone, which can come a beat after the order (slow CI read the foot with one button)
   const b = await boxes(p2);
   expect(a.map((x) => x.t)).toEqual(["Call support", "Share feedback"]);
   expect(b.map((x) => x.t)).toEqual(a.map((x) => x.t));
