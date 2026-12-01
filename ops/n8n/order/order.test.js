@@ -11,7 +11,7 @@ const { checkLayout } = require('../lib/layout_checks');
 
 const IDS = { main01: 'MAIN1', sub11: 'SUB11', sub12: 'SUB12' };
 const wf = build({ ids: { ...IDS, sub15: 'SUB15', alert: 'ALERT1' } });
-const run = (file, json) => new Function('$input', fs.readFileSync(path.join(__dirname, 'code', file), 'utf8'))({ first: () => ({ json }) })[0].json;
+const run = (file, json) => new Function('$input', fs.readFileSync(path.join(__dirname, 'code', file), 'utf8'))({ first: () => ({ json }), all: () => [{ json }] })[0].json;
 const byName = (w, n) => w.nodes.find((x) => x.name === n);
 const UUID = '11111111-1111-1111-1111-111111111111';
 
@@ -198,6 +198,17 @@ test('error alert dedupe: when the quiet time passes the check sends one back to
   assert.match(r[0].text, /Take queue/);
   assert.equal(r[0].chat_id, '42');
   assert.deepEqual(dedupe([{ chat_id: '42' }], store, last + 20 * MIN), []);   // said once
+});
+
+test('error alert: two outages quiet in the same tick send two lines, one per outage (Dedupe to Format keeps every item)', () => {
+  const store = {};
+  dedupe([fail('Take queue')], store, 1000); dedupe([fail('Mark sent')], store, 2000);
+  const items = dedupe([{ chat_id: '42' }], store, 1000 + 11 * MIN);
+  assert.equal(items.length, 2);
+  const out = new Function('$input', fs.readFileSync(path.join(__dirname, 'code', 'format_alert.js'), 'utf8'))({ first: () => ({ json: items[0] }), all: () => items.map((json) => ({ json })) });
+  assert.equal(out.length, 2);
+  assert.match(out[0].json.text, /Take queue/);
+  assert.match(out[1].json.text, /Mark sent/);
 });
 
 test('error alert: the workflow has an error trigger and a 5 minute check, both through Config and the dedupe node; Format passes a ready text through', () => {
