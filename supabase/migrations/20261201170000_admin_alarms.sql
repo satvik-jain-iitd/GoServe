@@ -17,10 +17,10 @@ begin
       select a.order_id, a.kind, a.created_at, o.kitchen_id,
              floor(extract(epoch from now() - case a.kind
                when 'not_accepted' then o.created_at
-               when 'no_rider' then (select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.ready')
+               when 'no_rider' then coalesce((select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.ready'), o.updated_at)
                when 'no_ping' then coalesce(r.located_at, o.updated_at)
-               else (select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.picked_up') end) / 60)::int as mins,
-             round(coalesce(extract(epoch from now() - (select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.picked_up')) / 60
+               else coalesce((select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.picked_up'), o.updated_at) end) / 60)::int as mins,
+             round(coalesce(extract(epoch from now() - coalesce((select max(e.created_at) from order_events e where e.order_id = o.id and e.event = 'order.picked_up'), o.updated_at)) / 60
                / nullif(distance_m(k.lat, k.lng, coalesce(o.drop_lat, d.lat), coalesce(o.drop_lng, d.lng)) * (v_eta ->> 'detour')::numeric / (v_eta ->> 'speed_m_min')::numeric, 0), 0)::numeric, 1) as slow
         from order_alarms a join orders o on o.id = a.order_id
         join kitchens k on k.id = o.kitchen_id

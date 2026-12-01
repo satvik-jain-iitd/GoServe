@@ -122,3 +122,13 @@ class AdminAlarms(unittest.TestCase):
         slow = [x["fact"] for x in a if x["kind"] == "slow"]
         self.assertEqual(len(slow), 1, a)
         self.assertRegex(slow[0], r"^Slow: \d+(\.\d)?x ride$")
+
+    def test_g_an_alarm_with_no_event_to_count_from_still_reads_a_fact(self):
+        drop = f"delete from order_events where order_id = '{O}' and event in ('order.ready', 'order.picked_up')"
+        old = f"update orders set updated_at = now() - interval '9 minutes' where id = '{O}'"
+        for status, kind, word in (("ready", "no_rider", "No rider 9 min"), ("out_for_delivery", "slow", "Slow: ")):
+            a = run_admin("update riders set online = false", make_order(status, rider=False), "set local session_replication_role = replica", drop, old, "set local session_replication_role = origin",
+                          f"insert into order_alarms (order_id, kind) values ('{O}', '{kind}')")["a"]
+            self.assertEqual(len(a), 1, a)
+            self.assertIsNotNone(a[0]["fact"], a)
+            self.assertTrue(a[0]["fact"].startswith(word), a)
