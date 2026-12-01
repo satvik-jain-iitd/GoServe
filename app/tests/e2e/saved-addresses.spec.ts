@@ -18,7 +18,7 @@ async function open(page: Page, context: Parameters<typeof setup>[0], at: { lati
 const AT_HOME = { latitude: 28.5678, longitude: 77.2433 };
 const dialog = (page: Page) => page.getByRole("heading", { name: "Serving at", exact: true, level: 1 });
 
-test("S1 story 1529 (this reverses story 1035): phone at Home, Home is picked on open, not the one used last (Office); Home shows here, Office no distance (#1871)", async ({ page, context }) => {
+test("S1 story 1529 (this reverses story 1035): phone at Home, Home is picked on open, not the one used last (Office); Home shows here, Office shows no distance (story 1871)", async ({ page, context }) => {
   await open(page, context, AT_HOME);
   await expect(page.getByRole("button", { name: /^Home\b/ })).toContainText("Green Park Extension");
   await expect(dialog(page)).toHaveCount(0);
