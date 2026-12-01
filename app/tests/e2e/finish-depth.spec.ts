@@ -1,7 +1,7 @@
 // Finishing layer (owner, 1 Dec: "not at any cost" a layout change). The depth rules live in one @layer gs-depth in ui.css.
 // On 11 key screens of the four apps, every visible box is measured with the layer and again after the layer is deleted
 // from the live style sheet: the boxes must be equal. The layer must also really paint (a shadow shows), or the test means nothing.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { NINE, STEPS, screens } from "./screensSteps";
 import { SESSION, order, setup } from "./helpers";
 
@@ -26,7 +26,7 @@ const dropLayer = (page: Page) => page.evaluate(() => {
   let gone = 0;
   for (const sheet of [...document.styleSheets]) {
     let rules: CSSRuleList; try { rules = sheet.cssRules; } catch { continue; }
-    for (let i = rules.length - 1; i >= 0; i--) if (rules[i] instanceof CSSLayerBlockRule && (rules[i] as CSSLayerBlockRule).name === "gs-depth") { sheet.deleteRule(i); gone++; }
+    for (let i = rules.length - 1; i >= 0; i--) if (rules[i] instanceof CSSLayerBlockRule && ["gs-depth", "gs-glass"].includes((rules[i] as CSSLayerBlockRule).name)) { sheet.deleteRule(i); gone++; }
   }
   return gone;
 });
@@ -35,7 +35,7 @@ const compare = async (page: Page, name = "") => {
   const before = await boxes(page), painted = await shadows(page);
   const shot = process.env.DEPTH_SHOTS;   // DEPTH_SHOTS=<dir>: the before and after pictures for the PR body
   if (shot) await page.screenshot({ path: `${shot}/${name}-after.png` });
-  expect(await dropLayer(page)).toBe(1);   // the layer was there and is now gone
+  expect(await dropLayer(page)).toBe(2);   // both layers (depth and glass) were there and are now gone
   await settle(page);
   if (shot) await page.screenshot({ path: `${shot}/${name}-before.png` });
   expect(await boxes(page)).toEqual(before);
@@ -82,3 +82,28 @@ test("D-menu-card: each menu category is one white card, the rows 16 px inside i
 });
 
 test.afterAll(() => { expect(painted, "the layer paints a shadow on at least one screen").toBeGreaterThan(0); });
+
+// Glass (owner, 1 Dec; QA plan): a 12 px frosted lip under the header and over the foot. A pseudo element, so no box moves (the tests above drop
+// both layers and compare every box). A phone under 2 GB gets no glass.
+const lip = (page: Page) => page.evaluate(() => {
+  const head = document.querySelector(".ui-top, .ui-head")!, foot = document.querySelector(".ui-tabs, .ui-bottom")!;
+  const a = getComputedStyle(head, "::after"), b = getComputedStyle(foot, "::before");
+  return { head: [a.content, a.height, a.pointerEvents, a.backdropFilter], foot: [b.content, b.height, b.pointerEvents, b.backdropFilter] };
+});
+const menu = async (page: Page, context: BrowserContext) => {
+  const s = screens.find((x) => x.name === "menu")!;
+  await page.clock.install({ time: NINE });
+  await STEPS[s.step](context, page, s.path);
+  await settle(page);
+};
+test("G-lip: the menu header and foot carry a 12 px frosted lip that takes no tap", async ({ page, context }) => {
+  await menu(page, context);
+  const glass = ['""', "12px", "none", "blur(10px)"];
+  expect(await lip(page)).toEqual({ head: glass, foot: glass });
+});
+test("G-noglass: a phone with under 2 GB gets no glass, only the solid colours", async ({ page, context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", { get: () => 1 }));
+  await menu(page, context);
+  expect(await page.evaluate(() => document.documentElement.classList.contains("gs-noglass"))).toBe(true);
+  expect((await lip(page)).head[0]).toBe("none");
+});
