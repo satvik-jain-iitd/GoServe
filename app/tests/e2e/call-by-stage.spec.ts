@@ -54,7 +54,9 @@ for (const size of SIZES) {
     const kitchenBox = (await kitchen(page).boundingBox())!;   // the kitchen button's box at Cooking, the one the rider button keeps
     net.state.orders = [order("ready", "2020-01-01T10:05:00Z")];
     await page.reload();
-    await expect(kitchen(page)).toHaveCount(0);   // the Ready screen is up before the next reload
+    await expect(page.getByRole("region", { name: "Order" }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");   // the Ready order has replaced the Cooking one before the next reload
+    await expect(kitchen(page)).toHaveCount(0);
     const read = async () => ({
       foot: (await rider(page).boundingBox())!,
       card: (await card(page).boundingBox())!,
