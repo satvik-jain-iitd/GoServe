@@ -51,7 +51,8 @@ def local_sql(query):
             cur.execute(query.encode())
         except psycopg.Error as e:
             diag = e.diag
-            return {"error": json.dumps({"message": f"ERROR: {diag.sqlstate}: {diag.message_primary}"})}
+            detail = f"\nDETAIL:  {diag.message_detail}" if diag.message_detail else ""   # #1879: the Management API sends the DETAIL line too (a kitchen name, for one)
+            return {"error": json.dumps({"message": f"ERROR: {diag.sqlstate}: {diag.message_primary}{detail}"})}
         rows = []
         while True:
             if cur.description:

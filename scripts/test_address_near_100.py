@@ -19,6 +19,7 @@ def run(before, times=1):
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class AddressNear100(unittest.TestCase):
+    @unittest.skipIf(os.environ.get("SKIP_MIG"), "a data-move test: it needs the migration text to run after the 200 row (#1879)")
     def test_d1_a_setting_still_at_200_becomes_100(self):
         self.assertIn("'m': 100", run(ROW % 200))
 
@@ -28,6 +29,7 @@ class AddressNear100(unittest.TestCase):
     def test_d3_with_no_row_the_answer_is_100(self):
         self.assertIn("'m': 100", run("delete from settings where name = 'address_near_m'"))
 
+    @unittest.skipIf(os.environ.get("SKIP_MIG"), "a data-move test: it needs the migration text to run after the 200 row (#1879)")
     def test_d4_the_text_runs_twice(self):
         self.assertIn("'m': 100", run(ROW % 200, times=2))
 
