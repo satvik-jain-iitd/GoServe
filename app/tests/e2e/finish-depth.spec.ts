@@ -7,7 +7,9 @@ import { SESSION, order, setup } from "./helpers";
 
 const PICK = ["welcome", "menu", "bill", "orders", "eta-big", "deliver-to", "declined", "order-sheet", "add-kitchen", "edit-kitchen"];
 
-const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll("body *")].flatMap((e) => {
+// The menu's category card (owner, B1) is the one approved layout change: its lists and section heads are left out of the equal check
+// and measured by their own test below.
+const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => !e.closest(".ui-list, .ui-section") && !e.querySelector(".ui-list")).flatMap((e) => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e);
   if (!r.width || !r.height || s.visibility === "hidden") return [];
   return [`${e.tagName}.${e.className} ${Math.round(r.x * 2) / 2},${Math.round(r.y * 2) / 2} ${Math.round(r.width * 2) / 2}x${Math.round(r.height * 2) / 2}`];
@@ -58,6 +60,24 @@ test("D-rider: the pick-up screen is the same with and without the depth layer",
   await page.goto("/rider/");
   await expect(page.getByRole("button", { name: "Pick up 0f0f0f0f" })).toBeVisible();
   painted += await compare(page);
+});
+
+test("D-menu-card: each menu category is one white card, the rows 16 px inside its edge, no line under the last row (owner, B1)", async ({ page, context }) => {
+  const s = screens.find((x) => x.name === "menu")!;
+  await page.clock.install({ time: NINE });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await STEPS[s.step](context, page, s.path);
+  const m = await page.locator(".ui-list").first().evaluate((l) => {
+    const card = getComputedStyle(l, "::before"), lr = l.getBoundingClientRect(), tiles = l.querySelectorAll(".ui-tile");
+    const t = tiles[0].getBoundingClientRect(), last = getComputedStyle(tiles[tiles.length - 1]);
+    return { inset: card.left, radius: card.borderTopLeftRadius, shadow: card.boxShadow !== "none", bg: card.backgroundColor, rowIn: t.left - (lr.left + parseFloat(card.left)), lastLine: last.borderBottomStyle };
+  });
+  expect(m.inset).toBe("12px");
+  expect(m.radius).toBe("10px");
+  expect(m.shadow).toBe(true);
+  expect(m.bg).toBe("rgb(255, 255, 255)");   // the day card surface
+  expect(m.rowIn).toBe(16);
+  expect(m.lastLine).toBe("none");
 });
 
 test.afterAll(() => { expect(painted, "the layer paints a shadow on at least one screen").toBeGreaterThan(0); });
