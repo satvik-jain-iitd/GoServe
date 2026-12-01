@@ -66,16 +66,7 @@ public class OrderNotificationHelper {
     private static final int[] SEG = {R.id.seg0, R.id.seg1, R.id.seg2, R.id.seg3, R.id.seg4};
 
     /** The five steps of the app, in the app's words (item 39). */
-    static int stepOf(String status) {
-        switch (status == null ? "" : status) {
-            case "accepted": return 1;
-            case "preparing": return 2;
-            case "ready": return 3;
-            case "out_for_delivery": return 4;
-            case "delivered": return 4;
-            default: return 0;
-        }
-    }
+    static int stepOf(String status) { return OrderStage.step(status); }
 
     /** Frame A: the number of minutes is big, the word "min" stays small. */
     static CharSequence bigNumber(String label) {
@@ -86,17 +77,7 @@ public class OrderNotificationHelper {
         return t;
     }
 
-    static String wordOf(String status) {
-        switch (status == null ? "" : status) {
-            case "accepted": return "Accepted";
-            case "preparing": return "Cooking";
-            case "ready": return "Ready";
-            case "out_for_delivery": return "On the way";
-            case "delivered": return "Delivered";
-            case "cancelled": return "Cancelled";
-            default: return "Placed";
-        }
-    }
+    static String wordOf(String status) { return OrderStage.word(status); }
 
     /**
      * Frame A "Minutes first": the step word, one line under it, big minutes on the right, the 5-step bar,
@@ -114,12 +95,13 @@ public class OrderNotificationHelper {
             String riderPhone,
             String kitchenPhone
     ) {
+        if (!OrderStage.known(status)) return;   // story 1901: a status this app does not know keeps the last card, it is never drawn as "Placed"
         createNotificationChannel(context);
 
         boolean isDelivered = "delivered".equals(status);
         boolean isCancelled = "cancelled".equals(status);
         boolean isDone = isDelivered || isCancelled;
-        boolean fromReady = "ready".equals(status) || "out_for_delivery".equals(status);
+        boolean fromReady = OrderStage.callsRider(status);
 
         Intent detailsIntent = new Intent(context, LauncherActivity.class);
         detailsIntent.setAction(Intent.ACTION_VIEW);
@@ -138,7 +120,7 @@ public class OrderNotificationHelper {
         } else {
             views.setViewVisibility(R.id.tv_order_status, View.GONE);
         }
-        boolean hasMinutes = minutesLabel != null && !minutesLabel.isEmpty() && !isDone;
+        boolean hasMinutes = minutesLabel != null && !minutesLabel.isEmpty() && !isDone && !"arriving".equals(status);   // at the door there are no minutes left to show
         views.setViewVisibility(R.id.tv_eta_right, hasMinutes ? View.VISIBLE : View.GONE);
         if (hasMinutes) views.setTextViewText(R.id.tv_eta_right, bigNumber(minutesLabel));
 
@@ -146,7 +128,7 @@ public class OrderNotificationHelper {
         views.setViewVisibility(R.id.steps, isDone ? View.GONE : View.VISIBLE);
         for (int i = 0; i < SEG.length; i++) views.setInt(SEG[i], "setBackgroundColor", i <= step ? 0xFF45654E : 0xFFC9D3C5);
 
-        boolean showPin = pin != null && !pin.isEmpty() && "out_for_delivery".equals(status);
+        boolean showPin = pin != null && !pin.isEmpty() && ("out_for_delivery".equals(status) || "arriving".equals(status));
         views.setViewVisibility(R.id.tv_pin, showPin ? View.VISIBLE : View.GONE);
         if (showPin) views.setTextViewText(R.id.tv_pin, "Door PIN  " + pin);
 
