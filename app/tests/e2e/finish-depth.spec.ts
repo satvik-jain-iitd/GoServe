@@ -1,0 +1,63 @@
+// Finishing layer (owner, 1 Dec: "not at any cost" a layout change). The depth rules live in one @layer gs-depth in ui.css.
+// On 11 key screens of the four apps, every visible box is measured with the layer and again after the layer is deleted
+// from the live style sheet: the boxes must be equal. The layer must also really paint (a shadow shows), or the test means nothing.
+import { test, expect, type Page } from "@playwright/test";
+import { NINE, STEPS, screens } from "./screensSteps";
+import { SESSION, order, setup } from "./helpers";
+
+const PICK = ["welcome", "menu", "bill", "orders", "eta-big", "deliver-to", "declined", "order-sheet", "add-kitchen", "edit-kitchen"];
+
+const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll("body *")].flatMap((e) => {
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  if (!r.width || !r.height || s.visibility === "hidden") return [];
+  return [`${e.tagName}.${e.className} ${Math.round(r.x * 2) / 2},${Math.round(r.y * 2) / 2} ${Math.round(r.width * 2) / 2}x${Math.round(r.height * 2) / 2}`];
+}));
+// Finite animations end; a looping one (the welcome hint) is held still, or its moving box would differ between the two reads.
+const settle = (page: Page) => page.evaluate(async () => {
+  await document.fonts.ready;
+  const all = document.getAnimations(), loop = all.filter((a) => a.effect?.getTiming().iterations === Infinity);
+  loop.forEach((a) => { a.pause(); a.currentTime = 0; });
+  await Promise.all(all.filter((a) => !loop.includes(a)).map((a) => a.finished.catch(() => undefined)));
+});
+const shadows = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".ui-slip, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined, .ui-btn.bar, .ui-undo-bar")].filter((e) => getComputedStyle(e).boxShadow !== "none").length);
+const dropLayer = (page: Page) => page.evaluate(() => {
+  let gone = 0;
+  for (const sheet of [...document.styleSheets]) {
+    let rules: CSSRuleList; try { rules = sheet.cssRules; } catch { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) if (rules[i] instanceof CSSLayerBlockRule && (rules[i] as CSSLayerBlockRule).name === "gs-depth") { sheet.deleteRule(i); gone++; }
+  }
+  return gone;
+});
+const compare = async (page: Page, name = "") => {
+  await settle(page);
+  const before = await boxes(page), painted = await shadows(page);
+  const shot = process.env.DEPTH_SHOTS;   // DEPTH_SHOTS=<dir>: the before and after pictures for the PR body
+  if (shot) await page.screenshot({ path: `${shot}/${name}-after.png` });
+  expect(await dropLayer(page)).toBe(1);   // the layer was there and is now gone
+  await settle(page);
+  if (shot) await page.screenshot({ path: `${shot}/${name}-before.png` });
+  expect(await boxes(page)).toEqual(before);
+  return painted;
+};
+
+let painted = 0;
+for (const name of PICK) {
+  test(`D-${name}: every box is the same with and without the depth layer`, async ({ page, context }) => {
+    const s = screens.find((x) => x.name === name)!;
+    await page.clock.install({ time: NINE });
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await STEPS[s.step](context, page, s.path);
+    painted += await compare(page, name);
+  });
+}
+
+test("D-rider: the pick-up screen is the same with and without the depth layer", async ({ page, context }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  const net = await setup(context, page, [{ ...order("ready"), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9876543210" }]);
+  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+  await page.goto("/rider/");
+  await expect(page.getByRole("button", { name: "Pick up 0f0f0f0f" })).toBeVisible();
+  painted += await compare(page);
+});
+
+test.afterAll(() => { expect(painted, "the layer paints a shadow on at least one screen").toBeGreaterThan(0); });
