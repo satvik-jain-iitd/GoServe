@@ -19,7 +19,7 @@ describe("nightly kitchen", () => {
   it("seeds one kitchen in its own pin, one dish, and the three role rows", async () => {
     const { calls, f } = rec();
     await seedNightlyKitchen(dev(f), ids);
-    const posts = calls.filter((c) => c.m === "POST");
+    const posts = calls.filter((c) => c.m === "POST" && !c.p.includes("/rpc/"));
     expect(posts.map((c) => c.p.split("?")[0])).toEqual(["/rest/v1/kitchens", "/rest/v1/menu_items", "/rest/v1/kitchen_staff", "/rest/v1/riders", "/rest/v1/admins"]);
     expect(posts[0].b).toMatchObject({ id: NIGHTLY_KITCHEN_ID, pin_codes: [NIGHTLY_PIN] });
     expect(posts[2].b).toMatchObject({ kitchen_id: NIGHTLY_KITCHEN_ID, user_id: ids.kitchen });
@@ -27,12 +27,14 @@ describe("nightly kitchen", () => {
   it("removes leftovers first, so a crashed earlier run does not break this one", async () => {
     const { calls, f } = rec();
     await seedNightlyKitchen(dev(f), ids);
-    expect(calls[0].m).toBe("DELETE");
+    expect(calls[0].p).toBe("/rest/v1/rpc/nightly_clear_v1");   // frozen events can only go through this function
+    expect(calls[0].b).toEqual({ p_kitchen: NIGHTLY_KITCHEN_ID });
+    expect(calls[1].m).toBe("DELETE");
   });
   it("cleanup deletes only rows tied to the nightly kitchen and the nightly users", async () => {
     const { calls, f } = rec();
     await cleanupNightlyKitchen(dev(f), ids);
-    const paths = calls.map((c) => c.m + " " + c.p);
+    const paths = calls.slice(1).map((c) => c.m + " " + c.p);
     expect(paths.every((p) => p.startsWith("DELETE ") && /eq\./.test(p))).toBe(true);
     expect(paths.some((p) => p.includes("/rest/v1/kitchens?id=eq." + NIGHTLY_KITCHEN_ID))).toBe(true);
   });
@@ -58,13 +60,22 @@ describe("after a full journey", () => {
     const { calls, f } = rec();
     await cleanupNightlyKitchen(dev(f), ids);
     const order = calls.map((c) => c.p.split("?")[0].replace("/rest/v1/", ""));
-    for (const t of ["order_events", "decision_log", "run_log", "params", "feedback"]) expect(order.indexOf(t), t).toBeGreaterThanOrEqual(0);
+    for (const t of ["decision_log", "run_log", "params", "feedback"]) expect(order.indexOf(t), t).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("rpc/nightly_clear_v1")).toBe(0);   // order_events are frozen except inside nightly_clear_v1
     expect(order.indexOf("decision_log")).toBeLessThan(order.indexOf("orders"));
-    expect(order.indexOf("order_events")).toBeLessThan(order.indexOf("orders"));
+    expect(order).not.toContain("order_events");
     expect(order.indexOf("orders")).toBeLessThan(order.indexOf("kitchens"));
-    expect(CHILDREN.length + 3).toBe(order.length);   // children, rider, admin, kitchen
+    expect(CHILDREN.length + 4).toBe(order.length);   // nightly_clear_v1, children, rider, admin, kitchen
   });
   it("the nightly point is far from Delhi, Indore, Patna, Hyderabad and Mumbai", () => {
     expect(NIGHTLY_LAT).toBeLessThan(15);
+  });
+});
+
+import { nightlyLeftovers } from "../live/nightlyKitchen";
+describe("nightlyLeftovers", () => {
+  it("counts the rows of the nightly kitchen in kitchens, orders and order_events", async () => {
+    const f = vi.fn(async (u: string) => new Response(JSON.stringify(u.includes("/orders?") ? [{}, {}] : u.includes("/kitchens?") ? [{}] : []), { status: 200 })) as unknown as typeof fetch;
+    expect(await nightlyLeftovers(dev(f))).toEqual({ kitchens: 1, orders: 2, events: 0 });
   });
 });
