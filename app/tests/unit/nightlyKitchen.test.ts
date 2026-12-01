@@ -1,0 +1,70 @@
+// Story 1864 layer (b1): the nightly run makes its own kitchen on the DEV project through PostgREST and removes it again. Fake fetch only.
+import { describe, expect, it, vi } from "vitest";
+import { DEV_REF } from "../live/nightlyDev";
+import { CHILDREN, NIGHTLY_KITCHEN_ID, NIGHTLY_LAT, NIGHTLY_PIN, cleanupNightlyKitchen, seedNightlyKitchen } from "../live/nightlyKitchen";
+
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const key = (ref: string) => `${b64({ alg: "HS256" })}.${b64({ ref, role: "service_role" })}.sig`;
+const dev = (f: typeof fetch) => ({ url: `https://${DEV_REF}.supabase.co`, key: key(DEV_REF), fetch: f });
+const rec = () => { const calls: { m: string; p: string; b?: any }[] = []; const f = vi.fn(async (u: string, i: any) => { calls.push({ m: i.method, p: u.replace(/^https:\/\/[^/]+/, ""), b: i.body ? JSON.parse(i.body) : undefined }); return new Response("[]", { status: 200 }); }); return { calls, f: f as unknown as typeof fetch }; };
+const ids = { kitchen: "k-user", rider: "r-user", admin: "a-user" };
+
+describe("nightly kitchen", () => {
+  it("refuses prod before any call", async () => {
+    const f = vi.fn();
+    await expect(seedNightlyKitchen({ url: "https://vpuumnslnionplrxmqlf.supabase.co", key: key("vpuumnslnionplrxmqlf"), fetch: f as unknown as typeof fetch }, ids)).rejects.toThrow(/dev/i);
+    await expect(cleanupNightlyKitchen({ url: "https://vpuumnslnionplrxmqlf.supabase.co", key: key("vpuumnslnionplrxmqlf"), fetch: f as unknown as typeof fetch })).rejects.toThrow(/dev/i);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("seeds one kitchen in its own pin, one dish, and the three role rows", async () => {
+    const { calls, f } = rec();
+    await seedNightlyKitchen(dev(f), ids);
+    const posts = calls.filter((c) => c.m === "POST");
+    expect(posts.map((c) => c.p.split("?")[0])).toEqual(["/rest/v1/kitchens", "/rest/v1/menu_items", "/rest/v1/kitchen_staff", "/rest/v1/riders", "/rest/v1/admins"]);
+    expect(posts[0].b).toMatchObject({ id: NIGHTLY_KITCHEN_ID, pin_codes: [NIGHTLY_PIN] });
+    expect(posts[2].b).toMatchObject({ kitchen_id: NIGHTLY_KITCHEN_ID, user_id: ids.kitchen });
+  });
+  it("removes leftovers first, so a crashed earlier run does not break this one", async () => {
+    const { calls, f } = rec();
+    await seedNightlyKitchen(dev(f), ids);
+    expect(calls[0].m).toBe("DELETE");
+  });
+  it("cleanup deletes only rows tied to the nightly kitchen and the nightly users", async () => {
+    const { calls, f } = rec();
+    await cleanupNightlyKitchen(dev(f), ids);
+    const paths = calls.map((c) => c.m + " " + c.p);
+    expect(paths.every((p) => p.startsWith("DELETE ") && /eq\./.test(p))).toBe(true);
+    expect(paths.some((p) => p.includes("/rest/v1/kitchens?id=eq." + NIGHTLY_KITCHEN_ID))).toBe(true);
+  });
+});
+
+import { waitForOrderStatus } from "../live/nightlyKitchen";
+describe("waitForOrderStatus", () => {
+  const status = (s: string) => new Response(JSON.stringify([{ status: s }]), { status: 200 });
+  it("returns as soon as the order has the status", async () => {
+    const seq = ["placed", "placed", "accepted"]; let i = 0;
+    const f = vi.fn(async () => status(seq[i++])) as unknown as typeof fetch;
+    await waitForOrderStatus(dev(f), "o1", "accepted", { timeoutMs: 1000, everyMs: 1 });
+    expect(i).toBe(3);
+  });
+  it("throws with the last status when the time limit passes (never waits forever)", async () => {
+    const f = vi.fn(async () => status("placed")) as unknown as typeof fetch;
+    await expect(waitForOrderStatus(dev(f), "o1", "ready", { timeoutMs: 30, everyMs: 5 })).rejects.toThrow(/placed/);
+  });
+});
+
+describe("after a full journey", () => {
+  it("cleanup deletes every child that points at orders or the kitchen before the order and the kitchen", async () => {
+    const { calls, f } = rec();
+    await cleanupNightlyKitchen(dev(f), ids);
+    const order = calls.map((c) => c.p.split("?")[0].replace("/rest/v1/", ""));
+    for (const t of ["order_events", "decision_log", "run_log", "params", "feedback"]) expect(order.indexOf(t), t).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("decision_log")).toBeLessThan(order.indexOf("orders"));
+    expect(order.indexOf("order_events")).toBeLessThan(order.indexOf("orders"));
+    expect(order.indexOf("orders")).toBeLessThan(order.indexOf("kitchens"));
+    expect(CHILDREN.length + 3).toBe(order.length);   // children, rider, admin, kitchen
+  });
+  it("the nightly point is far from Delhi, Indore, Patna, Hyderabad and Mumbai", () => {
+    expect(NIGHTLY_LAT).toBeLessThan(15);
+  });
+});
