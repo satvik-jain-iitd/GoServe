@@ -60,7 +60,7 @@ OUT = [status("accepted"), status("preparing"), status("ready"), status("out_for
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class PushArrivingFcm(unittest.TestCase):
     """Item 26: the rider's Arriving tap queues one FCM job, once per order, and push_job_v2 says 'arriving'."""
-    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201110000_push_arriving_fcm.sql")).read()
+    MIG = "" if os.environ.get("APPLIED") else open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201110000_push_arriving_fcm.sql")).read()   # #1878: APPLIED=1, the database has it; its functions are not create-or-replace
     EV = f"insert into order_events (order_id, kitchen_id, session_id, event) select id, kitchen_id, session_id, 'order.arriving' from orders where id = '{O}'"
 
     def run_mig(self, *stmts, final):
@@ -84,7 +84,7 @@ class PushArrivingFcm(unittest.TestCase):
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class PushNativeTrace(unittest.TestCase):
     """Item 5: the push function reports each native send; order_trace gets one line with the counts."""
-    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201130000_push_native_trace.sql")).read()
+    MIG = "" if os.environ.get("APPLIED") else open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201130000_push_native_trace.sql")).read()   # #1878: APPLIED=1, the database has it; its functions are not create-or-replace
     LINES = f"(select coalesce(jsonb_agg(jsonb_build_object('event', event, 'result', result, 'detail', detail) order by id), '[]'::jsonb) from order_trace where order_id = '{O}') as lines"
 
     def test_a_native_send_leaves_one_line_with_the_counts(self):
