@@ -6,8 +6,9 @@ from test_schema import TOKEN, sql
 from test_order_tracking import O, RIDER, SETUP, make_order, ping
 from test_payments import CUST
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIG = open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
-MIG_ADMIN = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201170000_admin_alarms.sql")).read()   # SKIP_MIG=1: the red run
+# APPLIED=1: the database already has these migrations (dev after 1 Dec), so a test does not create them again.
+MIG = "" if os.environ.get("APPLIED") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
+MIG_ADMIN = "" if os.environ.get("APPLIED") or os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201170000_admin_alarms.sql")).read()   # SKIP_MIG=1: the red run
 ADM = "00000000-0000-0000-0000-0000000000a4"
 
 
