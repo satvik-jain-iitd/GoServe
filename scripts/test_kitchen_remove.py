@@ -18,9 +18,9 @@ def run(*stmts):
     return sql("begin; " + MIG + "; " + "; ".join(stmts) + "; rollback;")
 
 
-SETUP = [
+SETUP = [   # #1879: since story 944 (20261124150000) only the owner or an admin removes a kitchen, so COOK is the owner
     f"insert into kitchens (id, session_id, name, active, open, pin_codes) values ('{K1}', 's', 'Test One', true, true, array['110001']), ('{K2}', 's', 'Test Two', true, true, array['110001'])",
-    f"insert into kitchen_staff (kitchen_id, user_id, role) values ('{K1}', '{COOK}', 'kitchen'), ('{K1}', '{OTHER}', 'staff'), ('{K2}', '{OTHER}', 'staff')",
+    f"insert into kitchen_staff (kitchen_id, user_id, role) values ('{K1}', '{COOK}', 'owner'), ('{K1}', '{OTHER}', 'staff'), ('{K2}', '{OTHER}', 'staff')",
 ]
 
 

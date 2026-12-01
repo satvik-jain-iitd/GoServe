@@ -9,10 +9,10 @@ from test_payments import O, CUST, SETUP, q
 from test_profile import AGE, delete, purge
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261108150000_purge_pii.sql")).read()
+MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261108150000_purge_pii.sql")).read() + "; " + open(os.path.join(HERE, "..", "supabase", "migrations", "20261201190000_purge_money_note.sql")).read()   # story 1884
 
 # The personal columns of an order, and what the purge leaves in them. `address` is NOT NULL, so it carries a marker.
-PII_ORDERS = {"customer_name": None, "customer_phone": None, "address": "[deleted]", "drop_lat": None, "drop_lng": None, "instructions": None, "pin_code": None}
+PII_ORDERS = {"customer_name": None, "customer_phone": None, "address": "[deleted]", "drop_lat": None, "drop_lng": None, "instructions": None, "pin_code": None, "money_due_note": None}   # story 1884: the rider's words about who did not pay
 # Columns of orders that look personal by name but are not: the kitchen's words, the app platform, the order's own session link (a user id, deleted with the login).
 NOT_PERSONAL = {"session_id", "cancel_reason", "client_platform", "pin_code_kitchen"}
 LOOKS_PERSONAL = re.compile(r"(name|phone|address|email|lat|lng|note|instruction|pin_code|photo)")
@@ -22,7 +22,7 @@ FILL = [
     f"insert into push_devices (session_id, platform, token) values ('{CUST}', 'android', 'tok-a')",
     f"insert into push_subscriptions (session_id, endpoint, p256dh, auth) values ('{CUST}', 'https://push.example/abc', 'k', 'a')",
     f"insert into otp_codes (phone, code_hash, expires_at) values ('{PHONE}', 'h', now() + interval '5 minutes')",
-    f"update orders set customer_name = 'Asha', customer_phone = '{PHONE}', drop_lat = 28.5, drop_lng = 77.2, instructions = 'Ring twice', pin_code = '110016' where id = '{O}'",
+    f"update orders set customer_name = 'Asha', customer_phone = '{PHONE}', drop_lat = 28.5, drop_lng = 77.2, instructions = 'Ring twice', pin_code = '110016', money_due_reason = 'other', money_due_note = 'Rider says it is Asha at Flat 4' where id = '{O}'",
 ]
 
 
@@ -53,6 +53,10 @@ class PurgePii(unittest.TestCase):
         r = sql("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'orders'")
         seen = {x["column_name"] for x in r if LOOKS_PERSONAL.search(x["column_name"])} - NOT_PERSONAL
         self.assertEqual(seen, set(PII_ORDERS), f"orders has a personal-looking column the purge does not know: {sorted(seen ^ set(PII_ORDERS))}. Add it to PII_ORDERS and to purge_deleted_accounts_v2.")
+
+    def test_s5_the_purge_keeps_the_reason_money_was_not_collected_and_wipes_only_the_words(self):   # story 1884
+        r = run(FILL, delete(), AGE, purge(30), final=f"(select row_to_json(o) from (select money_due_reason, money_due_note from orders where id = '{O}') o) as due")
+        self.assertEqual(r["due"], {"money_due_reason": "other", "money_due_note": None}, r)
 
 
 if __name__ == "__main__":

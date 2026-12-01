@@ -68,6 +68,7 @@ class OwnerAdmin(unittest.TestCase):
         self.assertIsInstance(r, list, r)
         self.assertEqual(r[-1]["n"], 1)
 
+    @unittest.skipIf(os.environ.get("SKIP_MIG"), "a migration test: it needs the migration text to run after the row is gone (story 1877)")
     def test_s6_the_migration_puts_the_owner_row_in_when_the_user_exists(self):
         r = sql("begin; delete from admins; " + MIG + f"; select count(*) n from admins where user_id = {OWNER_ID}; rollback;")   # the row is gone before the migration runs
         self.assertIsInstance(r, list, r)

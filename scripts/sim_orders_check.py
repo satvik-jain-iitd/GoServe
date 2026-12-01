@@ -216,7 +216,7 @@ def run():
     row = get(f"orders?select=status&id=eq.{real_order}") if real_order else None
     check("E a real kitchen's order is not moved by the tick", bool(real_order) and isinstance(row, list) and row[0]["status"] == "placed" and events(real_order) == ["order.placed"], f"order {str(real_order)[:8]} {row}")
     if real_order:   # leave dev as found: the order is cancelled (placed may go to cancelled), the kitchen goes back to what it was
-        call("PATCH", f"/rest/v1/orders?id=eq.{real_order}", {"status": "cancelled", "cancel_reason": "check finished"}, {"Prefer": "return=minimal"})
+        call("POST", "/rest/v1/rpc/cancel_order_core", {"p_order": real_order, "p_cancelled_by": "admin", "p_reason": "check finished"})   # story 1880: no hand-written status
 
     rpc("sim_enable", {"p": {"enabled": False}})
     rpc("sim_reset")

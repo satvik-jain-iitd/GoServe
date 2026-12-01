@@ -1,6 +1,6 @@
 // Story #49: the kitchen list and its next-step buttons. Pure data in, pure data out.
 import { describe, expect, it } from "vitest";
-import { kitchenOrders, mergeOrder, nextStep, shortId, statusLabel, type Order, newTickets, cookingTickets, readyTickets, deliveredToday, outsideHours, staffLabel } from "../../src/lib/kitchen";
+import { kitchenOrders, mergeOrder, nextStep, shortId, statusLabel, type Order, newTickets, cookingTickets, readyTickets, deliveredToday, outsideHours, staffLabel, dueLine } from "../../src/lib/kitchen";
 
 const o = (id: string, status: string, created_at: string, updated_at = created_at): Order => ({
   id, status, created_at, updated_at, session_id: "s1", address: "Flat 4", total_paise: 100, items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 1, price_paise: 100 }],
@@ -251,5 +251,13 @@ describe("cancelled orders are never cash owed (item 30)", () => {
   it("a cancelled order alone is no cash at all", () => {
     expect(cashByRider([], [all[0]])).toEqual([]);
     expect(olderDue([all[0]], new Date("2026-12-01T12:00:00Z")).paise).toBe(0);
+  });
+});
+
+describe("dueLine after the purge (story 1884)", () => {
+  it("says Another reason when the words were wiped, so the red line stays", () => {
+    expect(dueLine({ status: "delivered", money_due_reason: "other", money_due_note: null })).toBe("! Money not collected · Another reason");
+    expect(dueLine({ status: "delivered", money_due_reason: "other", money_due_note: "Knows the rider" })).toBe("! Money not collected · Knows the rider");
+    expect(dueLine({ status: "delivered", money_due_reason: null, money_due_note: null })).toBeNull();
   });
 });
