@@ -26,6 +26,12 @@ public class OrderNotificationHelper {
     public static final String DEFAULT_HOST = "https://goserve-app.pages.dev/customer/";
     public static final String DEFAULT_SUPPORT_PHONE = "+919876543210";
     public static final int NOTIFICATION_ID = 4821;
+    private static final long CARD_TIMEOUT_MS = 8L * 60 * 60 * 1000;   // item 11: a card that never gets its last update goes away by itself
+
+    /** Item 27: one card per order. The same order always gets the same id, two orders never share one. */
+    public static int notificationIdFor(String orderId) {
+        return (orderId == null || orderId.isEmpty()) ? NOTIFICATION_ID : NOTIFICATION_ID + 1 + (orderId.hashCode() & 0xFFFF);
+    }
     private static final int GOSERVE_GREEN = 0xFF45654E;
 
     public static void createNotificationChannel(Context context) {
@@ -153,16 +159,18 @@ public class OrderNotificationHelper {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(true)   // item 36: a refresh updates the minutes without a new sound
                 .setOngoing(!isDone)
                 .setAutoCancel(isDone);
 
+        if (!isDone) builder.setTimeoutAfter(CARD_TIMEOUT_MS);
         if (!isDone || isDelivered) {
             builder.addAction(0, primaryLabel, primaryPendingIntent);
         }
         builder.addAction(0, "Order Details", detailsPendingIntent);
 
         try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
+            NotificationManagerCompat.from(context).notify(notificationIdFor(orderId), builder.build());
         } catch (SecurityException se) {
             // POST_NOTIFICATIONS permission not granted
         }

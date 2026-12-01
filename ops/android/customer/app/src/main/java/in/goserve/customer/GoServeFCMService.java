@@ -19,7 +19,7 @@ public class GoServeFCMService extends FirebaseMessagingService {
     @Override
     public void onNewToken(String token) {
         super.onNewToken(token);
-        Log.d(TAG, "New FCM token: " + token);
+        Log.d(TAG, "FCM token changed");   // item 11: the token is a secret; it is never printed. The next open of the app sends the saved one (LauncherActivity adds fcm_token), so a rotation re-registers.
         getSharedPreferences("goserve_fcm", MODE_PRIVATE)
                 .edit()
                 .putString("token", token)
