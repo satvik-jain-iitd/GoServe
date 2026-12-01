@@ -22,29 +22,25 @@ test("S2 Place order stays off until the name, a ten digit phone and the address
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Add Butter Chicken" }).click();
   await page.getByRole("button", { name: /View bill/ }).click();
-  await expect(page.getByRole("button", { name: /Place order/ })).toBeDisabled();
-  await page.getByLabel("Your name").fill("Asha");
+  await expect(page.getByRole("button", { name: /Add your phone number/ })).toBeEnabled();   // story 1574: the bar asks for the phone
   await page.getByLabel("Phone").fill("9876543210");
-  await page.getByLabel("Address").fill("Flat 4");
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();
 });
 
-test("S4 a delivered order shows the Delivered stamp, Cash paid and a way to call the kitchen", async ({ page, context }) => {
+test("S4 a delivered order shows the Delivered stamp, Cash paid and Share feedback, with no call to the kitchen (story 1658)", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.kitchens = [KITCHEN];
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Add Butter Chicken" }).click();
   await page.getByRole("button", { name: /View bill/ }).click();
-  await page.getByLabel("Your name").fill("Asha");
   await page.getByLabel("Phone").fill("9876543210");
-  await page.getByLabel("Address").fill("Flat 4, Green Park");
   await page.getByRole("button", { name: /Place order/ }).click();
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   net.push("UPDATE", { ...order("delivered", new Date().toISOString()), paid_by: "cash" });
-  await expect(page.getByRole("heading", { name: "Delivered", exact: true })).toBeVisible({ timeout: 6000 });
+  await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible({ timeout: 6000 });
   await expect(page.getByText("Cash paid")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Call the kitchen" })).toHaveAttribute("href", "tel:9876543210");
-  await expect(page.getByRole("button", { name: "See the menu" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call the kitchen" })).toHaveCount(0);
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();   // story 1658: the delivered slip's one filled button (was Back to menu, story 1434)
 });
 
 test("S5 a cooking order shows the Live mark and the Cooking stamp", async ({ page, context }) => {
@@ -62,7 +58,6 @@ for (const t of ["day", "night"] as const) {
     await page.goto("/customer/");
     await page.getByRole("button", { name: "Add Butter Chicken" }).click();
     await page.getByRole("button", { name: /View bill/ }).click();
-    await page.getByLabel("Your name").fill("Asha");
     const check = () => axeScan(page);
     expect(await check()).toEqual([]);
   });

@@ -77,9 +77,7 @@ test("S5 a placed order is never moved: the tracker stays when the kitchen close
   await page.goto("/customer/");
   await add(page, "Butter Chicken").click();
   await page.getByRole("button", { name: /View bill/ }).click();
-  await page.getByLabel("Your name").fill("Asha");
   await page.getByLabel("Phone").fill("9876543210");
-  await page.getByLabel("Address").fill("Flat 4, Green Park, Delhi");
   await page.getByRole("button", { name: /Place order/ }).click();
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   close(net);

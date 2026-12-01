@@ -25,11 +25,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 .dish-name { font-weight: 600; }
 .price { color: var(--md-primary); font-weight: 600; }
 .credit { color: var(--gs-text-muted); font-size: var(--gs-text-xs); }
-.btn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 var(--gs-space-5); border: 0; border-radius: var(--gs-radius-pill); background: var(--md-primary); color: var(--md-on-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.btn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 var(--gs-space-5); border: 0; border-radius: var(--gs-radius-s); background: var(--md-primary); color: var(--md-on-primary); font: inherit; font-weight: 600; cursor: pointer; }
 .btn.small { padding: 0 var(--gs-space-4); }
 .btn.ghost { background: transparent; color: var(--md-primary); border: 1px solid var(--md-outline); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn:focus-visible, textarea:focus-visible { outline: 3px solid var(--gs-ring); outline-offset: 2px; }
+.btn:focus-visible { outline: 3px solid var(--gs-ring); outline-offset: 2px; }
 .btn.bar { position: fixed; left: var(--gs-space-4); right: var(--gs-space-4); bottom: var(--gs-space-4); max-width: 26rem; margin: 0 auto; box-shadow: var(--gs-shadow-m); }
 .lines { display: grid; gap: var(--gs-space-3); margin-bottom: var(--gs-space-5); }
 .line { display: flex; justify-content: space-between; align-items: center; gap: var(--gs-space-3); }
@@ -103,3 +103,9 @@ select { font: inherit; padding: var(--gs-space-3); border: 1px solid var(--md-o
 @media (orientation: landscape) and (max-height: 520px) {
   .shell, .frame, .below { max-width: none; }
 }
+
+/* story #1832: an inner Settings screen already names itself in its head; the group title would say it twice */
+.ui-inner > .ui-group > h2 { display: none; }
+/* story #1833: the not-set-up rows are plain text, and the two foot lines read from the left edge */
+.ui-row-plain .ui-row-label > span { font-weight: 400; }
+.ui-foot.ui-left { text-align: left; }

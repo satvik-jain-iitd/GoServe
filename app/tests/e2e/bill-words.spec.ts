@@ -8,16 +8,14 @@ const toBill = async (page: import("@playwright/test").Page) => {
   await page.getByRole("button", { name: /View bill/ }).click();
 };
 const fill = async (page: import("@playwright/test").Page) => {
-  await page.getByLabel("Your name").fill("Asha");
   await page.getByLabel("Phone").fill("9876543210");
-  await page.getByLabel("Address").fill("Flat 4, Green Park");
 };
 
 test("S1 the address label says where the food goes, and the cash note is gone", async ({ page, context }) => {
   await setup(context, page);
   await toBill(page);
-  await expect(page.getByLabel("Address", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Phone", { exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Serving at" })).toContainText("Flat 4, Green Park");   // story 1532: the place's words, not a text box
+  await expect(page.getByLabel("Phone number · the rider calls you on it", { exact: true })).toBeVisible();
   await expect(page.getByText("Pay the rider cash at the door.")).toHaveCount(0);
 });
 
@@ -26,7 +24,7 @@ test("S2 while name, phone or address is missing one line says so above the grey
   await toBill(page);
   const line = page.getByText("Add your name, phone and address to place the order.");
   await expect(line).toHaveCount(0);   // story #1044: no line says why the button is grey
-  await expect(page.getByRole("button", { name: /Place order/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Add your phone number/ })).toBeEnabled();   // story 1574: the bar asks for the phone
   await fill(page);
   await expect(line).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();
@@ -49,7 +47,7 @@ for (const [name, reply, line] of [
   ["a kitchen that just closed", { status: 409, body: { ok: false, error: "kitchen_closed", message: "The kitchen is closed right now. Please try again later." } }, "The kitchen closed just now. Check back later."],
   ["the session cap", { status: 429, body: { ok: false, error: "session_order_cap", message: "Too many orders in this demo session." } }, "That is the most orders one phone can place today."],
   ["a bad order", { status: 400, body: { ok: false, error: "invalid_request", message: "The order is not valid." } }, "Something in the bill did not go through. Check it and try again."],
-  ["an unknown action", { status: 400, body: { ok: false, error: "unknown", message: "Unknown action." } }, "Something went wrong. Please try again."],
+  ["an unknown action", { status: 400, body: { ok: false, error: "unknown", message: "Unknown action." } }, "Something went wrong. Your order was not placed and nothing was charged. Please try again."],
 ] as const) {
   test(`S4 ${name}: the customer sees our line, never the server's`, async ({ page, context }) => {
     const net = await setup(context, page);

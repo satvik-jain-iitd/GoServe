@@ -9,7 +9,7 @@ const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: SESSION, role: "authenticated", is_anonymous: true, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 export const ID = "0f0f0f0f-1111-4222-8333-444444444444";
 export const order = (status: string, updated = "2020-01-01T10:00:00Z", created = "2020-01-01T10:00:00Z") => ({
-  id: ID, session_id: SESSION, kitchen_id: "k", client_order_key: "k1", status, address: "Flat 4, Green Park",
+  id: ID, session_id: SESSION, kitchen_id: "k-1", client_order_key: "k1", status, address: "Flat 4, Green Park",
   items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 2, price_paise: 32000 }], total_paise: 64000, created_at: created, updated_at: updated,
 });
 
@@ -17,14 +17,18 @@ export const decisionOf = (over: object = {}) => ({
   use_case: "D1", rule_pick: "r2", chosen_pick: "r2", chosen_by: "rule", jev_status: "ok", jev: { pick: "r2", confidence: 0.81, agrees: true, ms: 310 }, ...over,
 });
 
-type Calls = { place: { headers: Record<string, string>; body: any }[]; riderWrites: { method: string; body: any }[]; customerWrites: { method: string; body: any }[]; menuReads: string[]; menuWrites: { method: string; url: string; body: any }[]; uploads: string[]; uploadMeta: { headers: Record<string, string>; body: Buffer | null }[]; kitchenWrites: { method: string; url: string; body: any }[]; signups: number; status: any[]; decide: any[]; health: any[]; feedback: any[]; confirm: any[]; rpc: { name: string; body: any }[]; orderReads: string[]; staffReads: string[]; riderReads: string[]; sim: { headers: Record<string, string>; body: any }[]; geocode: string[]; places: string[]; serve: string[]; addressWrites: { method: string; body: any }[]; engine: { headers: Record<string, string>; body: any }[] };
+type Calls = { place: { headers: Record<string, string>; body: any }[]; riderWrites: { method: string; body: any }[]; customerWrites: { method: string; body: any }[]; menuReads: string[]; menuWrites: { method: string; url: string; body: any }[]; uploads: string[]; uploadMeta: { headers: Record<string, string>; body: Buffer | null }[]; kitchenWrites: { method: string; url: string; body: any }[]; signups: number; status: any[]; decide: any[]; health: any[]; feedback: any[]; confirm: any[]; rpc: { name: string; body: any }[]; orderReads: string[]; staffReads: string[]; riderReads: string[]; sim: { headers: Record<string, string>; body: any }[]; geocode: string[]; places: string[]; serve: string[]; recentWrites: { method: string; body: any; url: string }[]; addressWrites: { method: string; body: any }[]; engine: { headers: Record<string, string>; body: any }[] };
 // `pin` is the pin code this device already knows (story B2); pass null for a first visit. The test kitchen k-1 serves 110016.
 // The shared kitchen is open all day (00:00 to 23:59 India) so that a run at any hour meets an open kitchen (story #321: hours are obeyed). Specs that test the hours set their own clock and hours.
 // Story 829: the customer app shows a login wall to a signed-out customer, so a customer on the menu is signed in. `guest: true` is the signed-out one (the wall specs).
-export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false } = {}) {
-  if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) window.localStorage.setItem("gs-pin", p); } catch { /* blocked */ } }, pin);
-  const calls: Calls = { place: [], riderWrites: [], customerWrites: [], menuReads: [], menuWrites: [], uploads: [], uploadMeta: [], kitchenWrites: [], signups: 0, status: [], decide: [], health: [], feedback: [], confirm: [], rpc: [], orderReads: [], staffReads: [], riderReads: [], sim: [], geocode: [], places: [], serve: [], addressWrites: [], engine: [] };
-  const state = { areaRequest: { ok: true, offer_paise: 10000 } as { ok?: boolean; message?: string; offer_paise?: number }, events: [] as { order_id: string; event: string }[], phoneUser: false, clearAllowedDelayMs: 0, simDelayMs: 0, otpLogin: false as boolean | null | "down", swapPct: 10, swapDelayMs: 0, tracking: null as null | { rider_lat?: number | null; rider_lng?: number | null; updated_at: string; eta_lo_min?: number | null; eta_hi_min?: number | null; eta_late?: boolean }, pinPoint: { pin: "110016", lat: 28.59, lng: 77.26 } as null | { pin: string; lat: number; lng: number }, openAlert: { ok: true } as object, deleteReply: { ok: true } as object, rpcError: null as null | { name: string; message: string; details?: string }, invites: [] as any[], inviteOnAdd: false, claimGrant: null as null | "kitchen" | "rider" | "admin", userEmail: null as null | string, avatar: null as null | string, geocode: null as null | { status: number; body: object }, places: null as null | { status: number; body: object }, serve: null as null | { status: number; body: object }, addresses: [] as any[], addressNear: 200, clearSlices: 1, clearCalls: 0, clearReply: null as null | object, removeReply: { ok: true } as object, confirmCfg: { confirm_after_ready_min: 3, confirm_after_place_min: 8 }, confirmDone: false, confirmAt: null as null | string, feedbackDown: false, orders: initial, reply: null as null | { status: number; body: unknown }, menuUp: true, kitchen: null as null | string, staffOther: null as null | string, otherRider: false, rider: { user_id: SESSION, name: "Rider", online: true, lat: null, lng: null } as null | { online: boolean; [k: string]: unknown }, customer: null as null | object, numbers: [] as object[], admin: false, people: [] as object[], kitchens: [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }] as object[], menu: [{ id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: null, image_credit: null }] as object[], riderCard: null as null | { name: string; phone: string }, anonymous: guest, riders: null as null | object[], ridersFail: false, decisions: [] as object[], runs: [] as object[], runCount: 0, sim: { enabled: false, kitchens: 10, riders: 40, riders_online: 29, dishes: 137, kitchens_real: 6, riders_real: 2, clear_allowed: true, knobs: { reject_pct: 5, sold_out_pct: 3, delay_pct: 10, rider_drop_pct: 2 } as Record<string, number | boolean | undefined> }, engine: { engine: "rules", version: 1, by: "system", changed_at: "2026-10-25T04:00:00Z" }, engineReply: null as null | { status: number; body: unknown } };
+type PlacesAnswer = { status: number; body: object; delayMs?: number };
+export const PLACE_WORDS = "Flat 4, Green Park";
+export const placeAt = (pin: string, address = PLACE_WORDS) => ({ address, pin, lat: 28.59, lng: 77.26, house: "", landmark: "", confirmed: true, id: null });   // story 1532: the stored place (app/src/lib/place.ts)
+export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true } = {}) {
+  // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.
+  if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) { window.localStorage.setItem("gs-pin", p.pin); window.localStorage.setItem("gs-place", JSON.stringify(p)); } } catch { /* blocked */ } }, placeAt(pin));
+  const calls: Calls = { place: [], riderWrites: [], customerWrites: [], menuReads: [], menuWrites: [], uploads: [], uploadMeta: [], kitchenWrites: [], signups: 0, status: [], decide: [], health: [], feedback: [], confirm: [], rpc: [], orderReads: [], staffReads: [], riderReads: [], sim: [], geocode: [], places: [], serve: [], addressWrites: [], recentWrites: [], engine: [] };
+  const state = { oldDishes: [] as object[], oldDishesDown: false, kitchensDown: false, kitchensDelay: 0, areaRequest: { ok: true, offer_paise: 10000 } as { ok?: boolean; message?: string; offer_paise?: number }, events: [] as { order_id: string; event: string }[], arrivingAt: null as string | null, changeReply: { ok: true } as object, incentive: { on: false, amount_paise: 1000, log: [] } as { on: boolean; amount_paise: number; log: object[] }, incentiveFail: false, incentiveSets: [] as { p_on: boolean; p_amount_paise: number }[], eventsDown: false, pastDays: 7, pastDaysFail: false, supportPhone: null as null | string, pastDaysSets: [] as number[], phoneUser: false, clearAllowedDelayMs: 0, simDelayMs: 0, otpLogin: false as boolean | null | "down", handover: { kitchen: false, customer: false }, pickupOn: false as boolean | "down", dropOn: false as boolean | "down", swapPct: 10, swapDelayMs: 0, feePaise: 2000, feeSets: [] as number[], feeFail: false, tracking: null as null | { rider_lat?: number | null; rider_lng?: number | null; updated_at: string; eta_lo_min?: number | null; eta_hi_min?: number | null; eta_late?: boolean; rider_at?: string | null; drop_lat?: number | null; drop_lng?: number | null }, pinPoint: { pin: "110016", lat: 28.59, lng: 77.26 } as null | { pin: string; lat: number; lng: number }, openAlert: { ok: true } as object, deleteReply: { ok: true } as object, feedbackReply: null as object | null, rpcError: null as null | { name: string; message: string; details?: string }, invites: [] as any[], inviteOnAdd: false, claimGrant: null as null | "kitchen" | "rider" | "admin", userEmail: null as null | string, avatar: null as null | string, geocode: null as null | { status: number; body: object }, places: null as null | PlacesAnswer | ((url: string) => PlacesAnswer), serve: null as null | { status: number; body: object }, addresses: [] as any[], recents: [] as any[], addressNear: 100, nearPin: "110016" as string | null, clearSlices: 1, clearCalls: 0, clearReply: null as null | object, removeReply: { ok: true } as object, doorMethods: ["cash", "upi_door"] as string[], doorFail: false, early: { on: false, amount_paise: 10000 } as { on: boolean; amount_paise: number }, earlyFail: false, earlySets: [] as { p_on: boolean; p_amount_paise: number }[], payAdmin: ["cash", "upi_door"] as string[], payFail: false, qrObject: null as string | null, qrFail: "" as string, qrSets: [] as string[], doorCalls: 0, doorDelayMs: 0, turnOnReply: { ok: true, changed: true } as object, turnOnStatus: 200, turnOnDelayMs: 0, offLog: [] as object[], confirmCfg: { confirm_after_ready_min: 3, confirm_after_place_min: 8 }, confirmDone: false, confirmAt: null as null | string, feedbackDown: false, orders: initial, reply: null as null | { status: number; body: unknown }, menuUp: true, kitchen: null as null | string, staffOther: null as null | string, otherRider: false, rider: { user_id: SESSION, name: "Rider", online: true, lat: null, lng: null } as null | { online: boolean; [k: string]: unknown }, customer: null as null | object, numbers: [] as object[], admin: false, people: [] as object[], kitchens: [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }] as object[], menu: [{ id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: null, image_credit: null }] as object[], riderCard: null as null | { name: string; phone: string }, anonymous: guest, riders: null as null | object[], ridersFail: false, decisions: [] as object[], runs: [] as object[], runCount: 0, sim: { enabled: false, kitchens: 10, riders: 40, riders_online: 29, dishes: 137, kitchens_real: 6, riders_real: 2, clear_allowed: true, knobs: { reject_pct: 5, sold_out_pct: 3, delay_pct: 10, rider_drop_pct: 2 } as Record<string, number | boolean | undefined> }, engine: { engine: "rules", version: 1, by: "system", changed_at: "2026-10-25T04:00:00Z" }, engineReply: null as null | { status: number; body: unknown }, menuByKitchen: {} as Record<string, object[]> };
   const json = (route: any, status: number, body: unknown) => route.fulfill({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
   await context.route("https://test.supabase.co/**", async (route) => {
     const req = route.request();
@@ -38,6 +42,11 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       const name = req.url().split("/rest/v1/rpc/")[1].split("?")[0];
       calls.rpc.push({ name, body: JSON.parse(req.postData() ?? "{}") });
       if (state.rpcError && state.rpcError.name === name) return json(route, 400, { message: state.rpcError.message, details: state.rpcError.details });   // #466: one database function refuses with this code
+      if (name === "feedback_save_v2") {   // story 1751: the report is saved by the database function; when feedbackDown is set the phone cannot reach the server
+        if (state.feedbackDown) return route.abort("internetdisconnected");
+        calls.feedback.push({ headers: req.headers(), body: JSON.parse(req.postData() ?? "{}") });
+        return json(route, 200, state.feedbackReply ?? { ok: true, id: "f1" });
+      }
       if (name === "decide_rider_rules_v2") {   // story #1068: the database decides; the answer is 200 with ok true or a refusal
         const b = JSON.parse(req.postData() ?? "{}");
         calls.decide.push({ action: "decide", session_id: b.p_session, order_id: b.p_order, riders: b.p_riders });
@@ -45,18 +54,83 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         if (r.status === 200) state.decisions = [{ id: 1, order_id: b.p_order, session_id: SESSION, created_at: new Date().toISOString(), decision: decisionOf() }];
         return json(route, 200, r.body);
       }
-      if (name === "swap_discount_get_v2" && state.swapDelayMs) await new Promise((r) => setTimeout(r, state.swapDelayMs));   // a slow load
-      if (name === "swap_discount_get_v2") return json(route, 200, { pct: state.swapPct, updated_by: "owner@goserve.test", updated_at: "2026-10-29T14:10:00Z" });   // #619 layer d, board A9
+      if (name === "swap_discount_get_v2") {
+        const pct = state.swapPct;   // the server reads the row when the call arrives, so a slow answer can carry the value from before a Save
+        if (state.swapDelayMs) await new Promise((r) => setTimeout(r, state.swapDelayMs));   // a slow load
+        return json(route, 200, { pct, updated_by: "owner@goserve.test", updated_at: "2026-10-29T14:10:00Z" });   // #619 layer d, board A9
+      }
+      if (name === "support_phone_get_v2") return json(route, 200, { phone: "9000000000", updated_by: "owner@goserve.test", updated_at: "2026-11-19T03:40:00Z" });   // #1659 layer 2
+      if (name === "support_phone") return json(route, 200, state.supportPhone);   // story 1718: the rider reads the number; null when none is set
+      if (name === "support_phone_set_v2") return json(route, 200, { ok: true });
       if (name === "otp_login_get_v2") return json(route, 200, { on: state.otpLogin === true, updated_by: "owner@goserve.test", updated_at: "2026-11-03T10:00:00Z" });   // story 829: the phone code switch
       if (name === "otp_login_set_v2") { state.otpLogin = JSON.parse(req.postData() ?? "{}").p_on === true; return json(route, 200, { ok: true }); }
+      if (name === "pickup_code_on") return state.pickupOn === "down" ? json(route, 500, { message: "down" }) : json(route, 200, state.pickupOn);   // story 1666: the kitchen handoff code switch, as the apps read it
+      if (name === "drop_code_on") return state.dropOn === "down" ? json(route, 500, { message: "down" }) : json(route, 200, state.dropOn);   // story 1669: the customer handoff code switch
+      if (name === "handover_switch_get_v1") return json(route, 200, { kitchen: { on: state.handover.kitchen, updated_by: "owner@goserve.test", updated_at: "2026-11-24T04:00:00Z" }, customer: { on: state.handover.customer, updated_by: "owner@goserve.test", updated_at: "2026-11-24T04:00:00Z" } });   // story 1672: the two hand-over code switches
+      if (name === "handover_switch_set_v1") { const b = JSON.parse(req.postData() ?? "{}"); if (b.p_which === "kitchen" || b.p_which === "customer") state.handover[b.p_which as "kitchen" | "customer"] = b.p_on === true; return json(route, 200, { ok: true }); }
+      if (name === "delivery_fee_get_v1") return state.feeFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, { amount_paise: state.feePaise, updated_by: "owner@goserve.test", updated_at: "2026-11-21T06:20:00Z" });   // story 1756
+      if (name === "delivery_fee_set_v1") {
+        if (state.feeFail) return json(route, 500, { code: "XX000", message: "boom" });
+        const p = JSON.parse(req.postData() ?? "{}").p_amount_paise;
+        state.feeSets.push(p);
+        if (!Number.isInteger(p) || p < 0 || p > 20000 || p % 100 !== 0) return json(route, 200, { ok: false, error: "invalid_amount", message: "Type 0 to 200 rupees." });
+        const changed = p !== state.feePaise;
+        state.feePaise = p;
+        return json(route, 200, { ok: true, changed });
+      }
       if (name === "swap_discount_set_v2") {
         const p = JSON.parse(req.postData() ?? "{}").p_pct;
         if (!Number.isInteger(p) || p < 0 || p > 50) return json(route, 200, { ok: false, error: "invalid_percent", message: "Pick a whole number from 0 to 50." });
         state.swapPct = p;
         return json(route, 200, { ok: true });
       }
+      if (name === "rider_past_days") return state.pastDaysFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, { days: state.pastDays });   // story 1442: the admin's number, read by the rider
+      if (name === "rider_past_days_get_v2") return json(route, 200, { days: state.pastDays, updated_by: "owner@goserve.test", updated_at: "2026-11-14T00:30:00Z" });
+      if (name === "rider_past_days_set_v2") { const b = route.request().postDataJSON(); state.pastDaysSets.push(b.p_days); state.pastDays = b.p_days; return json(route, 200, { ok: true }); }
+      if (name === "rider_incentive_rates") return json(route, 200, state.incentive);   // stories 1443 and 1438: the switch now and its recent changes
+      if (name === "rider_incentive_get_v2") return json(route, 200, { on: state.incentive.on, amount_paise: state.incentive.amount_paise, updated_by: "owner@goserve.test", updated_at: "2026-11-13T09:30:00Z" });
+      if (name === "rider_incentive_set_v2") {
+        if (state.incentiveFail) return json(route, 500, { code: "XX000", message: "boom" });
+        const b = JSON.parse(req.postData() ?? "{}");
+        state.incentiveSets.push(b); state.incentive = { ...state.incentive, on: b.p_on, amount_paise: b.p_amount_paise };
+        return json(route, 200, { ok: true, changed: true });
+      }
+      if (name === "rider_change_paid") return json(route, 200, state.changeReply);   // story 1448: the rider puts a wrong cash or UPI tap right
+      if (name === "rider_arriving_at") return json(route, 200, state.arrivingAt ?? null);   // story 1182: when Arriving was sent for the rider's order (null: not yet)
       if (name === "delete_my_account") return json(route, 200, state.deleteReply);   // #771: the You screen deletes the account
       if (name === "kitchen_remove_v2") { const r = state.removeReply as { ok?: boolean }; if (r.ok) state.kitchens = (state.kitchens as any[]).map((k) => k.id === JSON.parse(req.postData() ?? "{}").p_kitchen ? { ...k, active: false, open: false } : k); return json(route, 200, r); }   // #900: a removed kitchen is switched off, not deleted
+      if (name === "early_friend_get_v2") return json(route, 200, { ...state.early, updated_by: "owner@goserve.test", updated_at: "2026-11-10T10:00:00Z" });   // story #1329, board A11
+      if (name === "early_friend_set_v2") {
+        if (state.earlyFail) return json(route, 500, { code: "XX000", message: "boom" });
+        const b = JSON.parse(req.postData() ?? "{}");
+        if (!Number.isInteger(b.p_amount_paise) || b.p_amount_paise < 1000 || b.p_amount_paise > 50000) return json(route, 200, { ok: false, error: "invalid_amount", message: "Pick an amount from Rs 10 to Rs 500." });
+        state.earlySets.push(b); state.early = { on: b.p_on, amount_paise: b.p_amount_paise };
+        return json(route, 200, { ok: true, changed: true });
+      }
+      if (name === "payment_methods_get_v2") return state.payFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, { methods: state.payAdmin, updated_by: "owner@goserve.test", updated_at: "2026-11-10T09:30:00Z" });   // story #1263, board A10
+      if (name === "payment_methods_set_v2") {
+        if (state.payFail) return json(route, 500, { code: "XX000", message: "boom" });
+        const b = JSON.parse(req.postData() ?? "{}");
+        const next = b.p_on ? [...new Set([...state.payAdmin, b.p_method])] : state.payAdmin.filter((m) => m !== b.p_method);
+        if (next.length === 0) return json(route, 200, { ok: false, error: "last_method", message: "One way to pay must stay on." });
+        if (!next.includes("cash") && !state.qrObject) return json(route, 200, { ok: false, error: "qr_missing", message: "Upload the UPI QR first." });
+        state.payAdmin = next; state.doorMethods = next;
+        return json(route, 200, { ok: true, changed: true, methods: next });
+      }
+      if (name === "upi_qr_get_v2") return json(route, 200, { object: state.qrObject, updated_by: "owner@goserve.test", updated_at: "2026-11-10T09:40:00Z" });
+      if (name === "upi_qr_set_v2") {
+        if (state.qrFail === "set") return json(route, 500, { code: "XX000", message: "boom" });
+        const o = JSON.parse(req.postData() ?? "{}").p_object; state.qrSets.push(o); state.qrObject = o;
+        return json(route, 200, { ok: true, object: o });
+      }
+      if (name === "upi_qr_object") return state.qrFail === "read" ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, state.qrObject);
+      if (name === "payment_methods_on") { state.doorCalls++; if (state.doorDelayMs) await new Promise((r) => setTimeout(r, state.doorDelayMs)); } if (name === "payment_methods_on") return state.doorFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, state.doorMethods);   // story #1261: the ways to pay at the door that are on
+      if (name === "kitchen_turn_on") {   // story #1280 (board A13): the admin turns an off kitchen back on; it stays closed for orders
+        if (state.turnOnDelayMs) await new Promise((r) => setTimeout(r, state.turnOnDelayMs));
+        if (state.turnOnStatus !== 200) return json(route, state.turnOnStatus, { code: "XX000", message: "boom" });
+        if ((state.turnOnReply as { ok?: boolean }).ok) state.kitchens = (state.kitchens as any[]).map((k) => k.id === JSON.parse(req.postData() ?? "{}").p_kitchen ? { ...k, active: true, open: false } : k);
+        return json(route, 200, state.turnOnReply);
+      }
       if (name === "area_request_add_v2") return json(route, 200, state.areaRequest);   // #1049 part 3, board NK-A
       if (name === "open_alert_add_v2") return json(route, 200, state.openAlert);   // #619 layer d, board L1
       if (name === "sim_clear_all") {   // #848: Clear everything is the admin's own database call, never the webhook
@@ -68,6 +142,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         return json(route, 200, gone);
       }
       if (name === "sim_clear_allowed") { if (state.clearAllowedDelayMs) await new Promise((r) => setTimeout(r, state.clearAllowedDelayMs)); return json(route, 200, state.admin && state.sim.clear_allowed); }   // #941: the app asks the database itself, never the webhook
+      if (name === "nearest_pin") return json(route, 200, state.nearPin);   // story 1529: the postal code of a point, from our own table
       if (name === "address_near_m") return json(route, 200, state.addressNear);   // story #976: the tunable radius
       if (name === "is_admin") return json(route, 200, state.admin);   // A2: the admin screen asks once
       if (name === "admin_people") return json(route, 200, state.people);
@@ -112,6 +187,20 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       return route.fulfill({ status: 204, headers: CORS, body: "" });
     }
     if (req.url().includes("/rest/v1/day_numbers")) return json(route, 200, state.numbers);   // A4: the day's numbers
+    if (req.url().includes("/rest/v1/recent_places")) {   // story 1530: the customer's recent searches (his own rows; a place he confirmed on the pin map)
+      const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
+      const body = req.postData() ? JSON.parse(req.postData()!) : null;
+      if (req.method() !== "GET") calls.recentWrites.push({ method: req.method(), body, url: req.url() });
+      if (req.method() === "GET") return json(route, 200, [...state.recents].sort((a, b) => b.used_at.localeCompare(a.used_at)));
+      if (req.method() === "POST") {
+        const row = { id: `r${state.recents.length + 1}`, used_at: new Date().toISOString(), ...body };
+        state.recents.push(row);
+        return json(route, 201, (req.headers().accept ?? "").includes("pgrst.object") ? row : [row]);
+      }
+      state.recents = state.recents.map((r) => (r.id === id ? { ...r, ...body } : r));
+      if ((req.headers().accept ?? "").includes("pgrst.object")) return json(route, 200, state.recents.find((r) => r.id === id));   // story 1627: a .select().single() update gets its row back, as the server does
+      return route.fulfill({ status: 204, headers: CORS, body: "" });
+    }
     if (req.url().includes("/rest/v1/addresses")) {   // story #976: the customer's saved addresses (row level security shows only their own rows)
       const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
       calls.addressWrites.push({ method: req.method(), body: req.postData() ? JSON.parse(req.postData()!) : null });
@@ -131,8 +220,9 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     }
     if (req.url().includes("/auth/v1/logout")) return route.fulfill({ status: 204, headers: CORS, body: "" });
     if (req.url().includes("/auth/v1/user")) return json(route, 200, { id: SESSION, aud: "authenticated", role: "authenticated", is_anonymous: state.anonymous, app_metadata: {}, email: state.userEmail ?? undefined, user_metadata: state.anonymous || state.phoneUser ? {} : { full_name: "Amit Kumar", ...(state.avatar ? { avatar_url: state.avatar } : {}) }, created_at: new Date().toISOString() });   // H11: who is signed in
+    if (req.url().includes("/rest/v1/kitchen_active_log")) return json(route, 200, state.offLog);   // story #1280: who turned a kitchen off, and when
     if (req.url().includes("/rest/v1/kitchens")) {   // A2: the admin's kitchen list and writes
-      if (req.method() === "GET") return json(route, 200, state.kitchens);
+      if (req.method() === "GET") { if (state.kitchensDown) return json(route, 500, { message: "down" }); if (state.kitchensDelay) await new Promise((r) => setTimeout(r, state.kitchensDelay as number)); return json(route, 200, state.kitchens); }   // story 1589: the kitchens read can be slow or fail
       calls.kitchenWrites.push({ method: req.method(), url: req.url(), body: JSON.parse(req.postData() ?? "{}") });
       return route.fulfill({ status: 201, headers: CORS, body: "" });
     }
@@ -150,8 +240,12 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       const limit = Number(new URL(req.url()).searchParams.get("limit") ?? rows.length);   // like PostgREST: only the first rows come back
       return json(route, 200, rows.slice(0, limit));
     }
-    if (req.url().includes("/rest/v1/order_events")) return json(route, 200, state.events);   // #922: the rider's Arriving event, read by the customer's own session
-    if (req.url().includes("/rest/v1/order_tracking")) return json(route, 200, state.tracking ? [{ order_id: ID, status: "out_for_delivery", ...state.tracking }] : []);   // #691: the rider's place
+    if (req.url().includes("/rest/v1/order_events")) {   // like PostgREST: an event filter is honoured (story 1507 reads every event, story 922 only order.arriving)
+      if (state.eventsDown) return json(route, 500, { message: "down" });
+      const only = new URL(req.url()).searchParams.get("event")?.replace(/^eq\./, "");
+      return json(route, 200, only ? (state.events as { event?: string }[]).filter((e) => e.event === only) : state.events);
+    }   // #922: the rider's Arriving event, read by the customer's own session
+    if (req.url().includes("/rest/v1/order_tracking")) return json(route, 200, state.tracking ? [{ order_id: ID, status: "out_for_delivery", rider_at: state.tracking.updated_at, drop_lat: 28.59, drop_lng: 77.26, ...state.tracking }] : []);   // #691: the rider's place. Story 1497: the row also carries the ping time and the order's drop point (a test that says nothing gets a ping at the row's time and a door at 28.59, 77.26)
     if (req.url().includes("/rest/v1/pin_points")) return json(route, 200, state.pinPoint ? [state.pinPoint] : []);
     if (req.url().includes("/rest/v1/orders")) {
       calls.orderReads.push(req.url());
@@ -162,6 +256,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       calls.menuWrites.push({ method: req.method(), url: req.url(), body: JSON.parse(req.postData() ?? "{}") });
       return route.fulfill({ status: 201, headers: CORS, body: "" });
     }
+    if (req.url().includes("/rest/v1/menu_items") && req.url().includes("id=in.")) return state.oldDishesDown ? json(route, 500, {}) : json(route, 200, state.oldDishes);   // story 1589: the veg mark of the dishes of an old order
     if (req.url().includes("/rest/v1/menu_items") && !state.menuUp) return json(route, 500, {});
     if (req.url().includes("/rest/v1/menu_items")) return json(route, 200, state.menu);
     return json(route, 404, {});
@@ -169,6 +264,8 @@ export async function setup(context: BrowserContext, page: Page, initial: object
   await context.route("https://test.supabase.co/storage/v1/object/**", async (route) => {   // A3: photo upload
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (state.qrFail === "upload" && req.url().includes("/upi-qr/")) return json(route, 500, { message: "boom" });
+    if (req.method() === "GET" && req.url().includes("/object/public/upi-qr/")) return state.qrFail === "image" ? route.fulfill({ status: 404, headers: CORS, body: "not found" }) : route.fulfill({ status: 200, headers: { ...CORS, "content-type": "image/png" }, body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });   // story #1263: the QR picture itself
     calls.uploads.push(req.url());
     calls.uploadMeta.push({ headers: req.headers(), body: req.postDataBuffer() });
     return json(route, 200, { Key: "menu/x" });
@@ -212,7 +309,8 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     calls.places.push(req.url());
-    const a = state.places ?? { status: 200, body: { ok: true, results: [] } };
+    const a = (typeof state.places === "function" ? state.places(req.url()) : state.places) ?? { status: 200, body: { ok: true, results: [] } };
+    if (a.delayMs) await new Promise((ok) => setTimeout(ok, a.delayMs));   // story 1519: a slow answer, for "an older answer never replaces a newer one"
     return json(route, a.status, a.body);
   });
   // Story #1037: a spec that does not answer OpenStreetMap's reverse lookup never reaches the real server (it answers 500; a spec's own route is registered later and wins).
@@ -224,6 +322,17 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     calls.serve.push(req.url());
     const a = state.serve ?? { status: 200, body: { ok: true, serviceable: true, request_here: false, kitchens: [{ kitchen_id: "k-1", name: "Hauz Khas Kitchen", distance_m: 1230, eta_min: 30, open: true }] } };
     return json(route, a.status, a.body);
+  });
+  // Story 1766 (layer B1, test-infra only): by default, an answer for POST /quote, made from the cart: the menu's own prices, no fee, no offers, so the total is the menu total.
+  // On by default: a healthy server answers, so the Bill a spec sees is the Bill a customer sees. A spec that tests the failure passes { quote: false }; a spec that mocks the quote itself registers its route later and wins.
+  if (quote) await context.route("https://test.supabase.co/functions/v1/quote", async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const body = JSON.parse(req.postData() ?? "{}");
+    const price = Object.fromEntries(((state.menuByKitchen[body.kitchen_id] ?? state.menu) as { id: string; price_paise: number }[]).map((d) => [d.id, d.price_paise]));   // a spec that serves another kitchen's menu fills menuByKitchen, as the real server prices by kitchen
+    const item = (body.lines ?? []).reduce((n: number, l: { menu_item_id: string; qty: number }) => n + (price[l.menu_item_id] ?? 0) * l.qty, 0);
+    return json(route, 200, { ok: true, kitchen_id: body.kitchen_id, item_total_paise: item, fees: { delivery_paise: 0, packaging_paise: 0, total_paise: 0 }, discount_paise: 0, coupon: null, tax_paise: 0,
+      tax_mode: "inclusive", early_friend_paise: 0, to_pay_paise: item, saved_paise: 0, offers: [] });
   });
   // Story #940: the customer places with POST /orders and every step after goes to POST /order-actions, both with the signed-in user's token.
   await context.route("https://test.supabase.co/functions/v1/orders", async (route) => {
@@ -246,7 +355,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     }
     calls.status.push({ headers: req.headers(), body });
     const to: Record<string, string> = { accept: "accepted", prepare: "preparing", ready: "ready", pickup: "out_for_delivery", arriving: "out_for_delivery", deliver: "delivered", cancel: "cancelled" };
-    const r = state.reply ?? { status: 200, body: { ok: true, order: order(to[body.action] ?? "placed", later) } };
+    const r = state.reply ?? { status: 200, body: { ok: true, order: { ...order(to[body.action] ?? "placed", later), ...(body.action === "deliver" ? { paid_by: body.method ?? null } : {}) } } };
     return json(route, r.status, r.body);
   });
   await context.route("https://orders.test/**", async (route) => {
@@ -315,8 +424,58 @@ export async function scan(page: Page, tags?: string[]): Promise<string[]> {
 }
 
 // Story #668, #1133: the first question is "Where does the food go?". The form to type it by hand is gone from the journey (the map and its search are the way), so a test that only needs a place
-// puts it where the app keeps it (the saved pin and the draft's address) and starts the page again: the same state a picked place leaves.
-export async function typePlace(page: import("@playwright/test").Page, pin: string, address = "Flat 4, Green Park") {
-  await page.evaluate(([p, a]) => { localStorage.setItem("gs-pin", p); localStorage.setItem("gs-draft", JSON.stringify({ step: "menu", cart: {}, address: a, name: "", phone: "" })); localStorage.setItem("gs_alerts_asked", "1"); }, [pin, address]);
+// puts it where the app keeps it (story 1532: the stored place, with its point) and starts the page again: the same state a picked place leaves.
+export async function typePlace(page: import("@playwright/test").Page, pin: string, address = PLACE_WORDS) {
+  await page.evaluate((p) => { localStorage.setItem("gs-pin", p.pin); localStorage.setItem("gs-place", JSON.stringify(p)); localStorage.setItem("gs_alerts_asked", "1"); }, placeAt(pin, address));
   await page.reload();
+}
+
+// Stories 1529 and 1526: the phone's location as the browser tells it. perm is what permissions.query answers (null: this browser has no permissions.query, an older iPhone).
+// pos is a point, an error code (1 blocked, 2 the phone's location is off, 3 too slow) or "never" (no answer). setLoc changes it while the page is open; asked counts the asks.
+// Story 1548: a point may carry how rough it is (accuracy, in metres) and how fast the phone moves (speed, in metres a second).
+export type Loc = { perm: "granted" | "denied" | "prompt" | null; pos: { latitude: number; longitude: number; accuracy?: number; speed?: number | null } | 1 | 2 | 3 | "never" };
+type LocWindow = { __loc: Loc; __asked: number };
+export const phoneLoc = (page: Page, loc: Loc) => page.addInitScript((l) => {
+  const w = window as unknown as LocWindow;
+  w.__loc = l; w.__asked = 0;
+  Object.defineProperty(navigator, "permissions", { value: l.perm === null ? undefined : { query: async () => ({ state: w.__loc.perm }) }, configurable: true });
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok: (x: unknown) => void, bad: (x: unknown) => void) => {
+    w.__asked++;
+    const p = w.__loc.pos;
+    if (typeof p === "number") bad({ code: p }); else if (p !== "never") ok({ coords: p });
+  } } });
+}, loc);
+export const setLoc = (page: Page, loc: Loc) => page.evaluate((l) => { (window as unknown as LocWindow).__loc = l; }, loc);
+export const asked = (page: Page) => page.evaluate(() => (window as unknown as LocWindow).__asked);
+export const comeBack = (page: Page) => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });   // the customer comes back to the app
+
+// Story 1529: the place follows the phone on open. A spec that is about something else puts the phone at a place with location allowed: at a saved address that address is the
+// place and no sheet asks. toDeliverTo opens Deliver to from the menu whatever the place is called (a saved address, "Where you are now").
+export async function phoneAt(context: BrowserContext, at: { lat: number; lng: number }) { await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: at.lat, longitude: at.lng }); }
+export const toDeliverTo = (page: Page) => page.getByTitle("Change the delivery address").click();
+// Story 1548: far from every saved address the app asks "Where should we deliver?" and waits. A spec that is about something else, with the phone far from the place,
+// starts as a customer who answered "Use another address" at this spot today: the phone remembers it, so the box does not come up.
+export const answeredAt = (context: BrowserContext, at: { latitude: number; longitude: number }) => context.addInitScript((p) => {
+  const d = new Date();
+  try { window.localStorage.setItem("gs-asked-spots", JSON.stringify([{ lat: p.latitude, lng: p.longitude, day: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, at: d.getTime(), moving: false }])); } catch { /* blocked */ }
+}, at);
+export const whereBox = (page: Page) => page.getByRole("dialog", { name: "Where should we deliver?" });
+
+// Story 1594: alerts are on for this phone. The browser's push subscription is a stand-in that counts unsubscribe calls in sessionStorage (it survives the sign-out reload, localStorage does not); failUnsubscribe makes it throw.
+export async function stubPushOn(context: BrowserContext, { failUnsubscribe = false } = {}) {
+  await context.addInitScript((fail) => {
+    if (typeof Notification === "undefined") (window as unknown as { Notification: unknown }).Notification = function () {};   // Playwright WebKit has none
+    Object.defineProperty(Notification, "permission", { get: () => "granted", configurable: true });
+    const sub = { endpoint: "https://push.example/abc", unsubscribe: async () => { sessionStorage.setItem("unsub", String(Number(sessionStorage.getItem("unsub") ?? 0) + 1)); if (fail) throw new Error("push service down"); return true; }, toJSON: () => ({ endpoint: "https://push.example/abc", keys: { p256dh: "PKEY", auth: "AKEY" } }) };
+    const fake = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+    if (navigator.serviceWorker) Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve(fake), configurable: true });
+    else Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve(fake), register: async () => fake, addEventListener: () => {} }, configurable: true });   // WebKit here blocks service workers, so there is none to patch
+    (window as unknown as { PushManager: unknown }).PushManager = function () {};
+  }, failUnsubscribe);
+}
+
+// Story #1832: the admin's settings sit behind Settings, one row each. Opens that row's own screen.
+export async function openSetting(page: Page, row: string) {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${row}`) }).click();
 }

@@ -17,8 +17,7 @@ test("S1 a failed Add person shows its line inside the form section, once", asyn
   net.state.rpcError = { name: "admin_add_person", message: "not_allowed" };
   await city(page);
   await fill(page);
-  const section = page.getByRole("region", { name: "Riders" });
-  await expect(section.getByRole("alert")).toHaveText("Not allowed.");
+  await expect(page.locator(".ui-form").getByRole("alert")).toHaveText("Not allowed.");
   await expect(page.getByRole("alert")).toHaveCount(1);
 });
 
@@ -41,8 +40,8 @@ test("S3 a failed remove still shows at the top, not in the form section", async
   net.state.riders = [{ user_id: "r-9", name: "Amit Kumar", phone: null, online: false }];
   net.state.rpcError = { name: "admin_remove_person", message: "last_admin" };
   await city(page);
-  page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Remove rider@example.com" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("This is the last admin. Add another admin first.");
   await expect(page.getByRole("region", { name: "Riders" }).getByRole("alert")).toHaveCount(0);
 });

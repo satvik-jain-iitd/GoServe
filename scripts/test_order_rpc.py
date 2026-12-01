@@ -145,21 +145,14 @@ class OrderRpc(unittest.TestCase):
         r = run(PLACE, "delete from order_events where session_id='s1'")
         self.assertIn("order_events cannot be changed", str(r))
 
-    def test_the_phone_keys_can_join_and_reset_but_the_bare_key_cannot(self):
-        r = sql("select has_function_privilege('authenticated', 'join_session(text)', 'execute') a, has_function_privilege('authenticated', 'reset_session(text)', 'execute') b, "
-                "has_function_privilege('anon', 'join_session(text)', 'execute') c, has_function_privilege('anon', 'reset_session(text)', 'execute') d")
-        self.assertIsInstance(r, list, r)
-        self.assertEqual(r[0], {"a": True, "b": True, "c": False, "d": False}, r)
-
-    # Story #51: the ops screen reads decision_log and run_log of its own and joined sessions, and nobody else's.
-    def test_a_device_reads_decisions_and_runs_of_its_own_and_joined_sessions_only(self):
+    # Story #51: the ops screen reads decision_log and run_log of its own sessions, and nobody else's. Joining is retired (#938, 0054), so #1878 dropped the joined case.
+    def test_a_device_reads_decisions_and_runs_of_its_own_sessions_only(self):
         k = "(select id from kitchens limit 1)"
         seed = [self.USERS] + [f"insert into decision_log (kitchen_id, session_id, decision) select {k}, '{u}', '{{}}'::jsonb" for u in (self.A, self.C)] + \
                [f"insert into run_log (kitchen_id, session_id, workflow) select {k}, '{u}', 'w'" for u in (self.A, self.C)]
         look = "select (select count(*) from decision_log) as d, (select count(*) from run_log) as r"
         self.assertEqual(run(*seed, *self._as(self.B), look)[-1], {"d": 0, "r": 0})   # B has not joined A
         self.assertEqual(run(*seed, *self._as(self.A), look)[-1], {"d": 1, "r": 1})   # A sees its own, not C's
-        self.assertEqual(run(*seed, *self._as(self.B), f"select join_session('{self.A}')", look)[-1], {"d": 1, "r": 1})
 
     def test_the_bare_anon_key_reads_no_decisions_or_runs(self):
         k = "(select id from kitchens limit 1)"

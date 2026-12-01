@@ -18,13 +18,13 @@ function gsLog(event, result, text) {
 self.addEventListener('push', function (event) {
   var logs = [gsLog('push_received', 'ok')];   // started now, not awaited: the notification must not wait for a log call
   event.waitUntil((async function () {
-    var title = 'GoServe';
+    var title = 'Order Update';
     var body = 'Your order has an update.';
     var d = null;
     // Story #1067: the words come inside the push (encrypted, sent at once by the database). Only a push with no words (MAIN 34's empty ones) asks the database.
     try {
       var sent = event.data ? event.data.json() : null;
-      if (sent && sent.body) { title = sent.title || title; body = sent.body; d = { order_id: sent.order_id || null }; }
+      if (sent && sent.body) { title = sent.title || title; body = sent.body; d = { order_id: sent.order_id || null, url: (typeof sent.url === 'string' && sent.url.charAt(0) === '/' && sent.url.charAt(1) !== '/' && sent.url.charAt(1) !== '\\\\') ? sent.url : null }; }   // only a path of this site: anything else opens the customer app
     } catch (e) { /* not readable: ask the database */ }
     try {
       var sub = d ? null : await self.registration.pushManager.getSubscription();
@@ -41,7 +41,7 @@ self.addEventListener('push', function (event) {
       }
     } catch (e) { /* offline: the general line stays */ }
     try {
-      await self.registration.showNotification(title, { body: body, icon: '/icons/customer-192.png', tag: d && d.order_id ? d.order_id : 'gs-order' });
+      await self.registration.showNotification(title, { body: body, icon: d && d.url && d.url.indexOf('/kitchen/') === 0 ? '/icons/kitchen-192.png' : '/icons/customer-192.png', tag: d && d.order_id ? d.order_id : 'gs-order', data: { url: d && d.url ? d.url : '/customer/' }, requireInteraction: !!(d && d.url) });
       logs.push(gsLog('notification_shown', 'ok', body));
     } catch (e) {
       logs.push(gsLog('notification_failed', 'error', String(e && e.message)));
@@ -51,6 +51,6 @@ self.addEventListener('push', function (event) {
 });
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  event.waitUntil(Promise.all([gsLog('notification_click', 'ok'), clients.openWindow('/customer/')]));
+  event.waitUntil(Promise.all([gsLog('notification_click', 'ok'), clients.openWindow(event.notification && event.notification.data && event.notification.data.url ? event.notification.data.url : '/customer/')]));
 });
 `;

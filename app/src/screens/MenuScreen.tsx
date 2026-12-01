@@ -1,22 +1,23 @@
 // The menu of the Ink v3 boards 02, 02a, 02b, 02c and 03 (story H10b, #193): header, greeting, thali hero, sections, filter sheet, dish sheet.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SHOW_KITCHEN_NAME } from "../lib/area";
+import { useBackCloses } from "../lib/back";
 import { categoryKey, filterDishes } from "../lib/browse";
-import { sectionsOf, thalisOf } from "../lib/home";
+import { filterSectionsOf, sectionsOf, thalisOf } from "../lib/home";
 import { creditLicence, creditLine, type Dish } from "../lib/menu";
 import { formatRupees } from "../lib/money";
-import { DishPlate, Empty, Stepper, TabBar, VegMark, useSheetFit } from "../ui";
+import { OfflineEmpty } from "./OfflineEmpty";
+import { ClearCross, DishPlate, Empty, Stepper, TabBar, VegMark, useSheetFit } from "../ui";
 
 type Props = {
   dishes: Dish[] | null; fromCache: boolean; slow?: boolean; error: string | null; onRetry: () => void;
-  pin: string | null; kitchenName: string; openText: string; name: string; closed: { main: string; sub: string } | null; closedNote?: string | null;   // story #1162: the kitchen closed under a bill, which was cleared
+  pin: string | null; kitchenName: string; openText: string; name: string; closed: { main: string; sub: string } | null; closedNote?: string | null; greetNote?: string | null;   // story 1162: the kitchen closed under a bill, which was cleared. greetNote (story 1540): one short line in place of the greeting, so nothing on the menu moves
   tellMe: "idle" | "busy" | "done"; tellMeError: string | null; onTellMe: () => void;   // #718: ask for one push when the closed kitchen opens
   qty: Record<string, number>; cartCount: number; cartTotal: number;
   onAdd: (id: string) => void; onChange: (id: string, delta: number) => void; onOpenCart: () => void;
-  land: boolean; onLanded: () => void;   // #525: true only for the first Menu after the pin screen
   onChangePin: () => void; onOrders: () => void;
+  capsule?: ReactNode;   // story 1895: the live-order capsule, just above the tabs and the cart bar
   address: string; label: string; photo: string | null; onProfile: () => void;   // story #975: the top area and the circle
-  far?: { km: number; label: string; onHere: () => void } | null;   // story #1056 (board SW2): the phone is far from the chosen address; one tap sends the food where the phone is
 };
 
 const FunnelIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>;
@@ -56,11 +57,10 @@ function useFirstView(loaded: boolean, urls: string[]): { ready: boolean; late: 
 }
 
 export function MenuScreen(p: Props) {
-  const [land] = useState(p.land);   // read once at mount, so a re-render never cuts the fly-in short
-  useEffect(() => { p.onLanded(); }, []);
   const [vegOnly, setVegOnly] = useState(false);
   const [cats, setCats] = useState<string[]>([]);   // story #972: the ticked categories; none ticked is all
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [photoBad, setPhotoBad] = useState(false);   // story #975: a photo that cannot load leaves the first letter, never a broken picture
   const [filterOpen, setFilterOpen] = useState(false);
   const [dish, setDish] = useState<Dish | null>(null);
@@ -88,7 +88,7 @@ export function MenuScreen(p: Props) {
     <>
       <header className="ui-top">
         <button type="button" className="ui-where" title="Change the delivery address" onClick={p.onChangePin}>
-          <span className="ui-where-label"><svg className={`ui-pin-svg${land ? " ui-mark-land" : ""}`} aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>{p.label}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></span>
+          <span className="ui-where-label"><svg className="ui-pin-svg" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>{p.label}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></span>
           <span className="ui-where-line">{where}</span>
         </button>
         <button type="button" className="ui-circle" aria-label="You: your details, alerts and account" onClick={p.onProfile}>
@@ -97,16 +97,17 @@ export function MenuScreen(p: Props) {
         <div className="ui-top-search">
           <div className="ui-search-box">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input type="search" aria-label="Search dishes" placeholder="Search dishes" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input ref={searchRef} type="search" aria-label="Search dishes" placeholder="Search dishes" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <ClearCross show={query !== ""} onClear={() => setQuery("")} input={searchRef} />
             <button type="button" className="ui-search-filter" aria-label="Filter the menu" onClick={() => setFilterOpen(true)}><FunnelIcon /></button>
           </div>
           <label htmlFor="veg-top" className="ui-veg-top"><span className="mono">Veg</span><input id="veg-top" className="ui-switch small" type="checkbox" role="switch" aria-label="Veg only, whole menu" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} /></label>
         </div>
       </header>
-      {p.far && <div className="ui-farstrip" role="status"><span>You are {p.far.km} km from {p.far.label}</span><button type="button" onClick={p.far.onHere}>Deliver here</button></div>}
-      <div className="ui-scroll" aria-busy={!view.ready && !p.error ? true : undefined} aria-label={!view.ready && !p.error ? "Loading the menu" : undefined}>
+      <div className={p.capsule ? "ui-scroll capsule-room" : "ui-scroll"} aria-busy={!view.ready && !p.error ? true : undefined} aria-label={!view.ready && !p.error ? "Loading the menu" : undefined}>
         <div className="ui-greet">
-          {(SHOW_KITCHEN_NAME ? p.kitchenName : "") || p.openText ? <h2 className="ui-greet-line">{[SHOW_KITCHEN_NAME ? p.kitchenName : "", p.openText].filter(Boolean).join(" · ")}</h2> : null}
+          {p.greetNote ? <h2 role="status" className="ui-greet-line">{p.greetNote}</h2>
+            : (SHOW_KITCHEN_NAME ? p.kitchenName : "") || p.openText ? <h2 className="ui-greet-line">{[SHOW_KITCHEN_NAME ? p.kitchenName : "", p.openText].filter(Boolean).join(" · ")}</h2> : null}
         </div>
         {p.closedNote && <p role="status" className="ui-closed-note">{p.closedNote}</p>}
         {closed && (
@@ -163,6 +164,7 @@ export function MenuScreen(p: Props) {
         ))}
       </div>
       {empty && <div className="ui-menu-empty-foot"><button type="button" className="ui-btn ghost big" onClick={p.onChangePin}>Try another pin code</button></div>}
+      {p.capsule}   {/* story 1895: a zero-height slot, so the capsule floats 12 px above the cart bar when it shows, else above the tabs */}
       {p.cartCount > 0 && !closed && (   // story #1160: no View bill bar while the kitchen is closed
         <div className="ui-sticky float">
           <button type="button" className="ui-btn bar" aria-label={`View bill (${p.cartCount}) · ${formatRupees(p.cartTotal)}`} onClick={p.onOpenCart}>
@@ -173,7 +175,7 @@ export function MenuScreen(p: Props) {
       <TabBar current="menu" onMenu={() => undefined} onOrders={p.onOrders} />
       {filterOpen && (
         <FilterSheet count={shown.length} total={all.length} vegOnly={vegOnly} onVeg={setVegOnly}
-          sections={sectionsOf(all)} ticked={cats} onTick={(k, on) => setCats((cur) => (on ? [...cur, k] : cur.filter((x) => x !== k)))} onClear={() => setCats([])} onClose={() => setFilterOpen(false)} />
+          sections={filterSectionsOf(all)} ticked={cats} onTick={(k, on) => setCats((cur) => (on ? [...cur, k] : cur.filter((x) => x !== k)))} onClear={() => setCats([])} onClose={() => setFilterOpen(false)} />
       )}
       {dish && <DishSheet dish={dish} closed={closed} qty={p.qty[dish.id] ?? 0} onAdd={(n) => { for (let i = 0; i < n; i++) p.onAdd(dish.id); setDish(null); }} onClose={() => setDish(null)} />}
     </>
@@ -198,33 +200,6 @@ function Photo({ src, cls, alt = "", lazy, box, gate }: { src: string | null; cl
     );
   }
   return <img className={cls} src={src} alt={alt} loading={lazy === undefined ? undefined : lazy ? "lazy" : "eager"} decoding={box ? "async" : undefined} width={box} height={box} onError={() => setFailed(true)} />;
-}
-
-// Board M6: no connection and no saved menu. The whole screen, no header, no tabs.
-function OfflineEmpty({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="ui-offline-empty">
-      <svg aria-hidden="true" viewBox="0 0 240 180" width="240" height="180" fill="none" stroke="var(--md-on-surface)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M40 118h160" stroke="var(--md-outline-variant)" />
-        <path d="M60 110c0-26 27-40 60-40s60 14 60 40z" fill="var(--md-surface-variant)" />
-        <path d="M60 110h120" />
-        <path d="M180 92l34-14" />
-        <circle cx="216" cy="77" r="4" fill="var(--md-on-surface)" />
-        <ellipse cx="120" cy="96" rx="30" ry="9" fill="var(--gs-status-cooking)" />
-        <path d="M84 118v18M156 118v18" />
-        <path d="M78 136h12M150 136h12" />
-        <path d="M120 30c-8 0-14 6-14 14" stroke="var(--md-outline)" strokeDasharray="2 4" />
-        <path d="M120 16c-16 0-28 12-28 28" stroke="var(--md-outline)" strokeDasharray="2 4" />
-        <path d="M120 2c-24 0-42 18-42 42" stroke="var(--md-outline)" strokeDasharray="2 4" />
-        <path d="M128 28l18 18M146 28l-18 18" stroke="var(--md-error)" />
-      </svg>
-      <div role="alert">
-        <p className="ui-offline-title">Could not connect to the internet.</p>
-        <p className="ui-offline-line">Check your network, then try again.</p>
-      </div>
-      <button type="button" className="ui-btn ghost" onClick={onRetry}>Try again</button>
-    </div>
-  );
 }
 
 function Loading() {
@@ -271,6 +246,7 @@ function Hero({ veg, nonveg, closed, qty, onAdd, onChange }: { veg?: Dish; nonve
 
 function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
+  useBackCloses(true, onClose);   // story 1396: the phone's Back closes the sheet
   return (
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
       <section role="dialog" aria-modal="true" aria-label={label} className="ui-sheet ui-sheet-flush" onClick={(e) => e.stopPropagation()}>{children}</section>
@@ -278,7 +254,7 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
-// Story #972, board F1-Filter: a checkbox per category (multi-select, none ticked is all), the veg switch for the whole menu, the count of what matches, Show n dishes.
+// Story #972, board F1-Filter: a checkbox per category (multi-select, none ticked is all), the veg switch for the whole menu, the count of what matches, Show dishes.
 function FilterSheet({ count, total, vegOnly, onVeg, sections, ticked, onTick, onClear, onClose }: { count: number; total: number; vegOnly: boolean; onVeg: (v: boolean) => void; sections: { id: string; title: string; dishes: Dish[] }[]; ticked: string[]; onTick: (key: string, on: boolean) => void; onClear: () => void; onClose: () => void }) {
   return (
     <Modal label="Filter" onClose={onClose}>
@@ -298,9 +274,9 @@ function FilterSheet({ count, total, vegOnly, onVeg, sections, ticked, onTick, o
             </label>
           );
         })}
-        {ticked.length > 0 && <a href="#" className="mono ui-clear" onClick={(e) => { e.preventDefault(); onClear(); }}>Clear all</a>}
+        <a href="#" className={`mono ui-clear${ticked.length ? "" : " off"}`} onClick={(e) => { e.preventDefault(); onClear(); }}>Clear all</a>
       </div>
-      <button type="button" className="ui-btn big" onClick={onClose}>Show {count} {count === 1 ? "dish" : "dishes"}</button>
+      <button type="button" className="ui-btn big" onClick={onClose}>Show dishes</button>
     </Modal>
   );
 }
@@ -311,15 +287,17 @@ function DishSheet({ dish, closed, qty, onAdd, onClose }: { dish: Dish; closed: 
     <Modal label={dish.name} onClose={onClose}>
       <Photo src={dish.image_url} cls="ui-dish-photo" />
       <div className="ui-dish-body">
-        <div className="ui-dish-head"><h2>{dish.veg !== undefined && <VegMark veg={dish.veg} size={14} />}{dish.name}</h2><span className="ui-dish-price">{formatRupees(dish.price_paise)}</span></div>
+        <div className="ui-dish-head"><h2>{dish.veg !== undefined && <VegMark veg={dish.veg} size={14} />}{dish.name}</h2><span className="ui-dish-price">{formatRupees(dish.price_paise * n)}</span></div>
         <p className="ui-kicker">{dish.veg === undefined ? "" : dish.veg ? "Veg" : "Non-veg"}{dish.category ? ` · ${dish.category}` : ""}</p>
         {dish.description && <p className="ui-meta">{dish.description}</p>}
         {dish.image_credit && <CreditLine credit={dish.image_credit} />}
         {!closed && <div className="ui-dish-count"><span className="ui-kicker">How many</span><Stepper label={dish.name} value={n} min={1} onChange={setN} /></div>}
       </div>
       <div className="ui-dish-act">
-        <button type="button" className="ui-btn ghost big" onClick={onClose}>Close</button>
-        {!closed && <button type="button" className="ui-btn big" onClick={() => onAdd(n)}>Add to bill · {formatRupees(dish.price_paise * n)}</button>}   {/* story #1161: the filled button is last, at the bottom */}
+        <div className="ui-row-pair">   {/* story 1694: a half and half pair, Close left, Add last on the right; closed, Close alone fills the row */}
+          <button type="button" className="ui-btn ghost big" onClick={onClose}>Close</button>
+          {!closed && <button type="button" className="ui-btn big" onClick={() => onAdd(n)}>Add</button>}
+        </div>
       </div>
     </Modal>
   );

@@ -55,8 +55,8 @@ test("S4 adding staff by email with a role, and removing one", async ({ page, co
   await page.getByRole("button", { name: "Add person" }).click();
   await expect.poll(() => net.calls.rpc.filter((c) => c.name === "admin_add_person").length).toBe(1);
   expect(net.calls.rpc.find((c) => c.name === "admin_add_person")!.body).toEqual({ p_email: "cook@example.com", p_kind: "kitchen", p_kitchen: "k-1" });
-  page.on("dialog", (d) => void d.accept());   // the remove asks first
   await page.getByRole("button", { name: "Remove rider@example.com" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect.poll(() => net.calls.rpc.filter((c) => c.name === "admin_remove_person").length).toBe(1);
   expect(net.calls.rpc.find((c) => c.name === "admin_remove_person")!.body).toEqual({ p_kind: "rider", p_user: "u-9", p_kitchen: null });
 });
@@ -121,7 +121,7 @@ test("S7 a dish can be marked sold out, get a new price, and be deleted (story #
   await page.getByRole("button", { name: "Edit Butter Chicken" }).click();
   await page.getByRole("dialog", { name: "Edit Butter Chicken" }).getByRole("button", { name: "Delete this dish" }).click();
   await page.getByLabel("Type DELETE to go on").fill("DELETE");
-  await page.getByRole("dialog", { name: "Delete Butter Chicken?" }).getByRole("button", { name: "Delete this dish" }).click();
+  await page.getByRole("dialog", { name: "Delete Butter Chicken?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect.poll(() => net.calls.menuWrites.length).toBe(3);
   expect(net.calls.menuWrites[2].method).toBe("DELETE");
 });
@@ -161,8 +161,7 @@ test("S10 the Numbers tab shows the day total and one line per kitchen", async (
   ];
   await page.goto("/admin/");
   await page.getByRole("button", { name: "Numbers", exact: true }).click();
-  await expect(page.getByTestId("day-total")).toContainText("7 orders");
-  await expect(page.getByTestId("day-total")).toContainText("₹1300");
+  await expect(page.getByTestId("day-total")).toHaveCount(0);   // item 20: the top line repeated the tiles and is gone
   await expect(page.getByText("Hauz Khas Kitchen")).toBeVisible();
   await expect(page.getByText("Rohini Kitchen")).toBeVisible();
 });
@@ -176,5 +175,4 @@ test("S11 the Ops app is for admins only and shows the same day numbers", async 
   net.state.admin = true;
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ops", exact: true })).toBeVisible();
-  await expect(page.getByTestId("day-total")).toContainText("5 orders");
 });

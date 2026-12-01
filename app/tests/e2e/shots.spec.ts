@@ -33,7 +33,7 @@ for (const theme of ["day", "night"] as const) {
     await shot("Menu");
     await page.getByRole("button", { name: "Filter" }).click();
     await shot("Categories");
-    await page.getByRole("button", { name: /Show \d+ dishes/ }).click();
+    await page.getByRole("button", { name: "Show dishes" }).click();
     await page.getByRole("button", { name: "Chicken Curry details" }).click();
     await shot("Dish");
     await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -79,9 +79,7 @@ for (const theme of ["day", "night"] as const) {
     await page.getByRole("button", { name: "Add Tandoori Roti" }).click();
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "More Tandoori Roti" }).click();
     await page.getByRole("button", { name: /View bill/ }).click();
-    await page.getByLabel("Your name").fill("Rahul Verma");
     await page.getByLabel("Phone").fill("9876543210");
-    await page.getByLabel("Address").fill("B-12, Lajpat Nagar II, near the park gate");
     await shot("Bill");
     await page.getByRole("button", { name: /Place order/ }).click();
     await page.getByRole("heading", { name: "Order placed" }).waitFor();
@@ -90,7 +88,7 @@ for (const theme of ["day", "night"] as const) {
     await page.getByText("Live", { exact: true }).waitFor();
     await shot("Tracker");
     net.push("UPDATE", { ...order("delivered", new Date().toISOString()), paid_by: "cash" });
-    await page.getByRole("heading", { name: "Delivered", exact: true }).waitFor();
+    await page.getByRole("region", { name: "Order, delivered" }).waitFor();
     await shot("Delivered");
   });
   test(`shots empty bill ${theme}`, async ({ page, context }) => {
@@ -147,20 +145,21 @@ for (const theme of ["day", "night"] as const) {
     await page.getByRole("button", { name: "Pick up 0f0f0f0f" }).click();
     await page.getByText("On the way", { exact: true }).waitFor();
     await shot("R-OnTheWay");
-    await page.getByRole("button", { name: "Delivered 0f0f0f0f", exact: true }).click();
+    await page.getByRole("button", { name: "Arriving 0f0f0f0f" }).click();
+    await page.getByRole("button", { name: "Collect", exact: true }).click();   // story 1182, board RY3: Collect opens Collect payment
     await page.getByText("Cash collected").waitFor();
     await shot("R-Delivered");
-    await page.getByRole("button", { name: "Next delivery" }).click();
+    await page.getByRole("button", { name: /^(Next delivery|Done)$/ }).click();
     await page.getByRole("heading", { name: "Waiting for a delivery" }).waitFor();
     await shot("R-Online");
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await page.getByText("Cash in hand").waitFor();
+    await page.getByText("Cash aapke paas").waitFor();
     await shot("R-Today");
     await page.getByRole("button", { name: "Me", exact: true }).click();
-    await page.getByRole("switch", { name: "Online" }).waitFor();
+    await page.getByText("Sign out").waitFor();
     await shot("R-Me");
-    await page.getByRole("switch", { name: "Online" }).click();
     await page.getByRole("button", { name: "Delivery", exact: true }).click();
+    await page.getByRole("button", { name: "Go offline" }).click();
     await page.getByRole("heading", { name: "You are offline" }).waitFor();
     await shot("R-Offline");
   });
@@ -202,7 +201,7 @@ for (const theme of ["day", "night"] as const) {
     await shot("K-Ticket");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Cooking", exact: true }).click();
-    await page.getByRole("heading", { name: "Ready · rider on the way" }).waitFor();
+    await page.getByRole("heading", { name: "Ready · give to the rider" }).waitFor();
     await shot("K-Cooking");
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await page.getByRole("switch", { name: "Open for orders" }).waitFor();
@@ -251,7 +250,7 @@ for (const theme of ["day", "night"] as const) {
     await shot("A-Order");
     await page.getByRole("button", { name: "Back to orders" }).click();
     await page.getByRole("button", { name: "Numbers", exact: true }).click();
-    await page.getByTestId("day-total").waitFor();
+    await page.getByTestId("tile-orders").waitFor();
     await shot("A-Numbers");
     net.state.admin = false;
     net.state.anonymous = true;

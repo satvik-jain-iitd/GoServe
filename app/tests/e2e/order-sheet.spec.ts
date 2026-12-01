@@ -13,32 +13,29 @@ test("S1 the New row has no Accept; a tap opens the order sheet with Accept and 
   await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
   const sheet = page.getByRole("dialog", { name: "Order 0f0f0f0f" });
   await expect(sheet.getByText("No. 0f0f0f0f")).toBeVisible();
-  await expect(sheet.getByText("Deliver to")).toBeVisible();
-  await expect(sheet.getByText("Flat 4, Green Park")).toBeVisible();
-  await expect(sheet.getByText("Rider collects")).toBeVisible();
+  for (const t of ["Serving at", "Flat 4, Green Park", "Rider collects"]) await expect(sheet.getByText(t)).toHaveCount(0);   // story 1455 (board KO1)
   await expect(sheet.getByText("Swipe down to leave it waiting")).toHaveCount(0);   // story #1044
-  await expect(sheet.getByText(/says$/)).toHaveCount(0);   // instructions wait for story 935
+  await expect(sheet.getByText("Customer says")).toHaveCount(0);   // instructions wait for story 935
   await sheet.getByRole("button", { name: "Accept 0f0f0f0f" }).click();
   await expect.poll(() => net.calls.status.length).toBe(1);
   expect(net.calls.status[0].body).toEqual({ order_id: ID, action: "accept" });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("S2 Decline needs 20 characters; a chip fills a full sentence the cook can edit; the reason is sent", async ({ page, context }) => {
+test("S2 Decline needs 20 characters, there is no ready-made reason, the typed reason is sent (story 1703)", async ({ page, context }) => {
   const net = await setup(context, page, [order("placed")]);
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await page.getByRole("dialog", { name: "Order 0f0f0f0f" }).getByRole("button", { name: "Decline, with a reason" }).click();
+  await page.getByRole("dialog", { name: "Order 0f0f0f0f" }).getByRole("button", { name: "Decline 0f0f0f0f" }).click();
   const sheet = page.getByRole("dialog", { name: "Decline order 0f0f0f0f" });
-  const red = sheet.getByRole("button", { name: "Decline this order" });
+  const red = sheet.getByRole("button", { name: "Decline", exact: true });
   await expect(red).toHaveAttribute("aria-disabled", "true");
   await sheet.getByLabel("Reason").fill("too busy now");
   await expect(sheet.getByText("12 characters")).toBeVisible();
   await red.click({ force: true });
   expect(net.calls.status).toHaveLength(0);   // asleep: a touch does nothing
-  await sheet.getByRole("button", { name: "Out of an ingredient" }).click();
-  await expect(sheet.getByLabel("Reason")).toHaveValue("We are out of an ingredient tonight, so this dish cannot be made.");
+  for (const t of ["Out of an ingredient", "Too many orders right now", "Closing early today"]) await expect(sheet.getByRole("button", { name: t })).toHaveCount(0);   // story 1703: no ready-made reasons
   await sheet.getByLabel("Reason").fill(REASON);
   await expect(red).not.toHaveAttribute("aria-disabled", "true");
   await red.click();
@@ -53,8 +50,8 @@ test("S3 Back to the order returns to the order sheet and sends nothing", async 
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await page.getByRole("button", { name: "Decline, with a reason" }).click();
-  await page.getByRole("button", { name: "Back to the order" }).click();
+  await page.getByRole("button", { name: "Decline 0f0f0f0f" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Order 0f0f0f0f" })).toBeVisible();
   expect(net.calls.status).toHaveLength(0);
 });
@@ -63,13 +60,12 @@ test("S4 the Orders row says Declined with the kitchen's line, and the slip show
   await setup(context, page, [{ ...order("cancelled", "2020-01-01T10:02:00Z"), cancel_reason: REASON }]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
-  await expect(page.locator(".ui-order-row .ui-tag.error")).toHaveText("Declined");
-  await expect(page.locator(".ui-order-row")).toContainText("could not take this order.");
+  await expect(page.locator(".ui-order-row .ui-order-word.bad")).toHaveText("Declined");
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(page.getByRole("heading", { name: "Declined" })).toBeVisible();
   await expect(page.getByText(`“${REASON}”`)).toBeVisible();
   await expect(page.getByText("Nothing to pay")).toBeVisible();
-  await expect(page.getByText("Your money is not taken. If you paid online, it comes back in 5 to 7 days.")).toBeVisible();
+  await expect(page.getByText("Nothing was charged.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Order something else" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try another kitchen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Order something else" }).click();
@@ -80,9 +76,9 @@ test("S4b a customer's own cancel, recorded as cancelled_by customer, reads Canc
   await setup(context, page, [{ ...order("cancelled", "2020-01-01T10:02:00Z"), cancelled_by: "customer", cancel_reason: null }]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
-  await expect(page.locator(".ui-order-row .ui-tag.error")).toHaveText("Cancelled");
+  await expect(page.locator(".ui-order-row .ui-order-word.bad")).toHaveText("Cancelled");
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
-  await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
+  await expect(page.locator(".ui-stamp")).toHaveText("Cancelled");   // story 1745: the title is Your order, the stamp says Cancelled
   await expect(page.getByRole("heading", { name: "Declined" })).toHaveCount(0);
 });
 
@@ -98,8 +94,9 @@ test("S5 a customer's own cancel still says Cancelled", async ({ page, context }
   await setup(context, page, [order("cancelled", "2020-01-01T10:02:00Z")]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
-  await expect(page.locator(".ui-order-row .ui-tag.error")).toHaveText("Cancelled");
+  await expect(page.locator(".ui-order-row .ui-order-word.bad")).toHaveText("Cancelled");
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
-  await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
-  await expect(page.getByText("Your order was cancelled. Nothing to pay.")).toBeVisible();
+  await expect(page.locator(".ui-stamp")).toHaveText("Cancelled");   // story 1745: the title is Your order, the stamp says Cancelled
+  await expect(page.getByText("Your order was cancelled. Nothing to pay.")).toHaveCount(0);
+  await expect(page.getByText("Nothing to pay")).toHaveCount(1);
 });

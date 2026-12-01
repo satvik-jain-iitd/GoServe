@@ -30,8 +30,8 @@ async function drag(page: Page, dx: number, dy = 0) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up();
 }
 const fill = async (page: Page) => {
-  await page.getByLabel("Kitchen name").fill("Chhatarpur Kitchen");
-  await page.getByLabel("Address").fill("Chhatarpur Main Road");
+  await page.getByLabel("Kitchen name").fill("Sampletown Kitchen");
+  await page.getByLabel("Address").fill("Sampletown Main Road");
   await page.getByLabel("Phone").fill("9876500011");
   await page.getByLabel("Pin codes").fill("110016");
 };
@@ -44,7 +44,7 @@ test("S1 the form has a Location row and no map; the row opens the shared map, S
   await fill(page);
   await row(page).click();
   await expect(screen(page)).toBeVisible();
-  await expect(screen(page)).toContainText("Location of Chhatarpur Kitchen");
+  await expect(screen(page)).toContainText("Location of Sampletown Kitchen");
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);
   await expect(page.getByTestId("map-pin")).toBeVisible();
   await drag(page, 80);
@@ -57,7 +57,7 @@ test("S1 the form has a Location row and no map; the row opens the shared map, S
   await page.getByRole("button", { name: "Save kitchen" }).click();
   await expect.poll(() => net.calls.kitchenWrites.length).toBeGreaterThan(0);
   const body = net.calls.kitchenWrites[0].body;
-  expect(body).toMatchObject({ name: "Chhatarpur Kitchen", location_accuracy_m: null });
+  expect(body).toMatchObject({ name: "Sampletown Kitchen", location_accuracy_m: null });
   expect(typeof body.lat).toBe("number");
   expect(body.lat).not.toBe(28.6139);   // the map moved under the pin before it was saved
   expect(typeof body.location_at).toBe("string");
@@ -90,16 +90,16 @@ test("S3 a kitchen with no location says Set the location; one with a location s
   await expect(line(page)).toContainText("28.7000, 77.1000 · set 6 Nov");
 });
 
-test("S4 Inside <pin> shows when the pin is in one of the kitchen's pin codes, and nothing when it is not", async ({ page, context }) => {
-  await start(page, context, [K1, { ...K1, id: "k-2", name: "Rohini Kitchen", pin_codes: ["110085"] }]);
+// Story 1500 (item 6): the kitchen's pin screen looks the address up on Save location only. "Inside <pin>" needed the lookup at rest, so it no longer shows.
+test("S4 the kitchen's pin screen makes no address lookup while the pin rests; Save location makes one", async ({ page, context }) => {
+  const net = await start(page, context, [K1]);
   await city(page);
   await page.getByRole("button", { name: /^Open kitchen Tau Ka Dhaba/ }).click();
   await row(page).click();
-  await expect(page.getByRole("status")).toContainText("Inside 110016");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Back to city" }).click();
-  await page.getByRole("button", { name: /^Open kitchen Rohini Kitchen/ }).click();
-  await row(page).click();
   await expect(page.getByRole("button", { name: "Save location" })).toBeEnabled();
   await expect(page.getByRole("status")).toHaveCount(0);
+  expect(net.calls.geocode).toHaveLength(0);
+  await page.getByRole("button", { name: "Save location" }).click();
+  await expect.poll(() => net.calls.kitchenWrites.length).toBe(1);
+  expect(net.calls.geocode).toHaveLength(1);
 });

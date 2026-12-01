@@ -7,12 +7,12 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .display { font-family: var(--gs-font-display); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 
 /* Actions */
-.ui-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--gs-tap); min-width: var(--gs-tap); padding: 0 var(--gs-space-5); border: 0; border-radius: var(--gs-radius-pill); background: var(--md-primary); color: var(--md-on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: transform 120ms ease, opacity 120ms ease; }
+.ui-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--gs-tap); min-width: var(--gs-tap); padding: 0 var(--gs-space-5); border: 0; border-radius: var(--gs-radius-s); background: var(--md-primary); color: var(--md-on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: transform 120ms ease, opacity 120ms ease; }
 .ui-btn:not(:disabled):active { transform: scale(0.97); }   /* story 953: a disabled control gives no feedback of any kind */
 .ui-btn.ghost { background: transparent; color: var(--md-primary); border: 1px solid var(--md-outline); }
 .ui-btn.big { min-height: var(--gs-tap-big); width: 100%; font-size: var(--gs-display-m); }
 .ui-btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; -webkit-tap-highlight-color: transparent; }
-.ui-btn:focus-visible, .ui-chip:focus-visible, .ui-step button:focus-visible, .ui-back:focus-visible, .ui-search:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.ui-btn:focus-visible, .ui-chip:focus-visible, .ui-step button:focus-visible, .ui-back:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 
 /* App bar */
 .ui-appbar { display: flex; align-items: flex-end; gap: var(--gs-space-3); padding: max(env(safe-area-inset-top), var(--gs-space-2)) 0 var(--gs-space-3); margin-bottom: var(--gs-space-4); border-bottom: 1px solid var(--md-outline-variant); }
@@ -43,6 +43,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-step span { min-width: 28px; display: flex; align-items: center; justify-content: center; font-family: var(--gs-font-mono); font-weight: 500; }
 .ui-search { width: 100%; box-sizing: border-box; min-height: var(--gs-tap); margin-bottom: var(--gs-space-3); padding: 0 var(--gs-space-4); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-text-sm); }
 .ui-search::placeholder { color: var(--gs-text-muted); }
+.ui-search:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 calc(var(--gs-space-4) - 1px); }   /* story 1397: a tapped field shows its border, no ring */
 
 /* Sticky bar */
 .ui-sticky { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: var(--gs-space-3) var(--gs-gutter) max(var(--gs-space-5), env(safe-area-inset-bottom)); background: var(--md-surface); box-shadow: var(--gs-shadow-m); }
@@ -54,14 +55,17 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 /* Slip and stamp */
 .ui-slip { position: relative; margin-top: 8px; background: var(--md-surface); border: 1px solid var(--md-outline-variant); border-top: 0; border-radius: var(--gs-radius-none); }
 .ui-slip::before { content: ""; display: block; height: 8px; margin: -8px -1px 0; background: var(--md-surface); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8L8 0L16 8Z'/%3E%3C/svg%3E") 0 0 / 16px 8px round no-repeat; }   /* story 1046: one triangle per tile, round on x, so the row starts and ends with a whole triangle */
-.ui-slip-body { display: grid; gap: var(--gs-space-3); padding: 6px 18px 18px; }
+.ui-slip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gs-space-3); padding: 6px 18px 18px; }   /* story 1557: the one column may shrink, so no child widens a slip */
 .ui-slip-head { display: flex; justify-content: space-between; gap: 12px; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+.ui-slip-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* item 18: the long date line on the right must never wrap the name: one line before and after the name arrives */
+.ui-slip-head > span:last-child { flex: none; white-space: nowrap; }
 .ui-slip-stamp { display: flex; justify-content: center; padding: 10px 0 4px; }
 .ui-clock { margin: 0; text-align: center; font-family: var(--gs-font-mono); font-size: var(--gs-mono-base); }
 .ui-clock b { font-size: var(--gs-mono-lg); font-weight: 500; }
 .ui-slip-rule { border-top: 1px dashed var(--md-outline-variant); }
 .ui-slip-lines { display: grid; gap: var(--gs-space-2); font-family: var(--gs-font-mono); font-size: var(--gs-mono-base); }
 .ui-slip-lines div { display: flex; justify-content: space-between; gap: 12px; }
+.ui-slip-lines .was { margin-right: var(--gs-space-2); color: var(--gs-text-muted); }   /* story 1540: the price at the kitchen before, struck, left of the new price */
 .ui-slip-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .ui-slip-total b { font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-text-base); letter-spacing: 0.04em; }
 .ui-slip-total span { font-family: var(--gs-font-mono); font-weight: 500; font-size: var(--gs-mono-xl); }
@@ -110,7 +114,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 @media (prefers-reduced-motion: reduce) { .ui-btn, .ui-chip, .ui-timeline li, .ui-sheet, .ui-stamp, .ui-skel span { transition: none; animation: none; } }
 
 /* Inputs: a visible focus ring everywhere, placeholders that pass contrast in both themes */
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, .ui-switch:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 input::placeholder, textarea::placeholder { color: var(--gs-text-muted); opacity: 1; }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 
@@ -123,16 +127,13 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-tab.on { color: var(--md-primary); font-weight: 600; }
 .ui-tab.on svg { stroke-width: 2.5; }
 /* Live strip: the running order, one line under the app bar on every home screen. Tap = the tracker. */
-.ui-live { display: flex; align-items: center; gap: var(--gs-space-3); min-height: var(--gs-tap); margin: var(--gs-space-4) var(--gs-gutter) 0; padding: 0 var(--gs-space-3) 0 var(--gs-space-2); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); text-decoration: none; }
-.ui-tag, .ui-live .tag { display: inline-block; padding: 3px 8px; background: var(--gs-status-cooking); color: var(--md-on-tertiary); font-family: var(--gs-font-display); font-weight: 800; font-size: 12px; line-height: 1.3; letter-spacing: 0.06em; white-space: nowrap; }
+.ui-tag { display: inline-block; padding: 3px 8px; background: var(--gs-status-cooking); color: var(--md-on-tertiary); font-family: var(--gs-font-display); font-weight: 800; font-size: 12px; line-height: 1.3; letter-spacing: 0.06em; white-space: nowrap; }
 .ui-tag.delivered { background: var(--gs-status-delivered); color: var(--gs-on-action); }
 .ui-tag.ready { background: var(--gs-status-ready); color: var(--md-on-tertiary); }
 .ui-tag.out { background: var(--gs-status-out-for-delivery); color: var(--gs-paper); }
 .ui-tag.placed, .ui-tag.accepted, .ui-tag.error { background: transparent; border: 1.5px solid currentColor; padding: 2px 7px; }
 .ui-tag.placed, .ui-tag.accepted { color: var(--gs-text-muted); }   /* canvas audit, 29 Oct 2026: board K2-Cooking shows an accepted ticket with the muted placed outline, not the filled Cooking tag */
 .ui-tag.error { color: var(--md-error); }
-.ui-live .mono { flex: 1; font-size: var(--gs-mono-sm); }
-.ui-live .go { color: var(--md-primary); font-size: 20px; line-height: 1; }
 /* Switch: a real checkbox drawn as a printed toggle */
 .ui-switch { position: relative; flex: none; width: 52px; height: 32px; margin: 0; appearance: none; border: 0; border-radius: var(--gs-radius-pill); background: var(--gs-switch-off); box-shadow: inset 0 0 0 1px var(--gs-switch-edge); cursor: pointer; transition: background 120ms ease; }
 .ui-switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 999px; background: var(--gs-switch-knob); box-shadow: 0 1px 3px rgba(38, 53, 40, 0.35); transition: transform 120ms ease; }
@@ -141,14 +142,19 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-switch:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 /* A floating cart bar above the tab bar: no shadow line between them, the bar sits on the page colour */
 .ui-sticky.float { position: static; padding: var(--gs-space-2) var(--gs-gutter); background: transparent; box-shadow: none; }
+.ui-sticky.float.bill-foot { padding-bottom: max(var(--gs-space-5), env(safe-area-inset-bottom)); }   /* story 1572: the Bill's bar ends 24 px above the edge plus the safe area; the Menu's bar keeps its 8 px */
 
 /* One header for every screen: 52 px above, 12 below, a hairline, the title at display-l, one mono slot on the right.
    A pushed screen adds the 44 px chevron on the left; a home screen has none. */
 .ui-head { display: flex; align-items: center; gap: var(--gs-space-2); padding: max(env(safe-area-inset-top), var(--gs-space-3)) var(--gs-gutter) var(--gs-space-3); border-bottom: 1px solid var(--md-outline-variant); }
+/* Story 1540: one short line under the title, in the free band of the header (it is out of the flow, so the header keeps its size and nothing under it moves). */
+.ui-head:has(.ui-head-under) { position: relative; }
+.ui-head-under { position: absolute; left: calc(var(--gs-gutter) + var(--gs-tap) + var(--gs-space-2)); right: var(--gs-gutter); bottom: var(--gs-space-1); margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--gs-text-xs); line-height: 16px; color: var(--gs-text-muted); }
 .ui-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ui-head h1 { margin: 0; flex: 1; font-family: var(--gs-font-display); font-size: var(--gs-display-l); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 .ui-head-text h1 { flex: none; }
 .ui-head .meta { flex: none; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+.ui-head .ui-help { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: var(--gs-tap); min-height: var(--gs-tap); }   /* story 1660: a 44 px tap box */
 /* Section head over a list: 16 px display, 8 above, 4 below, a 2 px rule */
 .ui-section { display: flex; align-items: baseline; justify-content: space-between; margin: var(--gs-space-4) var(--gs-gutter) 0; padding-bottom: 6px; border-bottom: 2px solid var(--md-outline); }
 .ui-section h2 { margin: 0; font-family: var(--gs-font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
@@ -162,10 +168,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-pin { flex: 1; display: inline-flex; align-items: center; gap: var(--gs-space-2); min-height: var(--gs-tap); min-width: 0; text-decoration: none; color: var(--md-on-background); font-family: var(--gs-font-mono); font-size: 14px; }
 .ui-pin img { display: block; height: 22px; width: auto; }
 .ui-btn.icon { width: var(--gs-tap); min-width: var(--gs-tap); padding: 0; flex: none; }
+.ui-btn.icon { border-radius: var(--gs-radius-pill); }   /* story 1592: text buttons have the 6 px corner; the round icon buttons stay round until the owner picks their shape */
 .ui-btn.icon svg { width: 22px; height: 22px; }
-@keyframes ui-mark-land { from { transform: translate(139px, 15px) scale(1.6); } to { transform: none; } }
-.ui-mark-land { animation: ui-mark-land 500ms cubic-bezier(0.2, 0.7, 0.2, 1) 300ms both; }
-@media (prefers-reduced-motion: reduce) { .ui-mark-land { animation: none; } }
 /* Home screen: greeting, the Tonight hero, the veg toggle */
 .ui-greet { display: grid; gap: 4px; padding: var(--gs-space-4) var(--gs-gutter) 0; }
 .ui-greet h1 { margin: 0; font-family: var(--gs-font-display); font-size: var(--gs-display-l); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
@@ -225,8 +229,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-field label { font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
 .ui-pin-input { box-sizing: border-box; width: 100%; height: var(--gs-tap-big); padding: 0 14px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-mono-xl); font-weight: 500; letter-spacing: 0.12em; }
 .ui-pin-input[aria-invalid="true"] { border: 1.5px solid var(--md-error); }
-.ui-pin-input:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
-.ui-field-error { margin: 0; font-size: var(--gs-text-sm); font-weight: 600; color: var(--md-error); }
+.ui-pin-input:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 13px; }   /* story 1397: a tapped field shows its border, no ring */
+.ui-field-error { scroll-margin-bottom: calc(var(--gs-tap-big) + var(--gs-space-5)); margin: 0; font-size: var(--gs-text-sm); font-weight: 600; color: var(--md-error); }
 .ui-note { margin: 0; font-size: var(--gs-text-xs); color: var(--gs-text-muted); }
 .ui-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .ui-list { display: flex; flex-direction: column; padding: 0 var(--gs-gutter); }
@@ -239,7 +243,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-closed p { margin: 0; }
 .ui-closed-main { font-size: var(--gs-text-sm); font-weight: 600; }
 .ui-inline { display: inline-flex; align-items: center; gap: var(--gs-space-2); flex: none; }
-.ui-pct { box-sizing: border-box; width: 64px; min-height: 44px; padding: 0 var(--gs-space-2); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); text-align: right; }
+.ui-pct { box-sizing: border-box; width: 64px; font-size: 16px; min-height: 44px; padding: 0 var(--gs-space-2); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); text-align: right; }
 .ui-swap { display: flex; flex-direction: column; gap: var(--gs-space-3); margin: var(--gs-space-3) var(--gs-gutter) 0; padding: var(--gs-space-3) var(--gs-space-4); border: 1px solid var(--md-error); border-radius: var(--gs-radius-s); }
 .ui-swap p { margin: 0; }
 .ui-swap-reason { font-weight: 600; color: var(--md-error); }
@@ -248,6 +252,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-swap-price .was { color: var(--gs-text-muted); text-decoration: line-through; }
 .ui-swap-actions { display: flex; gap: var(--gs-space-2); }
 .ui-swap-actions .ui-btn { flex: 1; min-height: 44px; justify-content: center; }
+/* story 1706: the offer with a dish to swap in is a sheet (shared .ui-sheet); these two rules only keep its words tight and the focused dialog free of a ring. The old box (.ui-swap) stays for a dish the new kitchen does not make. */
+.ui-swap-sheet p { margin: 0; }
+.ui-swap-sheet:focus { outline: none; }
 .ui-closed-ask { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gs-space-2); padding: var(--gs-space-3) var(--gs-gutter) var(--gs-space-3); }   /* story 984: 12 px under the banner, on its left edge */
 .ui-closed-ask p { margin: 0; }
 .ui-closed-sub { font-size: var(--gs-text-xs); color: var(--gs-text-muted); }
@@ -282,28 +289,44 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-form { display: flex; flex-direction: column; gap: var(--gs-space-4); padding: var(--gs-space-4) var(--gs-gutter) var(--gs-space-5); }
 .ui-form input:where(:not(.ui-switch)), .ui-form textarea, .otp-phone input { box-sizing: border-box; width: 100%; min-height: var(--gs-tap); padding: 10px 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; resize: none; }
 .ui-form .mono-input { font-family: var(--gs-font-mono); }
-.ui-form input:focus-visible, .ui-form textarea:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.ui-form input[type="checkbox"]:focus-visible, .ui-form input[type="radio"]:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }   /* story 1397: text fields use the border (see :where rule above) */
 .ui-form .ui-field { gap: 4px; }
 .ui-after { display: flex; flex-direction: column; gap: var(--gs-space-2); padding: var(--gs-space-4) var(--gs-gutter) 0; }
 .ui-after p { margin: 0; }
 .ui-after .ui-timeline { margin: 0; }
-.ui-addr { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); text-transform: none; }   /* story 660: the address is read, not shouted */
+.ui-addr { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); text-transform: none; overflow-wrap: anywhere; }   /* story 660: the address is read, not shouted */
 .ui-livemark { display: inline-flex; align-items: center; gap: 6px; color: var(--md-primary); }
 .ui-live-dot { width: 8px; height: 8px; border-radius: var(--gs-radius-pill); background: var(--md-primary); }
-.ui-ask { display: flex; flex-direction: column; align-items: stretch; margin: 0; }
-.ui-ask h3 { margin: 0; font-size: var(--gs-text-lg); }
-.ui-ask-act { display: flex; gap: var(--gs-space-2); }
-.ui-bottom { display: flex; flex-direction: column; gap: var(--gs-space-2); padding: var(--gs-space-3) var(--gs-gutter) max(var(--gs-space-5), env(safe-area-inset-bottom)); }
+.ui-bottom { display: flex; flex-direction: column; gap: var(--gs-space-2); padding: var(--gs-space-3) var(--gs-gutter) max(var(--gs-space-5), env(safe-area-inset-bottom)); border-top: 1px solid var(--md-outline-variant); background: var(--md-background); }   /* story 1697: a flat line above the foot, the tab bar's line, the page's own background */
+.ui-bottom:not(:has(*)) { border-top: 0; }   /* story 1697: a foot with no button has no line; :empty fails because the JSX leaves blank text in it */
 .ui-bottom .ui-btn.big { width: 100%; }
 /* Orders and You (story H10d). Boards 08, 08e and 09. */
 .ui-center { justify-content: center; }
-.ui-orders { padding: 0 var(--gs-gutter) var(--gs-space-4); }
-.ui-order-row { display: grid; grid-template-columns: 1fr auto; gap: var(--gs-space-4); align-items: center; width: 100%; padding: var(--gs-space-4) 0; border: 0; border-bottom: 1px solid var(--md-outline-variant); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-orders { padding: var(--gs-space-4) var(--gs-gutter) var(--gs-space-4); gap: var(--gs-space-4); }   /* story 1611: the gap between kitchen cards is the saved-address gap (.ui-deliver-to) */
+.ui-orders > * { flex: none; }   /* story 1621: a child of the column keeps its own height, as .ui-deliver-to (story 976); a card never shrinks and cuts its rows */
+.ui-order-list { margin: 0; padding: 0; list-style: none; }   /* story 1738: a row is an li with two controls */
+button.ui-order-row { display: grid; grid-template-columns: 1fr auto; gap: var(--gs-space-4); align-items: center; width: 100%; padding: var(--gs-space-4) 0; border: 0; border-bottom: 1px solid var(--md-outline-variant); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-saved-card.ui-order-card button.ui-order-row { padding: var(--gs-space-4); }
+button.ui-order-row { min-height: 64px; }
+button.ui-order-row svg { color: var(--gs-text-muted); }
+.ui-order-list .ui-order-row { display: flex; align-items: center; gap: var(--gs-space-3); width: 100%; box-sizing: border-box; padding: 0 var(--gs-space-4); border-bottom: 1px solid var(--md-outline-variant); }
+.ui-order-open { display: grid; grid-template-columns: 1fr auto; gap: var(--gs-space-4); align-items: center; flex: 1; min-width: 0; min-height: 44px; padding: var(--gs-space-3) 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-order-list .ui-order-row .ui-btn { flex: none; box-sizing: border-box; width: 112px; padding: 0 8px; min-height: 44px; font-size: var(--gs-text-sm); }   /* story 1738: a small outline button, 44 px high, the same box in every state */
+.ui-order-list .ui-order-row .ui-order-items, .ui-order-list .ui-order-row .ui-order-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* one line each, a long dish list is cut with dots; the button keeps its box */
+.ui-order-list .ui-order-row { min-height: 76px; }   /* story 1738: a delivered row (16 + 44 + 16) and a cancelled row are the same height */
 .ui-order-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ui-order-main { grid-row: 1; }
+button.ui-order-row .ui-tag { grid-row: 1; grid-column: 2; }
+button.ui-order-row:has(.ui-order-due) { row-gap: var(--gs-space-1); }   /* story 1319: the red line sits right under the sub line, as in the frame */
+.ui-order-due { grid-column: 1 / -1; grid-row: 2; font-size: var(--gs-text-sm); font-weight: 700; color: var(--md-error); }   /* story 1319: only the row grows down; the tag stays on the name line */
 .ui-order-no { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
 .ui-order-items { font-size: var(--gs-text-lg); font-weight: 600; line-height: 1.2; }
 .ui-order-sub { font-size: var(--gs-text-sm); color: var(--gs-text-muted); }
 .ui-order-sub .mono { color: var(--md-on-background); }
+.ui-declined.ui-rx-declined { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); margin: var(--gs-space-4) var(--gs-gutter) 0; }   /* story 1794: in the gutter, one short line */
+.ui-rx-declined > div { display: grid; gap: 2px; min-width: 0; }
+.ui-rx-declined-h { font-size: 17px; font-weight: 700; color: var(--md-error); }
+.ui-rx-declined .ui-link { min-width: var(--gs-tap); min-height: var(--gs-tap); }
 .ui-foot { margin: var(--gs-space-4) 0 0; text-align: center; font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }
 .ui-account { padding: var(--gs-space-4) var(--gs-gutter); }
 .ui-account .ui-slip { margin-top: var(--gs-space-2); }
@@ -319,7 +342,12 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-google-stack { display: flex; flex-direction: column; gap: var(--gs-space-4); }
 .ui-google-help { margin: 0; font-size: 13px; color: var(--gs-text-muted); }
 .ui-edit-actions { display: flex; gap: 8px; padding-top: 4px; }
+/* story 1693: the You page's edit bar. Sticky at the page's bottom edge (the page itself follows the keyboard, so the bar rides on it), the page's own background, 24 px or the safe area under the pair; it cancels the page's bottom padding so it ends at the screen's edge. */
+.ui-you-page .ui-edit-bar { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); z-index: 1; margin: 12px -16px calc(-24px - env(safe-area-inset-bottom, 0px)); padding: 12px 16px max(24px, env(safe-area-inset-bottom, 0px)); background: var(--gs-you-page); border-top: 1px solid var(--md-outline-variant); }
+.ui-you-page { box-sizing: border-box; }   /* the keyboard fit sets an inline height: it must count the page's padding, else the bottom 36 px sit under the keyboard */
+.ui-you-page:has(.ui-edit-bar) { scroll-padding-bottom: calc(var(--gs-space-3) * 2 + var(--gs-tap-big) + var(--gs-space-5)); }   /* a focused field scrolls to above the bar */
 .ui-row-label { display: flex; flex-direction: column; gap: 2px; padding: var(--gs-space-2) 0; }
+.ui-today .ui-row-label { overflow-wrap: anywhere; }   /* story 1557: a long address in a Today row breaks inside the row */
 .ui-row-label > span:first-child { font-weight: 600; }
 .ui-row-sub { font-size: var(--gs-text-sm); color: var(--gs-text-muted); }
 .ui-row-sub.mono { font-size: 12px; text-transform: none; }   /* story 616, board K-YourKitchen: one quiet 12 px line in sentence case, not shouting capitals */
@@ -332,6 +360,41 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-deliver { display: flex; flex-direction: column; gap: 2px; }
 .ui-deliver b { font-size: 17px; }
 .ui-deliver .ui-kicker { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+/* Story 1182, board RX3: the rider's On the way slip. The name and address on the left, two round 48 px buttons 8 px apart on the right; the note as a lime strip. */
+.ui-rx-who { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ui-rx-who .ui-deliver { min-width: 0; }
+.ui-rx-who .ui-deliver span { font-size: 17px; overflow-wrap: anywhere; }
+.ui-rx-acts { display: flex; gap: 8px; flex: none; }
+.ui-round { box-sizing: border-box; width: 48px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); text-decoration: none; }
+.ui-round.ghost { background: transparent; color: var(--md-primary); box-shadow: inset 0 0 0 1.5px var(--md-outline); }   /* a ring, not a border: Chromium rounds a 1.5 px border down to 1 px */
+.ui-rx-note { margin: 0; padding: 8px 12px; border-radius: var(--gs-radius-s); background: var(--gs-lime-soft); color: var(--md-on-tertiary); font-size: var(--gs-text-sm); }
+.ui-rx-note-k { font-size: 12px; color: var(--gs-text-muted); }
+.ui-rx-cant, .ui-rx-link { min-height: var(--gs-tap); padding: 0; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 400; color: var(--gs-text-muted); text-decoration: underline; cursor: pointer; }
+.ui-rx-cant { justify-self: start; }
+.ui-rx-cant-row { display: flex; align-items: center; justify-content: space-between; margin-top: -12px; }   /* story 1318 */
+.ui-rx-link { display: inline-flex; align-items: center; }
+.ui-rx-scroll { padding-bottom: var(--gs-space-3); }
+/* Story 1182, boards RY1 to RY3: the door steps. The step line sits in the bottom zone above its one button; the "Say at the door" card sits under the slip. */
+.ui-rx-change { justify-self: end; margin-top: -10px; min-height: var(--gs-tap); padding: 0; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--md-primary); cursor: pointer; }   /* story 1448, boards DV1 and DV2 */
+.ui-pick { display: flex; flex-direction: column; gap: 2px; }   /* story 1441, board RP3 */
+.ui-pick-no { font-size: 44px; line-height: 1.05; color: var(--md-on-background); }
+.ui-pick-items { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.ui-pick-addr, .ui-tick-addr { font-size: 15px; overflow-wrap: anywhere; }   /* story 1557: the whole address, on as many lines as it needs */
+.ui-trip { gap: 12px; }   /* boards RT1 and RT2: the whole row is the tap */
+.ui-tick-row { display: flex; align-items: center; gap: 12px; min-height: var(--gs-tap); width: 100%; padding: 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ui-tick { flex: none; width: 28px; height: 28px; box-sizing: border-box; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: var(--md-surface); border: 2px solid var(--md-primary); }
+.ui-tick-row[aria-checked="true"] .ui-tick { background: var(--md-primary); color: var(--md-on-primary); }
+.ui-tick-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ui-tick-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ui-tick-no { font-size: 26px; line-height: 1.1; }
+.ui-tick-addr { font-size: 14px; color: var(--gs-text-muted); }
+.ui-rx-next { margin: 0; text-align: center; font-size: 14px; color: var(--md-on-background); }
+.ui-rx-door { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.ui-rx-door p { margin: 0; }
+.ui-rx-door.mono, .ui-rx-door .mono { font-size: 13px; color: var(--gs-text-muted); }
+.ui-rx-say { margin: var(--gs-space-3) var(--gs-gutter) 0; padding: 12px 14px; background: var(--md-surface); color: var(--md-on-surface); border: 1px solid var(--md-outline-variant); border-left: 4px solid var(--md-primary); }
+.ui-rx-say .ui-rx-say-k { font-size: 12px; color: var(--gs-text-muted); margin-bottom: 4px; }
+.ui-rx-say p { margin: 0; }
 .ui-call { text-decoration: none; color: inherit; border-top: 1px solid var(--md-outline-variant); }
 .ui-call-name { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--md-primary); }
 .ui-call-no { font-size: var(--gs-mono-sm); }
@@ -339,6 +402,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-btn.text { background: none; border: 0; color: var(--gs-text-muted); min-height: var(--gs-tap); }
 .ui-today { padding: 0 var(--gs-gutter) var(--gs-space-4); }
 .ui-row-tall { min-height: 64px; }
+.ui-stepper { display: inline-flex; align-items: center; gap: 10px; flex: none; }   /* board AR1: minus, the number, plus */
+.ui-stepper .ui-btn { min-height: var(--gs-tap); width: 44px; padding: 0; justify-content: center; }
+.ui-stepper b { font-size: 18px; min-width: 36px; text-align: center; }
+.ui-row-end { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }   /* story 1448, board TI1: the amount over the way it was paid */
 .ui-cash { font-size: 22px; font-weight: 500; }
 .ui-state-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; background: var(--gs-text-muted); vertical-align: middle; }
 .ui-state-dot.on { background: var(--md-primary); }
@@ -348,9 +415,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-tab { position: relative; }
 
 /* Kitchen app, boards K3 to K6 (story H11) */
-.ui-tickets { padding: 0 var(--gs-gutter) var(--gs-space-4); }
+.ui-tickets { padding: var(--gs-space-3) var(--gs-gutter) var(--gs-space-4); }   /* story 1899: the first card starts below the header's frosted lip */
 /* Story 618, boards K2-Tickets and K2-Cooking: one grid on New, Cooking and Ready. Left: number line (one line) + tag, then the lines at 20 px. Right: the action, 112 px, or the rider. */
-.ui-ticket { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--md-outline-variant); }
+.ui-ticket { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: start; padding: 14px; margin-bottom: var(--gs-space-3); border-radius: var(--gs-radius-s); }   /* story 1899: a whole card (the white fill of the depth layer needs a box), no bottom line */
 .ui-ticket-open { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .ui-ticket-head { display: flex; justify-content: flex-start; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
 .ui-ticket-head .mono { font-size: 12px; color: var(--gs-text-muted); white-space: nowrap; }
@@ -381,7 +448,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gs-space-3); }
 .ui-two > * { min-width: 0; }
 input[type="time"], input[type="date"], input[type="datetime-local"] { min-width: 0; -webkit-appearance: none; appearance: none; }   /* stories 923 and 999: iOS Safari gives a time or date box its own minimum width and pushes the page or a sheet sideways; one rule for every form and sheet */
-.ui-map, .ui-map-box { width: 100%; max-width: 100%; box-sizing: border-box; }
+.ui-map { width: 100%; max-width: 100%; box-sizing: border-box; }
 .ui-right { text-align: right; max-width: 60%; }
 /* Story 875, board A-AddPerson-Invite: the box under the add-a-person form, and the email of an invited row. */
 .ui-invite { display: flex; flex-direction: column; gap: 10px; margin-top: var(--gs-space-4); padding: 14px 16px; border: 1px solid var(--md-outline-variant); border-radius: 6px; background: var(--md-surface); }
@@ -396,7 +463,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-dish-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: var(--gs-radius, 6px); border: 1px solid var(--md-outline-variant); }
 .ui-dish-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-2); padding: 0 0 var(--gs-space-3); }
 .ui-price-in { width: 72px; min-height: var(--gs-tap); padding: 0 10px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); }
-.ui-form-acts { display: flex; flex-direction: column; gap: var(--gs-space-2); padding-top: var(--gs-space-2); }
+.ui-form-acts { display: flex; flex-direction: column; gap: var(--gs-space-2); padding-top: var(--gs-space-2); scroll-margin-bottom: var(--gs-space-4); }   /* story 1457: scrolled into view with room above the tab bar */
 .ui-field select { min-height: var(--gs-tap); padding: 0 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); font: inherit; }
 [data-theme="night"] select { color-scheme: dark; }   /* story 636: the native chevron is drawn in the colour scheme; on Night it was black on the dark surface */
 
@@ -410,6 +477,10 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .otp-boxes input { box-sizing: border-box; width: 100%; min-width: 0; height: 56px; min-height: 0; padding: 0; text-align: center; font-size: var(--gs-text-lg, 1.25rem); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); }
 .otp-choices { display: flex; flex-direction: column; gap: var(--gs-space-2); margin: var(--gs-space-3) 0; }
 .ui-sheet .ui-btn { width: 100%; margin-top: var(--gs-space-3); }
+.ui-sheet .ui-btn.icon { width: var(--gs-tap); flex: none; }   /* story 1565: an icon button in a sheet keeps its own size; the full width is for the sheet's answers */
+.ui-sheet .ui-sheet-head .ui-btn { margin-top: 0; flex: none; }   /* story 1565: a control in a sheet's head sits beside the title, never under it */
+.ui-sheet .ui-sheet-head .ui-btn:not(.icon) { width: auto; }
+.ui-sheet .ui-sheet-head .ui-sheet-close { flex: none; min-width: var(--gs-tap); min-height: var(--gs-tap); padding: 0 var(--gs-space-2); }   /* story 1749: Close in a head is a link, not a button; the 44 px box keeps the head the height it had */
 .ui-link { background: none; border: 0; padding: 0; font: inherit; color: var(--md-primary); text-decoration: underline; cursor: pointer; min-height: 24px; }
 .ui-meta .ui-link { text-decoration: none; }
 .otp-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 40; padding: var(--gs-space-2) var(--gs-space-4); border-radius: var(--gs-radius-s); background: var(--md-primary); color: var(--md-on-primary); }
@@ -418,6 +489,8 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-pay { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--gs-space-2); }
 .ui-pay legend { padding: 0; margin-bottom: var(--gs-space-2); font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
 .ui-pay-row { display: flex; align-items: center; gap: var(--gs-space-3); min-height: var(--gs-tap); padding: 0 var(--gs-space-3); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); cursor: pointer; }
+.ui-pay-row > span { display: flex; flex-direction: column; }
+.ui-pay-sub { font-size: var(--gs-text-xs); color: var(--gs-text-muted); }   /* story 1261 */
 .ui-pay-row input { width: 20px; height: 20px; accent-color: var(--md-primary); }
 .ui-paybox { display: flex; flex-direction: column; gap: var(--gs-space-3); margin: var(--gs-space-3) 0; }
 .ui-wait { margin: 0; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); }
@@ -450,10 +523,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 /* story 691, boards T2 and T3: the rider on a map */
 .ui-mapcard { margin: var(--gs-space-3) 0 0; border: 1px solid var(--md-outline-variant); border-radius: 6px; overflow: hidden; background: var(--md-surface); }
 .ui-map { position: relative; }
-.ui-map[data-offline="true"] .ui-map-box { opacity: 0.55; filter: grayscale(1); }
 .ui-map { margin-bottom: 12px; }   /* story 923: the location button must not touch the map */
-.ui-map-box { height: 220px; background: var(--md-surface-variant, var(--md-surface)); }
-.ui-map-credit { position: absolute; right: 6px; bottom: 4px; z-index: 500; font-size: 10px; color: var(--gs-text-muted); background: var(--md-surface); padding: 1px 4px; border-radius: 3px; }
 .ui-map-line { display: flex; align-items: center; gap: var(--gs-space-2); padding: 10px var(--gs-space-3); border-top: 1px solid var(--md-outline-variant); font-size: var(--gs-text-sm); }
 .ui-map-line.offline { border-top: 3px solid var(--gs-warm-yellow); gap: var(--gs-space-3); }
 .ui-chip-warn { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: var(--gs-warm-yellow); color: var(--gs-ink-green); font-family: var(--gs-font-mono); font-size: 12px; font-weight: 500; white-space: nowrap; }
@@ -465,7 +535,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .gs-pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--md-surface); border: 2px solid var(--md-on-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: 10px; box-sizing: border-box; }
 .gs-pin.small { width: 22px; height: 22px; font-size: 9px; }
 .gs-pin.rider { background: var(--md-primary); border-color: var(--md-surface); box-shadow: 0 0 0 7px color-mix(in srgb, var(--md-primary) 25%, transparent); animation: gs-pulse 2s ease-out infinite; }
-.gs-route { stroke: var(--md-primary); fill: none; }
 @keyframes gs-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-primary) 45%, transparent); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--md-primary) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .gs-pin.rider { animation: none; } }
 
@@ -473,7 +542,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-btn.danger { color: var(--md-error); border-color: var(--md-error); }
 .ui-btn.danger-fill { background: var(--md-error); color: var(--md-on-error); }
 .ui-row-pair { display: flex; gap: var(--gs-space-3); }
-.ui-row-pair > .ui-btn { flex: 1; }
+.ui-row-pair > .ui-btn { flex: 1 1 calc(50% - var(--gs-space-3) / 2); padding-inline: var(--gs-space-3); }   /* story 1692: the same basis for both, so an outline button's border never makes the halves unequal */
 /* Story 848: a scenario row that opens (board A-Sim-Groups): name and one line of numbers, a chevron on the right. */
 .ui-details > summary { display: flex; flex-direction: column; gap: 2px; padding: var(--gs-space-3) var(--gs-space-6) var(--gs-space-3) 0; border-bottom: 1px solid var(--md-outline-variant); cursor: pointer; position: relative; list-style: none; font-weight: 600; min-height: var(--gs-tap); justify-content: center; }
 .ui-details > summary::-webkit-details-marker { display: none; }
@@ -517,12 +586,12 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-danger-after { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--gs-text-muted); }
 
 /* Story 936: dish rows with no buttons (board M1-DishRows-B), the Edit sheet (board M2-DishEdit) and the invite trash icon. */
-.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; padding: 0 var(--gs-space-3); border-radius: var(--gs-radius-s); background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ui-dish-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-.ui-dish-main.off, .ui-dish-price.off { opacity: 0.55; }
+.ui-dish-main.off, .ui-krow-price.off { opacity: 0.55; }
 .ui-dish-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .ui-dish-text .ui-tag { font-size: 11px; line-height: 1.2; padding: 2px 6px; }
-.ui-dish-price { font-size: 13px; flex: none; }
+.ui-krow-price { font-family: var(--gs-font-mono); font-size: 13px; font-weight: 500; flex: none; }   /* 1401: the kitchen menu rows own this class; .ui-dish-price is the customer sheet only */
 .ui-go { color: var(--md-primary); font-size: 22px; line-height: 1; }
 .ui-dish-photo-row { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; }
 .ui-dish-photo-row img, .ui-dish-photo-ph { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--md-outline-variant); }
@@ -555,7 +624,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-sheet-lead { margin: 0 0 12px; font-size: 15px; }
 .ui-sheet-text { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--md-outline); border-radius: 6px; background: var(--md-surface); color: var(--md-on-surface); font: inherit; font-size: 16px; resize: none; }
 .ui-sheet-count { margin: 6px 0 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--gs-text-muted); }
-.ui-sheet-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .ui-order-sheet .ui-btn.danger-fill:disabled { opacity: 0.4; }
 .ui-declined { margin: 0; padding: 12px 14px; border-left: 4px solid var(--md-error); background: var(--md-surface); border-radius: 0 6px 6px 0; }
 .ui-declined p { margin: 0; font-size: 16px; }
@@ -563,20 +631,30 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-declined .ui-declined-when { margin-top: 8px; font-size: 12px; color: var(--gs-text-muted); }
 .ui-ticket.ui-ticket-solo { grid-template-columns: minmax(0, 1fr); }   /* story 934: a new order has no action column */
 
+/* Story 1275 (board K4-NewOrderBar): the full-width filled bar for a waiting order, on Cooking and Today */
+.ui-newbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 2 * var(--gs-gutter)); min-height: 64px; margin: 8px var(--gs-gutter) 0; padding: 0 14px; border: 0; border-radius: 6px; background: var(--gs-action); color: var(--gs-on-action); font: inherit; font-size: 18px; text-align: left; cursor: pointer; }
+.ui-newbar b { font-weight: 700; }
+.ui-newbar span { font-size: 14px; font-weight: 600; white-space: nowrap; }
+
+/* Story 1280 (board A13): the notice box of an off kitchen */
+.ui-off-notice { margin: 12px var(--gs-gutter) 0; padding: 12px; border: 1px solid var(--md-error); border-radius: 6px; font-size: 15px; }
+.ui-off-notice b { font-weight: 700; }
+
 /* Story 935: the note for the kitchen (boards D2-BillNote and K2-TicketsNote) */
 .ui-note-count { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gs-text-muted); }
-.ui-ticket-note { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
-.ui-ticket-note .mono { flex: none; font-size: 11px; color: var(--gs-text-muted); }
-.ui-ticket-note-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-noteband { margin-top: var(--gs-space-3); display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 4px; background: var(--md-error); color: var(--md-on-error); text-align: left; }   /* story 1276 (board K5): the error fill with its own text colour */
+.ui-noteband-label { font-family: var(--gs-font-mono); font-size: 12px; letter-spacing: 0.04em; font-weight: 600; }
+.ui-noteband-text { font-size: 20px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
 /* Story 972, board F1-Filter: a checkbox per category */
 .ui-switch-note { font-size: 11px; font-weight: 400; color: var(--gs-text-muted); }
-.ui-cats { display: flex; flex-direction: column; padding: 0 var(--gs-gutter); }
+.ui-cats { display: flex; flex-direction: column; padding: 0 var(--gs-gutter); min-height: 0; overflow-y: auto; }   /* story 1719: with many categories the list scrolls, the button below it does not */
 .ui-cat-row { display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; align-items: center; cursor: pointer; }
 .ui-cat-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--md-primary); }
 .ui-cat-row span { font-weight: 400; }
 .ui-cat-row span.on { font-weight: 600; }
 .ui-cat-row .ui-count { font-weight: 400; }
-.ui-clear { align-self: flex-end; margin: 8px 0 0; font-size: 12px; color: var(--md-primary); }
+.ui-clear { flex: none; align-self: flex-end; display: flex; align-items: center; min-height: 44px; margin: 0 0 8px; font-size: 12px; color: var(--md-primary); }   /* story 1719: a whole 44 px row, 8 px above the button; always there so ticking never moves the button */
+.ui-clear.off { visibility: hidden; }   /* keeps its room; hidden from keys and readers while nothing is ticked */
 
 /* Story 983: on a short landscape screen the lockup keeps a phone-sized width (it scales with the width and would fill the screen). After the base rules on purpose. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -593,10 +671,8 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-circle img { display: block; width: 36px; height: 36px; object-fit: cover; }
 .ui-top-search { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--gs-space-3); margin-top: 4px; }
 .ui-search-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--md-outline); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--gs-text-muted); }
-.ui-search-go { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--gs-radius-pill); background: var(--md-primary); color: var(--md-on-primary); cursor: pointer; }   /* story 1036: the round arrow inside the box */
-.ui-search-go:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .ui-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--md-on-surface); font: inherit; font-size: 16px; }
-.ui-search-box:focus-within { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.ui-search-box:focus-within { outline: none; border: 2px solid var(--md-primary); padding: 0 13px; }   /* story 1397: the box border is the field border; no ring */   /* story 1397: the field's own border shows the tap, no ring around the box */
 .ui-search-filter { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: -6px; padding: 0; border: 0; border-radius: var(--gs-radius-s); background: transparent; color: var(--md-primary); cursor: pointer; }
 .ui-search-filter svg { width: 20px; height: 20px; }
 .ui-veg-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; }
@@ -617,12 +693,18 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-profile .ui-btn { width: auto; margin-top: 0; }   /* the sheet rule makes every button full width; the You rows keep their own sizes */
 .ui-profile .ui-btn.icon { flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; }
 
-/* Story 977, board H1-History: the state tag with its second button under it; the row's two parts are siblings, never a button in a button. */
-.ui-order-row-wrap { align-items: start; }
-.ui-order-open { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.ui-order-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.ui-order-side .ui-btn.small { min-height: 36px; padding: 0 14px; font-size: 14px; width: auto; margin: 0; }
-.ui-again-line { margin: var(--gs-space-3) var(--gs-gutter) 0; }
+/* Story 1589, frame history-1: the kitchen heading, the plain row, the exception word; then the "Order it again" block and its foot button. */
+.ui-order-group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: var(--gs-space-4) var(--gs-space-4) var(--gs-space-2); font: 400 var(--gs-mono-sm) var(--gs-font-mono); letter-spacing: 0.04em; color: var(--gs-text-muted); }
+/* Story 1611 (epic 1274, owner pick A): one card per kitchen. The name is the Deliver to heading (.ui-head h1), in full ink, on its own line. */
+.ui-order-group b { min-width: 0; overflow-wrap: anywhere; font-family: var(--gs-font-display); font-size: var(--gs-display-l); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: var(--md-on-background); }
+.ui-saved-card.ui-order-card .ui-order-row:last-child { border-bottom: 0; }
+.ui-order-card .ui-order-list:has(+ .ui-view-all) .ui-order-row:last-child { border-bottom: 1px solid var(--md-outline-variant); }   /* story 1637: the line above View all */
+.ui-order-card .ui-view-all { border-top: 0; }   /* story 1637: the third row's own bottom border is the one line above the button; the button adds no second line */
+.ui-order-open svg { color: var(--gs-text-muted); }
+.ui-order-word.bad { color: var(--md-error); font-weight: 700; }
+.ui-bottom .ui-btn.bar { justify-content: space-between; padding: 0 var(--gs-space-5); }
+.ui-bottom .ui-btn.bar .mono { font-size: var(--gs-mono-base); font-weight: 400; }
+.ui-bottom .ui-btn.bar .verb { font-size: var(--gs-display-m); font-weight: 600; }
 
 /* Story 998, board A2-AddressOla: the credit line Ola's terms ask for (clauses 15.2, 15.3), under the address form. */
 .ui-credit { margin: var(--gs-space-3) 0 0; text-align: center; font-size: 11px; letter-spacing: 0.04em; color: var(--gs-text-muted); }
@@ -633,6 +715,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-two-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .ui-card-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; box-sizing: border-box; padding: 14px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; }
 .ui-card-btn svg { width: 22px; height: 22px; color: var(--md-primary); }
+.ui-card-btn span { min-height: 2.9em; min-height: 2lh; }   /* story 1530, no layout shift: the label keeps two lines, so "Finding you…" (one line) and "Use current location" (two on a narrow phone) make the same card */
 .ui-saved-head { margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--gs-text-muted); }
 .ui-saved-list { margin: 0; padding: 0; list-style: none; }
 .ui-saved-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 32px; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--md-outline-variant); }
@@ -657,7 +740,8 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-undo-bar { position: fixed; left: 16px; right: 16px; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 8px 0 16px; box-sizing: border-box; border-radius: 12px; background: var(--md-on-background); color: var(--md-background); box-shadow: 0 8px 24px rgba(38, 53, 40, 0.2); }
 .ui-undo-bar > span:first-child { flex: 1; font-size: 15px; }
 .ui-undo-bar .mono { font-size: 11px; opacity: 0.8; }
-.ui-undo-bar button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--gs-lime); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+[data-theme="night"] .ui-undo-bar button { color: var(--md-background); }   /* night: the bar is light, so lime on it was 1.3:1; the dark paper is 11.5:1 */
+.ui-undo-bar button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--gs-radius-s); background: transparent; color: var(--gs-lime); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-deliver-to > * { flex: none; }   /* a child of the column keeps its own height; the search box has flex: 1 from the home row (found in the review of story 976) */
 
 /* Story 1037 (board C6-PinMap): the one full-screen map. The pin is a plain element at the centre of the map box (primary green), the card floats 16 px from the edges. */
@@ -668,6 +752,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-pinmap-top { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 700; display: flex; gap: 12px; align-items: center; }
 .ui-pinmap-back { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-pill); background: var(--md-surface); color: var(--md-on-surface); box-shadow: 0 8px 24px rgba(38, 53, 40, 0.12); cursor: pointer; }
 .ui-pinmap-search { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px 0 18px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-pill); background: var(--md-surface); color: var(--gs-text-muted); font: inherit; font-size: 16px; text-align: left; box-shadow: 0 8px 24px rgba(38, 53, 40, 0.12); cursor: pointer; }
+.ui-pinmap-search { justify-content: flex-start; padding: 0 16px; }   /* story 1530 (board LF14): the magnifier at the left, the words after it */
 .ui-pinmap-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-pinmap-here { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -16px); display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; white-space: nowrap; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--md-surface); color: var(--md-on-surface); font: inherit; font-size: 16px; font-weight: 600; box-shadow: 0 8px 24px rgba(38, 53, 40, 0.12); cursor: pointer; }
 .ui-pinmap-here svg { color: var(--md-primary); }
@@ -687,18 +772,27 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .gs-here-dot i { display: block; width: 18px; height: 18px; margin: 4px; box-sizing: border-box; border: 3px solid var(--gs-raised); border-radius: 50%; background: var(--gs-earth-mid); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gs-earth-mid) 18%, transparent); }
 
 /* Story 1038 (board C7-PinDetails): the sheet over the same map. The map keeps the top part so the pin stays in view; the sheet is a column with one gap. */
+/* Story 1392: on a short screen the pin rises above the Current Location button; the map stays full height behind the card and is read at the pin (PinMapScreen pinAt). */
+.ui-pinmap[data-step="pin"] .ui-pinmap-pin { top: var(--pin-y, 50%); }
 .ui-pinmap[data-step="details"] .ui-pinmap-map { bottom: var(--sheet-h, 62%); }
 .ui-pinmap[data-step="details"] .ui-pinmap-pin { top: calc((100% - var(--sheet-h, 62%)) / 2); }   /* the centre of the map box above the sheet (its height is measured) */
 .ui-pinmap-details { position: absolute; left: 0; right: 0; bottom: 0; z-index: 700; max-height: calc(100% - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border-radius: 20px 20px 0 0; background: var(--gs-raised); box-shadow: var(--gs-shadow-m); box-sizing: border-box; }
+.ui-pinmap-details .ui-field input, .ui-pinmap-details .ui-field textarea { background: var(--gs-raised); }   /* 1395 DECIDED: the sheet fields are white, only the border shows */
 .ui-pinmap-details-head { margin-bottom: 0; }   /* the sheet is a column with one gap; the head size is the shared .ui-sheet-head h2 */
 .ui-pinmap-details-head .mono { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
 .ui-pinmap-where { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--md-outline-variant); border-bottom: 1px solid var(--md-outline-variant); color: var(--md-primary); }
 .ui-pinmap-where-words { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--md-on-surface); }
 .ui-pinmap-where-words span { font-size: 14px; color: var(--gs-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-pinmap-change { flex: none; border: 0; background: transparent; color: var(--md-primary); font: inherit; font-weight: 600; padding: 8px; cursor: pointer; }
-.ui-pinmap-saveas { display: flex; flex-direction: column; gap: 8px; }
-.ui-pinmap-saveas .ui-chips { margin-bottom: 0; }
-.ui-pinmap-saveas .ui-chip { min-height: 36px; padding: 0 18px; border-radius: var(--gs-radius-pill); font-size: 14px; }   /* pills, as the board draws them */
+.ui-pinmap-saveas { display: flex; flex-direction: column; gap: 6px; }   /* story 1422, board NC2: the same 6 px under the label and 16 px above it as the fields */
+/* Story 1422, design system N7: the joined bar. One row of equal parts, 44 px, 1 px outline and lines, 6 px corners; the chosen part is lime-soft. */
+.ui-bar { --gs-field-line: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface));   /* the fields' border (.ui-eg), board NC2 */
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 44px; box-sizing: border-box; border: 1px solid var(--gs-field-line); border-radius: var(--gs-radius-s); overflow: hidden; }
+.ui-bar > button { padding: 0; border: 0; border-left: 1px solid var(--gs-field-line); background: transparent; color: var(--md-on-surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ui-bar > button:first-child { border-left: 0; }
+.ui-bar > button[aria-pressed="true"] { background: var(--gs-lime-soft); color: var(--md-on-tertiary); }   /* like the other lime-soft surfaces: 4.5:1 in Day and Night */
+.ui-bar > button:focus-visible { outline: 3px solid var(--md-primary); outline-offset: -3px; }   /* the bar clips outside its edge: the ring sits inside the part */
+[data-theme="night"] .ui-bar > button[aria-pressed="true"]:focus-visible { outline-color: var(--md-on-tertiary); }   /* story 1430: the lime ring on the lime-soft fill was 1:1 at Night; ink is above 3:1. Day is as before */
 
 /* Story 1052, board A11: the Location row of the kitchen form. */
 .ui-locrow-label { font-family: var(--gs-font-mono, "DM Mono", monospace); font-size: 12px; color: var(--gs-text-muted); }
@@ -712,9 +806,8 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 
 /* Story 1053, boards T4 and T5: the rider row, the full-screen rider map. */
 .ui-riderrow { margin: 0; }   /* board T4: 16 px under the slip (the page gap keeps it); the page already keeps 20 px at the sides */
-.ui-livepill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--gs-radius-pill); background: var(--md-surface); color: var(--md-primary); font-size: 14px; font-weight: 600; box-shadow: 0 8px 24px color-mix(in srgb, var(--md-on-background) 12%, transparent); }
-.ui-bigdot { flex: none; width: 14px; height: 14px; border-radius: var(--gs-radius-pill); background: var(--md-primary); box-shadow: 0 0 0 5px color-mix(in srgb, var(--md-primary) 20%, transparent); }
-.ui-map.full, .ui-map.full .ui-map-box { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.ui-riderrow .ui-locrow-title, .ui-riderrow .ui-locrow-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* story 1744: one line for any name, so the row has one height */
+a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link to Google Maps and looks as before */
 .gs-lab { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--md-primary); }
 .gs-lab b { font-family: var(--gs-font-mono); font-size: 11px; font-weight: 400; color: var(--md-on-surface); white-space: nowrap; }
 .gs-lab svg { display: block; }
@@ -724,23 +817,39 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 /* Story 1015, board E2a: one big number of minutes under the stamp, the clock time under it. */
 .ui-eta-big { margin: 10px 0 0 0; text-align: center; font-size: 48px; color: var(--md-primary); }
 .ui-eta-by { margin-top: 4px; color: var(--gs-text-muted); }
-.ui-eta-late { color: var(--gs-nonveg); }
+.ui-eta-line { min-height: 24px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--md-on-surface); }   /* items 32, 38: one height for On time and the waiting line (rule 23) */
+.ui-eta-wait { font-weight: 600; }   /* rule 28: the waiting line is seen: full ink, weight 600, a pause mark in front */
 
-/* Story 1056, board SW2: the strip under the header when the phone is far from the chosen address. */
-.ui-farstrip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--gs-gutter); background: var(--gs-lime-soft); color: var(--md-on-tertiary); font-size: 14px; line-height: 1.35; }
-.ui-farstrip button { border: 0; background: transparent; color: var(--md-on-tertiary); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer; white-space: nowrap; }
 /* Story 1049 part 2, board N0: the bell in a soft lime circle. */
 .ui-bellbadge { width: 96px; height: 96px; border-radius: var(--gs-radius-pill); background: var(--gs-lime-soft); display: flex; align-items: center; justify-content: center; color: var(--md-primary); margin: 8px auto; }
 
 /* Story 1056, board SW3: the location-off sheet. */
-.ui-locoff { display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; }
+.ui-locoff { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }   /* board LO-V1: the words start at the left, no icon */
 .ui-locoff h2 { margin: 0; font-family: var(--gs-font-display); font-size: var(--gs-display-l); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
-.ui-locoff-icon { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; box-sizing: border-box; border: 1px solid var(--md-outline-variant); border-radius: 14px; background: var(--md-surface); color: var(--md-on-surface); }
 .ui-locoff-how { margin: 0; font-size: 14px; color: var(--gs-text-muted); }
-.ui-locoff-head { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--md-outline-variant); text-align: left; }
-.ui-locoff-all { border: 0; background: transparent; padding: 8px 0; min-height: 44px; color: var(--md-primary); font: inherit; font-weight: 700; font-size: 14px; }
+.ui-locoff-how { min-height: 2.9em; min-height: 2lh; }   /* rule 23, no layout shift: the line keeps two lines, so the sheet has one height for every cause (a second refusal is two lines on a phone) */
+.ui-where-not { margin: 0; min-height: 1.45em; min-height: 1lh; text-align: center; font-size: 14px; color: var(--gs-text-muted); }   /* story 1548, rule 23: the line keeps its space, so the box has one height when we deliver there and when we do not */
+.ui-locoff h2:focus { outline: none; }   /* story 1548: the box's title takes the focus for a screen reader; a title shows no ring */
+.ui-locoff-rows { border-top: 1px solid var(--md-outline-variant); }
+.ui-locoff-all { align-self: flex-end; border: 0; background: transparent; padding: 8px 0; min-height: 44px; color: var(--md-primary); font: inherit; font-weight: 700; font-size: 14px; }
 .ui-locoff-row { display: grid; grid-template-columns: 28px 1fr 16px; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); font: inherit; text-align: left; }
 .ui-locoff-home { color: var(--md-primary); display: inline-flex; }
+.ui-locoff-row[aria-current] .ui-locrow-go { color: var(--md-primary); }
+/* Story 1529 (boards LF5, LF6, LF2, LF3): the "Delivering to" box on Deliver to. One size in every state: the second line is always two lines high, so nothing under it moves. */
+.ui-going > div { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; padding: 14px; border: 1px solid var(--md-outline-variant); border-radius: 12px; background: var(--md-surface); }
+.ui-going.here > div { border-color: var(--md-primary); }
+.ui-going svg { margin-top: 2px; color: var(--md-primary); }
+.ui-going-words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ui-going-title { display: flex; align-items: center; gap: 8px; min-height: 24px; font-weight: 600; line-height: 1.25; }
+.ui-going-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-going-title .ui-tag { flex: none; font-size: 11px; }
+.ui-going-sub { font-size: 14px; line-height: 1.35; color: var(--gs-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* story 1734: one line, one height; longer text ends in an ellipsis */
+.ui-card-btn:disabled { color: var(--gs-text-muted); cursor: default; }   /* board LF6d: Finding you… */
+.ui-card-btn:disabled svg { color: var(--gs-text-muted); }
+.ui-saved-row.unpinned .ui-saved-main, .ui-saved-row.unpinned .ui-chip-box { color: var(--gs-text-muted); }   /* board LF11: an old row with no pin */
+.ui-loc-note { display: grid; grid-template-columns: 20px 1fr; gap: 10px; margin: auto 0 0; padding: 12px; border: 1px solid var(--md-outline-variant); border-radius: 8px; background: var(--md-surface); color: var(--md-on-surface); font-size: 14px; line-height: 1.4; text-align: left; }   /* board LF1: the true line on the first-open screen */
+.ui-loc-note svg { color: var(--md-primary); }
+.ui-loc-note span { min-height: 4.2em; min-height: 3lh; }   /* rule 23, no layout shift: the line keeps three lines (the longest cause on a 360 px phone), so the box is the same for every cause */
 /* Story 1049 part 3, board NK-A: the place of a pin no kitchen serves. */
 .ui-nkplace { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--md-outline-variant); border-bottom: 1px solid var(--md-outline-variant); color: var(--md-primary); }
 .ui-nkplace > span { display: flex; flex-direction: column; color: var(--md-on-surface); min-width: 0; }
@@ -748,7 +857,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-nkplace > span > span { font-size: 14px; color: var(--gs-text-muted); }
 
 /* Story 1103, board O0g-B: the thali picture of the welcome screen, 306 x 181, centred between the title and Continue with Google. */
-.ui-welcome-pic { display: block; width: 306px; max-width: 100%; height: auto; aspect-ratio: 306 / 181; margin: 8px auto -10px; }   /* the button above brings its own 16 px; the board leaves 6 px between the picture and the button */
 
 /* Story 1107: a failed logo keeps its shape (the lockup is 350 x 50), so offline it can never become a huge box. */
 .ui-lockup { aspect-ratio: 7 / 1; object-fit: contain; }
@@ -768,6 +876,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-founder-links { margin: 2px 0 0; font-family: var(--gs-font-mono); font-size: 12px; color: var(--gs-text-muted); }
 .ui-founder-links a { color: inherit; }
 .ui-founder-share { margin-top: auto; }
+.ui-founder-foot { margin: 12px 0 5px; text-align: center; font-family: var(--gs-font-mono); font-size: 12px; line-height: 12px; color: var(--gs-text-muted); }   /* story 1563: the site address on the shared picture only, hidden on the screen. 12 + the body's gap of 12 = 24 px under the signature; 5 + the body's 18 + the 1 px border = 24 px to the picture's end */
 
 /* Story 1133 (boards O0g-C, N0b, A1c; ShipQuick 164): the first-open steps share one layout. The slip runs to 24 px above the edge plus the safe area. The main button is last, at the
    foot of the slip, so it has the same y on every step; an outline button sits above it. The hero (thali picture, bell, pin circle) is placed from the slip top, so its centre is at the
@@ -777,8 +886,10 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-landing .ui-slip, .ui-welcome .ui-slip { display: flex; flex-direction: column; min-height: 420px; }
 .ui-landing .ui-slip-body, .ui-welcome .ui-slip-body { flex: 1; display: flex; flex-direction: column; }
 .ui-bottom, .ui-welcome .ui-slip-body > .ui-google-stack { margin-top: auto; }
+.ui-push { margin-top: auto; }   /* story 1336: only pushes a button to the foot; .ui-bottom is the foot bar and adds padding */
+.ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 480px; }   /* the icon ends at 316; 8 px, two big buttons (138) and the foot (18) need 164 more: on a tall phone the slip grows to this, never covering the buttons */
+@media (max-height: 700px) { .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 450px; } .ui-landing .ui-hero-abs { top: 190px; } }   /* one height rule for a short phone: the hero line moves up 30 px for both steps, so the slip still fits 360 by 649 with the buttons inside */
 .ui-hero-abs { position: absolute; left: 50%; top: 220px; transform: translateX(-50%); margin: 0; }
-.ui-hero-abs-pic { position: absolute; left: 50%; top: 157px; width: min(306px, calc(100% - 36px)); transform: translateX(-50%); margin: 0; }
 .ui-pinbadge { width: 96px; height: 96px; border-radius: var(--gs-radius-pill); background: var(--gs-lime-soft); display: flex; align-items: center; justify-content: center; color: var(--md-primary); }
 
 /* Story 1138, board C6e: a GoServe kitchen on the pin map. The plate, fork and spoon (the dish placeholder component) with a white halo, and a small tag beside it. Nothing to tap. */
@@ -792,11 +903,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 /* Story 1117 (board C7a): an example reads as an example, not as typed text (about 3.3:1), and the field edge is seen (3:1, WCAG 1.4.11). Typed text stays full ink. */
 .ui-field input.ui-eg, .ui-field textarea.ui-eg { border-color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); }
 .ui-field input.ui-eg::placeholder, .ui-field textarea.ui-eg::placeholder { color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); opacity: 1; }
-/* Story 1127 (boards C6, C8): the search runs on the map. The bar is a text box; the places list sits over the map under it. */
-.ui-pinmap-search.open { padding: 0 6px 0 18px; cursor: text; }
-.ui-pinmap-search.open input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--md-on-surface); font: inherit; outline: none; }
-.ui-pinmap-close { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--gs-radius-pill); background: transparent; color: var(--md-on-surface); cursor: pointer; }
-.ui-pinmap-results { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 72px); z-index: 700; max-height: 50%; overflow: auto; padding: 8px 12px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--md-surface); box-shadow: 0 8px 24px rgba(38, 53, 40, 0.12); }
 .ui-landing .ui-slip-body > .ui-field-error, .ui-welcome .ui-slip-body > .ui-field-error { text-align: center; margin-bottom: -4px; }   /* story 1133 (T3): the error under the number is centred, 12 px above the main button */
 /* Story 1117 (board C7a): an example reads as an example, not as typed text (about 3.3:1), and the field edge is seen (3:1, WCAG 1.4.11). Typed text stays full ink. */
 .ui-field input.ui-eg { border-color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); }
@@ -810,12 +916,14 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-you-card { display: flex; flex-direction: column; padding: 4px 16px; border: 1px solid var(--md-outline-variant); border-radius: 12px; background: var(--md-surface); }
 .ui-you-card.lime { padding: 16px; background: var(--gs-lime-soft); }
 .ui-you-card.lime .ui-profile-head { margin-bottom: 0; }
+.ui-you-card.lime .ui-phone-row { margin-top: 12px; }
+.ui-you-card.lime .ui-pinmap-change { padding-right: 0; }   /* its edge under the Edit link's edge */   /* story 1532: the place's words under the name, dark ink on lime like the Edit link */
 .ui-you-card .ui-row { border: 0; background: transparent; padding-left: 0; padding-right: 0; }
 .ui-you-card.risky { margin-top: 12px; }   /* 12 px from the column gap plus 12 here: 24 px above it */
 .ui-you-card.risky .ui-row, .ui-you-card.risky .ui-row span { color: var(--md-error); }
 .ui-you-page ~ .ui-sheet-back { z-index: 50; }   /* the delete-account sheet sits over the page */
-.ui-you-card.lime, .ui-you-card.lime h2, .ui-you-card.lime .ui-profile-who .mono, .ui-you-card.lime label { color: var(--md-on-tertiary-container); }   /* dark ink on lime in Night too */
-.ui-you-card.lime .ui-link { color: var(--md-on-tertiary-container); font-weight: 700; text-decoration: underline; }   /* the Edit link reads on the lime card (contrast) */
+.ui-you-card.lime, .ui-you-card.lime h2, .ui-you-card.lime .ui-profile-who .mono, .ui-you-card.lime label, .ui-you-card.lime .ui-phone-row small { color: var(--md-on-tertiary-container); }   /* dark ink on lime in Night too */
+.ui-you-card.lime .ui-link, .ui-you-card.lime .ui-pinmap-change { color: var(--md-on-tertiary-container); font-weight: 700; text-decoration: underline; }   /* the Edit link reads on the lime card (contrast) */
 .ui-you-page .ui-you-top h1, .ui-you-page .ui-legal { color: var(--gs-you-page-text); }   /* the page is light in Night too, so the words on it stay dark */
 
 /* Story 1163 (owner, 9 Nov): no zigzag anywhere. It keeps its 8 px, so nothing around it moves; the slip top is a straight hairline of the same 8 px. */
@@ -833,5 +941,308 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-btn:disabled:not(.danger-fill) { opacity: 1; background: var(--gs-disabled-bg); color: var(--gs-disabled-text); border: 0; box-shadow: none; cursor: not-allowed; }   /* pointer-events stay none (story 953): a touch does nothing, so the cursor shows only where a mouse can reach it elsewhere */
 .ui-btn:disabled:not(.danger-fill) .mono, .ui-btn:disabled:not(.danger-fill) .verb { color: inherit; }
 .ui-reason { margin: 0 0 12px; text-align: center; font-size: var(--gs-text-sm); color: var(--gs-text-muted); }
-.ui-sticky.float:has(.ui-reason) { flex-direction: column; align-items: center; }
-.ui-sticky.float:has(.ui-reason) .ui-btn { width: 100%; }
+
+/* story 1262, board R7: the QR card on Collect payment: the picture the admin uploaded */
+.ui-qr { display: flex; flex-direction: column; align-items: center; gap: var(--gs-space-2); padding: var(--gs-space-4) 0; }
+.ui-qr img { display: block; max-width: 100%; height: auto; }
+.ui-qr .mono { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+
+/* story 1263, board A10: the QR now in use, shown small under the Change button */
+.ui-qr-thumb { display: block; margin: var(--gs-space-2) var(--gs-gutter); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--gs-off-white); }
+
+/* story 1263: a switch that cannot be turned on (UPI online, Card online: not set up yet) looks switched off and out of reach */
+.ui-switch.not-set-up { opacity: 0.4; cursor: not-allowed; }
+
+/* Story 1227, board CX1: the rows of the cancel sheet */
+.ui-cancel-rows { margin: 12px 0 0; }
+.ui-cancel-rows > div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--md-outline-variant); }
+.ui-cancel-rows dt { font-size: 12px; color: var(--gs-text-muted); padding-top: 2px; }
+.ui-cancel-rows dd { margin: 0; font-size: 14px; }
+
+/* Story 1397 (owner, 13 Nov 2026, DECIDED, board FF2-FieldBorder): a tapped text field has no ring. Its own border turns --md-primary
+   and grows from 1 px to 2 px. The padding gives back the 1 px, so the box keeps its height and the text does not move.
+   "body" puts these above every base rule for the same field (the cascade, not the order, decides). */
+/* a textarea in a field but not in a form takes its padding (12 px) from app.css */
+body .ui-field textarea:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 11px; }
+body .ui-field input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]):focus-visible,
+body .ui-form input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]):focus-visible,
+body .ui-form textarea:focus-visible,
+body .otp-phone:not(.otp-box) input:focus-visible,
+body .ui-sheet-text:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 9px 11px; }
+body .ui-field select:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 11px; }
+
+/* Story 1248, design system F8: our own clear cross (boards SX1, SX1L). The browser's cross is hidden; ours is a 44 px touch area with a small grey cross,
+   a flex part after the input, so the words slide left under the box's edge and never run under it. */
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.ui-clear-x { flex: none; width: 44px; height: 44px; margin: -8px -10px -8px 0;   /* the 44 px touch area reaches past the box edge; the box keeps its height */
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--gs-text-muted); cursor: pointer; }
+
+/* Story 1417, board BF2: the saved phone on one line with Change; the ten digits together. */
+.ui-phone-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ui-phone-row > span { display: flex; flex-direction: column; gap: 2px; }
+.ui-phone-row small { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
+.ui-phone-row > span > span { font-size: 16px; font-weight: 400; overflow-wrap: anywhere; }
+/* Story 1389, board PH1: the dark bubble right above the pin, with a tail; a short fade, none for reduce motion */
+.ui-pinmap-hint { position: absolute; left: 50%; top: var(--pin-y, 50%); transform: translate(-50%, calc(-100% - 72px)); margin: 0; padding: 8px 14px; border-radius: 10px; background: var(--md-on-surface); color: var(--gs-raised); font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 8px 24px color-mix(in srgb, var(--md-on-surface) 18%, transparent); pointer-events: none; z-index: 600; animation: ui-fade-in 150ms ease-out; }
+.ui-pinmap-hint::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); }
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.ui-pinmap-hint.cramped { visibility: hidden; }   /* no room under the top row: kept in the layout so a bigger screen can show it again */
+@media (prefers-reduced-motion: reduce) { .ui-pinmap-hint { animation: none; } }
+
+/* Boards O0g-F and SP1 (stories 1374, 1385): the thali sets itself, a 6 s loop. Plate turns in, dishes pop in one by one, steam rises, all fade at the end. */
+.ui-thali { position: relative; width: 210px; aspect-ratio: 295 / 348; margin: 0; }
+.ui-thali img, .ui-thali svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+@keyframes gs-th-plate { 0%, 2.5% { opacity: 0; transform: scale(.55) rotate(-25deg); } 8.33% { opacity: 1; transform: scale(1.03) rotate(0deg); } 10.83%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .p { transform-origin: 50% 58.3%; animation: gs-th-plate 6s infinite both; }
+@keyframes gs-th-rotis { 0%, 11.67% { opacity: 0; transform: scale(.2); } 16.33% { opacity: 1; transform: scale(1.1); } 18.33%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .rotis { transform-origin: 25.9% 69.1%; animation: gs-th-rotis 6s infinite both; }
+@keyframes gs-th-rice { 0%, 15.33% { opacity: 0; transform: scale(.2); } 20.0% { opacity: 1; transform: scale(1.1); } 22.0%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .rice { transform-origin: 58.9% 76.6%; animation: gs-th-rice 6s infinite both; }
+@keyframes gs-th-dal { 0%, 19.0% { opacity: 0; transform: scale(.2); } 23.67% { opacity: 1; transform: scale(1.1); } 25.67%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .dal { transform-origin: 34.7% 38.9%; animation: gs-th-dal 6s infinite both; }
+@keyframes gs-th-paneer { 0%, 22.67% { opacity: 0; transform: scale(.2); } 27.33% { opacity: 1; transform: scale(1.1); } 29.33%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .paneer { transform-origin: 65.3% 38.9%; animation: gs-th-paneer 6s infinite both; }
+@keyframes gs-th-raita { 0%, 26.33% { opacity: 0; transform: scale(.2); } 31.0% { opacity: 1; transform: scale(1.1); } 33.0%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .raita { transform-origin: 78.7% 59.4%; animation: gs-th-raita 6s infinite both; }
+@keyframes gs-th-salad { 0%, 30.0% { opacity: 0; transform: scale(.2); } 34.67% { opacity: 1; transform: scale(1.1); } 36.67%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .salad { transform-origin: 47.3% 57.1%; animation: gs-th-salad 6s infinite both; }
+@keyframes gs-th-steam { 0%, 37.83% { opacity: 0; transform: translateY(12px); } 49.5%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
+.ui-thali .steam { animation: gs-th-steam 6s infinite both; }
+.ui-thali .steam path { fill: none; stroke: var(--md-outline-variant); stroke-width: 2.6; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .ui-thali > img[class], .ui-thali > .steam { animation: none; } }
+/* Board O0g-F (stories 1371 to 1373): the welcome line under the title, the thali under it, the Terms line and the G chip on the button. */
+.ui-welcome-sub { margin: -8px 0 0; text-align: center; font-size: 14px; color: var(--gs-text-muted); }
+.ui-welcome .ui-slip:has(.ui-welcome-thali) { min-height: 0; }
+.ui-welcome-thali { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; padding-top: 48px; }   /* 123 px under the slip top, as on the board */
+@media (max-height: 760px) { .ui-welcome-thali { padding-top: 0; } }   /* a short phone: the gap goes first, then the thali shrinks to the room left, never under the Terms line */
+.ui-welcome-thali .ui-thali { width: auto; height: 100%; max-height: 248px; }
+.ui-welcome-terms { margin: auto 0 0; text-align: center; font-size: 13px; line-height: 1.4; color: var(--gs-text-muted); }
+.ui-welcome-terms a { color: var(--md-on-background); }
+.ui-welcome .ui-slip-body > .ui-welcome-terms + .ui-google-stack { margin-top: 0; }
+.ui-btn .ui-g-chip { width: 32px; height: 32px; border-radius: 999px; background: var(--gs-paper); display: flex; align-items: center; justify-content: center; flex: none; }
+.ui-btn:has(.ui-g-chip) { gap: 12px; white-space: nowrap; }
+@media (max-width: 340px) { .ui-btn:has(.ui-g-chip) { padding-inline: var(--gs-space-3); } }   /* review of PR 1463: the words stay on one line at 320 px */
+.ui-btn:has(.ui-g-chip) { gap: 12px; }
+/* stories 1375 and 1376 (board N0c): the reason under the title, the later line above the buttons, and a sample alert under the bell that drops in once (0.6 s wait, 0.45 s slide and fade) */
+.ui-slip-why { margin: -6px 0 0; text-align: center; font-size: 14px; line-height: 1.35; color: var(--gs-text-muted); text-wrap: balance; }   /* review of PR 1464: no word left alone on a line */
+.ui-slip-later { margin-bottom: -4px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--gs-text-muted); }
+.ui-alert-sample { position: absolute; left: 50%; top: 338px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; white-space: nowrap; background: var(--gs-raised); border: 1px solid var(--md-outline-variant); border-radius: 14px; box-shadow: var(--gs-shadow-s); animation: ui-alert-drop 450ms cubic-bezier(.2, .7, .2, 1) 600ms both; }
+.ui-alert-sample > span:first-child { width: 28px; height: 28px; border-radius: 8px; background: var(--md-primary); color: var(--md-on-primary); display: flex; align-items: center; justify-content: center; flex: none; }
+.ui-alert-sample > span:last-child { display: flex; flex-direction: column; line-height: 1.25; }
+.ui-alert-sample .mono { font-size: 10px; letter-spacing: .04em; color: var(--gs-text-muted); }
+.ui-alert-sample > span:last-child > span:last-child { font-size: 14px; font-weight: 600; color: var(--gs-ink-green); }
+@keyframes ui-alert-drop { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-height: 820px) { .ui-alert-sample { top: 328px; } }   /* a 780 tall phone: 10 px closer to the bell keeps a clear gap above the later line */
+@media (max-height: 700px) { .ui-alert-sample { display: none; } }   /* a short phone has no room between the bell and the buttons; the sample is decoration, so it goes */
+@media (prefers-reduced-motion: reduce) { .ui-alert-sample { animation: none; } }
+/* story 1524: the ask of a first-open screen waits for the screen's motion. Not shown: the space is kept, no tap, no focus. Shown: a short fade, no pop. */
+.ui-await { visibility: hidden; }
+.ui-arrive { animation: ui-fade-in 250ms ease-out; }   /* no fill: once the fade is over the button is plain again, so its text is drawn as before */
+@media (prefers-reduced-motion: reduce) { .ui-arrive { animation: none; } }
+@media (max-height: 700px) { .ui-landing .ui-bellbadge { width: 70px; height: 70px; } .ui-landing .ui-bellbadge.ui-hero-abs { top: 203px; } .ui-landing .ui-bellbadge svg { width: 36px; height: 36px; } }   /* review of PR 1464: a short phone keeps 8 px or more between the bell and the later line, and the bell centre stays on the 238 hero line */
+
+/* stories 1381 and 1384 (boards A1d, A1e): the rider lane under the pin, in the sample alert's slot on step 2. Ride in once 1.2 s; ride out 0.8 s when the kitchen is found. */
+.ui-lane { position: absolute; left: 18px; right: 18px; top: 338px; height: 52px; overflow: hidden; color: var(--md-primary); }
+.ui-lane-road { position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; background: repeating-linear-gradient(90deg, var(--md-outline-variant) 0 10px, transparent 10px 18px); animation: ui-road 450ms linear infinite; }
+.ui-ride { position: absolute; left: calc(50% - 26.5px); bottom: 3px; width: 53px; height: 44px; }
+.ui-ride > svg:last-child { position: absolute; left: 0; top: 0; }
+.ui-ride-wind { position: absolute; left: -28px; top: 0; color: var(--md-outline-variant); }
+.ui-ride-wind path { animation: ui-gust 900ms linear infinite; }
+.ui-ride-wind path:nth-child(2) { animation-delay: 300ms; }
+.ui-ride-wind path:nth-child(3) { animation-delay: 600ms; }
+.ui-wheel { transform-box: fill-box; transform-origin: center; animation: ui-spin 500ms linear infinite; }
+.ui-ride.in { animation: ui-ride-in 1.2s cubic-bezier(.2, .7, .3, 1) both; }
+.ui-ride.out { animation: ui-ride-out 800ms cubic-bezier(.6, 0, .9, .5) forwards; }
+@keyframes ui-ride-in { from { transform: translateX(-220px); } to { transform: none; } }
+@keyframes ui-ride-out { from { transform: none; } to { transform: translateX(240px); } }
+@keyframes ui-road { to { background-position: -18px 0; } }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+@keyframes ui-gust { 0% { transform: translateX(8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(-10px); opacity: 0; } }
+@media (max-height: 820px) { .ui-lane { top: 328px; } }
+@media (max-height: 700px) { .ui-lane { top: 298px; } .ui-lane:has(.ui-ride.in) { display: none; } }   /* a short phone: no room between the pin and the two buttons on the ask, so the rider is left out there; the wait slip has no buttons and keeps him */
+@media (prefers-reduced-motion: reduce) { .ui-lane *, .ui-lane .ui-ride-wind path, .ui-lane .ui-ride.in, .ui-lane .ui-ride.out { animation: none; } .ui-ride-wind { display: none; } }
+
+/* story 1324 (boards PL6, PL4, PL7): the status list shows three rows in a fixed window; a new status slides the list up one row in 300 ms */
+.ui-roll { --gs-roll-row: 44px; height: calc(var(--gs-roll-rows) * var(--gs-roll-row) - 1px); overflow: hidden; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); }
+.ui-roll .ui-timeline { margin: 0; border: 0; border-radius: 0; transition: transform 300ms cubic-bezier(.2, .7, .2, 1); }
+.ui-roll .ui-timeline li { box-sizing: border-box; height: var(--gs-roll-row); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .ui-roll .ui-timeline { transition: none; } }
+
+/* Story 1324 (boards PL3, PL4; owner rule 11): the bill and the order slip are torn at the top in whole teeth; the tear sits on the slip's top edge, which drops its straight hairline. */
+.ui-slip:has(> .ui-torn-top) { margin-top: 18px; }
+.ui-slip:has(> .ui-torn-top)::before { display: none; }
+.ui-slip > .ui-torn-top { position: absolute; left: -1px; right: -1px; top: -10px; display: block; width: calc(100% + 2px); height: 10px; }
+.ui-torn-top polygon { fill: var(--md-surface); }
+.ui-torn-top polyline { fill: none; stroke: var(--md-outline-variant); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* Story 1471: the smallest phones fit the first-open steps with no scroll. Both steps (and the welcome) move the same way, so the main button keeps one place.
+   360 x 649: the logo starts 45 px from the top (19 px less). 320 x 568: the logo at 24, a 24 px gap under the title block, and the hero line moves up to 184 below the slip top. */
+@media (max-height: 700px) { .ui-landing, .ui-welcome { --gs-first-top: 45px; } }
+@media (max-height: 600px) {
+  .ui-landing, .ui-welcome { --gs-first-top: 24px; }
+  .ui-landing .ui-slip, .ui-welcome .ui-slip { margin-top: 24px; }
+  .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 396px; }
+  .ui-landing .ui-hero-abs { top: 136px; }
+  .ui-landing .ui-bellbadge.ui-hero-abs { top: 149px; }
+}
+.ui-due { color: var(--md-error); }   /* story 1442, boards PD1 to PD3: cash still due is in the error colour */
+.ui-door-pay { display: flex; gap: var(--gs-space-2); }   /* story 1747: cash and UPI are equal answers, each half the foot */
+.ui-door-pay .ui-btn.big { flex: 1 1 0; min-width: 0; width: auto; }
+.ui-back-tight { margin-block: -10px; }   /* story 1747: the 44 px arrow sits in the 24 px title line, so the header keeps its 49 px */
+
+
+/* story 1657: the rider card at ready is one line; the name is cut with dots, the words after it never are. */
+.ui-ridercard { display: flex; gap: 0.3em; white-space: nowrap; }
+.ui-ridercard strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-ridercard span { flex: none; }
+
+/* Story 1775 (frame s1766, owner: "Theek h chalega"): a slim quiet bar in the place of a price that is not known yet. The figure's own box keeps its size (same font and line, the text drawn clear),
+   so nothing moves when the number comes; the bar is drawn inside it, centred, as wide as the figure. On the green button it is a light tint of the button's own text colour. */
+.ui-pending { position: relative; color: transparent; user-select: none; }
+.ui-pending::after { --bar-h: max(8px, 0.4em); content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--bar-h); margin-top: calc(var(--bar-h) / -2); border-radius: 4px; background: color-mix(in srgb, var(--gs-text-muted) 24%, transparent); }
+.ui-btn .ui-pending::after { background: color-mix(in srgb, var(--md-on-primary) 55%, transparent); }
+.bill-foot-row .ui-pending::after { background: color-mix(in srgb, var(--gs-text-muted) 70%, transparent); }   /* story 1852: the loading bar now sits on the page background, not on the button fill: 3 to 1 or more */
+
+/* Story 1766: the Bill has no price. The foot is the anchor of the one line above the button (it was static), so the line sits over the content and moves nothing. */
+.ui-sticky.float.bill-foot { position: relative; flex-direction: column; align-items: stretch; background: var(--md-background); border-top: 1px solid var(--md-outline-variant); }   /* story 1852: one full-width line above, the page background, the same line as above the tabs */
+.bill-foot-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gs-space-3); max-width: 26rem; width: 100%; margin: 0 auto var(--gs-space-2); color: var(--gs-text); font-size: var(--gs-text-sm); }
+.bill-foot-row .mono { font-weight: 700; font-size: var(--gs-text-md, 1rem); }
+.ui-sticky.float.bill-foot .ui-btn.bar { justify-content: center; align-self: center; width: 100%; }
+.ui-bar-fail { color: var(--gs-text); font-size: var(--gs-text-sm); font-weight: 600; border-top: 1px solid var(--gs-sage); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ui-bar-fail .ui-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 50%; font-size: 12px; line-height: 1; font-weight: 700; }
+.ui-slip-total span.ui-noprice { font-size: var(--gs-text-sm); color: var(--gs-text-muted); display: inline-flex; align-items: center; min-height: calc(var(--gs-mono-xl) * 1.46); }   /* the frame: small, mono, muted, in the same slot as the total */
+.ui-slip-total.ui-slip-noprice { align-items: flex-start; }
+.ui-slip-total.ui-slip-noprice b { margin-top: 11.7px; }   /* the label keeps the top it has beside the big total (measured: 12 px at 390 and 360) */
+
+/* Story 1655: a rider with no name or number. One full-ink line with a ringed "!"; the row keeps the height of a named row. */
+.ui-missing { display: flex; align-items: center; gap: var(--gs-space-2); color: var(--md-on-surface); font-size: 12px; }
+.ui-missing-mark { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 13px; text-align: center; }
+.ui-missing-add { min-width: var(--gs-tap); min-height: var(--gs-tap); }
+
+/* story 1668: the customer's Delivery code box, in the empty room above the foot */
+.ui-dropcode { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); margin-top: auto; padding: var(--gs-space-3) var(--gs-space-4); background: var(--md-surface); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); }
+.ui-dropcode h2 { margin: 0 0 var(--gs-space-1); font-size: var(--gs-text-m); font-weight: 600; }
+.ui-dropcode p { margin: 0; font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }
+.ui-dropcode-flow { margin: var(--gs-space-3) var(--gs-gutter) 0; }   /* story 1666: in the flow under the slip, in the same gutter as the slip (.ui-slip-pad), not pushed to the foot */
+.ui-dropcode-digits { font-size: var(--gs-display-m); font-weight: 600; letter-spacing: 0.2em; }
+/* Story 1794: the kitchen's Declined box is the customer's .ui-declined box, in the page gutter */
+.ui-ticket-declined { margin: 0 0 var(--gs-space-3); }   /* story 1899: the list's own 12 px top gap is the first card's gap under the header */
+.ui-ticket-declined .ui-declined-title { font-size: 17px; font-weight: 700; color: var(--md-error); white-space: nowrap; }
+.ui-ticket-declined .ui-declined-when { display: block; margin-top: 4px; }
+
+/* story 1667 and 1669 (boards k3code, k4door): the four code boxes and the done row of the hand-over code sheets */
+.ui-code-boxes { display: flex; gap: 8px; margin: var(--gs-space-3) 0; }
+.ui-code-boxes input { box-sizing: border-box; width: 56px; min-width: 0; height: 56px; min-height: 0; padding: 0; text-align: center; font-size: var(--gs-text-lg, 1.25rem); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); }
+.ui-code-boxes input[aria-invalid="true"] { border-color: var(--md-error); }
+.ui-code-line { min-height: calc(2 * 1.4em); line-height: 1.4; }   /* two lines kept free: a line that appears does not move the boxes (rule 23) */
+.ui-done-row { display: flex; align-items: center; gap: var(--gs-space-3); }
+.ui-done-row p { margin: 0; }
+.ui-done-tick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); flex: none; }
+.ui-enter-code { white-space: nowrap; flex: none; }   /* story 1667 (k3code): Enter code stays on one line */
+.ui-tick-static { cursor: default; }   /* story 1666 (trip-frames): the rows of a code trip are not buttons */
+.ui-tick-code { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gs-space-3); margin-top: 8px; }
+.ui-tick-code .mono { font-size: var(--gs-text-sm); }
+.ui-tick-digits { font-size: 24px; letter-spacing: 0.18em; }
+.ui-tick[aria-label="Handed over"] { background: var(--md-primary); color: var(--md-on-primary); }
+.ui-code-boxes input:focus, .ui-code-boxes input:focus-visible { outline: none; border: 2px solid var(--md-primary); }   /* rule 15: a tapped box turns its own border; same size, no ring */
+.ui-code-boxes input[aria-invalid="true"]:focus { border-color: var(--md-error); }
+.ui-code-boxes { justify-content: center; }   /* owner, 24 Nov 2026: the four boxes sit in the middle of the sheet */
+.ui-money-rows { display: flex; flex-direction: column; gap: 8px; }   /* story 1319: four full-width rows, one above the other */
+/* story 1700: an admin form screen (Add a dish, Add a person). Fixed over the shell and fitted to the visual viewport while a field is typed in, so the foot rides on the keyboard (1693); the foot flat line is .ui-bottom (1697). */
+.ui-fit-page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--md-background); }
+/* Item 17 draft: in the styleguide the three discs sit in a row, not over a slip. */
+.sg-icons .ui-hero-abs { position: static; margin: 0; transform: none; left: auto; right: auto; }
+.ui-welcome-thali .ui-bellbadge { position: static; margin: calc(38px * 2) 0 0; transform: none; }   /* the disc sits on the thali's centre line: the thali is 248 px high, the disc 96 */
+@media (max-height: 760px) { .ui-welcome-thali .ui-bellbadge { margin-top: 0; } }
+
+/* Issue 1849 (QA 30 Nov, review 1 Dec): the hero, the sample chip and the rider lane are placed from the slip top, but the note, the later line and the buttons are anchored to the foot, so on
+   a short phone the foot met them. The foot stays where it is; the hero moves up and gets smaller (the 700 px rule, now up to 760 px high), the chip goes (it is decoration), and under the note
+   of the location step the hero goes when the note would meet it. */
+@media (max-height: 760px) {
+  .ui-alert-sample { display: none; }
+  .ui-landing .ui-hero-abs { top: 190px; }
+  .ui-landing .ui-bellbadge, .ui-landing .ui-pinbadge { width: 70px; height: 70px; }
+  .ui-landing .ui-bellbadge.ui-hero-abs, .ui-landing .ui-pinbadge.ui-hero-abs { top: 203px; }
+  .ui-landing .ui-bellbadge svg, .ui-landing .ui-pinbadge svg { width: 36px; height: 36px; }
+  .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 430px; }
+}
+@media (max-height: 600px) { .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 396px; } .ui-landing .ui-bellbadge.ui-hero-abs, .ui-landing .ui-pinbadge.ui-hero-abs { top: 149px; } }   /* the 320 x 568 rule above keeps its line */
+@media (max-height: 730px) { .ui-landing .ui-slip-body:has(.ui-loc-note) > .ui-hero-abs { display: none; } }
+
+/* Owner, 1 Dec 2026: the kitchen's alerts strip, under the header until the phone has alerts on. Full ink, one tap. */
+.ui-kalert { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); margin: var(--gs-space-3) var(--gs-gutter); padding: 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-size: 14px; line-height: 1.35; }
+.ui-kalert .ui-btn { flex: none; }
+.ui-alarm-fact { color: var(--md-error); font-weight: 600; }   /* QA call, 1 Dec: the one fact of an alarm in the red token (rule 31), checked for contrast like any other colour */
+
+/* Finishing layer (owner, 1 Dec, direction 5): depth and press feedback only. Nothing here sets a size, a margin, a padding, a font
+   size or a line height, so no box moves (tests/e2e/finish-depth.spec.ts measures every box with and without this layer).
+   Two levels: a card sits on the page (elev-1), a bar floats above it (elev-2). Built from the shadow tokens. */
+@layer gs-depth {
+  /* One token pair: the card surface over the sage page. Day: white on sage; night: the raised navy on the night page. */
+  :root, [data-theme] {
+    --gs-card: var(--gs-raised);
+    --gs-elev-1: 0 1px 2px color-mix(in srgb, var(--gs-ink-green) 12%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--gs-ink-green) 18%, transparent);
+    --gs-elev-2: 0 2px 4px color-mix(in srgb, var(--gs-ink-green) 14%, transparent), 0 12px 24px -8px color-mix(in srgb, var(--gs-ink-green) 30%, transparent);
+    --gs-elev-up: 0 -1px 2px color-mix(in srgb, var(--gs-ink-green) 8%, transparent), 0 -8px 20px -10px color-mix(in srgb, var(--gs-ink-green) 26%, transparent);
+  }
+  /* !important only on the surface colour: a layered rule loses to the unlayered background it replaces, an important layered one wins. */
+  .ui-slip, .ui-sheet, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-dish-line, .ui-ticket { background-color: var(--gs-card) !important; }
+  .ui-slip::before { background-color: var(--gs-card) !important; }   /* the torn top edge is the slip's own paper */
+  .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined, .ui-ticket { box-shadow: var(--gs-elev-1); }
+  /* Menu (owner, 1 Dec: option B1): one white card per category. The only layout change in this layer, owner-approved, menu only:
+     the rows sit 12 px inside the card, so the content moves 8 px in and a long name may wrap. */
+  .ui-list { position: relative; isolation: isolate; padding: var(--gs-space-1) calc(var(--gs-gutter) + var(--gs-space-2)) !important; margin-top: var(--gs-space-2); }
+  .ui-list::before { content: ""; position: absolute; inset: 0 var(--gs-space-3); z-index: -1; background: var(--gs-card); border-radius: var(--gs-radius-card); box-shadow: var(--gs-elev-1); }
+  .ui-list .ui-tile:last-child { border-bottom: 0 !important; }
+  .ui-section { margin-left: calc(var(--gs-gutter) + var(--gs-space-2)) !important; margin-right: calc(var(--gs-gutter) + var(--gs-space-2)) !important; border-bottom: 0 !important; }
+  .ui-tile img, .ui-photo, .ui-dish-thumb { border-radius: var(--gs-radius-s); box-shadow: var(--gs-elev-1); }
+  .ui-btn.bar, .ui-undo-bar { box-shadow: var(--gs-elev-2); }
+  .ui-bottom:has(*), .ui-sticky:not(.float), .ui-sticky.float.bill-foot { box-shadow: var(--gs-elev-up) !important; }   /* the foot keeps its 1 px top line (rule 34) and floats above the page */
+  .ui-btn:not(:disabled):active { filter: brightness(0.94); }
+  button.ui-row:active, a.ui-row:active, .ui-dish-line:active, a.ui-locrow:active, .ui-card-btn:not(:disabled):active { background-color: color-mix(in srgb, var(--md-on-surface) 6%, var(--gs-card)) !important; }
+}
+/* Outside the layer on purpose: a layered rule loses to the unlayered press scale above (line 11). Reduced motion: no scale, the brightness stays. */
+@media (prefers-reduced-motion: reduce) { .ui-btn:not(:disabled):active { transform: none; } }
+
+/* Glass layer (owner, 1 Dec: "khatam kro", QA plan glass-egm.md). A closed list, nothing else gets glass:
+   (a) a 12 px frosted lip under the header and over the foot, tabs and bill foot: a pseudo element over the scroll box, no box moves;
+   (b) the sheet scrim: a fixed blur, only its tint fades in; (c) the undo bar and the toast. Paper (slips, cards, lists, sheets) stays solid.
+   No backdrop-filter support, or html.gs-noglass (a phone with under 2 GB, set in main.tsx): today's solid colours. */
+@layer gs-glass {
+  :root, [data-theme] {
+    --gs-glass-blur: 10px;
+    --gs-glass-blur-back: 4px;   /* behind a sheet: a light, fixed blur */
+    --gs-glass-lip-h: var(--gs-space-3);
+    --gs-glass-lip: color-mix(in srgb, var(--md-background) 55%, transparent);
+    --gs-glass-dark: color-mix(in srgb, var(--md-on-background) 86%, transparent);
+    --gs-glass-edge: transparent;
+  }
+  [data-theme="night"] { --gs-glass-edge: color-mix(in srgb, var(--gs-ink-green) 22%, transparent); }   /* night: a 1 px light edge */
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    html:not(.gs-noglass) .ui-head, html:not(.gs-noglass) .ui-top, html:not(.gs-noglass) .ui-tabs, html:not(.gs-noglass) .ui-bottom:has(*), html:not(.gs-noglass) .ui-sticky.float.bill-foot { position: relative; z-index: 1; }
+    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(black, transparent); mask: linear-gradient(black, transparent); }
+    html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(transparent, black); mask: linear-gradient(transparent, black); }
+    /* Story 1899: a lip shows only while content scrolls under it (scrollEdges.ts sets data-scrolled and data-more on .ui-scroll); the foot lip needs both, so a screen at rest has none. At rest a lip would lie over the first or last card, row or text. */
+    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after, html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { opacity: 0; transition: opacity .15s; }
+    html:not(.gs-noglass) :has(.ui-scroll[data-scrolled]) > :is(.ui-head, .ui-top)::after { opacity: 1; }
+    html:not(.gs-noglass) :has(.ui-scroll[data-scrolled][data-more]) > :is(.ui-tabs, .ui-bottom:has(*), .ui-sticky.float.bill-foot)::before { opacity: 1; }
+    html:not(.gs-noglass) .ui-sheet-back { -webkit-backdrop-filter: blur(var(--gs-glass-blur-back)); backdrop-filter: blur(var(--gs-glass-blur-back)); }   /* the blur is fixed; the tint stays the standard half-dim, and only it fades */
+    html:not(.gs-noglass) .ui-undo-bar, html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
+  }
+}
+
+/* Story 1895 (board G2, owner 1 Dec 2026): the live order as a glass capsule above the tabs. The one pill the owner allows (rule 25 is for buttons).
+   The slot has no height, so the menu does not move when the capsule comes or goes; it sits in the flow just above the tabs, or above the cart bar when that shows. */
+.ui-capsule-slot { position: relative; height: 0; flex: none; z-index: 40; pointer-events: none; }
+.ui-capsule { position: absolute; left: 50%; bottom: var(--gs-space-3); transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: var(--gs-space-3); max-width: calc(100% - 2 * var(--gs-gutter)); min-height: var(--gs-tap); padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--md-on-primary) 38%, transparent); border-radius: var(--gs-radius-pill); color: var(--md-on-primary); font: inherit; text-align: left; cursor: pointer;
+  background: var(--md-primary); box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
+.ui-capsule-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--md-on-primary) 92%, transparent); display: flex; align-items: center; justify-content: center; }
+.ui-capsule-words { display: grid; gap: 1px; padding-right: 6px; min-width: 0; }
+.ui-capsule-words b { font-size: 16px; line-height: 1.15; white-space: nowrap; }
+.ui-capsule-words span { font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.ui-capsule-go { flex: none; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--gs-ink-green) 40%, transparent); display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; }
+.ui-scroll.capsule-room { padding-bottom: calc(var(--gs-tap-big) + var(--gs-space-6)); }   /* the last dish scrolls clear of the capsule */
+@layer gs-glass {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    html:not(.gs-noglass) .ui-capsule { background: color-mix(in srgb, var(--md-primary) 86%, transparent) !important;   /* !important: a layered rule loses to the unlayered solid base above */ -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--md-on-primary) 35%, transparent), 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
+  }
+}

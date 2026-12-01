@@ -1,5 +1,5 @@
 // GoServe design system (story D1, #160). Every screen is built from these. Look and spacing come from ui.css and the tokens.
-import { useCallback, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useCallback, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
 import "./ui.css";
 import { bindSheetFit } from "./sheetFit";
 
@@ -48,6 +48,20 @@ export function Chip({ selected, children, ...p }: ButtonHTMLAttributes<HTMLButt
   return <button type="button" {...p} className={cx("ui-chip", selected && "on")} aria-pressed={!!selected}>{children}</button>;
 }
 
+/** Story 1422 (design system N7, the joined bar; owner 13 Nov 2026): a choice of two or three as one row of joined parts, never pills. */
+export function JoinedBar<T extends string>({ label, options, value, onPick }: { label: string; options: readonly T[]; value: T; onPick: (v: T) => void }) {
+  return <div className="ui-bar" role="group" aria-label={label}>{options.map((o) => <button key={o} type="button" aria-pressed={value === o} onClick={() => onPick(o)}>{o}</button>)}</div>;
+}
+/** Story 1248 (design system F8, the clear cross; owner 13 Nov 2026): one small grey cross inside a search box, shown only with words.
+ * A tap empties the box and keeps the focus (the keyboard stays open). It never closes anything. */
+export function ClearCross({ show, onClear, input }: { show: boolean; onClear: () => void; input: RefObject<HTMLInputElement | null> }) {
+  if (!show) return null;
+  return (
+    <button type="button" className="ui-clear-x" aria-label="Clear search" onPointerDown={(e) => e.preventDefault()} onClick={() => { onClear(); input.current?.focus(); }}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  );
+}
 export function Stepper({ label, value, onChange, min = 0, max = 20 }: { label: string; value: number; onChange: (n: number) => void; min?: number; max?: number }) {
   return (
     <div className="ui-step">
@@ -62,14 +76,19 @@ export function StickyBar({ children }: { children: ReactNode }) {
   return <div className="ui-sticky">{children}</div>;
 }
 
-export function Timeline({ steps, current, label }: { steps: string[]; current: number; label?: string }) {
-  return (
-    <ol className="ui-timeline" aria-label={label}>
+export function Timeline({ steps, current, label, rows, right }: { steps: string[]; current: number; label?: string; rows?: number; right?: (string | null)[] }) {   // right (story 1507, board ST1): a short word at the end of each row, in the mono face
+  // Story 1324 (boards PL6, PL4, PL7): with rows, only that many show, the step now in the middle (on top at the start, at the bottom at the end).
+  // All the steps stay in the list and it slides up behind a fixed window, so a new status rolls in from below and the box never changes height.
+  const start = rows ? Math.max(0, Math.min(current - Math.floor(rows / 2), steps.length - rows)) : 0;
+  const list = (
+    <ol className="ui-timeline" aria-label={label} style={rows ? { transform: `translateY(calc(${-start} * var(--gs-roll-row)))` } : undefined}>
       {steps.map((s, i) => (
-        <li key={s} className={i < current ? "done" : i === current ? "now" : "next"} aria-current={i === current ? "step" : undefined}>{s}</li>
+        <li key={s} className={i < current ? "done" : i === current ? "now" : "next"} aria-current={i === current ? "step" : undefined}
+          aria-hidden={rows && (i < start || i >= start + rows) ? true : undefined}>{s}{right?.[i] && <span className="mono">{right[i]}</span>}</li>
       ))}
     </ol>
   );
+  return rows ? <div className="ui-roll" style={{ ["--gs-roll-rows" as string]: rows }}>{list}</div> : list;
 }
 
 // Stories #954 and #980: the overlay follows the visual viewport only while the keyboard is up (see sheetFit.ts).
@@ -90,7 +109,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   return (
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
       <section className="ui-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="ui-sheet-head"><h2>{title}</h2><Button variant="ghost" onClick={onClose}>Close</Button></div>
+        <div className="ui-sheet-head"><h2>{title}</h2><button type="button" className="ui-link ui-sheet-close" onClick={onClose}>Close</button></div>
         {children}
       </section>
     </div>
@@ -124,8 +143,10 @@ export function DangerSheet(p: DangerProps) {
         <input id={id} className="ui-danger-input" type="text" autoCapitalize="characters" autoComplete="off" placeholder={p.word} aria-label={`Type ${p.word} to go on`} value={p.value} onChange={(e) => p.onValue(e.target.value)} />
         {p.error && <p role="alert" className="ui-note error">{p.error}</p>}
         <div className="ui-danger-acts">
-          <button type="button" className="ui-btn big danger-fill" disabled={p.value !== p.word || p.busy} aria-disabled={p.value !== p.word || p.busy} onClick={p.onConfirm}>{p.confirmLabel}</button>
-          <button type="button" className="ui-btn ghost big" onClick={p.onClose}>{p.leaveLabel}</button>
+          <div className="ui-row-pair">
+            <button type="button" className="ui-btn big danger-fill" disabled={p.value !== p.word || p.busy} aria-disabled={p.value !== p.word || p.busy} onClick={p.onConfirm}>{p.confirmLabel}</button>
+            <button type="button" className="ui-btn ghost big" onClick={p.onClose}>{p.leaveLabel}</button>
+          </div>
         </div>
         {p.after && <p className="mono ui-danger-after">{p.after}</p>}
       </section>
@@ -165,6 +186,7 @@ export function VegMark({ veg, size = 12 }: { veg: boolean; size?: number }) {
 const TAB_ICONS = {
   menu: <><path d="M5 3h14v18l-2-1.5L15 21l-2-1.5L11 21l-2-1.5L7 21l-2-1.5z" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
   home: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-6h4v6" /></>,
+  settings: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
   orders: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   you: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></>,
   job: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><path d="M6 17l4-8h5l3 8M10 9l-2-4h3" /></>,
@@ -218,5 +240,22 @@ export function StaffLanding({ kicker, app, right, label, error, children }: { k
         </div>
       </div>
     </section>
+  );
+}
+
+// Story #1276 (board K5-NoteBand): the customer's note for the kitchen, a filled band that wraps and is never cut. Spans, so it can sit inside a button.
+export function NoteBand({ text }: { text: string }) {
+  return <span className="ui-noteband"><span className="ui-noteband-label">Customer says</span><span className="ui-noteband-text">{text}</span></span>;
+}
+
+// Story 1324 (boards PL3, PL4; owner rule 11): white paper torn at the top only. 25 whole teeth in the paper's colour with the slip's hairline, stretched to the
+// slip's width so no tooth is cut. It sits right above a `ui-slip` (which then drops its straight top); the bottom stays straight.
+const TEETH = Array.from({ length: 25 }, (_, i) => `${i * 14},10 ${i * 14 + 7},0`).join(" ") + " 350,10";
+export function TornTop() {
+  return (
+    <svg className="ui-torn-top" aria-hidden="true" viewBox="0 0 350 10" preserveAspectRatio="none">
+      <polygon points={`${TEETH} 0,10`} />
+      <polyline points={TEETH} />
+    </svg>
   );
 }

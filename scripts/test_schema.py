@@ -4,10 +4,21 @@
 import json, os, unittest, urllib.error, urllib.request
 
 REF = "tmxyizmkpwwfyazvrfhw"  # goserve-dev
-TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN")
+# Story #1863: GS_DB_URL points at a throwaway local database (CI: supabase db start). Then no real key is used and sql() talks to it directly.
+DB_URL = os.environ.get("GS_DB_URL")
+TOKEN = "local" if DB_URL else os.environ.get("SUPABASE_ACCESS_TOKEN")
+
+
+# Story 1528: dev carries the switch order_needs_point ON (rule 20: dev carries every switch prod will carry). Most tests here place an order with no point,
+# so every transaction first sets the switch off for itself; the ROLLBACK puts it back. A test of the switch turns it on again inside its own transaction.
+POINT_OFF = "update settings set value = 'false'::jsonb where name = 'order_needs_point'"
 
 
 def sql(query):
+    if query.startswith("begin;"):
+        query = f"begin; {POINT_OFF};" + query[len("begin;"):]
+    if DB_URL:
+        return local_sql(query)
     req = urllib.request.Request(
         f"https://api.supabase.com/v1/projects/{REF}/database/query",
         data=json.dumps({"query": query}).encode(),
@@ -19,7 +30,39 @@ def sql(query):
         return {"error": e.read().decode()}
 
 
-SEED = "insert into kitchens (id, name) values ('00000000-0000-0000-0000-000000000001', 'Test') ;"
+
+def _plain(v):
+    """A value as the Management API sends it in JSON (uuid and time as text, whole numbers as numbers)."""
+    import datetime, decimal, uuid
+    if isinstance(v, decimal.Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if isinstance(v, (uuid.UUID, datetime.date, datetime.time, datetime.timedelta)):
+        return v.isoformat() if hasattr(v, "isoformat") else str(v)
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
+def local_sql(query):
+    """Like the Management API: the rows of the last statement that returns rows, or {"error": ...}. Each call is one connection, one simple query."""
+    import psycopg
+    with psycopg.connect(DB_URL, autocommit=True) as conn, conn.cursor() as cur:
+        try:
+            cur.execute(query.encode())
+        except psycopg.Error as e:
+            diag = e.diag
+            detail = f"\nDETAIL:  {diag.message_detail}" if diag.message_detail else ""   # #1879: the Management API sends the DETAIL line too (a kitchen name, for one)
+            return {"error": json.dumps({"message": f"ERROR: {diag.sqlstate}: {diag.message_primary}{detail}"})}
+        rows = []
+        while True:
+            if cur.description:
+                names = [d.name for d in cur.description]
+                rows = [dict(zip(names, map(_plain, r))) for r in cur.fetchall()]
+            if not cur.nextset():
+                return rows
+
+
+SEED = "insert into kitchens (id, name, pin_codes) values ('00000000-0000-0000-0000-000000000001', 'Test', '{110001}') ;"   # 0022: an active kitchen needs a pin
 ORDER = "insert into orders (id, kitchen_id, client_order_key, items, total_paise, address) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'k1', '[]', 100, 'x')"
 
 A1 = "'00000000-0000-0000-0000-0000000000a1'"
@@ -33,7 +76,7 @@ class Schema(unittest.TestCase):
                    and column_name in ('kitchen_id','session_id') group by table_name
                    having count(*)=2 or table_name='kitchens' order by 1""")
         names = {row["table_name"] for row in r} if isinstance(r, list) else set()
-        self.assertEqual(names, {"kitchens", "menu_items", "orders", "order_events", "decision_log", "run_log", "params"}, r)
+        self.assertEqual(names, {"kitchens", "menu_items", "orders", "order_events", "decision_log", "run_log", "params", "push_outbox", "feedback", "open_alerts"}, r)   # #1878: three tables joined since
 
     def test_s2_illegal_step_is_rejected_by_the_database(self):
         r = sql(f"begin; {SEED} {ORDER}; update orders set status='ready' where id='00000000-0000-0000-0000-0000000000a1'; rollback;")
@@ -63,14 +106,15 @@ class Schema(unittest.TestCase):
         r = sql(f"begin; {SEED} {ORDER}; select count(*) as n from (select change_status({A1}, 'demo', 'accepted', 'kitchen')) x; rollback;")
         self.assertNotIn("error", r)
 
-    def test_s9_yes_closes_a_ready_order_as_delivered_and_cash_and_a_second_yes_changes_nothing(self):
+    def test_s9_yes_closes_a_ready_order_as_delivered_and_a_second_yes_changes_nothing(self):
+        # #1874: the Yes leaves paid_by empty (story #1293); the rider's deliver records the method.
         r = sql(f"begin; {SEED} {ORDER}; {TO_READY} select confirm_delivery({A1}, 'demo'); "
                 f"select jsonb_build_object('second', confirm_delivery({A1}, 'demo'), 'status', (select status from orders where id={A1}), "
                 f"'paid_by', (select paid_by from orders where id={A1}), 'events', (select jsonb_agg(event order by id) from order_events where order_id={A1}), "
                 f"'actors', (select jsonb_agg(distinct actor) from order_events where order_id={A1} and event like 'order.c%')) as out; rollback;")
         self.assertIsInstance(r, list, r)
         out = r[-1]["out"]
-        self.assertEqual((out["status"], out["paid_by"]), ("delivered", "cash"))
+        self.assertEqual((out["status"], out["paid_by"]), ("delivered", None))
         self.assertTrue(out["second"]["already_done"])
         self.assertEqual(out["events"][-3:], ["order.picked_up", "order.delivered", "order.confirmed"])
         self.assertEqual(out["events"].count("order.confirmed"), 1)
@@ -82,14 +126,15 @@ class Schema(unittest.TestCase):
         r = sql(f"begin; {SEED} {ORDER}; select confirm_delivery({A1}, 'other-session'); rollback;")
         self.assertIn("order_not_found", json.dumps(r))
 
-    def test_s11_yes_after_the_rider_delivered_records_cash_once(self):
+    def test_s11_yes_after_the_rider_delivered_is_recorded_once(self):
+        # #1874: the Yes writes no paid_by (story #1293); this rider step used a plain update, so no method was recorded.
         r = sql(f"begin; {SEED} {ORDER}; {TO_READY} update orders set status='out_for_delivery' where id={A1}; update orders set status='delivered' where id={A1}; "
                 f"select confirm_delivery({A1}, 'demo'); "
                 f"select jsonb_build_object('second', confirm_delivery({A1}, 'demo'), 'paid_by', (select paid_by from orders where id={A1}), "
                 f"'confirmed', (select count(*) from order_events where order_id={A1} and event = 'order.confirmed')) as out; rollback;")
         self.assertIsInstance(r, list, r)
         out = r[-1]["out"]
-        self.assertEqual(out["paid_by"], "cash")
+        self.assertIsNone(out["paid_by"])
         self.assertEqual(out["confirmed"], 1)
         self.assertTrue(out["second"]["already_done"])
 

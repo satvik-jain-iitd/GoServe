@@ -1,0 +1,4 @@
+# Story #1863: database tests that fail on a fresh database built from every migration (DB job, run 46615420155).
+# One line per test: module.Class.test | #issue | stale / needs-fixture / suspected-bug.
+# The DB job fails on a failure not listed here, and on a listed test that now passes: the fix PR removes its line, so the list only shrinks.
+

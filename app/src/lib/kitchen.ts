@@ -1,12 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { OrderBill } from "./orders";
 // What the kitchen sees: the orders of this session, newest first, and the one button each order can have (story #49).
 // The rider's steps (out for delivery, delivered) belong to story #50, so after Ready the kitchen has no button.
-export type OrderLine = { menu_item_id: string; name: string; qty: number; price_paise: number };
+export type OrderLine = { menu_item_id: string; name: string; qty: number; price_paise: number; extras_paise?: number };
 export type Order = {
-  id: string; session_id: string; status: string; address: string; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null;
+  id: string; session_id: string; status: string; address: string; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
   payment_method?: string | null; paid_at?: string | null;   // story #552: online orders wait for the payment
   customer_name?: string | null; customer_phone?: string | null;
-  kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
+  kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
+  money_due_reason?: string | null; money_due_note?: string | null;   // story #1319
+  drop_lat?: number | null; drop_lng?: number | null;   // story #1182: the customer's exact pin, when the order has one
 };
 
 export const shortId = (id: string): string => id.slice(0, 8);   // the order number the customer and the kitchen both say
@@ -31,8 +34,21 @@ export const cancelKind = (o: { status: string; cancelled_by?: string | null; ca
   const why = o.cancel_reason?.trim();
   return !why || why === "cancelled by customer" ? "customer" : why === "refused_at_door" ? "rider" : "declined";
 };
+/** Story 1454 (board KC1): the kitchen's cancelled row says the word once: by the customer, or the kitchen's or admin's own reason. */
+export const cancelLine = (o: { status: string; cancelled_by?: string | null; cancel_reason?: string | null }): string => {
+  const kind = cancelKind(o);
+  if (kind === "customer") return "Cancelled by the customer · stop cooking";
+  const why = kind === "rider" ? "refused at the door" : o.cancel_reason?.trim().replace(/^cancell?ed\b[\s:·-]*/i, "");   // review of PR 1477: the rider's code in words
+  return why ? `Cancelled · ${why} · stop cooking` : "Cancelled · stop cooking";
+};
 export const statusLabel = (status: string): string => LABELS[status] ?? status;
 /** The staff apps (kitchen, admin) say "New" for a placed order; the customer sees "Placed". One place for the difference (H12). */
+const DUE_WORDS: Record<string, string> = { says_already_paid: "Says it is already paid", will_pay_later: "Will pay later", did_not_have_money: "Did not have the money" };
+/** Story #1319: the red line on a Delivered order whose money was not collected; null when nothing is due. */
+export const dueLine = (o: { status: string; money_due_reason?: string | null; money_due_note?: string | null }): string | null => {
+  const why = o.money_due_reason === "other" ? o.money_due_note?.trim() || "Another reason" : o.money_due_reason ? DUE_WORDS[o.money_due_reason] : null;
+  return o.status === "delivered" && why ? `! Money not collected · ${why}` : null;
+};
 export const staffLabel = (status: string): string => (status === "placed" ? "New" : statusLabel(status));
 
 const WITH_RIDER = ["out_for_delivery", "delivered", "cancelled"];   // not the kitchen's any more
@@ -44,10 +60,13 @@ const oldestFirst = (a: Order, b: Order) => a.created_at.localeCompare(b.created
 export const newTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "placed").sort(oldestFirst);
 export const cookingTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "accepted" || o.status === "preparing").sort(oldestFirst);
 export const readyTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "ready").sort(oldestFirst);
-/** Story #230: a ticket the cook had on Cooking that turned cancelled stays a minute, stamped Cancelled, so the cook knows. `seen` = ids that were on Cooking. */
+/** Story 230: a ticket the cook had on Cooking that turned cancelled stays a minute, stamped Cancelled, so the cook knows. `seen` = ids that were on Cooking.
+ *  Story 1794: an admin's cancel stays a minute whatever the kitchen had seen (New, Cooking, Ready, or not at all). */
 export const justCancelled = (orders: Order[], seen: Set<string>, now: Date, ms = 60_000): Order[] =>
-  orders.filter((o) => o.status === "cancelled" && seen.has(o.id) && now.getTime() - Date.parse(o.updated_at) < ms).sort(oldestFirst);
-export type Done = { status: string; updated_at: string; total_paise: number; paid_by?: string | null; cash_handed_at?: string | null; rider_id?: string | null };
+  orders.filter((o) => o.status === "cancelled" && (seen.has(o.id) || o.cancelled_by === "admin") && now.getTime() - Date.parse(o.updated_at) < ms).sort(oldestFirst);
+export type Done = { status: string; updated_at: string; delivered_at?: string | null; total_paise: number; paid_by?: string | null; cash_handed_at?: string | null; rider_id?: string | null };
+/** When the order was delivered (story 1448). updated_at moves on every later change (a Change, the night's hand-over); delivered_at is set once. Older rows have none. */
+export const deliveredAt = (o: { updated_at: string; delivered_at?: string | null }): string => o.delivered_at ?? o.updated_at;
 export type Hours = { opens: string | null; closes: string | null };
 /** The cash day a time belongs to (story #229). A kitchen that closes past midnight (closes before opens, "18:00" to "02:00") keeps the night in one day:
  *  the closing hours are rolled back before the date is read. Any other kitchen, or unknown hours, uses the calendar day. */
@@ -58,9 +77,14 @@ export const dayOf = (iso: string | Date, hours?: Hours | null): string => {
 };
 /** The orders delivered today, by the phone's clock, newest first (the rider's Today, the kitchen's done count). */
 export const deliveredToday = <T extends Done>(orders: T[], now = new Date(), hours?: Hours | null): T[] =>
-  orders.filter((o) => o.status === "delivered" && dayOf(o.updated_at, hours) === dayOf(now, hours))
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-export const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  orders.filter((o) => o.status === "delivered" && dayOf(deliveredAt(o), hours) === dayOf(now, hours))
+    .sort((a, b) => deliveredAt(b).localeCompare(deliveredAt(a)));
+// Item 18: today shows "19:00"; an order of another day shows "29 Nov 19:00" (24 hour). `now` is for the tests.
+export const hhmm = (iso: string, now: number = Date.now()): string => {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${time}`;
+};
 /** True when "HH:MM" now lies outside the opening hours; a kitchen open 18:00 to 02:00 crosses midnight. Unknown hours: never outside. */
 export const outsideHours = (opens: string | null, closes: string | null, now: string): boolean => {
   if (!opens || !closes || opens === closes) return false;
@@ -86,7 +110,12 @@ export const riderActions = (status: string): RiderAction[] => {
   if (status === "out_for_delivery") return [{ kind: "event", event: "order.arriving", label: "Arriving" }, { kind: "status", to: "delivered", label: "Delivered" }, { kind: "refused", label: "Not delivered" }];
   return [];
 };
-export const riderOrders = (orders: Order[]): Order[] => orders.filter((o) => o.status === "ready" || o.status === "out_for_delivery").sort((a, b) => a.created_at.localeCompare(b.created_at));   // oldest first: the job in hand is the one waiting longest
+// Item 2: an order older than this is stuck (the rider never reached it): it goes after the fresh ones, so it cannot hide a new job.
+const STUCK_MS = 12 * 3600_000;
+export const riderOrders = (orders: Order[], now: number = Date.now()): Order[] => {
+  const stuck = (o: Order) => now - Date.parse(o.created_at) > STUCK_MS;
+  return orders.filter((o) => o.status === "ready" || o.status === "out_for_delivery").sort((a, b) => Number(stuck(a)) - Number(stuck(b)) || a.created_at.localeCompare(b.created_at));   // fresh first, oldest first: the job in hand is the one waiting longest
+};
 
 const FLOW = ["placed", "accepted", "preparing", "ready", "out_for_delivery", "delivered"];
 export const trackerSteps = (status: string): { status: string; label: string; state: "done" | "current" | "todo" }[] => {

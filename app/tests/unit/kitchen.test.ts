@@ -1,6 +1,6 @@
 // Story #49: the kitchen list and its next-step buttons. Pure data in, pure data out.
 import { describe, expect, it } from "vitest";
-import { kitchenOrders, mergeOrder, nextStep, shortId, statusLabel, type Order, newTickets, cookingTickets, readyTickets, deliveredToday, outsideHours, staffLabel } from "../../src/lib/kitchen";
+import { kitchenOrders, mergeOrder, nextStep, shortId, statusLabel, type Order, newTickets, cookingTickets, readyTickets, deliveredToday, outsideHours, staffLabel, dueLine } from "../../src/lib/kitchen";
 
 const o = (id: string, status: string, created_at: string, updated_at = created_at): Order => ({
   id, status, created_at, updated_at, session_id: "s1", address: "Flat 4", total_paise: 100, items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 1, price_paise: 100 }],
@@ -60,7 +60,7 @@ describe("kitchenOrders and labels", () => {
 });
 
 // ---- Story #50: rider steps and the customer tracker ----
-import { riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
+import { hhmm, riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
 
 describe("rider steps", () => {
   it("S1 a ready order can be picked up; an order on the road can be marked arriving or delivered", () => {
@@ -185,5 +185,79 @@ describe("minutesAway", () => {
   });
   it("never says 0: the rider at the door is 1 minute", () => {
     expect(minutesAway({ lat: 28.5535, lng: 77.1935, updated_at: "2026-10-25T11:59:00Z" }, kitchen, now)).toBe(1);
+  });
+});
+
+// Story 1454 (board KC1): a cancelled row says the word once, with who or why.
+import { cancelLine } from "../../src/lib/kitchen";
+describe("cancelLine", () => {
+  const o = (extra: object) => ({ status: "cancelled", ...extra });
+  it("the customer's cancel says Cancelled by the customer · stop cooking", () => {
+    expect(cancelLine(o({ cancelled_by: "customer", cancel_reason: "cancelled by customer" }))).toBe("Cancelled by the customer · stop cooking");
+    expect(cancelLine(o({ cancel_reason: "cancelled by customer" }))).toBe("Cancelled by the customer · stop cooking");   // an old row, read from its text
+    expect(cancelLine(o({}))).toBe("Cancelled by the customer · stop cooking");
+  });
+  it("the kitchen's or admin's own reason takes the place of by the customer", () => {
+    expect(cancelLine(o({ cancelled_by: "kitchen", cancel_reason: "Paneer is over" }))).toBe("Cancelled · Paneer is over · stop cooking");
+  });
+  it("review of PR 1477: only the customer's cancel says by the customer; no reason says no reason; the rider's code is said in words", () => {
+    expect(cancelLine(o({ cancelled_by: "kitchen", cancel_reason: "" }))).toBe("Cancelled · stop cooking");
+    expect(cancelLine(o({ cancelled_by: "admin" }))).toBe("Cancelled · stop cooking");
+    expect(cancelLine(o({ cancelled_by: "rider", cancel_reason: "refused_at_door" }))).toBe("Cancelled · refused at the door · stop cooking");
+    expect(cancelLine(o({ cancel_reason: "refused_at_door" }))).toBe("Cancelled · refused at the door · stop cooking");   // an old row, read from its code
+  });
+  it("the word cancelled shows once", () => {
+    for (const x of [o({ cancel_reason: "cancelled by customer" }), o({ cancelled_by: "admin", cancel_reason: "Cancelled: duplicate order" })])
+      expect(cancelLine(x).match(/cancel/gi)).toHaveLength(1);
+  });
+});
+
+
+it("item 2: an old stuck job never hides the new one: orders from the last 12 hours come first, the stuck ones after", () => {
+  const o = (id: string, status: string, created_at: string) => ({ id, session_id: "s", status, address: "", items: [], total_paise: 1, created_at, updated_at: created_at });
+  const now = Date.parse("2026-11-30T20:00:00Z");
+  const list = [o("stuck", "out_for_delivery", "2026-11-29T20:00:00Z"), o("new-b", "ready", "2026-11-30T19:50:00Z"), o("new-a", "ready", "2026-11-30T19:40:00Z")];
+  expect(riderOrders(list, now).map((r) => r.id)).toEqual(["new-a", "new-b", "stuck"]);
+});
+
+describe("item 18: a kitchen row of another day shows its date", () => {
+  const at = (d: number, h: number, m: number) => new Date(2026, 10, d, h, m).toISOString();   // local time, so the test holds in any zone
+  const now = new Date(2026, 10, 30, 21, 0).getTime();
+  it("today shows the time only, as before", () => { expect(hhmm(at(30, 19, 0), now)).toBe("19:00"); });
+  it("yesterday and older show the date and the time, 24 hour", () => {
+    expect(hhmm(at(29, 19, 0), now)).toBe("29 Nov 19:00");
+    expect(hhmm(at(1, 8, 5), now)).toBe("1 Nov 08:05");
+  });
+  it("across midnight: 23:50 last night is yesterday, 00:10 this morning is today", () => {
+    const midnight = new Date(2026, 11, 1, 0, 30).getTime();
+    expect(hhmm(new Date(2026, 10, 30, 23, 50).toISOString(), midnight)).toBe("30 Nov 23:50");
+    expect(hhmm(new Date(2026, 11, 1, 0, 10).toISOString(), midnight)).toBe("00:10");
+  });
+});
+
+// Item 30 (QA 1 Dec): a cancelled order is never cash owed, whatever day it is from. "From older days" on the hand-over sheet and the rider's older cash count delivered cash orders only.
+import { cashByRider } from "../../src/lib/kitchen";
+import { olderDue } from "../../src/lib/pastDays";
+describe("cancelled orders are never cash owed (item 30)", () => {
+  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: null, cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
+  const all = [o("ddb6a500", "cancelled"), o("older-delivered", "delivered"), o("today", "delivered", { created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:30:00Z", delivered_at: "2026-12-01T10:30:00Z" })];
+  it("the hand-over sheet's older cash leaves out the cancelled order", () => {
+    const rows = cashByRider([all[2]], all);
+    expect(rows).toEqual([{ rider_id: "r1", inHand: 32000, handed: 0, older: 32000 }]);   // only the delivered one of 28 Nov
+  });
+  it("the rider's older cash leaves out the cancelled order", () => {
+    expect(olderDue(all, new Date("2026-12-01T12:00:00Z")).paise).toBe(32000);
+  });
+  it("a cancelled order alone is no cash at all", () => {
+    expect(cashByRider([], [all[0]])).toEqual([]);
+    expect(olderDue([all[0]], new Date("2026-12-01T12:00:00Z")).paise).toBe(0);
+  });
+});
+
+describe("dueLine after the purge (story 1884)", () => {
+  it("says Another reason when the words were wiped, so the red line stays", () => {
+    expect(dueLine({ status: "delivered", money_due_reason: "other", money_due_note: null })).toBe("! Money not collected · Another reason");
+    expect(dueLine({ status: "delivered", money_due_reason: "other", money_due_note: "Knows the rider" })).toBe("! Money not collected · Knows the rider");
+    expect(dueLine({ status: "delivered", money_due_reason: null, money_due_note: null })).toBeNull();
   });
 });

@@ -1,64 +1,76 @@
 // The customer flow in one place: menu, cart, bill, placed (story #48). No router yet: four steps in state.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDish, cartLines, cartTotal, changeQty, reorderCart, toOrderItems, type Cart } from "./lib/cart";
-import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, confirmHandover, isCash } from "./lib/kitchen";
+import { fetchDoorMethods, type DoorMethod } from "./lib/doorMethods";
+import { onBackScreen, screenStep, useBackCloses } from "./lib/back";
+import { readRiderQr } from "./lib/payMethods";
+import { addDish, BILL_CLEARED_LINE, cartLines, cartTotal, changeQty, kitchenChangedBill, KITCHEN_CHANGED_MENU, moveCart, notMadeLine, reorderCart, toOrderItems, type Cart, type Held, type Line } from "./lib/cart";
+import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, confirmHandover, deliveredAt, isCash } from "./lib/kitchen";
 import { clientPlatform } from "./lib/platform";
 import { riderRefused, savePlatform, tapCall } from "./lib/signals";
 import { useLiveOrders } from "./lib/useLiveOrders";
 import { loadMenu, MENU_KEY, type Dish } from "./lib/menu";
-import { fetchKitchens, forgetArea, loadArea, loadPin, closedCopy, clearedLine, openingText, resolveArea, savePin, shownArea, type Area } from "./lib/area";
-import { dropFor } from "./lib/locate";
+import { chooseKitchen, fetchKitchens, loadArea, closedCopy, clearedLine, openingText, resolveArea, shownArea, isPin, type Area } from "./lib/area";
+import { clearPlace, HERE, herePlace, isHere, loadPlace, pointOf, savePlace, type StoredPlace } from "./lib/place";
 import { AreaScreen } from "./screens/AreaScreen";
 import { AlertsAsk } from "./screens/AlertsAsk";
 import { LocationOffSheet } from "./screens/LocationOffSheet";
+import { WhereToDeliver } from "./screens/WhereToDeliver";
+import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
 import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
 import { AdminGate } from "./screens/AdminGate";
 import { RiderGate } from "./screens/RiderGate";
-import { fetchKitchen, type KitchenCard, type RiderGateState } from "./lib/rider";
+import { readRates, type Rates } from "./lib/incentive";
+import { readPastDays } from "./lib/pastDays";
+import { readSupportPhone } from "./lib/supportPhone";
+import { fetchKitchen, fetchOnlyKitchen, LOCATION_EVERY_MS, riderChangePaid, type KitchenCard, type RiderGateState } from "./lib/rider";
 import { KitchenGate, type KitchenGateState } from "./screens/KitchenGate";
 import { enablePush, watchSession } from "./lib/push";
 import { takeReturn } from "./lib/auth";
 import { alertsState, readOff, turnAlertsOff, writeOff, type Alerts } from "./lib/alerts";
-import { loadProfile, saveProfile } from "./lib/profile";
+import { isPhone, loadProfile, markPlace, placeMark, saveProfile } from "./lib/profile";
 import { capture } from "./lib/analytics";
-import { actDeps, addEvent, changeStatus, confirmDelivery, declineOrder, orderDeps, PlaceError, sendFeedback, type PlacedOrder } from "./lib/orders";
-import { confirmAt, DEFAULT_CFG, mayAsk, notYet, reaskMs, type ConfirmCfg } from "./lib/confirm";
+import { actDeps, addEvent, changeStatus, declineOrder, orderDeps, PlaceError, sendFeedback, type PlacedOrder } from "./lib/orders";
 import { fetchOrders } from "./lib/live";
 import { pushTrail } from "./lib/trail";
 import { trace } from "./lib/trace";
 import { cancelLine, NO_INTERNET } from "./lib/errorLines";
 import { FeedbackSheet } from "./screens/FeedbackSheet";
-import { ensureSession, fetchMenuRows, fetchRiderCard, getClient, type RiderCard } from "./lib/supabase";
+import { ensureCustomerSession, ensureSession, fetchDishVeg, fetchMenuRows, fetchRiderCard, getClient, isLeaving, markLeaving, SessionEnded, signOutHere, type RiderCard } from "./lib/supabase";
+import { wasSignedIn } from "./lib/deviceOwner";
 import { openTill } from "./lib/browse";
 import { AccountScreen } from "./screens/AccountScreen";
 import { DeliverToScreen } from "./screens/DeliverToScreen";
-import { placeSearch } from "./lib/placeSearch";
-import { PinMapScreen } from "./screens/PinMapScreen";
-import { distanceM, FAR_M, addAddress, editAddress, firstFromProfile, listAddresses, lastUsed, removeAddress, touchAddress, type SavedAddress } from "./lib/addresses";
-import { currentPlace, type Place } from "./lib/locate";
+import { placeSearch, type PlaceHit } from "./lib/placeSearch";
+import { PinMapScreen, type Saved } from "./screens/PinMapScreen";
+import { keepRecent, listRecents, recentAt, recentWords, RECENTS_MAX, touchRecent, type Recent, type Searched } from "./lib/recents";
+import { distanceM, FAR_M, NEAR_M, addAddress, editAddress, hasPoint, hereRow, listAddresses, lastUsed, nearM, nearSaved, removeAddress, touchAddress, type SavedAddress } from "./lib/addresses";
+import { boxWhy, findPhone, nearestPin, readNearestPin, type LocWhy, type Phone, type Place } from "./lib/locate";
 import { currentSession, scopeFor } from "./lib/session";
 import { MenuScreen } from "./screens/MenuScreen";
-import { BillScreen } from "./screens/BillScreen";
+import { BillScreen, CONFIRM_PLACE_LINE } from "./screens/BillScreen";
 import { OFFERS_ON } from "./lib/quote";
 import { watchMenu } from "./lib/liveMenu";
-import { placeOrderV2, PriceChanged, v2Deps } from "./lib/ordersV2";
+import { placeDeps, placeOrderV2, PriceChanged, renewSession } from "./lib/ordersV2";
 import { useOffers } from "./lib/useOffers";
+import { useLoadedFee } from "./lib/feeLoaded";
 import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
-import { NameSheet, OtpSheet } from "./screens/OtpSheet";
-import { Skeleton } from "./ui";
+import { OtpSheet } from "./screens/OtpSheet";
+import { Skeleton, Sheet } from "./ui";
 import { otpLoginOn, rememberOtpSetting } from "./lib/otpGate";
 import { watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { registerNative, wrapperToken } from "./lib/pushNative";
+import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
-import { readPinPoint, readRider, watchRider, type LatLng } from "./lib/riderTrack";
+import { readRider, watchRider, type Tracked } from "./lib/riderTrack";
 import { readEta, type Eta } from "./lib/eta";
-import { readArriving, watchArriving } from "./lib/arriving";
+import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
+import { OrderCapsule } from "./ui/OrderCapsule";
+import { readArriving, readStepTimes, riderArrivingAt, riderAtDoor, watchArriving, type StepTimes } from "./lib/arriving";
 import type { Point } from "./lib/riderMap";
 import { KitchenScreen } from "./screens/KitchenScreen";
 import { RiderScreen } from "./screens/RiderScreen";
@@ -71,14 +83,23 @@ type Step = "menu" | "bill" | "placed" | "orders" | "account" | "deliver";
 type Role = "customer" | "kitchen" | "rider" | "split" | "ops" | "admin";
 
 const api = orderDeps;
+const CITY_CENTRE: Place = { lat: 28.6139, lng: 77.209 };   // story 1573: where the map opens when nothing else says; a guess, so the address search never uses it as its centre
 
 // `lock` makes this one of the role apps (story #83): that role only, no role tabs, no demo tools. Without it, this is the demo console.
-const LOC_WAIT_MS = 5000;   // story #1056: how long the app waits for a position before it shows the location-off sheet
 export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
-  const [menu, setMenu] = useState<{ dishes: Dish[]; fromCache: boolean; slow?: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ dishes: Dish[]; fromCache: boolean; slow?: boolean; kitchen?: string } | null>(null);   // kitchen (story 1540): whose menu this is, in the customer app
   // The customer app asks for a pin code and shows the menu of the kitchen that serves it (story B2). The demo console and the other apps keep the plain menu.
-  const land = useRef(false);
-  const [pin, setPin] = useState<string | null>(() => (lock === "customer" ? loadPin() : null));
+  // Story 1532: the one delivery place (point, words, postal code, house, confirmed mark), kept in the phone as one thing (lib/place.ts). The postal code, the words and the point are read from it.
+  const [where, setPlaceNow] = useState<StoredPlace | null>(loadPlace);
+  const whereNow = useRef(where);   // the latest place, for code that runs after a wait (the find on open, a delete after its Undo)
+  whereNow.current = where;
+  const setPlace = (next: StoredPlace | null) => { whereNow.current = next; setPlaceNow(next); if (next) savePlace(next); else clearPlace(); };
+  const pin = lock === "customer" ? where?.pin ?? null : null;
+  const address = where?.address ?? "";
+  const selectedId = where?.id ?? null;
+  const lat = where?.lat ?? null;
+  const lng = where?.lng ?? null;
+  const from = useMemo(() => (lat !== null && lng !== null ? { lat, lng } : null), [lat, lng]);   // where the food goes, confirmed or not: it picks the nearest kitchen
   const [area, setArea] = useState<Area | null>(() => (lock === "customer" ? loadArea() : null));   // #242 D15: a saved kitchen opens the menu before the network answers
   const [areaError, setAreaError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => new Date());   // #321: the kitchen's hours are checked against this, so the menu closes at closing time without a reload
@@ -90,8 +111,6 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const shown = shownArea(area, clock);
   const [looking, setLooking] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
-  const [fixAddress, setFixAddress] = useState<string | null>(null);   // story #910: the address the fix belongs to; a hand edit after it clears the drop point
-  const [from, setFrom] = useState<{ lat: number; lng: number } | null>(null);   // story #668: where the customer is, when they allowed location; it picks the nearest kitchen
   const [menuTry, setMenuTry] = useState(0);   // story #637: Try again and the phone coming back online read the menu again
   useEffect(() => {
     const again = () => setMenuTry((n) => n + 1);
@@ -101,11 +120,29 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // The customer app keeps an unfinished order across a refresh (story B1); the demo console and the other apps start fresh.
   const [draft0] = useState(() => (lock === "customer" ? loadDraft() : null));
   const [step, setStep] = useState<Step>(lock === "customer" && takeReturn() ? "account" : draft0 && draft0.step !== "placed" && draft0.step !== "orders" ? draft0.step === "cart" ? "bill" : (draft0.step as Step) : "menu");   // an older draft may hold the cart step: the bill replaced it (H10c)
+  // Story 1396, 1415: every screen but the menu (the bill, the tracker, orders, You, Deliver to) adds a Back step, so the phone's Back shows the screen under them; on the menu Back leaves the app (lib/back.ts).
+  const stepNow = useRef(step);
+  stepNow.current = step;
+  const fromBack = useRef<Step | null>(null);
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lock !== "customer") return;
+    onBackScreen((sc) => { if (sc === stepNow.current) return; fromBack.current = sc as Step; setStep(sc as Step); });
+  }, []);
+  useEffect(() => {
+    if (lock !== "customer") return;
+    const stepped = step !== "menu";
+    const was = lastStep.current;
+    lastStep.current = step;
+    if (fromBack.current === step) { fromBack.current = null; return; }
+    screenStep(step, stepped, was === "bill" && step === "placed");   // a placed order: Back from the tracker shows the menu, never the bill again
+  }, [step]);
   const [cart, setCart] = useState<Cart>(draft0?.cart ?? {});
-  const [address, setAddress] = useState(draft0?.address ?? "");
   const [note, setNote] = useState("");   // story #935: the note for the kitchen is for this order only, never kept
   const [name, setName] = useState(draft0?.name ?? "");
   const [phone, setPhone] = useState(draft0?.phone ?? "");
+  const [savedPhone, setSavedPhone] = useState<string | null>(null);   // story 1417 (board BF2): the phone kept on the account; the bill shows it on one line
+  const [signInName, setSignInName] = useState("");   // story 1417: the Bill never asks the name; the order takes this one when none is saved
   // Story #551: the phone code at checkout. verified = this user already has a phone linked.
   // Story 829: the phone code is a switch the admin flips (settings row otp_login_on), off until an SMS provider is live. The login wall (Google, or the code) shows to
   // a signed-out customer either way. otpSetting: undefined = not read yet, null = could not be read (then VITE_OTP_GATE, then off).
@@ -122,13 +159,14 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);   // story #667: null = not asked yet; the first screen waits so a returning customer never sees it flash
   const [email, setEmail] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);   // story #975: the Google photo in the profile circle; none for a phone or guest account
-  const [otpOpen, setOtpOpen] = useState(false);
-  const [nameOpen, setNameOpen] = useState(false);
-  const [nameAsked, setNameAsked] = useState(false);
-  const [pendingPlace, setPendingPlace] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // Story #552: how you pay. cod = today's cash order. UPI or Card: the order is placed, then Pay now makes the payment (the state machine lives here).
   const [payMethod, setPayMethod] = useState<PayMethod>("cod");
+  // Story #1261 (board P6): the ways to pay at the door that Admin has on, read when the bill opens. The pick is only what the screen shows; the rider records how it was paid.
+  const [doorMethods, setDoorMethods] = useState<DoorMethod[] | null>(null);   // null: the read has not answered yet
+  const [doorPick, setDoorPick] = useState<DoorMethod | null>(null);
+  const doorValue: DoorMethod | null = doorMethods && doorPick && doorMethods.includes(doorPick) ? doorPick : doorMethods?.[0] ?? null;
+  useEffect(() => { if (step === "bill" && lock === "customer") void fetchDoorMethods(getClient()).then(setDoorMethods); }, [step, lock]);
   const [payState, setPayState] = useState<"ready" | "starting" | "waiting" | "failed" | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [payStart, setPayStart] = useState<string | null>(null);
@@ -141,9 +179,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (lock !== "customer") return;
     ensureSession().then(() => loadProfile(getClient())).then((p) => {
       if (!p) return;
-      setName((v) => v || p.name);
+      setName((v) => p.name || v);   // story 1417: a name saved on You wins over the sign-in name
       setPhone((v) => v || p.phone);
-      setAddress((v) => v || p.address);
+      if (isPhone(p.phone)) setSavedPhone(p.phone);
     }).catch(() => {});
   }, [lock]);
   const [sending, setSending] = useState(false);
@@ -151,14 +189,22 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [role, setRole] = useState<Role>(lock ?? "customer");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [arrived, setArrived] = useState<Set<string>>(new Set());
+  const [pendingRefusal, setPendingRefusal] = useState<Order | null>(null);   // story 1711: Could not deliver? asks in our own sheet, never a browser box
+  useBackCloses(pendingRefusal !== null, () => setPendingRefusal(null));
+  useEffect(() => {
+    if (!pendingRefusal) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPendingRefusal(null); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [pendingRefusal]);
+  const [arrived, setArrived] = useState<Map<string, string>>(new Map());   // story 1182: order id to when Arriving was sent
   // The live list runs for the kitchen, the rider, and the customer while the tracker is on screen.
   // Autopilot (story #53): 'demo' is the offline story played from local data; 'auto' is the autopilot moving a real order.
   const [auto, setAuto] = useState(false);
   const [demo, setDemo] = useState(false);
   const [autoNote, setAutoNote] = useState<string | null>(null);
   const [resumed, setResumed] = useState(false);   // only the customer app (not the demo console) looks once, at load, for an order that is still open
-  const live = useLiveOrders(!demo && (auto || role === "kitchen" || role === "rider" || role === "split" || role === "ops" || (role === "customer" && (step === "placed" || step === "orders" || (lock === "customer" && !resumed)))), lock === "kitchen" || lock === "rider" ? lock : undefined);
+  const live = useLiveOrders(!demo && (auto || role === "kitchen" || role === "rider" || role === "split" || role === "ops" || (role === "customer" && (step === "placed" || step === "orders" || (lock === "customer" && (!resumed || step === "menu"))))), lock === "kitchen" || lock === "rider" ? lock : undefined);
   const { orders, setOrders } = live;
   const sawLoading = useRef(false);
   useEffect(() => {
@@ -168,26 +214,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     setResumed(true);
     const open = openOrderToResume(orders);
     if (open && step === "menu" && !placed) {
-      setPlaced({ id: open.id, status: open.status, total_paise: open.total_paise, updated_at: open.updated_at, paid_by: open.paid_by ?? null });
+      setPlaced({ id: open.id, status: open.status, total_paise: open.total_paise, updated_at: open.updated_at, paid_by: open.paid_by ?? null, bill: open.bill ?? null });
       setPlacedAt(open.created_at);
       setStep("placed");
     }
   }, [live.loading, orders, resumed, lock, demo, step, placed]);
   const ops = useOps(!demo && role === "ops", orders);   // the offline story never asks the server
   const keyRef = useRef<{ fingerprint: string; key: string } | null>(null);
-  // Delivered by hand (story S-C): the delivery question for the customer's order, the Yes, and the Not yet.
-  const [confirmCfg, setConfirmCfg] = useState<ConfirmCfg>(DEFAULT_CFG);
+  const [cancelError, setCancelError] = useState<string | null>(null);   // the cancel line under the slip
   const [placedAt, setPlacedAt] = useState(() => new Date().toISOString());
   const [placedLines, setPlacedLines] = useState<{ name: string; qty: number; paise: number }[]>([]);   // what the bill showed, for the slip until the live copy arrives
-  const [asking, setAsking] = useState(false);
-  const [snoozeUntil, setSnoozeUntil] = useState(0);
-  const [confirming, setConfirming] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [preset, setPreset] = useState<{ nonce: number; text: string; doing: "ordering" } | undefined>();
-  const notYetCount = useRef(0);
-  const askingRef = useRef(false);
-  const checkingRef = useRef(false);
-  askingRef.current = asking;
   // Story #484: a line in order_trace for what this phone did, on the newest order. Fire and forget.
   const track = (event: string, result?: string, text?: string) => {
     try {
@@ -243,63 +279,6 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     setPayState(null);
     setPayMethod("cod");
   }
-  useEffect(() => {
-    if (!tracked || demo) return void setAsking(false);
-    const check = () => {
-      const due = confirmAt(tracked, confirmCfg);
-      if (due === null) return void setAsking(false);
-      if (Date.now() >= Math.max(due, snoozeUntil)) {
-        if (askingRef.current) return void setAsking(true);
-        // Story #501: a hidden app holds a stale status. Ask only when it is visible and a fresh read says the order is still open.
-        if (document.visibilityState !== "visible" || checkingRef.current) return;
-        checkingRef.current = true;
-        void freshStatus(placed?.id).then((st) => {
-          checkingRef.current = false;
-          if (!mayAsk(document.visibilityState === "visible", st)) return;
-          trackRef.current("delivered_asked", typeof Notification === "undefined" ? "no_notification_api" : Notification.permission, document.visibilityState);
-          remind();
-          setAsking(true);
-        });
-      }
-    };
-    check();
-    const timer = setInterval(check, 1000);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [placed?.id, tracked?.status, tracked?.updated_at, tracked?.created_at, confirmCfg, snoozeUntil, demo]);
-
-  // The server's own word on this order, read just before the question (story #501). null: the read failed.
-  async function freshStatus(id: string | undefined): Promise<string | null> {
-    if (!id) return null;
-    try {
-      const rows = await fetchOrders(getClient(), scopeFor(null, await currentSession()));
-      return rows.find((o) => o.id === id)?.status ?? null;
-    } catch {
-      return null;
-    }
-  }
-  // The phone also shows a notification when the question comes, if the tester allowed it. Some phones only allow it through the service worker.
-  // Story #501: with a push subscription the server push already tells the customer; a second local notice would repeat it. No answer in half a second counts as none.
-  async function hasPush(): Promise<boolean> {
-    try {
-      const sub = await Promise.race([navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()), new Promise<null>((done) => setTimeout(() => done(null), 500))]);
-      return !!sub;
-    } catch {
-      return false;
-    }
-  }
-  async function remind() {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    if (await hasPush()) return void trackRef.current("local_notice", "skipped_push");
-    try {
-      new Notification("Was your order delivered?");
-    } catch {
-      navigator.serviceWorker?.ready.then((r) => r.showNotification("Was your order delivered?")).catch(() => undefined);
-    }
-  }
   // One tap allows the local reminder and, where the phone can, the web push (story A7), so the customer hears about placed, ready and delivered with the app closed.
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const ALERTS_FAILED = "Could not turn alerts on. Try again in a minute.";
@@ -307,8 +286,18 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     let ok = false;
     setAlertsError(null);
     writeOff(window.localStorage, false);
-    const native = await wrapperToken(window);   // story #554: a phone wrapper also registers its device token, with its platform
-    if (native && !(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+    const native = await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
+    if (native) {
+      // Review of the train (story 1846): the phone must allow notifications first. In the app this raises the Android popup, or says no at once when it is blocked.
+      // Only then is the device token registered and the web push dropped; otherwise the row says Off, nothing is registered and the web subscription stays.
+      const p: NotificationPermission = typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+      track("push_subscribe", `native_${p}`, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
+      if (p !== "granted") { setReminder("none"); return false; }
+      if (!(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+      navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
+      setReminder("on");
+      return true;
+    }
     await pushWith(() => Notification.requestPermission()).then((r) => {
       track("push_subscribe", r, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (r === "denied") return setReminder("none");
@@ -334,7 +323,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // Story #1049 part 3 (board NK-A): no kitchen serves this pin. One stored ask per person and pin (area_request_add_v2); nothing is sent from here.
   const [areaAsk, setAreaAsk] = useState<"idle" | "busy" | "done">("idle");
   const [areaAskError, setAreaAskError] = useState<string | null>(null);
-  const [focusSearch, setFocusSearch] = useState(false);   // story #1133: Enter address manually opens the search with the cursor in it
+  const [focusSearch, setFocusSearch] = useState(false);   // story 1133: Search for my address opens the search with the cursor in it. Story 1530: with the pin map open it is the one search, shown in place of the map until a pick or Back
   const [farPick, setFarPick] = useState<null | { at: Place; pin: string; address: string }>(null);   // story #1128 (board C6b): Confirm on a pin no kitchen reaches; NK-A shows for it, C7 never opens
   const [areaOffer, setAreaOffer] = useState<number | null>(null);   // story #1129: the promise the stored row holds; the letter shows it only when the server said so
   // One ask: the stored row for this account and pin (area_request_add_v2). Answers an error in words, or null. The Rs 100 promise comes back in the answer and the letter shows it only then.
@@ -399,41 +388,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (lock !== "customer" || typeof Notification === "undefined") return;
     return watchSession(
       (cb) => { const { data } = getClient().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); },
-      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void pushWith(async () => "granted"); },
+      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void resaveAlerts(window, registerNative, () => pushWith(async () => "granted")); },
     );
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
-  async function yes() {
-    if (!placed) return;
-    pushTrail("customer: yes, delivered");
-    track("delivered_answer", "yes");
-    capture("delivered_yes");
-    setConfirming(true);
-    setConfirmError(null);
-    try {
-      const answer = await confirmDelivery({ orderId: placed.id }, actDeps());
-      const saved = answer.order ?? { ...placed, status: "delivered", updated_at: new Date().toISOString() };   // "Already done": show the delivered state, no line
-      setOrders((cur) => (cur.some((o) => o.id === saved.id) ? mergeOrder(cur, { ...cur.find((o) => o.id === saved.id)!, status: saved.status, updated_at: saved.updated_at, paid_by: saved.paid_by ?? null }) : cur));
-      setPlaced({ ...placed, status: saved.status, updated_at: saved.updated_at, paid_by: saved.paid_by ?? null });
-      setAsking(false);
-    } catch (e) {
-      pushTrail(`error: ${e instanceof Error ? e.message : "confirm failed"}`);
-      setConfirmError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
-    } finally {
-      setConfirming(false);
-    }
-  }
-  function notYetTap() {
-    const n = ++notYetCount.current;
-    pushTrail(`customer: not yet (${n})`);
-    track("delivered_answer", "not_yet", String(n));
-    const next = notYet(n, Date.now(), reaskMs());
-    setAsking(false);
-    if (next.feedback) {
-      setSnoozeUntil(Number.MAX_SAFE_INTEGER);   // the question stops; the Feedback sheet takes over
-      setPreset({ nonce: Date.now(), text: "Order not delivered", doing: "ordering" });
-    } else setSnoozeUntil(next.askAgainAt!);
-  }
-
   useEffect(() => {
     if (lock && lock !== "customer") return;   // story H2: the kitchen, rider, ops and admin apps have nothing to sell
     if (!lock) return void loadMenu(() => fetchMenuRows(), window.localStorage, MENU_KEY, { onLater: setMenu }).then((m) => { setMenu(m); setMenuError(null); }, (e: Error) => setMenuError(e.message));
@@ -453,8 +410,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   useEffect(() => {
     if (lock !== "customer" || !areaKitchenId) return;
     let alive = true;
-    loadMenu(() => fetchMenuRows(areaKitchenId), window.localStorage, `${MENU_KEY}.${areaKitchenId}`, { onLater: (m) => { if (alive) setMenu(m); } })   // story #930: a second read lands, or fails, after the first
-      .then((loaded) => { if (alive) { setMenu(loaded); setMenuError(null); } }, (e: Error) => { if (alive) setMenuError(e.message); });
+    loadMenu(() => fetchMenuRows(areaKitchenId), window.localStorage, `${MENU_KEY}.${areaKitchenId}`, { onLater: (m) => { if (alive) setMenu({ ...m, kitchen: areaKitchenId }); } })   // story 930: a second read lands, or fails, after the first
+      .then((loaded) => { if (alive) { setMenu({ ...loaded, kitchen: areaKitchenId }); setMenuError(null); } }, (e: Error) => { if (alive) setMenuError(e.message); });
     return () => { alive = false; };
   }, [lock, areaKitchenId, menuTry]);
   // Story #619: the kitchen's switch, its hours and its dishes follow live. Any change reads the kitchen and the menu again, quietly (no loading screen).
@@ -469,31 +426,56 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (liveTick === 0 || lock !== "customer" || !pin || !areaKitchenId) return;
     let alive = true;
     resolveArea(pin, () => fetchKitchens(getClient()), window.localStorage, from ?? undefined).then((found) => { if (alive) setArea(found); }, () => undefined);
-    loadMenu(() => fetchMenuRows(areaKitchenId), window.localStorage, `${MENU_KEY}.${areaKitchenId}`, { onLater: (m) => { if (alive) setMenu(m); } }).then((loaded) => { if (alive) { setMenu(loaded); setMenuError(null); } }, () => undefined);
+    loadMenu(() => fetchMenuRows(areaKitchenId), window.localStorage, `${MENU_KEY}.${areaKitchenId}`, { onLater: (m) => { if (alive) setMenu({ ...m, kitchen: areaKitchenId }); } }).then((loaded) => { if (alive) { setMenu({ ...loaded, kitchen: areaKitchenId }); setMenuError(null); } }, () => undefined);
     return () => { alive = false; };
   }, [liveTick]);   // eslint-disable-line react-hooks/exhaustive-deps
-  function choosePin(p: string, at?: { lat: number; lng: number }) {
-    setFrom(at ?? null);
-    land.current = true;   // #525: the mark flies in once, on the first Menu after this pick
-    savePin(p);
-    capture("address_set", { from: at ? "location" : "typed" });
-    setArea(null);
-    setMenu(null);
-    setMenuError(null);
-    setPin(p);
-    ensureSession().then((uid) => getClient().from("customers").upsert({ user_id: uid, pin_code: p, updated_at: new Date().toISOString() }, { onConflict: "user_id" })).catch(() => {});
+  function choosePlace(next: StoredPlace) {   // a new postal code finds the kitchen again; the same one only moves the point
+    if (lock === "customer" && next.pin !== whereNow.current?.pin) {
+      capture("address_set", { from: next.lat !== null ? "location" : "typed" });
+      setArea(null);
+      setMenu(null);
+      setMenuError(null);
+      ensureSession().then((uid) => getClient().from("customers").upsert({ user_id: uid, pin_code: next.pin, updated_at: new Date().toISOString() }, { onConflict: "user_id" })).catch(() => {});
+    }
+    const q = askNow.current;
+    if (q) {   // story 1548: a place was chosen or confirmed, so the box is answered. A place away from this spot: the spot is remembered for the day (a place at it is a known place by itself)
+      if (next.lat === null || next.lng === null || distanceM(q.at, { lat: next.lat, lng: next.lng }) > q.near) saveSpots(withSpot(loadSpots(), q.at, q.moving, new Date()));
+      endAsk();
+    }
+    setPlace(next);
   }
-  // Story #976, changed by #1035: the saved addresses. On open the one used last is picked, always; the phone's place only shows "here" or "N km" on the rows.
+  // Story 976, changed by 1529: the saved addresses. On open the place follows the phone: the saved address it is at, else "Where you are now"; not found, the place stays; the sheet asks only when this phone held no place (story 1547).
   const [saved, setSaved] = useState<SavedAddress[] | null>(null);
-  const [addrTried, setAddrTried] = useState(false);   // story #1112: the saved addresses were asked for (answered or failed): until then a signed-in phone with no pin is loading, not new
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [here, setHere] = useState<Place | null>(null);
-  const [locOff, setLocOff] = useState<null | { denied: boolean; busy: boolean; how: boolean }>(null);   // story #1056: the location-off sheet, shown once per app open
+  const [addrTried, setAddrTried] = useState(false);   // story #1112: the open is over (the addresses answered or failed, the phone was looked for): until then a signed-in phone with no pin is loading, not new
+  const [here, setHere] = useState<Phone | null>(null);
+  const [why, setWhy] = useState<LocWhy | null>(null);   // bug 1526: why the phone was not found; null when it was found or not looked for yet
+  const [finding, setFinding] = useState(false);   // a tap's find is running: the tapped button says so
+  const [sheet, setSheet] = useState(false);   // story #1056, board LO-V1: the sheet "Where to bring your food?", once per app open
+  const [known, setKnown] = useState(false);   // story 1529: this customer has confirmed a place once (the mark on the server, a saved address, or a place on this phone): never the first-open screen again
+  const marked = useRef(false);
+  const savedNow = useRef(saved); savedNow.current = saved;
+  const [recents, setRecents] = useState<Recent[]>([]);   // story 1530: "Recently searched", the customer's own rows
+  const recentsNow = useRef(recents); recentsNow.current = recents;
+  const tapWrite = useRef<Promise<Recent | null>>(Promise.resolve(null));   // story 1609: the write of the last tap in search
+  const hereNow = useRef(here); hereNow.current = here;
+  const whyNow = useRef(why); whyNow.current = why;
+  const [whyTap, setWhyTap] = useState(false);   // story 1610: the cause came from a tap. Too slow, or no cause, shows a box on Deliver to only then
+  const cartNow = useRef(cart); cartNow.current = cart;
+  // Story 1548: the box "Where should we deliver?". Set while the phone is far from every saved address and every place confirmed before, until a place is chosen.
+  // at: the phone's place it asks about. served: a kitchen of ours serves it. moving: the fix said the phone moves fast. near: the near distance used.
+  const [ask, setAsk] = useState<null | { at: Place; served: boolean; moving: boolean; near: number }>(null);
+  const askNow = useRef(ask); askNow.current = ask;
+  const endAsk = () => { askNow.current = null; setAsk(null); };
+  const nearGot = useRef<Promise<number> | null>(null);   // the setting address_near_m, read once per app open
+  const [near, setNear] = useState(NEAR_M);   // story 1608: the same value for the Deliver to list (its one "here" row)
+  const readNear = () => (nearGot.current ??= nearM(getClient()).then((n) => { setNear(n); return n; }));
   // Story #1162 (owner, 9 Nov): the kitchen closes (live, or by the clock) under a customer who has items but has NOT placed the order: the app goes to the closed menu, the bill is cleared, and a line says so.
   // A placed order is never moved (the step is "placed" or "orders"), and an order being sent is let finish first.
   const [closedNote, setClosedNote] = useState<string | null>(null);
   const wasOpen = useRef(false);
-  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress }>(null);   // story #1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
+  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
+  const [settingUp, setSettingUp] = useState(false);   // story 1384 (board A1e): the first Save address; the location slip waits with the rider until the kitchen is found
+  useEffect(() => { if (areaError || area?.kind === "none") setSettingUp(false); }, [areaError, area]);   // a failed read or no kitchen here ends it, so a later change of place never shows it again
   useEffect(() => {
     if (lock !== "customer" || !shown) return;
     const open = shown.kind === "ok";
@@ -502,104 +484,208 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (!justClosed || sending) return;
     const items = Object.values(cart).some((q) => q > 0);
     if (!items || !(step === "menu" || step === "bill" || step === "deliver" || pinMap)) return;
-    setCart({}); setNote(""); setPinMap(null); setStep("menu");
+    setCart({}); setNote(""); setPinMap(null); setFocusSearch(false); setStep("menu");
     setClosedNote(clearedLine(shown.opens_at, shown.paused === true));
   }, [shown?.kind]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!closedNote) return;
-    const off = () => setClosedNote(null);
-    window.addEventListener("pointerdown", off, { once: true, capture: true });
+    const off = () => { if (document.querySelector(".ui-closed-note, .ui-greet-line[role=status]")) setClosedNote(null); };   // story 1540: only a tap while the line is on screen (the menu) uses it up; a line set on Deliver to waits for the menu
+    window.addEventListener("pointerdown", off, { capture: true });
     return () => window.removeEventListener("pointerdown", off, { capture: true });
   }, [closedNote]);
-  const mapStart = (): Place => {   // where the map opens when nothing says otherwise: the phone, else the picked address, else the city centre
+  const mapStart = (): Place => {   // where the map opens when nothing says otherwise: the phone, else the picked address, else the kitchen whose menu shows (story 1502), else the city centre
     const row = (saved ?? []).find((r) => r.id === selectedId);
-    return here ?? (row && row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : { lat: 28.6139, lng: 77.209 });
+    const k = area?.kind === "ok" ? area.kitchen : null;
+    return here ?? (row && row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE);
+  };
+  const openAtStart = (edit?: SavedAddress) => setPinMap({ center: mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
+  const confirmOnMap = () => {   // story 1532: the Bill's "Confirm on the map". An old saved row with no pin gets its pin; any other place opens the map at its point
+    const row = (saved ?? []).find((r) => r.id === selectedId);
+    if (row) openAtStart(row); else if (from) setPinMap({ center: from }); else openAtStart();
   };
   const opened = useRef(false);
-  const moved = useRef(false);   // true once the customer has left the first menu (the Bill, the placed screen, any page)
-  if (step !== "menu") moved.current = true;
-  function useSaved(a: SavedAddress, touch: boolean) {   // the Bill reads `address`; a new pin code finds the kitchen again
-    setSelectedId(a.id);
-    setAddress(a.address);
-    setFixAddress(a.lat !== null && a.lng !== null ? a.address : null);   // story #1049: a saved place with its pin carries its drop point while the words stay as saved
-    const at = a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : undefined;
-    if (a.pin !== pin) choosePin(a.pin, at); else setFrom(at ?? null);   // story #1182: the same pin code still moves the drop point to this address's own pin
+  const held = () => stepNow.current === "bill" || stepNow.current === "placed" || stepNow.current === "orders";   // story #1014: a customer on the Bill or the tracker is never pulled
+  function useSaved(a: SavedAddress, touch: boolean) {   // story 1532: a saved address with its pin is a confirmed place; an old row with no pin must be confirmed on the map
+    choosePlace({ address: a.address, pin: a.pin, lat: a.lat, lng: a.lng, house: a.house ?? "", landmark: a.landmark ?? "", confirmed: a.lat !== null && a.lng !== null, id: a.id });
     if (touch) {
       const at = new Date().toISOString();
       setSaved((cur) => (cur ?? []).map((r) => (r.id === a.id ? { ...r, last_used_at: at } : r)));
       void touchAddress(getClient(), a.id);
     }
   }
+  const pickRow = (a: SavedAddress) => { if (!hasPoint(a)) return openAtStart(a); useSaved(a, true); setSheet(false); setStep("menu"); };   // a row with no pin cannot be picked: the tap sets its pin
+  function markOnce() {   // story 1529: the mark on the server, set once
+    setKnown(true);
+    if (marked.current) return;
+    marked.current = true;
+    ensureSession().then((uid) => markPlace(getClient(), uid)).catch(() => {});
+  }
+  // Stories 1529 and 1526: look for the phone. By itself the app uses only a permission given before; a tap asks. Not found: the cause is kept, for the true line.
+  async function find(tap: boolean): Promise<Phone | null> {
+    if (tap) setFinding(true);
+    const r = await findPhone(tap, whyNow.current);
+    if (tap) setFinding(false);
+    if (typeof r === "string") { setHere(null); setWhy(r); setWhyTap(tap); return null; }
+    setHere(r); setWhy(null); setSheet(false); void readNear();
+    return r;
+  }
+  // Story 1529, changed by 1548: the place follows the phone only to a saved address. Inside the near distance of one: that address, with no word. A cart in progress
+  // never moves to another kitchen by itself. Away from every known place the place stays and the box asks (story 1548): it never becomes "Where you are now" by itself.
+  // pick false (a return to the app after a find that worked): the place is not moved, only the box is looked at.
+  // tap (the customer tapped "Use my current location" on the sheet): he has chosen, so far from every known place the pin map opens at once, never the box (no second ask).
+  async function follow(at: Phone, pick = true, tap = false) {
+    if (held()) return;
+    const c = getClient();
+    const near = await readNear(), was = whereNow.current;
+    const row = hereRow(savedNow.current ?? [], at, near);   // story 1608: the same row the Deliver to list calls "here"
+    if (row) {
+      endAsk();   // the phone is at a saved address: nothing to ask
+      const next: StoredPlace = { address: row.address, pin: row.pin, lat: row.lat, lng: row.lng, house: row.house ?? "", landmark: row.landmark ?? "", confirmed: true, id: row.id };
+      if (!pick || was?.id === row.id || (was && !(await cartFits(was, next)))) return;
+      if (!held()) choosePlace(next);
+      return;
+    }
+    if (!was) {   // this phone holds no place (the last address was deleted, a new phone): where the phone is, as before, so there is a menu. Not confirmed and not saved: the order waits for the map
+      const pin = pick ? await nearestPin(at, undefined) : "";
+      if (pin && !held() && !whereNow.current) choosePlace(herePlace(at, pin));
+      return;
+    }
+    // Story 1548. A rough fix raises no box, and a known place the fix could be at counts as near: a saved address, a confirmed recent, or the confirmed place this phone holds (story 1530).
+    const slack = at.accuracy ?? 0;
+    const close = (p: { lat: number | null; lng: number | null }) => p.lat !== null && p.lng !== null && distanceM(at, { lat: p.lat, lng: p.lng }) - slack <= near;
+    const known = !!nearSaved(savedNow.current ?? [], at, near, slack) || recentsNow.current.filter((r) => r.confirmed).some(close) || (was.confirmed && close(was));   // the held place counts with or without an id: the saved rows may not have been read (a bad network)
+    if (tap && !known) { endAsk(); return void setPinMap({ center: { lat: at.lat, lng: at.lng } }); }
+    if (slack > ROUGH_M) return;   // a rough read raises no box and ends none
+    if (known || answered(loadSpots(), at, near, new Date(), slack)) return endAsk();
+    if (askNow.current && distanceM(askNow.current.at, at) <= near) return;   // the box is already up for this spot: nothing is read again
+    // Do we deliver there? Our own postal code table and our own kitchens: no map service. A read that fails (a bad network), of the kitchens or of the postal code,
+    // counts as served: the button is greyed only on a true "no"; the pin map then says what is true.
+    const [pin, all] = await Promise.all([readNearestPin(at, undefined), fetchKitchens(c).catch(() => null)]);
+    const served = !all || pin === null || chooseKitchen(all, pin, at).kind !== "none";
+    if (!held() && whereNow.current === was) setAsk({ at: { lat: at.lat, lng: at.lng }, served, moving: (at.speed ?? 0) >= MOVING_MPS, near });
+  }
+  // A cart belongs to one kitchen. True when there is no cart, or both places are served by the same kitchen. A lookup that fails is "no".
+  async function cartFits(cur: StoredPlace, next: StoredPlace): Promise<boolean> {
+    if (!Object.values(cartNow.current).some((q) => q > 0)) return true;
+    const all = await fetchKitchens(getClient()).catch(() => null);
+    const kitchenOf = (p: StoredPlace) => { const a = chooseKitchen(all ?? [], p.pin, p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : undefined); return a.kind === "ok" ? a.kitchen.id : a.kind === "closed" ? a.id : null; };
+    return !!all && kitchenOf(cur) === kitchenOf(next);
+  }
+  const lookAgain = useRef(() => {});
+  lookAgain.current = () => {
+    if (document.visibilityState !== "visible" || finding || !opened.current || !addrTried) return;
+    if (whyNow.current) return void find(false).then((at) => at && follow(at));
+    // Story 1548: a find that worked is made again too, with no ask: the customer may be somewhere new. The place is not moved; a read that fails keeps the last known place.
+    void findPhone(false).then((at) => { if (typeof at !== "string") { setHere(at); void follow(at, false); } });
+  };
+  useEffect(() => {   // back in the app (from the phone's settings, from another app): the phone is looked for again, with no tap and no ask.
+    if (lock !== "customer") return;
+    const back = () => lookAgain.current();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [lock]);
   useEffect(() => {
     if (lock !== "customer" || signedIn !== true || opened.current) return;
     opened.current = true;
     (async () => {
       const c = getClient();
-      const list = await listAddresses(c);
+      const [list, mark] = await Promise.all([listAddresses(c), placeMark(c).catch(() => false), listRecents(c).then((r) => { recentsNow.current = r; setRecents(r); }, () => undefined)]);   // the ref at once (story 1548): the find below looks at the recents before the next render
+      const rows = list ?? [];
+      if (list) { setSaved(list); savedNow.current = list; }
+      marked.current = mark;
+      if (rows.length > 0) markOnce();   // a saved address is a place confirmed once (customers from before the mark)
+      else if (mark || whereNow.current) setKnown(true);
+      if (!mark && rows.length === 0 && !whereNow.current) return;   // a new customer: the first-open screen, and the phone is asked on the tap
+      // Story 1530: the screen does not wait for the find (up to 5 s). What is known shows now: the place on this phone, else the address used last (a row with no pin is skipped).
+      const chosen = !!whereNow.current;   // story 1547: this phone holds a place at the open. Then the sheet never opens by itself: the place stays and nothing is shown
+      const row = chosen || held() ? null : lastUsed(rows.filter(hasPoint));
+      if (row) useSaved(row, false);
       setAddrTried(true);
-      if (list === null) return;
-      setSaved(list);
-      const row = lastUsed(list);
-      if (row && !moved.current) useSaved(row, false);   // story #1014: a customer who already moved on (the Bill, the placed screen) is never pulled back
-      let at: Place | null = null;
-      let off: "denied" | "silent" | null = null;   // story #1056 (board SW3): blocked, or allowed but no position within 5 s
-      try {
-        const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
-        if (perm?.state === "denied") off = "denied";
-        if (perm?.state === "granted") {
-          at = await Promise.race([currentPlace(), new Promise<null>((res) => setTimeout(() => res(null), LOC_WAIT_MS))]);
-          if (!at) off = "silent";
-        }
-      } catch { /* no place: the rows show no distance */ if (!at) off = "silent"; }
-      setHere(at);
-      if (off && !moved.current) setLocOff({ denied: off === "denied", busy: false, how: false });
-    })().catch(() => undefined);
+      const at = await find(false);   // one find by itself per app open; found, the place follows the phone
+      if (at) return await follow(at);
+      if (!held() && rows.length > 0 && !chosen) setSheet(true);   // only a phone with no place (a new phone: the address used last is offered, the customer says where)
+    })().catch(() => undefined).finally(() => setAddrTried(true));
   }, [signedIn]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {   // today's single saved address becomes the first row, Home, once (only while the list is empty)
-    if (saved === null || saved.length > 0) return;
-    const first = firstFromProfile({ address, pin });
-    if (!first) return;
-    let alive = true;
-    addAddress(getClient(), { ...first, lat: from?.lat ?? null, lng: from?.lng ?? null }).then((row) => { if (alive && row) { setSaved([row]); setSelectedId(row.id); } });
-    return () => { alive = false; };
-  }, [saved, address, pin]);   // eslint-disable-line react-hooks/exhaustive-deps
-  async function saveNew(pl: { pin: string; address: string; label?: string; from?: Place }) {
-    const row = await addAddress(getClient(), { label: pl.label || "Home", address: pl.address, pin: pl.pin, lat: pl.from?.lat ?? null, lng: pl.from?.lng ?? null });
-    if (row) { setSaved((cur) => [row, ...(cur ?? [])]); useSaved(row, false); } else { setAddress(pl.address); choosePin(pl.pin, pl.from); }
-    setStep("menu");
+  async function saveNew(pl: { pin: string; address: string; label?: string; from?: Place; house?: string; landmark?: string }) {
+    const row = await addAddress(getClient(), { label: pl.label || "Home", address: pl.address, pin: pl.pin, lat: pl.from?.lat ?? null, lng: pl.from?.lng ?? null, house: pl.house, landmark: pl.landmark });
+    markOnce();   // story 1529: "Confirm & proceed" was tapped; the first-open screen never shows again
+    if (row) { setSaved((cur) => [row, ...(cur ?? [])]); useSaved(row, false); }
+    else choosePlace({ address: pl.address, pin: pl.pin, lat: pl.from?.lat ?? null, lng: pl.from?.lng ?? null, house: pl.house ?? "", landmark: pl.landmark ?? "", confirmed: !!pl.from, id: null });   // story 1532: the save failed; the place the customer confirmed stays, with its point
+    setStep((s) => (s === "bill" ? "bill" : "menu"));   // "Confirm on the map" from the Bill comes back to the Bill
   }
-  async function saveEdit(id: string, a: { pin: string; address: string; label: string; from: Place }) {   // story #1051: the same row, the new words and the new pin
-    const v = { label: a.label, address: a.address, pin: a.pin, lat: a.from.lat, lng: a.from.lng };
+  // Story 1530 (owner, 15 Nov 2026): a place picked from search and confirmed on the pin map is the place now and becomes a recent, never a saved address.
+  // The recent holds the tapped result's own name and address, the confirmed point and a postal code (the result's, ours from nearest_pin, or the one typed on the sheet). Owner, 17 Nov 2026; loan: undo recent_drop_ola().
+  function useSearched(a: Saved, s: Searched) {
+    markOnce();
+    choosePlace({ address: a.address, pin: a.pin, lat: a.from.lat, lng: a.from.lng, house: a.house, landmark: a.landmark, confirmed: true, id: null });
+    setStep((st) => (st === "bill" ? "bill" : "menu"));
+    void (async () => {
+      const tapped = s.row ?? (await tapWrite.current);   // the row he tapped: from the recent list, or the search tap just made
+      const list = tapped ? [tapped, ...recentsNow.current.filter((r) => r.id !== tapped.id)] : recentsNow.current;
+      const pin = a.pinTyped && isPin(a.pin) ? a.pin : ((await nearestPin(a.from, undefined)) || (isPin(a.pin) ? a.pin : ""));   // the pin the customer typed wins; else our table's; else the geocode's pin for the point (the place's own pin)
+      const row = await keepRecent(getClient(), list, { ...recentWords(s.typed, s.hit, a, tapped ?? undefined), pin, lat: a.from.lat, lng: a.from.lng, house: a.house, landmark: a.landmark, source: tapped?.source ?? (s.hit ? (s.hit.from === "own" ? "own" : "ola") : null) }, true, tapped?.id);
+      if (row) setRecents((cur) => [row, ...cur.filter((r) => r.id !== row.id)].slice(0, RECENTS_MAX));
+    })().catch(() => undefined);
+  }
+  // Story 1609 (owner, 17 Nov 2026): a tap on a search result is kept as the customer's own recent at once, marked not confirmed; Confirm on the map updates that row.
+  // The tap's write is kept in tapWrite: a Confirm made fast waits for it, so Confirm updates the tapped row and never adds a second one (reviewer, #1615).
+  function tapRecent(h: PlaceHit, typed: string) {
+    tapWrite.current = (async () => {
+      const pin = h.pin || (await nearestPin(h, undefined)) || "";
+      const row = await keepRecent(getClient(), recentsNow.current, { ...recentWords(typed, h, { house: "", landmark: "", area: "" }), pin, lat: h.lat, lng: h.lng, house: "", landmark: "", source: h.from === "own" ? "own" : "ola" }, false);
+      if (row) setRecents((cur) => [row, ...cur.filter((r) => r.id !== row.id)].slice(0, RECENTS_MAX));
+      return row;
+    })().catch(() => null);
+  }
+  function pickRecent(r: Recent) {   // a recent is a confirmed place with its point; the tap makes it the newest
+    if (!r.confirmed) {   // story 1609 (reviewer, #1615): a recent only tapped in search opens the pin map at its point; the place changes only on Confirm, which updates this row
+      setFocusSearch(false); setSheet(false);
+      setPinMap({ center: { lat: r.lat, lng: r.lng }, follow: false, recent: { typed: r.name, hit: null, row: r } });
+      return;
+    }
+    const used_at = new Date().toISOString();
+    choosePlace({ address: r.address, pin: r.pin, lat: r.lat, lng: r.lng, house: r.house, landmark: r.landmark, confirmed: true, id: null });
+    setRecents((cur) => [{ ...r, used_at }, ...cur.filter((x) => x.id !== r.id)]);
+    void touchRecent(getClient(), r.id);
+    setFocusSearch(false); setPinMap(null); setSheet(false); setStep("menu");
+  }
+  async function saveEdit(id: string, a: { pin: string; address: string; label: string; from: Place; house: string; landmark: string }) {   // story #1051: the same row, the new words and the new pin
+    const v = { label: a.label, address: a.address, pin: a.pin, lat: a.from.lat, lng: a.from.lng, house: a.house, landmark: a.landmark };
     if (!(await editAddress(getClient(), id, v))) return;
     setSaved((cur) => (cur ?? []).map((r) => (r.id === id ? { ...r, ...v } : r)));
-    if (id === selectedId) { setAddress(v.address); if (v.pin !== pin) choosePin(v.pin, a.from); }
+    if (id === selectedId) choosePlace({ address: v.address, pin: v.pin, lat: v.lat, lng: v.lng, house: v.house, landmark: v.landmark, confirmed: true, id });   // story 1532: the picked address keeps its point after an edit
   }
   async function dropSaved(id: string) {
     if (!(await removeAddress(getClient(), id))) return;
-    const rest = (saved ?? []).filter((r) => r.id !== id);
+    const rest = (savedNow.current ?? []).filter((r) => r.id !== id);
     setSaved(rest);
-    if (id !== selectedId) return;
-    const next = [...rest].sort((a, b) => b.last_used_at.localeCompare(a.last_used_at))[0];
+    const was = whereNow.current;
+    if (id !== was?.id) return;
+    const next = lastUsed(rest);
     if (next) return void useSaved(next, false);
-    setSelectedId(null);
-    setAddress("");
-    setStep("menu");
-    changeArea();
+    // Story 1529: the last address is gone. The customer stays on Deliver to, never the first-open screen: the place is where the phone is, or none (then the cart goes with the kitchen).
+    const at = hereNow.current;
+    const pin = at ? await nearestPin(at, undefined) : "";
+    if (!at || !pin) return void changeArea();
+    const here = herePlace(at, pin);
+    if (!(await cartFits(was, here))) clearBill();   // review of PR 1539: the app chose this place, not the customer, so the cart of the old kitchen is not moved to another kitchen; story 1540: the menu says the bill was cleared
+    choosePlace(here);
   }
   function changeArea() {
-    forgetArea();
-    setPin(null);
+    setPlace(null);
     setArea(null);
     setMenu(null);
-    setCart({});
+    clearBill();
   }
+  const clearBill = () => { if (Object.values(cartNow.current).some((q) => q > 0)) setClosedNote(BILL_CLEARED_LINE); setCart({}); };   // story 1540: a bill is never cleared without a word
 
   // One tap for the kitchen and the rider: a status step or an event, sent as that role. The answer's updated_at decides which copy is newer.
   // Returns null when it worked, or the error code. The offline demo changes the local copy only and sends nothing.
-  async function act(order: Order, action: { kind: "status"; to: string } | RiderAction, actor: "kitchen" | "rider"): Promise<{ code: string; message: string } | null> {
+  async function act(order: Order, action: { kind: "status"; to: string } | RiderAction, actor: "kitchen" | "rider", method?: DoorMethod, sure = false): Promise<{ code: string; message: string } | null> {
+    if (action.kind === "refused" && !demo && !sure) { setPendingRefusal(order); return null; }   // story 1711: the sheet asks first; its red button calls this again with sure
     if (demo) {
-      setOrders((cur) => mergeOrder(cur, { ...order, status: action.kind === "status" ? action.to : action.kind === "refused" ? "cancelled" : order.status, updated_at: new Date().toISOString() }));
-      if (action.kind === "event") setArrived((cur) => new Set(cur).add(order.id));
+      setOrders((cur) => mergeOrder(cur, { ...order, status: action.kind === "status" ? action.to : action.kind === "refused" ? "cancelled" : order.status, updated_at: new Date().toISOString(), ...(method ? { paid_by: method } : {}) }));
+      if (action.kind === "event") setArrived((cur) => new Map(cur).set(order.id, cur.get(order.id) ?? new Date().toISOString()));
       return null;
     }
     setBusyId(order.id);
@@ -607,25 +693,35 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     pushTrail(`${actor}: ${action.kind === "status" ? action.to : action.kind === "refused" ? "not delivered" : action.event}`);
     try {
       if (action.kind === "refused") {   // story H14: the customer refused or was not there; the database ends the order
-        if (!window.confirm(`Mark order ${shortId(order.id)} as not delivered? The customer refused it or was not there.`)) return null;
         if (!(await riderRefused(getClient(), order.id))) throw new Error("Could not mark it. Try again.");
         setOrders((cur) => mergeOrder(cur, { ...order, status: "cancelled", updated_at: new Date().toISOString() }));
         return null;
       }
       const deps = { orderId: order.id };
-      const { order: saved } = action.kind === "status" ? await changeStatus({ ...deps, to: action.to }, actDeps()) : await addEvent({ ...deps, event: action.event }, actDeps());
-      setOrders((cur) => mergeOrder(cur, { ...order, status: saved.status, updated_at: saved.updated_at }));
-      if (action.kind === "event") setArrived((cur) => new Set(cur).add(order.id));
+      const { order: saved } = action.kind === "status" ? await changeStatus({ ...deps, to: action.to, method }, actDeps()) : await addEvent({ ...deps, event: action.event }, actDeps());
+      setOrders((cur) => mergeOrder(cur, { ...order, status: saved.status, updated_at: saved.updated_at, paid_by: saved.paid_by ?? method ?? order.paid_by ?? null }));
+      if (action.kind === "event") setArrived((cur) => new Map(cur).set(order.id, cur.get(order.id) ?? new Date().toISOString()));
       return null;
     } catch (e) {
       // "Already done" for Arriving means an earlier tap went through (the page may have been reloaded): that is success, not an error.
-      if (e instanceof PlaceError && e.code === "already_done") {
-        if (action.kind === "event") setArrived((cur) => new Set(cur).add(order.id));
+      if (e instanceof PlaceError && e.code === "already_done") {   // story 1262: for Delivered a second tap changes nothing; the first way it was paid stands
+        if (action.kind === "event") setArrived((cur) => new Map(cur).set(order.id, cur.get(order.id) ?? new Date().toISOString()));
+        if (action.kind === "status" && action.to === "delivered") {   // the first answer may have been lost: read the order again and show how it was really paid
+          const { data } = await getClient().from("orders").select("id,status,updated_at,paid_by").eq("id", order.id);
+          const row = (data as { id: string; status: string; updated_at: string; paid_by: string | null }[] | null)?.find((r) => r.id === order.id);
+          if (row) setOrders((cur) => mergeOrder(cur, { ...order, status: row.status, updated_at: row.updated_at, paid_by: row.paid_by }));
+        }
         return null;
       }
-      const message = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+      if (e instanceof PlaceError && e.code === "method_off") loadRiderMethods();   // the setting changed under the rider: the UPI button and the QR go with it
+      let message = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+      if (actor === "rider") {   // story 1794: a tap made a moment before the admin cancelled gets the true line, never a code or "Try again"
+        const { data } = await getClient().from("orders").select("id,status,updated_at,cancelled_by").eq("id", order.id);
+        const row = (data as { id: string; status: string; updated_at: string; cancelled_by: string | null }[] | null)?.find((r) => r.id === order.id);
+        if (row?.status === "cancelled" && row.cancelled_by === "admin") { setOrders((cur) => mergeOrder(cur, { ...order, status: row.status, updated_at: row.updated_at, cancelled_by: row.cancelled_by })); message = "This order was cancelled."; }
+      }
       pushTrail(`error: ${message}`);
-      live.setError(message);
+      if (!(actor === "rider" && e instanceof PlaceError && e.code === "code_required")) live.setError(message);   // story 1669: the rider's sheet says it, not a red line under the header
       return { code: e instanceof PlaceError ? e.code : "unknown", message };
     } finally {
       setBusyId(null);
@@ -692,7 +788,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     live.setError(null);
     setDemo(true);
     setOrders([o]);
-    setArrived(new Set());
+    setArrived(new Map());
     setPlaced({ id: o.id, status: o.status, total_paise: o.total_paise, updated_at: o.updated_at });
     setStep("placed");
     setRole("customer");
@@ -709,7 +805,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         setOrders([]);
         setPlaced(null);
         setStep("menu");
-        setArrived(new Set());
+        setArrived(new Map());
       }
     } else if (!navigator.onLine) startOffline();
     else setAuto(true);
@@ -726,9 +822,19 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     return () => { alive = false; };
   }, [placed?.id, riderStatus, demo]);
 
-  // Story #691 (boards T2, T3): On the way, the rider's place comes from the order_tracking row (read now, again on every realtime event and every 30 s, the ping rhythm).
-  const [riderPoint, setRiderPoint] = useState<Point | null>(null);
-  const [youPoint, setYouPoint] = useState<LatLng | null>(null);
+  // Stories 1658, 1660: the support number is read when an order is open (foot of a finished order, Help in the head). A failed read, or no number: no button.
+  const [fromHistory, setFromHistory] = useState(false);   // story 1745: an order opened from History goes back to History
+  useEffect(() => { if (step === "menu" || step === "bill") setFromHistory(false); }, [step]);
+  const [orderSupport, setOrderSupport] = useState<string | null>(null);
+  useEffect(() => {
+    if (!placed || demo) return void setOrderSupport(null);
+    let alive = true;
+    readSupportPhone(getClient()).then((n) => alive && setOrderSupport(n), () => alive && setOrderSupport(null));
+    return () => { alive = false; };
+  }, [placed?.id, demo]);
+
+  // Story #691 (boards T2, T3): On the way, the rider's place comes from the order_tracking row (read now, again on every realtime event and every 10 s, the rider's ping rhythm).
+  const [riderPoint, setRiderPoint] = useState<Tracked | null>(null);   // story 1497: the rider's place and the order's own drop point, both from the order's row
   const onTheWay = !!placed && !demo && riderStatus === "out_for_delivery";
   useEffect(() => {
     if (!onTheWay || !placed) return void setRiderPoint(null);
@@ -737,7 +843,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const read = () => void readRider(c, placed.id).then((p) => { if (alive && p) setRiderPoint(p); }).catch(() => undefined);   // a failed read keeps the last place
     read();
     const stop = watchRider(c, placed.id, read);
-    const tick = setInterval(read, 30_000);
+    const tick = setInterval(read, LOCATION_EVERY_MS);
     return () => { alive = false; stop(); clearInterval(tick); };
   }, [placed?.id, onTheWay]);
   // Story #1015 (board E2a): the delivery time is the server's. Read now, again on every realtime event of the tracking row and every 30 s; a failed read keeps the last answer.
@@ -753,6 +859,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const tick = setInterval(read, 30_000);
     return () => { alive = false; stop(); clearInterval(tick); };
   }, [placed?.id, etaLive]);
+  // Story 1507 (board ST1): when each step of this order happened. Read on open and again on each new status (every status writes its event first);
+  // a failed read keeps the last known times. A reload, a second device or a week away reads the same rows.
+  const [stepTimes, setStepTimes] = useState<{ id: string; at: StepTimes } | null>(null);
+  const stepOrder = placed?.id ?? null, stepStatus = tracked?.status ?? null;
+  useEffect(() => {
+    if (!stepOrder || !stepStatus) return;   // a new status means a new event: read again
+    let alive = true;
+    void readStepTimes(getClient(), stepOrder).then((at) => { if (alive && at) setStepTimes({ id: stepOrder, at }); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [stepOrder, stepStatus]);
   // Story #922: the rider tapped Arriving. Read now, again on every realtime event and every 30 s (a missed event heals itself); a reload or a second device reads it on open.
   const [atDoor, setAtDoor] = useState(false);
   useEffect(() => {
@@ -765,38 +881,37 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const tick = setInterval(read, 30_000);
     return () => { alive = false; stop(); clearInterval(tick); };
   }, [placed?.id, onTheWay]);
-  useEffect(() => {
-    if (!onTheWay || !pin) return void setYouPoint(null);
-    let alive = true;
-    void readPinPoint(getClient(), pin).then((p) => { if (alive) setYouPoint(p); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, [pin, onTheWay]);
-  const kitchenPoint = area?.kind === "ok" && area.kitchen.lat !== null && area.kitchen.lng !== null ? { lat: area.kitchen.lat, lng: area.kitchen.lng } : null;
-  const riderTrack: Track | undefined = onTheWay && riderPoint && youPoint && kitchenPoint ? { kitchen: kitchenPoint, you: youPoint, rider: riderPoint, name: rider?.name ?? "Your rider", phone: rider?.phone ?? null } : undefined;
+  const riderTrack: Track | undefined = onTheWay && riderPoint ? { you: riderPoint.you, rider: riderPoint.rider, name: rider?.name ?? "Your rider", phone: rider?.phone ?? null } : undefined;
 
   // A tap on a slip of "Your orders" opens it as the tracker or the delivered screen (story H10d).
   function openOrder(o: Order) {
+    if (cancelKind(o) === "declined") { markDeclinedSeen(o.id); setSeenDeclined(declinedSeen()); }   // story 1895: "Order not taken" is told once
     setPlaced({ id: o.id, status: o.status, total_paise: o.total_paise, updated_at: o.updated_at, paid_by: o.paid_by ?? null });
     setPlacedAt(o.created_at);
     setStep("placed");
   }
-  // Story #977: Order again puts a delivered order back in the cart at today's menu; what cannot go back is named, a closed kitchen adds nothing.
-  const [againLine, setAgainLine] = useState<string | null>(null);
-  useEffect(() => { if (step !== "bill" && step !== "orders") setAgainLine(null); }, [step]);
-  function orderAgain(o: Order) {
-    if (shown?.kind === "closed") return setAgainLine(`${kitchenName || "The kitchen"} is closed now. Try again when it opens.`);
-    const { cart: next, left } = reorderCart(o.items, menu?.dishes ?? []);
-    if (Object.keys(next).length === 0) return setAgainLine(left.length ? `${left.join(", ")} ${left.length === 1 ? "is" : "are"} not on the menu today.` : "Nothing from this order can be added today.");
-    setCart(next);
-    setAgainLine(left.length ? `${left.join(", ")} ${left.length === 1 ? "is" : "are"} not on the menu today.` : null);
-    setError(null);
-    setStep("bill");
-  }
   const openOrderNow = orders.find((o) => !["delivered", "cancelled"].includes(o.status));
-  const openLive = openOrderNow ? { label: statusLabel(openOrderNow.status), no: shortId(openOrderNow.id), onOpen: () => openOrder(openOrderNow) } : null;
+  // Story 1895 (board G2): the live order is a glass capsule on the menu, not a tag on You. The newest open order, else a declined one not yet opened.
+  const [seenDeclined, setSeenDeclined] = useState(() => declinedSeen());
+  const capsuleRow = lock === "customer" && step === "menu" ? capsuleOrder(orders, seenDeclined) : null;
+  const capsuleDeclined = capsuleRow?.status === "cancelled";
+  const capsuleLive = useCapsuleLine(getClient, capsuleRow?.id ?? null, capsuleRow?.status ?? "placed", rider?.name ?? null, !!capsuleRow && !capsuleDeclined && !demo);
+  const capsule = capsuleRow && (capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive)
+    ? <OrderCapsule line={capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive!} onOpen={() => openOrder(capsuleRow)} /> : null;
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
+  // Story 1594: this phone's push row and browser subscription end before the sign-out (the row delete needs the login). A failure here never blocks the sign-out (story 1583); no service worker is waited for more than 2 seconds.
+  async function endPush() {
+    try {
+      const ready = await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+      const sub = await ready?.pushManager.getSubscription();
+      if (!sub) return;
+      try { await getClient().from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } catch { /* offline: the browser still stops below */ }
+      await sub.unsubscribe();
+    } catch { /* no push on this phone, or the push service is down */ }
+  }
   async function forgetMe() {
-    try { await getClient().auth.signOut(); } catch { /* offline: the local wipe still runs */ }
+    await endPush();
+    try { await signOutHere(); } catch { /* offline: the local wipe still runs */ }
     try { window.localStorage.clear(); } catch { /* blocked storage: nothing to wipe */ }
     window.location.reload();
   }
@@ -807,6 +922,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const { data, error: failed } = await getClient().rpc("delete_my_account");
     if (failed) return "Could not delete the account. Check your connection and try again.";
     if (data && data.ok === false) return String(data.message ?? "Could not delete the account.");
+    await endPush();   // the rows are gone with the account; the browser stops receiving too
+    markLeaving();   // story 1586: the page reloads next; the SIGNED_OUT listener makes no guest
     try { await getClient().auth.signOut(); } catch { /* the login is already gone on the server */ }
     try { window.localStorage.clear(); window.sessionStorage.setItem("gs-account-deleted", "1"); } catch { /* blocked storage: nothing to wipe */ }
     window.location.reload();
@@ -818,10 +935,42 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
 
   const lines = useMemo(() => cartLines(cart, menu?.dishes ?? []), [cart, menu]);
   const kitchenName = area?.kind === "ok" ? area.kitchen.name : area?.kind === "closed" ? area.name : "";
+  // Story 1589: each order shows the kitchen it was made at (one read of the kitchens the app already makes), and an opened delivered order shows "Order it again" (frame history-1).
+  const [kitchenNames, setKitchenNames] = useState<Record<string, string>>({});
+  const [namesDone, setNamesDone] = useState(false);   // the read has answered (a name, or none); until then another kitchen's name is not known yet
+  useEffect(() => {
+    if (step !== "orders" && step !== "placed") return;
+    let alive = true;
+    fetchKitchens(getClient()).then((all) => { if (alive) { setKitchenNames(Object.fromEntries(all.map((k) => [k.id, k.name]))); setNamesDone(true); } }, () => alive && setNamesDone(true));
+    return () => { alive = false; };
+  }, [step]);
+  const kitchenId = area?.kind === "ok" ? area.kitchen.id : area?.kind === "closed" ? area.id : null;
+  const nameOf = (o?: Order) => (!o?.kitchen_id || o.kitchen_id === kitchenId ? kitchenName : kitchenNames[o.kitchen_id] ?? "");
+  const nameWait = (o?: Order) => !!o?.kitchen_id && o.kitchen_id !== kitchenId && !namesDone;   // story 1589: the slip's header line stays empty (same box) until another kitchen's name is known; a failed read or a gone kitchen shows the pin alone
+  const placedOrder = placed ? orders.find((o) => o.id === placed.id) : undefined;
+  // Story 1738: Order again on a History row. The veg marks of the dishes today's menu does not hold by id are read now, at the tap (a failed read: no marks, so those dishes are left out).
+  // Nothing made today: the menu opens. The kitchen closed: the button is disabled.
+  const [againBusy, setAgainBusy] = useState(false);
+  async function orderAgain(o: Order) {
+    if (againBusy) return;
+    setAgainBusy(true);
+    const dishes = menu?.dishes ?? [];
+    const unknown = o.items.map((i) => i.menu_item_id).filter((id) => !dishes.some((d) => d.id === id));
+    const marks = unknown.length ? await fetchDishVeg(unknown).catch(() => ({})) : {};
+    setAgainBusy(false);
+    if (stepNow.current !== "orders") return;   // the customer left History while the marks were read: he stays where he went, the bag is untouched
+    const { cart: next } = reorderCart(o.items, dishes, marks);
+    setError(null);
+    if (Object.keys(next).length === 0) return void setStep("menu");
+    setCart(next);
+    setStep("bill");
+  }
   // Story #619, board L3: a dish the customer chose to swap goes to the server with swap true; the server puts its own alternative in its place.
   const [swapped, setSwapped] = useState<string[]>([]);
-  const orderItems = useMemo(() => toOrderItems(cart).map((i) => (swapped.includes(i.menu_item_id) ? { ...i, swap: true } : i)), [cart, swapped]);
-  const offers = useOffers(lock === "customer" && step === "bill", area?.kind === "ok" ? area.kitchen.id : null, pin, orderItems, !OFFERS_ON);   // story #588; story #995: the quote is always asked on the Bill so the total is the server's; with the offers off it asks for no coupon
+  // Story 1540: only the dishes on this kitchen's menu are sent (the rows the customer sees), never an id the cart still holds from another kitchen.
+  const orderItems = useMemo(() => toOrderItems(Object.fromEntries(lines.map((l) => [l.dish.id, l.qty]))).map((i) => (swapped.includes(i.menu_item_id) ? { ...i, swap: true } : i)), [lines, swapped]);
+  const loadedFee = useLoadedFee(lock === "customer");   // story 1775: the fee is read once at start; the first quote waits for that read so it carries its as_of and is asked once
+  const offers = useOffers(lock === "customer" && loadedFee.settled && (step === "bill" || (step === "menu" && orderItems.length > 0)), area?.kind === "ok" ? area.kitchen.id : null, pin, orderItems, !OFFERS_ON, step === "bill" ? 0 : 300, loadedFee.fee?.as_of ?? null);   // story #588; story #995: the quote is always asked on the Bill so the total is the server's; with the offers off it asks for no coupon; story 1771: also asked on the menu once a dish is in the cart (300 ms after the last change, at once on the Bill)
   const total = offers.quote ? offers.quote.to_pay_paise : cartTotal(lines);
   const dead = lines.find((l) => l.dish.available === false && !swapped.includes(l.dish.id));   // the first dish in the bill that is sold out
   const canSwap = OFFERS_ON;   // the swap is priced by POST /quote and ordered by POST /orders
@@ -832,24 +981,45 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (offers.alt === null || !canSwap) { takeOut(dead.dish.id); setStep("menu"); }
   }, [step, dead?.dish.id, offers.alt, canSwap]);   // eslint-disable-line react-hooks/exhaustive-deps
   // After a swap the Bill shows the lines the server priced: the new dish instead of the sold-out one.
-  const billLines = offers.quote?.swaps?.length && offers.quote.lines
-    ? offers.quote.lines.map((l) => ({ dish: { id: l.menu_item_id, name: l.name, price_paise: l.unit_paise, image_url: null, image_credit: null }, qty: l.qty, line_paise: l.line_paise }))
-    : lines;
   const count = lines.reduce((n, l) => n + l.qty, 0);
+  // Story 1540: the ONE point where a cart meets another kitchen. Every change of place (a saved address, a recent, a search, the map, "Deliver here", an edit, a delete) ends in
+  // a kitchen and its menu; when that menu is of another kitchen than the one the cart was read against, the cart moves to the new kitchen's own dishes and the customer is told:
+  // the Bill's notice line, the old price struck on each changed row, and a dish the kitchen does not make as a struck row with "Take it out". Away from the Bill the menu says it.
+  const [moved, setMoved] = useState<{ was: Record<string, number>; gone: Held[]; seen: boolean } | null>(null);   // seen: the Bill was open since the change, so the menu has nothing left to point at
+  const cartMenu = useRef<{ id: string; dishes: Dish[] } | null>(null);   // the kitchen and the menu the cart was last read against
+  useEffect(() => {
+    if (lock !== "customer" || !menu?.kitchen || menu.kitchen !== areaKitchenId) return;
+    const old = cartMenu.current;
+    cartMenu.current = { id: menu.kitchen, dishes: menu.dishes };
+    if (!old || old.id === menu.kitchen) return;
+    const held = [...cartLines(cart, old.dishes).map((l) => ({ id: l.dish.id, name: l.dish.name, qty: l.qty, price_paise: l.dish.price_paise, veg: l.dish.veg })), ...(moved?.gone ?? [])];
+    if (held.length === 0) return;
+    const next = moveCart(held, menu.dishes), onBill = stepNow.current === "bill";
+    setCart(next.cart);
+    const none = !onBill && Object.keys(next.cart).length === 0;   // away from the Bill and no dish is made here: there is no bill to open, so the menu says the bill was cleared
+    setMoved(none ? null : { was: next.was, gone: next.gone, seen: onBill });   // the dishes this kitchen does not make stay as rows of the Bill, wherever the change happened
+    if (none) setClosedNote(BILL_CLEARED_LINE);
+  }, [menu, areaKitchenId]);
+  useEffect(() => { if (moved && count === 0 && (moved.gone.length === 0 || step !== "bill")) setMoved(null); }, [moved, count, step]);   // the bill is empty (ordered, all taken out, or emptied on the menu): nothing is left to say
+  useEffect(() => { setMoved((m) => (!m ? m : step === "bill" ? (m.seen ? m : { ...m, seen: true }) : m.seen && m.gone.length ? { ...m, gone: [] } : m)); }, [step]);   // the rows to take out are the Bill's; leaving it, once seen, lets them go
+  const goneLines: Line[] = (moved?.gone ?? []).map((g) => ({ dish: { id: g.id, name: g.name, price_paise: g.price_paise, image_url: null, image_credit: null }, qty: g.qty, line_paise: g.price_paise * g.qty, gone: true }));
+  const billLines: Line[] = [...(offers.quote?.swaps?.length && offers.quote.lines
+    ? offers.quote.lines.map((l) => ({ dish: { id: l.menu_item_id, name: l.name, price_paise: l.unit_paise, image_url: null, image_credit: null }, qty: l.qty, line_paise: l.line_paise }))
+    : lines.map((l) => (moved?.was[l.dish.id] !== undefined ? { ...l, was_paise: moved.was[l.dish.id] * l.qty } : l))), ...goneLines];
+  const notMade = goneLines[0]?.dish;
 
   const [cancelling, setCancelling] = useState(false);
   // The customer cancels until cooking starts: placed or accepted (stories B3, #904). The database checks the rule; the live list brings the new status.
   async function cancelOrder() {
     if (!placed) return;
     setCancelling(true);
-    setConfirmError(null);
+    setCancelError(null);
     const { data, error: failed } = await getClient().rpc("cancel_order", { p_order: placed.id, p_reason: null });
-    if (failed) { setConfirmError(cancelLine(failed.message)); capture("cancel_failed", { error: failed.message?.split(":")[0] ?? "unknown" }); }
+    if (failed) { setCancelError(cancelLine(failed.message)); capture("cancel_failed", { error: failed.message?.split(":")[0] ?? "unknown" }); }
     else if (data?.order) setOrders((cur) => mergeOrder(cur, data.order as Order));
     setCancelling(false);
   }
 
-  // Story #551: a guest confirms a phone number before the order goes; the continuation runs once the sheets are closed (so it sees the new name and phone).
   useEffect(() => {
     if (!gate && !wall) return;
     let alive = true;
@@ -861,18 +1031,20 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       const url = String(m?.avatar_url ?? m?.picture ?? "");
       if (alive) setPhoto(/^https:\/\//.test(url) ? url : null);
       if (alive) setEmail(data.user && !data.user.is_anonymous ? data.user.email ?? null : null);
-      if (alive && p) { setVerified(true); setPhone(p.replace(/^91/, "")); if (n) setName((cur) => cur || n); }
+      if (alive && p) { setVerified(true); setPhone(p.replace(/^91/, "")); setSavedPhone(p.replace(/^91/, "")); if (n) setName((cur) => cur || n); }
+      if (alive && n && data.user && !data.user.is_anonymous) setSignInName(n);   // story 1417: the sign-in name goes on the kitchen ticket and the rider card
     }).catch(() => { if (alive) setSignedIn(false); });
     return () => { alive = false; };
   }, [gate, wall]);
-  useEffect(() => {
-    if (!pendingPlace || otpOpen || nameOpen) return;
-    if (!name.trim() && !nameAsked) return void setNameOpen(true);
-    setPendingPlace(false);
-    void place();
-  }, [pendingPlace, otpOpen, nameOpen, nameAsked, name]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const readPinOrEmpty = () => { try { return window.localStorage.getItem("gs-pin") ?? ""; } catch { return ""; } };   // the console has no area step; it uses the pin this phone saved
+  // Story 1586: the customer's login ended. The wall shows; a guest session is made behind it only so the wall can link Google to it.
+  function sessionEnded() { setSignedIn(false); void ensureSession().catch(() => {}); }
+  useEffect(() => {   // coming back, or another tab's Sign out that emptied the shared login
+    if (lock !== "customer") return;
+    const { data } = getClient().auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" && wasSignedIn() && !isLeaving()) sessionEnded(); });
+    return () => data.subscription.unsubscribe();
+  }, [lock]);
+
   async function demoKitchenId(): Promise<string | null> {
     const { data } = await getClient().from("kitchens").select("id").eq("active", true).eq("open", true).limit(1);
     return (data?.[0] as { id?: string } | undefined)?.id ?? null;
@@ -880,8 +1052,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
 
   async function place() {
     if (lock && lock !== "customer") return;   // story H2: only the customer app and the demo console place orders
-    if (gate && !verified) { setOtpOpen(true); return; }
-    if (gate && !name.trim() && !nameAsked) { setPendingPlace(true); return; }
+    // Story 1417 (issue text; the reviewer asks the owner for the switch-on case): checkout never opens the number, code or name sheet. The phone is the Bill's field.
+    // The switch and OtpSheet stay: the welcome wall uses them. The Bill is the one caller of this function (tests/unit/place.test.ts).
+    const drop = pointOf(where);
+    if (!drop) return void setError(CONFIRM_PLACE_LINE);   // story 1532: no order leaves without a confirmed point (the Bill's button already waits)
     pushTrail("place order");
     setSending(true);
     setError(null);
@@ -889,24 +1063,23 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       const items = orderItems;
       const fingerprint = JSON.stringify([items, address.trim()]);
       if (keyRef.current?.fingerprint !== fingerprint) keyRef.current = { fingerprint, key: crypto.randomUUID() };
-      await currentSession();   // the sign-in must exist before the order is sent
-      if (lock === "customer" && !(await saveProfile(getClient(), await ensureSession(), { name, phone, address, pin }))) {   // the kitchen and the rider need the name and phone; place_order copies them
+      const uid = lock === "customer" ? await ensureCustomerSession() : await currentSession();   // the sign-in must exist before the order is sent; story 1586: in the customer app it must be a real one
+      if (lock === "customer" && !(await saveProfile(getClient(), uid, { name: name.trim() || signInName, phone, address, pin }))) {   // the kitchen and the rider need the name and phone; place_order copies them
         setError("Could not save your details. Try again.");
         return;
       }
+      if (lock === "customer") setSavedPhone(phone);   // story 1417: the next bill shows this phone on one line
       const kitchenId = areaKitchenId ?? (lock ? null : await demoKitchenId());   // the demo console has no area step: it orders from the first open kitchen
       if (!kitchenId) throw new Error("Choose where the food goes first.");   // story #940: the order is placed for a kitchen by POST /orders, as the signed-in user
-      const { order, confirm } = await placeOrderV2({ kitchenId, pin: pin ?? (lock ? "" : readPinOrEmpty()), items, address: address.trim(), key: keyRef.current.key, expectedPaise: total, code: offers.code, none: offers.none, drop: dropFor(from, fixAddress, address), instructions: note }, v2Deps());
+      const { order } = await placeOrderV2({ kitchenId, pin: pin ?? where?.pin ?? "", items, address: address.trim(), key: keyRef.current.key, expectedPaise: total, feeAsOf: loadedFee.fee?.as_of ?? null, code: offers.code, none: offers.none, drop, instructions: note }, placeDeps(async () => {   // story 1580: after a 401 the sign-in is renewed once. A new guest has no profile row: save the phone and name again under the new id before the retry
+        const r = await renewSession(lock === "customer");
+        return r === "same" || (r === "guest" && lock === "customer" && await saveProfile(getClient(), await ensureCustomerSession(), { name: name.trim() || signInName, phone, address, pin }));
+      }, lock === "customer"));
       setPlaced(order);
       capture("order_placed", { items_count: lines.length, phone_to_address_m: farM === null ? null : Math.round(farM) });   // story #1056, rule 10: how often the phone is far from the chosen address at an order
       setPlacedLines(lines.map((l) => ({ name: l.dish.name, qty: l.qty, paise: l.line_paise })));
       if (!demo) void savePlatform(getClient(), order.id, clientPlatform(navigator.userAgent));   // story H14: the iPhone share of orders
-      setConfirmCfg(confirm);
       setPlacedAt(new Date().toISOString());
-      setAsking(false);
-      setSnoozeUntil(0);
-      setConfirmError(null);
-      notYetCount.current = 0;
       setStep("placed");
       setPayState(lock === "customer" && payMethod !== "cod" ? "ready" : null);
       setPayStart(new Date().toISOString());
@@ -915,8 +1088,14 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       setNote("");
       keyRef.current = null;
     } catch (e) {
+      if (e instanceof SessionEnded) return void sessionEnded();   // story 1586: the wall shows; no error line, the bag and the draft stay
       if (e instanceof PlaceError && e.code === "sold_out") setLiveTick((n) => n + 1);   // story #619: read the menu again, the Bill then names the dish
-      if (e instanceof PriceChanged) offers.replace(e.quote);   // the Bill shows the new To pay; nothing is ordered until the customer taps again
+      if (e instanceof PriceChanged) { offers.replace(e.quote); loadedFee.reload(); }   // story 1775: the fee the app loaded is too old (12 hours) or changed: read it again, the next call carries the new time
+         // the Bill shows the new To pay; nothing is ordered until the customer taps again
+      if (e instanceof PlaceError && e.code === "point_required") {   // story 1528: the server found no point on this order. The place must be set on the map again: the Bill says so and shows "Confirm on the map"
+        if (whereNow.current) setPlace({ ...whereNow.current, confirmed: false });
+        return;
+      }
       pushTrail(`error: ${e instanceof Error ? e.message : "place failed"}`);
       setError(e instanceof PlaceError || e instanceof Error ? e.message : "Something went wrong. Please try again.");
     } finally {
@@ -937,9 +1116,52 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     fetchKitchen(getClient(), jobKitchenId).then((k) => { if (alive) setJobKitchen(k); }).catch(() => undefined);
     return () => { alive = false; };
   }, [jobKitchenId]);
+  const [incentive, setIncentive] = useState<Rates | null>(null);   // stories 1443 and 1438: read at open; a failed read shows no row, never a guess
+  const riderLive = role === "rider" && !demo;
+  useEffect(() => {
+    if (!riderLive) return;
+    let alive = true;
+    const read = () => void readRates(getClient()).then((r) => { if (alive && r) setIncentive(r); });   // a failed re-read keeps the last values
+    read();
+    const back = () => { if (document.visibilityState === "visible") read(); };   // the rider keeps the page open all day: read again on coming back
+    document.addEventListener("visibilitychange", back);
+    return () => { alive = false; document.removeEventListener("visibilitychange", back); };
+  }, [riderLive, orders.length]);   // and when an order comes or goes
+  const [pastDays, setPastDays] = useState<number | "fail" | null>(null);   // story 1442: the admin's "Past days" number, read at open; a failed read says so on the list
+  const loadPastDays = () => { setPastDays(null); readPastDays(getClient()).then(setPastDays, () => setPastDays("fail")); };
+  const [supportPhone, setSupportPhone] = useState<string | null>(null);   // story 1718: read once at open; a failed read means no Call support button
+  useEffect(() => { if (riderLive) readSupportPhone(getClient()).then(setSupportPhone, () => setSupportPhone(null)); }, [riderLive]);
+  useEffect(() => { if (riderLive) loadPastDays(); }, [riderLive]);   // once at open; Try again reads it again
+  const riderNoKitchen = role === "rider" && !demo && !jobKitchenId && !live.loading;   // stories 1445 and 1440: no order yet, so the one active kitchen, if there is only one
+  useEffect(() => {
+    if (!riderNoKitchen) return;
+    let alive = true;
+    void fetchOnlyKitchen(getClient()).then((k) => { if (alive && k) setJobKitchen(k); });
+    return () => { alive = false; };
+  }, [riderNoKitchen]);
+  // Story 1182 (board RY3): Arriving is saved on the server. A reload or a second phone reads it back, so the rider opens on step 3, not step 2.
+  const outJobId = role === "rider" && !demo ? riderOrders(orders).find((o) => o.status === "out_for_delivery")?.id ?? null : null;
+  useEffect(() => {
+    if (!outJobId || arrived.has(outJobId)) return;
+    let alive = true;
+    void riderArrivingAt(getClient(), outJobId).then((at) => { if (alive && at) setArrived((cur) => new Map(cur).set(outJobId, cur.get(outJobId) ?? at)); });
+    return () => { alive = false; };
+  }, [outJobId]);   // read once per job in hand
+  // Story 1262 (board R7): the ways to collect at the door that are on. null until the read answers; [] when it failed. The rider screen names no method until it has the answer.
+  const [riderMethods, setRiderMethods] = useState<DoorMethod[] | null>(demo ? ["cash", "upi_door"] : null);
+  const [riderQr, setRiderQr] = useState<string | null | undefined>(undefined);   // undefined: the read has not answered yet
+  const loadRiderMethods = () => {
+    if (demo) return;
+    setRiderMethods(null); setRiderQr(undefined);
+    void Promise.all([readRiderQr(getClient()), fetchDoorMethods(getClient())]).then(([q, m]) => { setRiderQr(q.ok ? q.url : null); setRiderMethods(q.ok ? m : []); });   // both answers land together; a failed QR read is the failed state, never "no QR"
+  };
   const riderScreen = (gate: RiderGateState | null) => (
     <RiderScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId} arrived={arrived}
-      onAct={(o, a) => act(o, a, "rider")} gate={gate} kitchen={jobKitchen} />
+      onAct={(o, a, method) => act(o, a, "rider", method)} methods={riderMethods} qrUrl={riderQr} onLoadMethods={loadRiderMethods} gate={gate} kitchen={jobKitchen} onAtDoor={(o, m) => { if (!demo) void riderAtDoor(getClient(), o.id, m); }}
+      incentive={incentive} pastDays={demo ? 0 : pastDays} onRetryPastDays={loadPastDays} supportPhone={demo ? null : supportPhone}
+      onMoneyDue={(o) => setOrders((cur) => mergeOrder(cur, { ...o, status: "delivered", updated_at: new Date().toISOString() }))}
+      onCodeDelivered={(o, m) => setOrders((cur) => mergeOrder(cur, { ...o, status: "delivered", updated_at: new Date().toISOString(), paid_by: m }))}
+      onChangePaid={async (o, m) => { const code = demo ? null : await riderChangePaid(getClient(), o.id, m); if (code === null) setOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, paid_by: m } : x))); return code; }} />
   );
   const riderView = lock === "rider" ? <RiderGate>{riderScreen}</RiderGate> : riderScreen(null);
   // Story #229: the kitchen confirms a rider's cash. The rows are stamped here too, so the screen does not wait for the next read.
@@ -950,86 +1172,97 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   }
   const kitchenScreen = (gate: KitchenGateState | null) => (
     <KitchenScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId}
-      onStep={(o, to) => act(o, { kind: "status", to }, "kitchen")} onDecline={decline} onHandover={handover} gate={gate} />
+      onStep={(o, to) => act(o, { kind: "status", to }, "kitchen")} onDecline={decline} onHandover={handover} onCodeHandedOver={(o) => setOrders((cur) => cur.map((x) => x.id === o.id ? { ...x, status: "out_for_delivery" } : x))} gate={gate} />
   );
   const kitchenView = lock === "kitchen" ? <KitchenGate>{kitchenScreen}</KitchenGate> : kitchenScreen(null);
-  // Story #1056 (board SW2): the header keeps the chosen address; past 2 km from it the phone is far, and a strip offers "Deliver here" (the map at the phone, then the details).
-  // Only the phone's place when location is already allowed and the saved lat and lng: no map call, no geocode, nothing asked.
-  const chosen = (saved ?? []).find((r) => r.id === selectedId);
-  const farM = here && chosen && chosen.lat !== null && chosen.lng !== null ? distanceM(here, { lat: chosen.lat, lng: chosen.lng }) : null;
-  const far = farM !== null && farM > FAR_M && chosen ? { km: Math.round(farM / 1000), label: chosen.label, onHere: () => setPinMap({ center: here! }) } : null;
+  // How far the phone's last known place is from the delivery place. Only the phone's place when location is already allowed and the place's own point: no map call,
+  // no geocode, nothing asked. It goes with an order (story 1056, rule 10), and past the far distance the Bill says it (story 1548, rule 11).
+  const farM = here && from ? distanceM(here, from) : null;
+  const far = farM !== null && farM > FAR_M;   // story 1548: the Bill and the You page say it; story #1871: in words, no km (rule 30)
   // Story #1112 (TC 1.6): signed in, no pin yet and the saved addresses not answered: the first screen waits (a returning customer never sees N0). The wait ends when they answer or fail.
   const waitingForAddresses = lock === "customer" && signedIn === true && step !== "placed" && step !== "orders" && ((!pin && !addrTried) || (!!pin && area === null && !areaError));   // or the pin is known and the kitchen of that pin is still being found
   const needArea = lock === "customer" && step !== "placed" && step !== "orders" && !(pin && (area?.kind === "ok" || area?.kind === "closed"));
+  const noPlace = known && needArea && !pin && !waitingForAddresses;   // story 1529: a customer who confirmed a place before and has none now (the last address deleted, a new phone, not found): Deliver to, never the first-open screen
+  const deliverTo = (
+    <DeliverToScreen focusSearch={focusSearch} forMap={pinMap?.center} list={saved ?? []} selectedId={selectedId} here={here} near={near} search={(q, at) => placeSearch(q, at && at.lat === CITY_CENTRE.lat && at.lng === CITY_CENTRE.lng ? undefined : at)}   // story 1573: the fixed city centre is where the map opens, never where the search looks
+      recents={recents} recentId={recentAt(recents, where)} onRecent={pickRecent}
+      // Story 1530: a pick from search opens the map at the place's own point. Under a map that was not opened from search (Add new address, an edit) the pick only moves the pin.
+      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
+      onBack={pinMap ? () => setFocusSearch(false) : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
+      onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { setFocusSearch(false); setPinMap(null); pickRow(r); } }}
+      onUseLocation={() => { void find(true).then((at) => { if (at) { setFocusSearch(false); setPinMap({ center: at }); } }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
+      onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
+  );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
   const customerView = wall && (signedIn === null || otpSetting === undefined) ? <div className="ui-pad"><Skeleton lines={3} /></div> : wall && signedIn === false ? (
     <OtpSheet welcome googleOnly={!gate} phone={phone} onClose={() => undefined}
-      onVerified={(p) => { setPhone(p); setVerified(true); setSignedIn(true); }} />
-  ) : pinMap ? (
-    <PinMapScreen center={pinMap.center} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} search={(q) => placeSearch(q)} searchOpen={focusSearch} onSearch={() => { setPinMap(null); if (needArea) setStep("deliver"); }}
+      onVerified={(p) => { setPhone(p); setSavedPhone(p); setVerified(true); setSignedIn(true); }} />
+  ) : pinMap && !focusSearch ? (
+    <PinMapScreen center={pinMap.center} follow={pinMap.follow} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at) => { setPinMap({ ...pinMap, center: at, follow: false }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}
-      onSave={(a) => { const e = pinMap.edit; setPinMap(null); if (e) void saveEdit(e.id, a); else void saveNew(a); }} />
-  ) : farPick ? (
+      onSave={(a) => { const e = pinMap.edit, r = pinMap.recent; setPinMap(null); if (!e && needArea) setSettingUp(true); if (e) void saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else void saveNew(a); }} />
+  ) : pinMap ? deliverTo : farPick ? (
     <NoKitchen address={farPick.address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => undefined}
       onChange={() => { const at = farPick.at; setFarPick(null); setAreaAsk("idle"); setPinMap({ center: at }); }} />
-  ) : step === "deliver" ? (
-    <DeliverToScreen focusSearch={focusSearch} list={saved ?? []} selectedId={selectedId} here={here} search={(q) => placeSearch(q)} onPlace={(h) => { setFocusSearch(false); setPinMap({ center: { lat: h.lat, lng: h.lng } }); }} onBack={() => { setFocusSearch(false); setStep("menu"); }}
-      onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { useSaved(r, true); setStep("menu"); } }}
-      onUseLocation={() => { void currentPlace().then((p) => setPinMap({ center: p }), () => setPinMap({ center: mapStart() })); }} onAddNew={() => setPinMap({ center: mapStart() })}
-      onEditOnMap={(a) => setPinMap({ center: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : mapStart(), edit: a })} onRemove={dropSaved} />
-  ) : waitingForAddresses ? (
+  ) : settingUp && !areaError && !(pin && area?.kind === "none") ? (   // a failed read or no kitchen here: the screens for those show at once
+    <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
+      finding={{ leaving: !needArea, onLeft: () => setSettingUp(false) }} />
+  ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
     <div className="ui-pad"><Skeleton lines={3} /></div>
-  ) : needArea && !alertsAsked && reminder === "ask" ? (
+  ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
-    <NoKitchen address={address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()}
-      onChange={() => { const at = from; changeArea(); setPinMap({ center: at ?? mapStart() }); }} />
+    <NoKitchen address={address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
+      onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
-    <AreaScreen pin={pin} address={address} area={area} busy={looking} error={areaError} onPlace={(pl) => { setAddress(pl.address); setFixAddress(null); choosePin(pl.pin); }}
-      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ center: mapStart() }); }} />
+    <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => setMenuTry((n) => n + 1)}   // story 1528: no typed place; a kitchen that could not be read is read again
+      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ center: mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
   ) : (
     <>
         {step === "menu" && (
-          <MenuScreen land={land.current} onLanded={() => { land.current = false; }} dishes={menu?.dishes ?? null} fromCache={menu?.fromCache ?? false} slow={menu?.slow ?? false} error={menuError} onRetry={() => setMenuTry((n) => n + 1)}
+          <MenuScreen dishes={menu?.dishes ?? null} fromCache={menu?.fromCache ?? false} slow={menu?.slow ?? false} error={menuError} onRetry={() => setMenuTry((n) => n + 1)}
             pin={pin} name={name} qty={cart} cartCount={count} cartTotal={total}
             kitchenName={kitchenName}
             openText={shown?.kind === "ok" ? openTill(shown.kitchen.closes_at) : ""}
-            closed={shown?.kind === "closed" ? closedCopy(shown.opens_at, shown.paused === true) : null} closedNote={closedNote}
+            closed={shown?.kind === "closed" ? closedCopy(shown.opens_at, shown.paused === true) : null} closedNote={closedNote === BILL_CLEARED_LINE ? null : closedNote} greetNote={closedNote === BILL_CLEARED_LINE ? closedNote : moved && !moved.seen ? KITCHEN_CHANGED_MENU : null}
             tellMe={tellMe} tellMeError={tellMeError} onTellMe={tellMeWhenOpen}
             onAdd={(id) => setCart((c) => addDish(c, id))} onChange={(id, d) => setCart((c) => changeQty(c, id, d))} onOpenCart={() => { setError(null); setStep("bill"); }}
-            onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={address} label={saved?.find((r) => r.id === selectedId)?.label ?? "Deliver to"} photo={photo} onProfile={() => setStep("account")} far={far} />
+            capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? "" : address} label={isHere(where) ? HERE : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
-        {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={openOrder} onMenu={() => setStep("menu")} onAgain={orderAgain} againLine={againLine} />}
+        {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
         {step === "account" && (
-          <AccountScreen photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone} onAddress={setAddress}
-            alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} live={openLive} onForget={forgetMe} onDeleteAccount={deleteAccount}
+          <AccountScreen far={far} photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone}
+            alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} onForget={forgetMe} onDeleteAccount={deleteAccount}
             onMenu={() => setStep("menu")} onAddresses={() => setStep("deliver")} onOrders={() => setStep("orders")} />
         )}
         {menu && step === "bill" && (
-          <BillScreen notice={againLine} note={note} onNote={setNote} lines={billLines} total={total} soldOut={dead && step === "bill" ? { id: dead.dish.id, name: dead.dish.name, alt: offers.alt, canSwap, onSwap: () => setSwapped((s) => [...s, dead.dish.id]), onRemove: () => takeOut(dead.dish.id) } : undefined} offers={OFFERS_ON && offers.quote ? { quote: offers.quote, codeError: offers.codeError, onApply: offers.apply, onRemove: offers.remove } : undefined} kitchenName={kitchenName} pin={pin} address={address} onAddress={setAddress}
-            details={lock === "customer" ? { name, phone, onName: setName, onPhone: setPhone, gate } : undefined}
-            pay={lock === "customer" ? { value: payMethod, onChange: setPayMethod } : undefined} sending={sending} error={error}
+          <BillScreen failure={offers.failure} onRetry={offers.retry} under={moved ? kitchenChangedBill(billLines.some((l) => l.was_paise !== undefined)) : null} note={note} onNote={setNote} lines={billLines} total={total} soldOut={dead && step === "bill" ? { id: dead.dish.id, name: dead.dish.name, alt: offers.alt, canSwap, onSwap: () => setSwapped((s) => [...s, dead.dish.id]), onRemove: () => takeOut(dead.dish.id) }
+            : notMade ? { id: notMade.id, name: notMade.name, line: notMadeLine(notMade.name), alt: null, canSwap: false, onSwap: () => undefined, onRemove: () => setMoved((m) => m && { ...m, gone: m.gone.filter((g) => g.id !== notMade.id) }) } : undefined} loading={offers.loading || (lock === "customer" && !loadedFee.settled && orderItems.length > 0 && area?.kind === "ok" && !!pin)} fee={loadedFee.fee} offers={offers.quote ? { quote: offers.quote, codeError: offers.codeError, onApply: offers.apply, onRemove: offers.remove, show: OFFERS_ON } : undefined} kitchenName={kitchenName} pin={pin} address={address} far={far} confirmed={!!pointOf(where)} onChangePlace={() => setStep("deliver")} onConfirmPlace={confirmOnMap}
+            details={lock === "customer" ? { phone, onPhone: setPhone, saved: savedPhone } : undefined}
+            door={lock === "customer" ? { methods: doorMethods ?? [], value: doorValue, onChange: setDoorPick } : undefined} sending={sending} error={error} onSignIn={() => { setError(null); setSignedIn(false); }}
             onBack={() => setStep("menu")} onPlace={place} />
         )}
         {step === "placed" && placed && (
-          <PlacedScreen order={placed} status={tracked?.status ?? placed.status} paidBy={tracked?.paid_by ?? null}
-            placedAt={tracked?.created_at ?? placedAt} kitchenName={kitchenName} pin={pin} kitchenPhone={area?.kind === "ok" ? area.kitchen.phone ?? null : null}
+          <PlacedScreen order={placed} status={tracked?.status ?? placed.status} paidBy={tracked?.paid_by ?? null} bill={tracked && "bill" in tracked ? tracked.bill : placed.bill}
+            placedAt={tracked?.created_at ?? placedAt} kitchenName={nameOf(placedOrder)} headWait={nameWait(placedOrder)} pin={pin} kitchenPhone={area?.kind === "ok" ? area.kitchen.phone ?? null : null}
             lines={tracked && "items" in tracked ? tracked.items.map((i) => ({ name: i.name, qty: i.qty, paise: i.price_paise * i.qty })) : placedLines}
             address={tracked && "address" in tracked ? tracked.address : address.trim()}
-            confirmedAt={tracked && tracked.status === "delivered" ? tracked.updated_at : null}
-            declined={tracked && cancelKind(tracked) === "declined" ? { reason: (tracked as Order).cancel_reason ?? "", at: tracked.updated_at } : null}
-            asking={asking} busy={confirming} error={confirmError} reminder={reminder}
-            onYes={yes} onNotYet={notYetTap} onAllowReminder={allowReminder} pay={paidNow || payState || resumedOnline ? { state: paidNow ? "paid" : payState ?? "waiting", method: payMethod === "cod" ? "upi" : payMethod, startedAt: payState ? payStart : null, error: payError, onPay: payNow, onCash: payCash, onSimulate: () => void simulatePaid(import.meta.env.VITE_PAYMENTS_DEV_SECRET ?? "", payRef.current) } : undefined}
-            onBack={() => setStep("menu")} onMenu={() => { setPlaced(null); setCart({}); setStep("menu"); }} onCancel={cancelOrder} cancelling={cancelling} rider={rider} atDoor={atDoor} track={riderTrack} eta={eta} onCall={() => void tapCall(getClient(), placed.id)} />
+            confirmedAt={tracked && tracked.status === "delivered" ? deliveredAt(tracked) : null}
+            declined={tracked && cancelKind(tracked) === "declined" ? { reason: (tracked as Order).cancel_reason ?? "", at: tracked.updated_at, by: (tracked as Order).cancelled_by } : null}
+            error={cancelError} pay={paidNow || payState || resumedOnline ? { state: paidNow ? "paid" : payState ?? "waiting", method: payMethod === "cod" ? "upi" : payMethod, startedAt: payState ? payStart : null, error: payError, onPay: payNow, onCash: payCash, onSimulate: () => void simulatePaid(import.meta.env.VITE_PAYMENTS_DEV_SECRET ?? "", payRef.current) } : undefined}
+            onBack={fromHistory ? () => window.history.back() : () => setStep("menu")} backLabel={fromHistory ? "Back to History" : undefined} cancelledAt={tracked?.status === "cancelled" ? tracked.updated_at : null} onMenu={() => { setPlaced(null); setCart({}); setStep("menu"); }}
+            supportPhone={orderSupport} onCancel={cancelOrder} cancelling={cancelling} rider={rider} atDoor={atDoor} times={stepTimes && placed && stepTimes.id === placed.id ? stepTimes.at : undefined} track={riderTrack} eta={eta} onCall={() => void tapCall(getClient(), placed.id)} />
         )}
     </>
   );
 
+  // Story 1548: the box shows over the menu only, never with an order on its way, and waits until the open has looked for an order in progress.
+  const boxOn = ask && lock === "customer" && resumed && !openOrderNow && step === "menu" && !pinMap && !needArea && !farPick && !settingUp;
   const framed = (lock === "customer" && role === "customer") || (lock === "rider" && role === "rider") || (lock === "kitchen" && role === "kitchen") || (lock === "admin" && role === "admin");   // the Ink boards fill the phone; the chrome goes below
   const Shell = framed ? "div" : "main";
   return (
     <>
-    {framed && <main className="frame">{role === "rider" ? riderView : role === "kitchen" ? kitchenView : role === "admin" ? <AdminScreen /> : customerView}</main>}
+    {framed && <main className="frame" inert={!!boxOn}>{role === "rider" ? riderView : role === "kitchen" ? kitchenView : role === "admin" ? <AdminScreen /> : customerView}</main>}
     <Shell className={framed ? "shell below" : role === "split" ? "shell split" : "shell"}>
       {!demo && !framed && <SignIn mode={lock && lock !== "customer" ? "signin" : "link"} />}   {/* story #224: a customer never signs in; the staff gates carry their own Google button */}
       {!lock && <nav className="roles" aria-label="Screen">
@@ -1039,14 +1272,12 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
           </button>
         ))}
       </nav>}
-      {otpOpen && <OtpSheet phone={phone} onClose={() => setOtpOpen(false)}
-        onVerified={(p) => { setPhone(p); setVerified(true); setOtpOpen(false); setToast("Number confirmed"); setTimeout(() => setToast(null), 2500); setPendingPlace(true); }} />}
-      {locOff && step === "menu" && !pinMap && (
-        <LocationOffSheet list={saved ?? []} denied={locOff.how} busy={locOff.busy} onClose={() => setLocOff(null)}
-          onTurnOn={() => { if (locOff.denied) return setLocOff({ ...locOff, how: true }); setLocOff({ ...locOff, busy: true }); currentPlace().then((p) => { setHere(p); setLocOff(null); }, () => setLocOff({ denied: true, busy: false, how: true })); }}
-          onPick={(a) => { useSaved(a, true); setLocOff(null); }} onViewAll={() => { setLocOff(null); setStep("deliver"); }} onSearch={() => { setLocOff(null); setStep("deliver"); }} />
+      {sheet && step === "menu" && !pinMap && !needArea && (
+        <LocationOffSheet list={saved ?? []} selectedId={selectedId} why={why ?? "ask"} busy={finding} onClose={() => setSheet(false)}
+          onFind={() => { void find(true).then((at) => at && follow(at, true, true)); }}
+          onPick={pickRow} onViewAll={() => { setSheet(false); setStep("deliver"); }} onSearch={() => { setSheet(false); setStep("deliver"); }} />
       )}
-      {nameOpen && <NameSheet onDone={(n) => { if (n) setName(n); setNameAsked(true); setNameOpen(false); }} />}
+      {boxOn && <WhereToDeliver served={ask.served} onOther={() => setStep("deliver")} onCurrent={() => setPinMap({ center: ask.at })} />}
       {toast && <p role="status" className="otp-toast">{toast}</p>}
       {demo && <p role="status" className="notice"><strong>Offline demo</strong></p>}
       {!lock && <DemoBar autoOn={auto || demo} autoNote={autoNote} onAuto={toggleAuto} />}
@@ -1055,9 +1286,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       {role === "ops" && (lock === "ops" ? <AdminGate>{opsView}</AdminGate> : opsView)}
       {role === "customer" && !framed && customerView}
       {role === "admin" && !framed && <AdminScreen />}
+      <Sheet open={pendingRefusal !== null} title={`Mark order ${pendingRefusal ? shortId(pendingRefusal.id) : ""} as not delivered?`} onClose={() => setPendingRefusal(null)}>
+        <p>The customer refused it or was not there.</p>
+        <div className="ui-row-pair">   {/* story 1711: red Not delivered left, safe Go back last (right), equal halves */}
+          <button type="button" className="ui-btn big danger-fill" onClick={() => { const o = pendingRefusal!; setPendingRefusal(null); void act(o, { kind: "refused", label: "Not delivered" }, "rider", undefined, true); }}>Not delivered</button>
+          <button type="button" className="ui-btn ghost big" autoFocus onClick={() => setPendingRefusal(null)}>Go back</button>
+        </div>
+      </Sheet>
       <FeedbackSheet role={lock ?? "console"} button={!lock} screen={`${window.location.pathname}${lock ? "" : ` (${role} tab)`}`}
         order={placed ? { id: placed.id, status: orders.find((o) => o.id === placed.id)?.status ?? placed.status } : orders[0] ? { id: orders[0].id, status: orders[0].status } : null}
-        getSession={currentSession} send={async (r) => { const id = await sendFeedback(r, api()); capture("feedback_sent"); return id; }} preset={preset} />
+        getSession={currentSession} send={async (r) => { const id = await sendFeedback(r, getClient()); capture("feedback_sent"); return id; }} />
       {role === "split" && (
         <div className="panes">
           <div>{customerView}</div>

@@ -1,6 +1,6 @@
 // Story A2 (#149): the admin screen's input rules.
 import { describe, expect, it } from "vitest";
-import { parsePins, removeKitchen } from "../../src/lib/admin";
+import { cityCount, kitchenLine, parsePins, removeKitchen, turnKitchenOn } from "../../src/lib/admin";
 
 describe("parsePins", () => {
   it("reads pin codes separated by commas or spaces and drops repeats", () => {
@@ -33,6 +33,7 @@ describe("photoProblem", () => {
   });
   it("refuses a file that is not a picture, or is too big", () => {
     expect(photoProblem({ type: "application/pdf", size: 10 })).toMatch(/picture/);
+    expect(photoProblem({ type: "image/svg+xml", size: 10 })).toMatch(/picture/);   // #944: raster only (png, jpeg, webp)
     expect(photoProblem({ type: "image/png", size: 3 * 1024 * 1024 + 1 })).toMatch(/3 MB/);
   });
 });
@@ -44,7 +45,7 @@ describe("photoPath", () => {
   });
 });
 
-import { filterAdminOrders, istDayStart, sumNumbers, type AdminOrder, type DayNumbers } from "../../src/lib/admin";
+import { filterAdminOrders, istDayStart, listTodayOrders, LIVE, sumNumbers, type AdminOrder, type DayNumbers } from "../../src/lib/admin";
 
 describe("istDayStart (story A4)", () => {
   it("is midnight in India, as a UTC moment", () => {
@@ -214,5 +215,50 @@ describe("the owner account (story 985)", () => {
   it("owner_admin says so in words", async () => {
     const { adminMessage } = await import("../../src/lib/admin");
     expect(adminMessage({ message: "owner_admin" })).toBe("The owner account cannot be removed.");
+  });
+});
+
+// Story #1280 (board A13): the admin turns an off kitchen back on; the data path is one admin-only database function.
+describe("turnKitchenOn", () => {
+  type Reply = { data: unknown; error: { message: string; code?: string } | null };
+  const client = (reply: Reply, calls: unknown[][] = []) => ({ rpc: async (...a: unknown[]) => { calls.push(a); return reply; } }) as never;
+  it("calls kitchen_turn_on with the kitchen and says nothing when it worked, also when it was already on", async () => {
+    const calls: unknown[][] = [];
+    expect(await turnKitchenOn(client({ data: { ok: true, changed: true }, error: null }, calls), "k-1")).toBeNull();
+    expect(calls).toEqual([["kitchen_turn_on", { p_kitchen: "k-1" }]]);
+    expect(await turnKitchenOn(client({ data: { ok: true, changed: false }, error: null }), "k-1")).toBeNull();   // the second admin
+  });
+  it("a non-admin is told so; a dead network is not 'try again'; any other failure says so", async () => {
+    expect(await turnKitchenOn(client({ data: null, error: { message: "not_allowed", code: "42501" } }), "k-1")).toBe("Only an admin can turn a kitchen on.");
+    expect(await turnKitchenOn(client({ data: null, error: { message: "TypeError: Failed to fetch", code: "" } }), "k-1")).toBe("Could not reach GoServe. Check your connection and try again.");
+    expect(await turnKitchenOn(client({ data: null, error: { message: "boom", code: "XX000" } }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
+    expect(await turnKitchenOn(client({ data: { ok: false, error: "not_found" }, error: null }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
+  });
+});
+
+describe("story 1855: the city on the Admin City screen", () => {
+  it("counts the different cities, ignoring blanks and spelling case", () => {
+    expect(cityCount([{ city: "Delhi" }, { city: "delhi " }, { city: "Kota" }, { city: null }, {}])).toBe(2);
+  });
+  it("the header says the count: 9 cities, 1 city, nothing when none is set", () => {
+    expect(cityCount([])).toBe(0);
+  });
+  it("a row line starts with the city, then pins, staff and invites", () => {
+    expect(kitchenLine({ city: "Delhi", pin_codes: ["110092"] }, [], 1)).toBe("Delhi · 110092 · 1 invited");
+  });
+  it("a kitchen with no city shows no empty dot", () => {
+    expect(kitchenLine({ city: null, pin_codes: ["110092"] }, ["Asha"], 0)).toBe("110092 · Asha");
+    expect(kitchenLine({ city: "", pin_codes: [] }, [], 0)).toBe("No pin code yet");
+    expect(kitchenLine({ city: "Kota", pin_codes: [] }, [], 0)).toBe("Kota");
+  });
+});
+
+describe("item 4: the admin list holds today's orders and every live order of an older day", () => {
+  it("asks for created today OR status live, newest first", async () => {
+    const seen: string[] = [];
+    const chain: any = { select: () => chain, or: (f: string) => { seen.push(f); return chain; }, order: () => Promise.resolve({ data: [], error: null }) };
+    await listTodayOrders({ from: () => chain } as any);
+    expect(seen[0]).toContain("created_at.gte.");
+    expect(seen[0]).toContain(`status.in.(${LIVE.join(",")})`);
   });
 });

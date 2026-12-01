@@ -1,6 +1,6 @@
 // Story A7 (#154): web push. The phone subscribes once; the service worker asks the database what to say; the server only sends a "tickle" with no text.
-import { describe, expect, it, vi } from "vitest";
-import { enablePush, subscriptionPayload, urlBase64ToUint8Array, watchSession } from "../../src/lib/push";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RING_EVERY_MS, alertsState, enablePush, kitchenPush, startRing, subscriptionPayload, urlBase64ToUint8Array } from "../../src/lib/push";
 import { pushWorkerSource } from "../../src/pwa-push";
 
 describe("urlBase64ToUint8Array", () => {
@@ -45,29 +45,6 @@ describe("enablePush", () => {
   });
 });
 
-// Story #613: sign out and sign in give the phone a new session id; the push subscription must follow it, or no push is queued for the new session's orders.
-describe("watchSession", () => {
-  const feed = () => { let cb: (id: string | null) => void = () => {}; return { subscribe: (f: (id: string | null) => void) => { cb = f; return () => {}; }, send: (id: string | null) => cb(id) }; };
-  it("re-registers when the first session appears and when the session id changes, not when it stays the same", () => {
-    const f = feed(), resync = vi.fn();
-    watchSession(f.subscribe, resync);
-    f.send("s1"); f.send("s1"); f.send("s2"); f.send("s2");
-    expect(resync).toHaveBeenCalledTimes(2);
-  });
-  it("does nothing on a sign out (no session), and registers again for the next one", () => {
-    const f = feed(), resync = vi.fn();
-    watchSession(f.subscribe, resync);
-    f.send("s1"); f.send(null);
-    expect(resync).toHaveBeenCalledTimes(1);
-    f.send("s2");
-    expect(resync).toHaveBeenCalledTimes(2);
-  });
-  it("hands back the unsubscribe of the feed", () => {
-    const off = vi.fn();
-    expect(watchSession(() => off, vi.fn())).toBe(off);
-  });
-});
-
 describe("the push service worker", () => {
   const run = (fetchAnswer: unknown) => {
     const listeners: Record<string, (e: unknown) => void> = {};
@@ -85,7 +62,9 @@ describe("the push service worker", () => {
     const w = run({ title: "GoServe", body: "Your order is ready." });
     await w.done();
     expect(w.shown).toEqual([{ title: "GoServe", options: expect.objectContaining({ body: "Your order is ready." }) }]);
-    const [url, init] = (w.fetchMock.mock.calls as unknown as [string, { body: string; headers: Record<string, string> }][]).find((c) => c[0].endsWith("/push_latest"))!;
+    const call = (w.fetchMock.mock.calls as any[]).find((c) => String(c?.[0]).endsWith("push_latest")) as [string, { body: string; headers: Record<string, string> }];
+    expect(call).toBeDefined();
+    const [url, init] = call;
     expect(url).toBe("https://db.test/rest/v1/rpc/push_latest");
     expect(JSON.parse(init.body)).toEqual({ p_endpoint: "https://push.example/abc" });
     expect(init.headers.apikey).toBe("anon-key");
@@ -102,12 +81,62 @@ describe("the push service worker", () => {
     expect(tap.notification.close).toHaveBeenCalled();
     expect(w.opened).toEqual(["/customer/"]);
   });
+  it("uses 'Order Update' as fallback title when offline so iOS never shows 'GoServe from GoServe'", async () => {
+    const w = run(new Error("offline"));
+    await w.done();
+    expect(w.shown[0].title).toBe("Order Update");
+  });
 });
 
-describe("one notification per order (story #920)", () => {
-  const src = pushWorkerSource("https://x.supabase.co", "anon");
-  it("tags the notification with the order id the database sends, and keeps the general tag when there is none", () => {
-    expect(src).toContain("tag: d && d.order_id ? d.order_id : 'gs-order'");
-    expect(src).not.toContain("tag: 'gs-order' }");
+// Owner, 1 Dec 2026: the kitchen alert. The ring repeats until stopped, the strip state, and the push sign-up asks only on a tap.
+afterEach(() => vi.useRealTimers());
+
+describe("the ring", () => {
+  it("sounds at once, repeats every 4 seconds, and stops when told", () => {
+    vi.useFakeTimers();
+    const play = vi.fn();
+    const stop = startRing(play);
+    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(RING_EVERY_MS * 3);
+    expect(play).toHaveBeenCalledTimes(4);
+    stop();
+    vi.advanceTimersByTime(RING_EVERY_MS * 3);
+    expect(play).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("the alerts strip", () => {
+  it("on, ask, blocked or none", () => {
+    expect(alertsState("granted", true, false)).toBe("on");
+    expect(alertsState("granted", true, true)).toBe("ask");   // turned off earlier on this phone
+    expect(alertsState("default", true, false)).toBe("ask");
+    expect(alertsState("denied", true, false)).toBe("blocked");
+    expect(alertsState("default", false, false)).toBe("none");
+    expect(alertsState(undefined, true, false)).toBe("none");
+  });
+});
+
+describe("the push sign-up", () => {
+  const sub = { toJSON: () => ({ endpoint: "https://p.example/a", keys: { p256dh: "k", auth: "a" } }) };
+  const deps = (saved: unknown[]) => ({ vapidKey: "AAAA", supported: () => true, subscribe: async () => sub, save: async (p: unknown) => { saved.push(p); return null; } });
+
+  it("a tap on a phone that has not decided asks once, then saves", async () => {
+    const saved: unknown[] = []; const request = vi.fn(async () => "granted");
+    expect(await kitchenPush(deps(saved), true, request, () => "default")).toBe("on");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveLength(1);
+  });
+  it("with no tap it never asks the phone, and saves only an allowed one", async () => {
+    const saved: unknown[] = []; const request = vi.fn(async () => "granted");
+    expect(await kitchenPush(deps(saved), false, request, () => "default")).toBe("denied");
+    expect(request).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
+    expect(await kitchenPush(deps(saved), false, request, () => "granted")).toBe("on");
+    expect(saved).toHaveLength(1);
+  });
+  it("a blocked phone saves nothing", async () => {
+    const saved: unknown[] = [];
+    expect(await kitchenPush(deps(saved), true, async () => "denied", () => "denied")).toBe("denied");
+    expect(saved).toHaveLength(0);
   });
 });

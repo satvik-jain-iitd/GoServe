@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 
 _MIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations")
-MIG = "" if os.environ.get("SKIP_MIG") else "; ".join(open(os.path.join(_MIGS, f)).read() for f in ("20261104120000_sim_groups.sql", "20261104140000_sim_clear_in_slices.sql"))
+MIG = "" if os.environ.get("SKIP_MIG") else "; ".join(open(os.path.join(_MIGS, f)).read() for f in ("20261104120000_sim_groups.sql", "20261104140000_sim_clear_in_slices.sql", "20261130100000_sim_seed_12_kitchens.sql"))
 
 
 def run(*stmts):
@@ -32,19 +32,19 @@ def counts():
 class SimGroups(unittest.TestCase):
     def test_seed_the_kitchens_adds_kitchens_and_dishes_and_no_riders(self):
         r = run("select sim_reset()", "select sim_seed('{\"part\":\"kitchens\"}'::jsonb)", counts())
-        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (10, 0, 120), r)
+        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (12, 0, 168), r)
 
     def test_seed_the_riders_adds_riders_and_leaves_the_kitchens_alone(self):
         r = run("select sim_reset()", "select sim_seed('{\"part\":\"kitchens\"}'::jsonb)", "select sim_seed('{\"part\":\"riders\",\"riders_per_kitchen\":3}'::jsonb)", counts())
-        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (10, 30, 120), r)
+        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (12, 36, 168), r)
 
     def test_seed_the_riders_alone_does_not_make_kitchens(self):
         r = run("select sim_reset()", "select sim_seed('{\"part\":\"riders\",\"riders_per_kitchen\":2}'::jsonb)", counts())
-        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (0, 20, 0), r)
+        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (0, 24, 0), r)
 
     def test_no_part_still_seeds_both(self):
         r = run("select sim_reset()", "select sim_seed('{\"riders_per_kitchen\":2}'::jsonb)", counts())
-        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (10, 20, 120), r)
+        self.assertEqual((r[-1]["k"], r[-1]["r"], r[-1]["d"]), (12, 24, 168), r)
 
     def test_the_status_says_how_many_are_real_and_that_clear_is_not_allowed_without_the_row(self):
         r = run("delete from settings where name = 'clear_allowed'", "select sim_status() as s")
@@ -71,9 +71,10 @@ class SimGroups(unittest.TestCase):
         return run(self.ADD_ADMIN, self.ALLOW, *before, self.as_user(self.ADMIN, clear_loop(limit)), *after, TOTALS)[-1]
 
     def test_clear_empties_the_city_in_slices_and_says_how_much_went(self):
-        x = self.cleared("select sim_seed('{}'::jsonb)", after=("create temp table left_over as select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s",))
-        self.assertGreaterEqual(x["k"], 10); self.assertGreaterEqual(x["d"], 120)
-        self.assertGreater(x["calls"], 1, x)   # one slice per call, so a city with logs and orders takes several calls
+        x = self.cleared("select sim_seed('{}'::jsonb)", limit=50, after=("create temp table left_over as select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s",))
+        self.assertGreaterEqual(x["k"], 12); self.assertGreaterEqual(x["d"], 168)
+        # story 1877: a seeded city on an empty database has no orders or logs, so one call clears it;
+        # the several-slices case is test_a_city_with_more_orders_than_one_slice_needs_several_calls_and_ends_done
         r = run(self.ADD_ADMIN, self.ALLOW, "select sim_seed('{}'::jsonb)", self.as_user(self.ADMIN, clear_loop()),
                 "select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s")
         self.assertEqual(r[-1], {"k": 0, "r": 0, "d": 0, "o": 0, "s": 0}, r)
@@ -123,7 +124,7 @@ class SimGroups(unittest.TestCase):
         r = run(self.ADD_ADMIN, self.ALLOW, self.as_user(self.ADMIN, clear_loop()), "select sim_seed('{\"part\":\"kitchens\"}'::jsonb)",
                 "select (select count(*) from kitchens) k, (select count(*) from menu_items) d, (select count(*) from menu_items where image_url is not null) img, (select count(*) from dish_photos) p")
         x = r[-1]
-        self.assertEqual((x["k"], x["d"]), (10, 120), x)
+        self.assertEqual((x["k"], x["d"]), (12, 168), x)
         self.assertGreater(x["p"], 0, x)
         self.assertGreater(x["img"], 0, x)
 

@@ -7,7 +7,7 @@ describe("cardWords", () => {
     expect(cardWords("Green Park, New Delhi, Delhi")).toEqual({ name: "Green Park", rest: "New Delhi, Delhi" });
   });
   it("one part is the name alone; nothing is a quiet fallback", () => {
-    expect(cardWords("Chhatarpur")).toEqual({ name: "Chhatarpur", rest: "" });
+    expect(cardWords("Sampletown")).toEqual({ name: "Sampletown", rest: "" });
     expect(cardWords(null)).toEqual({ name: "Pin on the map", rest: "" });
   });
 });
@@ -15,17 +15,17 @@ describe("cardWords", () => {
 describe("stripsFor", () => {
   const PIN = { lat: 28.55, lng: 77.2 };
   it("a served pin gets the lime strip with the kitchen distance", () => {
-    expect(stripsFor({ serve: { serviceable: true, kitchenM: 1230 }, here: null, pin: PIN })).toEqual([{ kind: "ready", text: "We deliver here · the kitchen is 1.2 km from the pin" }]);
-    expect(stripsFor({ serve: { serviceable: true, kitchenM: 640 }, here: null, pin: PIN })[0].text).toBe("We deliver here · the kitchen is 640 m from the pin");
+    expect(stripsFor({ serve: { serviceable: true, kitchenM: 1230 }, here: null, pin: PIN })).toEqual([{ kind: "ready", text: "We deliver here" }]);   // story #1871: no km for the customer
+    expect(stripsFor({ serve: { serviceable: true, kitchenM: 640 }, here: null, pin: PIN })[0].text).toBe("We deliver here");
   });
   it("a pin no kitchen reaches gets the red strip", () => {
     expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: null, pin: PIN })).toEqual([{ kind: "error", text: "Not in our area yet" }]);
   });
   it("a pin far from the phone adds the warm strip with the distance, above the served one (board C6b)", () => {
-    const far = stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 24.9, lng: 79.6 }, pin: PIN });
+    const far = stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 26.07, lng: 77.24 }, pin: PIN });
     expect(far.map((s) => s.kind)).toEqual(["warn", "ready"]);
-    expect(far[0].text).toMatch(/^\d{3} km from where you are now$/);
-    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 24.9, lng: 79.6 }, pin: PIN }).map((s) => s.text)).toEqual([expect.stringMatching(/km from where you are now$/), "Not in our area yet"]);
+    expect(far[0].text).toBe("Far from your current location");   // story #1871: words, no km
+    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 26.07, lng: 77.24 }, pin: PIN }).map((s) => s.text)).toEqual(["Far from your current location", "Not in our area yet"]);
   });
   it("near the phone adds nothing; no answer yet adds nothing; never more than two", () => {
     expect(stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 28.5501, lng: 77.2001 }, pin: PIN })).toHaveLength(1);
@@ -64,17 +64,29 @@ describe("addressText (story #1038: what the rider reads)", () => {
     expect(addressText("12B, 2nd floor", "", "Green Park, New Delhi, Delhi")).toBe("12B, 2nd floor, Green Park, New Delhi, Delhi");
     expect(addressText("12B", "Metro gate 2", "Green Park, New Delhi")).toBe("12B, near Metro gate 2, Green Park, New Delhi");
   });
+  it("story 1421 (board ED1): a landmark typed with near (any case) is not doubled", () => {
+    expect(addressText("12B", "near the park gate", "Green Park")).toBe("12B, near the park gate, Green Park");
+    expect(addressText("12B", "  Near  Metro gate 2", "")).toBe("12B, near Metro gate 2");
+    expect(addressText("12B", "NEAR", "")).toBe("12B, near NEAR");   // only a leading near before other words is dropped
+    expect(addressText("12B", "Nearby school", "")).toBe("12B, near Nearby school");
+  });
+  it("story 1685: commas inside the house and the landmark are kept whole, and the colony words are never dropped", () => {
+    expect(addressText("Flat 4B, Tower 2", "near Shiv Mandir, Gate 3", "Green Park, New Delhi")).toBe("Flat 4B, Tower 2, near Shiv Mandir, Gate 3, Green Park, New Delhi");
+  });
   it("trims the words and leaves out what is empty", () => {
     expect(addressText("  12B  ", "  ", "")).toBe("12B");
     expect(addressText("12B", "", "  Green Park  ")).toBe("12B, Green Park");
   });
 });
 
-describe("splitAddress (story #1051, board C9: Edit opens the details filled)", () => {
-  it("takes the house and the landmark off the front of a saved address", async () => {
-    const { splitAddress } = await import("../../src/lib/pinMap");
-    expect(splitAddress("C-128, near the park gate, Green Park, New Delhi")).toEqual({ house: "C-128", landmark: "the park gate" });
-    expect(splitAddress("Tower B, Connaught Place, New Delhi")).toEqual({ house: "Tower B", landmark: "" });
-    expect(splitAddress("")).toEqual({ house: "", landmark: "" });
+describe("boxOf (story 1421, board ED1: Edit shows the box whole)", () => {
+  it("gives back a saved box and landmark whole, commas and all", async () => {
+    const { boxOf } = await import("../../src/lib/pinMap");
+    expect(boxOf({ address: "x", house: "Z-900, second floor", landmark: "blue gate, by the temple" }, "Green Park")).toEqual({ house: "Z-900, second floor", landmark: "blue gate, by the temple" });
+  });
+  it("puts all of an older row before the pin words in the box, and keeps it all when the words differ", async () => {
+    const { boxOf } = await import("../../src/lib/pinMap");
+    expect(boxOf({ address: "Z-900, second floor, near the park gate, Green Park, New Delhi", house: null }, "Green Park, New Delhi")).toEqual({ house: "Z-900, second floor, near the park gate", landmark: "" });
+    expect(boxOf({ address: "Tower B, Connaught Place, New Delhi" }, "Green Park")).toEqual({ house: "Tower B, Connaught Place, New Delhi", landmark: "" });
   });
 });

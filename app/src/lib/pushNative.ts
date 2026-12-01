@@ -10,16 +10,33 @@ type Env = { VITE_PUSH_NATIVE?: string };
 type Wrapper = { GoServeNative?: { platform?: string; pushToken?: () => Promise<string> } };
 export type Native = { platform: "android" | "ios"; token: string };
 
-const bridgeBuilt = false;
+const bridgeBuilt = true;
 export const placeholderLeft = (env: Env): boolean => env.VITE_PUSH_NATIVE === "real" && !bridgeBuilt;
 
 // null in a browser, and for anything we do not send to: the web push then does the job alone.
 export async function wrapperToken(w: object): Promise<Native | null> {
   const n = (w as Wrapper).GoServeNative;
-  if (!n || (n.platform !== "android" && n.platform !== "ios") || typeof n.pushToken !== "function") return null;
+  if (n && (n.platform === "android" || n.platform === "ios") && typeof n.pushToken === "function") {
+    try {
+      const token = (await n.pushToken()).trim();
+      return token ? { platform: n.platform, token } : null;
+    } catch {
+      return null;
+    }
+  }
+  const win = w as { location?: { search?: string; pathname?: string }; history?: { replaceState?: (d: unknown, t: string, u: string) => void }; localStorage?: Storage };
   try {
-    const token = (await n.pushToken()).trim();
-    return token ? { platform: n.platform, token } : null;
+    const params = new URLSearchParams(win.location?.search ?? "");
+    const fromUrl = params.get("fcm_token")?.trim();
+    if (fromUrl) {
+      win.localStorage?.setItem("goserve_fcm_token", fromUrl);
+      params.delete("fcm_token");
+      const qs = params.toString();
+      win.history?.replaceState?.(null, "", `${win.location?.pathname ?? "/"}${qs ? `?${qs}` : ""}`);
+      return { platform: "android", token: fromUrl };
+    }
+    const cached = win.localStorage?.getItem("goserve_fcm_token")?.trim();
+    return cached ? { platform: "android", token: cached } : null;
   } catch {
     return null;
   }
@@ -35,4 +52,10 @@ export async function registerNative(d: Native): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.
+export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = registerNative, web: () => Promise<unknown>): Promise<void> {
+  const t = await wrapperToken(w);
+  if (t) await native(t); else await web();
 }

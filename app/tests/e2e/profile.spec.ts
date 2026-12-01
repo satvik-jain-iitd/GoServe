@@ -7,31 +7,29 @@ async function toCart(page: Page) {
   await page.getByRole("button", { name: /View bill/ }).click();
 }
 
-test("S1 the cart asks for a name and a ten digit phone before the bill, and saves them with the address", async ({ page, context }) => {
+test("S1 the bill asks a ten digit phone (story 1417: never the name) and saves it with the sign-in name and the address", async ({ page, context }) => {
   const net = await setup(context, page);
   await page.goto("/customer/");
   await toCart(page);
-  await page.getByLabel("Address").fill("Flat 4, Green Park");
-  await expect(page.getByRole("button", { name: /Place order/ })).toBeDisabled();
-  await page.getByLabel("Your name").fill("Asha");
+  await expect(page.getByRole("button", { name: /Add your phone number/ })).toBeEnabled();   // story 1574: the bar asks for the phone
   await page.getByLabel("Phone").fill("98765");
-  await expect(page.getByRole("button", { name: /Place order/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Check your phone number/ })).toBeEnabled();
   await page.getByLabel("Phone").fill("9876543210");
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();
   await page.getByRole("button", { name: /Place order/ }).click();
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   await expect.poll(() => net.calls.customerWrites.length).toBeGreaterThan(0);
-  expect(net.calls.customerWrites.at(-1)!.body).toMatchObject({ user_id: SESSION, name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" });
+  expect(net.calls.customerWrites.at(-1)!.body).toMatchObject({ user_id: SESSION, name: "Amit Kumar", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" });
 });
 
-test("S2 next time the details are filled in already", async ({ page, context }) => {
+test("S2 next time the details are filled in already: the phone on one line (board BF2), no name field", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.customer = { user_id: SESSION, name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" };
   await page.goto("/customer/");
   await toCart(page);
-  await expect(page.getByLabel("Your name")).toHaveValue("Asha");
-  await expect(page.getByLabel("Phone")).toHaveValue("9876543210");
-  await expect(page.getByLabel("Address")).toHaveValue("Flat 4, Green Park");
+  await expect(page.getByLabel("Your name")).toHaveCount(0);
+  await expect(page.getByText("9876543210", { exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Serving at" })).toContainText("Flat 4, Green Park");
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();
 });
 
@@ -39,7 +37,6 @@ test("S3 the demo console at / still needs only the address", async ({ page, con
   await setup(context, page);
   await page.goto("/console/");
   await toCart(page);
-  await page.getByLabel("Address").fill("Flat 4");
   await expect(page.getByLabel("Your name")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();
 });
@@ -51,10 +48,11 @@ test("S4 the tracker shows an estimate and a Cancel button while the order is pl
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   await expect(page.getByText("20 min", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByRole("dialog", { name: "Cancel this order?" }).getByRole("button", { name: "Yes, cancel" }).click();
   await expect.poll(() => net.calls.rpc.filter((c) => c.name === "cancel_order").length).toBe(1);
   expect(net.calls.rpc.find((c) => c.name === "cancel_order")!.body).toEqual({ p_order: ID, p_reason: null });
   net.push("UPDATE", order("cancelled", "2020-01-01T10:01:00Z"));
-  await expect(page.getByText("Your order was cancelled")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".ui-stamp", { hasText: "Cancelled" })).toBeVisible({ timeout: 5000 });   // story 1745
   await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
 });
 
@@ -72,8 +70,7 @@ test("S6 Your orders lists past orders by what was ordered, with the short order
   await page.getByRole("button", { name: "History" }).click();
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await expect(page.getByText("2 × Butter Chicken")).toBeVisible();
-  await expect(page.getByText("Delivered")).toBeVisible();
-  await expect(page.getByText(/No\. 0f0f0f0f/)).toBeVisible();   // the short number, never the whole id
+  await expect(page.getByText("Delivered")).toHaveCount(0);   // story 1589: a delivered order has no word on its row, and the number is on the slip only
   await page.getByRole("button", { name: "Delivery", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
 });

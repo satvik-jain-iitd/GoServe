@@ -1,0 +1,13 @@
+title = "GoServe secret scan"
+
+# The default rules stay on. One loan (story 1846, owner's yes of 30 Nov 2026): the public Firebase client key of the Android app sits in
+# ops/android/customer/app/google-services.json. Firebase client keys are public by design (every APK carries one). The owner checks in Google Cloud
+# that the key is restricted to the Android app in.goserve.customer and its SHA-1 (docs/follow-ups.md on documents).
+# One file (the same key is seen by two rules, so both are named; owner's yes, 30 Nov 2026). scripts/test_gitleaks_allowlist.py fails if this widens.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The public Firebase client key in google-services.json (owner's yes, 30 Nov 2026)"
+targetRules = ["gcp-api-key", "generic-api-key"]   # the same key is read by both rules
+paths = ['''^ops/android/customer/app/google-services\.json$''']

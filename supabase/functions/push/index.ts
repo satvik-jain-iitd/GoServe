@@ -9,7 +9,7 @@ import { webSender, type WebSend, type WebSub } from "../_shared/webpush.ts";
 
 type Refusal = { ok: false; error: string; message: string };
 // Story #1067: web push at once. The database asks route /web with an outbox row; the function claims it, sends one VAPID push per subscription with the words inside, forgets dead ones and reports.
-export type WebMessage = { title?: string; body?: string; order_id?: string; status?: string } | null;
+export type WebMessage = { title?: string; body?: string; order_id?: string; status?: string; url?: string } | null;
 export type WebJob = { ok: true; done: boolean; subscriptions: (WebSub & { message: WebMessage })[] };
 export type WebDeps = {
   send: WebSend | null;   // null: the VAPID secrets are not set, so the function does not claim anything
@@ -22,15 +22,16 @@ export type Deps = {
   session: (req: Request) => Promise<string | null>;
   push: Push;
   register: (session: string, platform: Platform, token: string) => Promise<{ ok: true } | Refusal>;
-  job: (order: string) => Promise<{ ok: true; status: string; devices: { platform: Platform; token: string }[] } | Refusal>;
+  job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; devices: { platform: Platform; token: string }[] } | Refusal>;
   forget: (token: string) => Promise<void>;
+  trace?: (order: string, status: string, sent: number, failed: number, forgotten: number) => Promise<void>;   // item 5: one trace line per native send
   secret: () => string;
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS: Record<string, number> = { order_not_found: 404, invalid_request: 400 };
 const TEXT: Record<string, string> = {
   placed: "Your order is placed.", accepted: "The kitchen accepted your order.", preparing: "Your order is being cooked.", ready: "Your order is ready.",
-  out_for_delivery: "Your order is on the way.", delivered: "Your order was delivered.", cancelled: "Your order was cancelled.",
+  out_for_delivery: "Your order is on the way.", arriving: "Your rider is at your door.", delivered: "Your order was delivered.", cancelled: "Your order was cancelled.",
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: r.error, message: r.message });
@@ -54,7 +55,7 @@ async function web(w: WebDeps | undefined, outbox: unknown): Promise<Response> {
   let sent = 0, failed = 0, forgotten = 0, note: string | undefined;   // note: why the last send failed (a status or the error's name and start), for the trace line; never a key or an address
   for (const s of job.subscriptions) {
     const m = s.message ?? {};
-    const payload = JSON.stringify({ title: m.title ?? "GoServe", body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null });
+    const payload = JSON.stringify({ title: m.title ?? "GoServe", body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null, url: m.url ?? null });
     try {
       const { status } = await w.send({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload);
       if (GONE.has(status)) { await w.forget(s.endpoint); forgotten++; } else if (status >= 200 && status < 300) sent++; else { failed++; note = `status ${status}`; }
@@ -79,13 +80,14 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       if (!UUID.test(b?.order_id)) return json(400, { ok: false, error: "invalid_request" });
       const job = await deps.job(b.order_id);
       if (!job.ok) return refuse(job);
-      const m = { title: "GoServe", body: TEXT[job.status] ?? "Your order has an update." };
+      const m = { title: "GoServe", body: TEXT[job.status] ?? "Your order has an update.", status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null };
       let sent = 0, failed = 0, forgotten = 0;
       for (const d of job.devices) {
         try {
           if ((await deps.push.send(d.platform, d.token, m)).gone) { await deps.forget(d.token); forgotten++; } else sent++;
         } catch { failed++; }
       }
+      try { await deps.trace?.(b.order_id, job.status, sent, failed, forgotten); } catch { /* a trace line must never fail a push */ }
       return json(200, { ok: true, sent, failed, forgotten });
     }
     const session = await deps.session(req);
@@ -125,6 +127,7 @@ const live = async (): Promise<Deps> => {
   register: (session, platform, token) => rpc("register_push_device_v2", { p_session: session, p_platform: platform, p_token: token }),
   job: (order) => rpc("push_job_v2", { p_order: order }),
   forget: async (token) => { await rpc("push_device_forget_v2", { p_token: token }); },
+  trace: async (order, status, sent, failed, forgotten) => { await rpc("push_native_trace_v2", { p_order: order, p_status: status, p_sent: sent, p_failed: failed, p_forgotten: forgotten }); },
   secret: () => Deno.env.get("PUSH_NOTIFY_SECRET") ?? "",
   };
 };

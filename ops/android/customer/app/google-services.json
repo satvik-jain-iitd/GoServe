@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "150601464637",
+    "project_id": "goserve-1b31a",
+    "storage_bucket": "goserve-1b31a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:150601464637:android:2e7f70f4e761ad23b7a354",
+        "android_client_info": {
+          "package_name": "in.goserve.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJuPehwUyxBFzYMHuVgYMDkf7AO6oZgVI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

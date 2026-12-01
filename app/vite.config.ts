@@ -23,8 +23,8 @@ const rolePages = (): Plugin => ({
       if (page === html) throw new Error(`role-pages: could not change the manifest link for ${role}`);
       this.emitFile({ type: "asset", fileName: `${role}/index.html`, source: page });
     }
-    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/.
-    for (const page of ["console", "health", "styleguide"]) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
+    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944).
+    for (const page of process.env.VITE_STYLEGUIDE === "1" ? ["console", "health", "styleguide"] : ["health", "styleguide"]) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
     const story = bundle["story.html"];
     if (!story || story.type !== "asset") throw new Error("role-pages: story.html is not in the bundle");
     index.source = String(story.source)
@@ -44,5 +44,11 @@ const pushWorker = (): Plugin => ({
 
 export default defineConfig({
   build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
-  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*"], workbox: { importScripts: ["push-sw.js"] } })],
+  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*"], workbox: {
+    importScripts: ["push-sw.js"],
+    // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
+    ignoreURLParametersMatching: [/.*/],
+    // Second guard: a role address never falls back to the story page (index.html).
+    navigateFallbackDenylist: [/^\/(customer|kitchen|rider|admin)(\/|$)/],
+  } })],
 });

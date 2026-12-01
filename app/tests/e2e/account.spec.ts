@@ -5,15 +5,16 @@ import { order, setup, scan as axeScan } from "./helpers";
 const you = (page: Page) => page.getByRole("button", { name: /^You: / });
 const KITCHEN = { id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, lat: null, lng: null, opens_at: "00:00:00", closes_at: "23:59:00" };
 
-test("S1 a tap on a slip opens it, a delivered slip (the tracker) offers See the menu and no Order again", async ({ page, context }) => {
+test("S1 a tap on a slip opens it, a delivered slip (the tracker) has Share feedback and no Order again, no Back to menu (stories 1676, 1658)", async ({ page, context }) => {
   await setup(context, page, [{ ...order("delivered", "2020-01-01T11:00:00Z"), paid_by: "cash" }]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
-  await expect(page.getByRole("heading", { name: "Delivered", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "See the menu" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /order again/i })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Back to menu" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Order again/ })).toHaveCount(0);
 });
 
 test("S2 You shows the details, and Edit delivery details changes them", async ({ page, context }) => {
@@ -45,12 +46,14 @@ test("S3 the Look chips pin Night, and Day takes the pin away; no clock chip (#2
   expect(await page.evaluate(() => localStorage.getItem("gs-theme"))).toBeNull();   // Day is the default, not a pin
 });
 
-test("S4 with an order open, You shows a strip that opens the tracker", async ({ page, context }) => {
+test("S4 with an order open, You shows no strip; the live order is the capsule on the menu (story 1895)", async ({ page, context }) => {
   await setup(context, page, [order("preparing", "2020-01-01T10:02:00Z")]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Back to menu" }).click();   // an open order lands on its tracker first
   await you(page).click();
-  await page.getByRole("button", { name: /No\. 0f0f0f0f/ }).click();
+  await expect(page.getByRole("button", { name: /No\. 0f0f0f0f/ })).toHaveCount(0);   // the tag moved to the menu
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await page.locator(".ui-capsule").click();
   await expect(page.getByRole("heading", { name: "Your order", exact: true })).toBeVisible();
 });
 
@@ -62,17 +65,17 @@ test("S5 Send feedback opens the Feedback sheet", async ({ page, context }) => {
   await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
 });
 
-test("S6 Forget me asks first, then wipes what the phone remembers", async ({ page, context }) => {
+test("S6 Sign out of this phone asks in a sheet first, then wipes what the phone remembers", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });   // seed the pin once by hand, so the reload after the wipe shows what the phone really kept
   await page.goto("/customer/");
   await page.evaluate(() => localStorage.setItem("gs-pin", "110016"));
   await page.reload();
   await you(page).click();
   await page.getByRole("button", { name: "Sign out of this phone" }).click();
-  await page.getByRole("button", { name: "No", exact: true }).click();
+  await page.getByRole("button", { name: "Stay signed in" }).click();
   expect(await page.evaluate(() => localStorage.getItem("gs-pin"))).toBe("110016");
   await page.getByRole("button", { name: "Sign out of this phone" }).click();
-  await page.getByRole("button", { name: "Yes, forget" }).click();
+  await page.getByRole("dialog", { name: "Sign out of this phone?" }).getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();   // after the reload the phone asks for the pin again
   expect(await page.evaluate(() => localStorage.getItem("gs-pin"))).toBeNull();
 });
