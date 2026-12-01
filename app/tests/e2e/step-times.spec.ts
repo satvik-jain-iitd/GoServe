@@ -58,8 +58,10 @@ test("T4 The box does not grow: at 360 by 640 it has the same height with times 
 test("T5 A failed read keeps the last known times", async ({ page, context }) => {
   const net = await setup(context, page, [order("accepted")]);
   net.state.events = [ev("order.accepted", at(19, 42))];
+  const firstRead = page.waitForResponse((r) => r.url().includes("/rest/v1/order_events") && !r.url().includes("event=") && r.ok());   // the times read, not the Arriving read
   await page.goto("/customer/");
-  await expect(rowOf(page, "Accepted")).toHaveText("AcceptedNow");
+  await expect(rowOf(page, "Accepted")).toHaveText("AcceptedNow");   // "Now" comes from the status, not from the times read
+  await firstRead;   // the read must land before it goes down, or there is no last known time to keep (slow CI raced it)
   net.state.eventsDown = true;
   net.push("UPDATE", order("preparing", "2020-01-01T10:03:00Z"));
   await expect(rowOf(page, "Cooking")).toHaveText("CookingNow");
