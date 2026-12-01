@@ -415,9 +415,9 @@ button.ui-order-row:has(.ui-order-due) { row-gap: var(--gs-space-1); }   /* stor
 .ui-tab { position: relative; }
 
 /* Kitchen app, boards K3 to K6 (story H11) */
-.ui-tickets { padding: 0 var(--gs-gutter) var(--gs-space-4); }
+.ui-tickets { padding: var(--gs-space-3) var(--gs-gutter) var(--gs-space-4); }   /* story 1899: the first card starts below the header's frosted lip */
 /* Story 618, boards K2-Tickets and K2-Cooking: one grid on New, Cooking and Ready. Left: number line (one line) + tag, then the lines at 20 px. Right: the action, 112 px, or the rider. */
-.ui-ticket { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--md-outline-variant); }
+.ui-ticket { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: start; padding: 14px; margin-bottom: var(--gs-space-3); border-radius: var(--gs-radius-s); }   /* story 1899: a whole card (the white fill of the depth layer needs a box), no bottom line */
 .ui-ticket-open { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .ui-ticket-head { display: flex; justify-content: flex-start; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
 .ui-ticket-head .mono { font-size: 12px; color: var(--gs-text-muted); white-space: nowrap; }
@@ -586,7 +586,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-danger-after { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--gs-text-muted); }
 
 /* Story 936: dish rows with no buttons (board M1-DishRows-B), the Edit sheet (board M2-DishEdit) and the invite trash icon. */
-.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; padding: 0 var(--gs-space-3); border-radius: var(--gs-radius-s); background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ui-dish-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .ui-dish-main.off, .ui-krow-price.off { opacity: 0.55; }
 .ui-dish-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
@@ -1125,7 +1125,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-dropcode-flow { margin: var(--gs-space-3) var(--gs-gutter) 0; }   /* story 1666: in the flow under the slip, in the same gutter as the slip (.ui-slip-pad), not pushed to the foot */
 .ui-dropcode-digits { font-size: var(--gs-display-m); font-weight: 600; letter-spacing: 0.2em; }
 /* Story 1794: the kitchen's Declined box is the customer's .ui-declined box, in the page gutter */
-.ui-ticket-declined { margin: 14px 0 12px; }   /* the first ticket row's top gap under the header */
+.ui-ticket-declined { margin: 0 0 var(--gs-space-3); }   /* story 1899: the list's own 12 px top gap is the first card's gap under the header */
 .ui-ticket-declined .ui-declined-title { font-size: 17px; font-weight: 700; color: var(--md-error); white-space: nowrap; }
 .ui-ticket-declined .ui-declined-when { display: block; margin-top: 4px; }
 
@@ -1187,7 +1187,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
   /* !important only on the surface colour: a layered rule loses to the unlayered background it replaces, an important layered one wins. */
   .ui-slip, .ui-sheet, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-dish-line, .ui-ticket { background-color: var(--gs-card) !important; }
   .ui-slip::before { background-color: var(--gs-card) !important; }   /* the torn top edge is the slip's own paper */
-  .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined { box-shadow: var(--gs-elev-1); }
+  .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined, .ui-ticket { box-shadow: var(--gs-elev-1); }
   /* Menu (owner, 1 Dec: option B1): one white card per category. The only layout change in this layer, owner-approved, menu only:
      the rows sit 12 px inside the card, so the content moves 8 px in and a long name may wrap. */
   .ui-list { position: relative; isolation: isolate; padding: var(--gs-space-1) calc(var(--gs-gutter) + var(--gs-space-2)) !important; margin-top: var(--gs-space-2); }
@@ -1221,6 +1221,10 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
     html:not(.gs-noglass) .ui-head, html:not(.gs-noglass) .ui-top, html:not(.gs-noglass) .ui-tabs, html:not(.gs-noglass) .ui-bottom:has(*), html:not(.gs-noglass) .ui-sticky.float.bill-foot { position: relative; z-index: 1; }
     html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(black, transparent); mask: linear-gradient(black, transparent); }
     html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(transparent, black); mask: linear-gradient(transparent, black); }
+    /* Story 1899: a lip shows only while content scrolls under it (scrollEdges.ts sets data-scrolled and data-more on .ui-scroll); the foot lip needs both, so a screen at rest has none. At rest a lip would lie over the first or last card, row or text. */
+    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after, html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { opacity: 0; transition: opacity .15s; }
+    html:not(.gs-noglass) :has(.ui-scroll[data-scrolled]) > :is(.ui-head, .ui-top)::after { opacity: 1; }
+    html:not(.gs-noglass) :has(.ui-scroll[data-scrolled][data-more]) > :is(.ui-tabs, .ui-bottom:has(*), .ui-sticky.float.bill-foot)::before { opacity: 1; }
     html:not(.gs-noglass) .ui-sheet-back { -webkit-backdrop-filter: blur(var(--gs-glass-blur-back)); backdrop-filter: blur(var(--gs-glass-blur-back)); }   /* the blur is fixed; the tint stays the standard half-dim, and only it fades */
     html:not(.gs-noglass) .ui-undo-bar, html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
   }

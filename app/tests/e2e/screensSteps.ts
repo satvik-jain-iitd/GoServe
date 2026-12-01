@@ -187,6 +187,10 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
     await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
+  "kitchen-dishes": async (context, page, path) => {   // story 1899: the admin's open kitchen with its dish rows (no baseline; the card-inset sweep adds it)
+    const net = await setup(context, page); net.state.admin = true; await page.goto(path);
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
+    await expect(page.getByRole("button", { name: "Edit Butter Chicken" })).toBeVisible(); },
   "dish-edit": async (context, page, path) => {   // story 936: the Edit dish sheet, board M2-DishEdit
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
