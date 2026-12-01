@@ -1,7 +1,7 @@
 // Story #976, board C2-AddressSheet, search by story #1036 (board C8-SearchResults): the Deliver to page. The saved addresses with their distance from the phone, a search, two ways to add one, and a small sheet to edit or remove.
 import { useEffect, useRef, useState } from "react";
 import { useBackCloses } from "../lib/back";
-import { distanceM, distanceWord, hasPoint, hereRow, lastUsed, type Place, type SavedAddress, type Spot } from "../lib/addresses";
+import { hasPoint, hereRow, lastUsed, type Place, type SavedAddress, type Spot } from "../lib/addresses";
 import type { Recent } from "../lib/recents";
 import { locWords, type LocWhy } from "../lib/locate";
 import { fromOla, splitMatch, usePlaces, type PlaceHit, type Search } from "../lib/placeSearch";
@@ -110,7 +110,7 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
               const pinned = hasPoint(a);   // board LF11: an old row with no pin cannot be picked; the tap sets its pin
               return (
                 <li key={a.id} className={pinned ? "ui-saved-row" : "ui-saved-row unpinned"}>
-                  <span className="ui-chip-box" aria-hidden="true">{iconFor(a.label, isHere)}<span className="mono">{isHere ? "here" : here && hasPoint(a) ? distanceWord(distanceM(here, a)) : ""}</span></span>
+                  <span className="ui-chip-box" aria-hidden="true">{iconFor(a.label, isHere)}<span className="mono">{isHere ? "here" : ""}</span></span>
                   <button type="button" className="ui-saved-main" aria-label={pinned ? `Serve at ${a.label}` : `${a.label} has no pin. Set the pin`} onClick={() => onSelect(a.id)}>
                     <span className="ui-saved-label"><span>{bold(a.label)}</span>{a.id === picked && !going?.here && <span className="ui-tag ready">Selected</span>}</span>
                     <span className="ui-saved-addr">{pinned ? bold(a.address) : "Set the pin"}</span>
@@ -131,7 +131,7 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
               <ul className="ui-saved-list">
                 {recentShown.map((r) => (
                   <li key={r.id} className="ui-saved-row">
-                    <span className="ui-chip-box" aria-hidden="true">{CLOCK}<span className="mono">{here ? distanceWord(distanceM(here, r)) : ""}</span></span>
+                    <span className="ui-chip-box" aria-hidden="true">{CLOCK}<span className="mono" /></span>   {/* story #1871: no distance for the customer (rule 30); the empty line keeps the box its size */}
                     <button type="button" className="ui-saved-main" aria-label={`Serve at ${r.name}`} onClick={() => onRecent(r)}>
                       <span className="ui-saved-label"><span>{bold(r.name)}</span>{r.id === recentId && !going?.here && <span className="ui-tag ready">Selected</span>}</span>
                       <span className="ui-saved-addr">{bold(r.address)}</span>

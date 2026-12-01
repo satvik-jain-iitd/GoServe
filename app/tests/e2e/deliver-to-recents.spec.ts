@@ -138,7 +138,9 @@ test("Two and View all (story 1608): with 5 recents I see 2, and View all shows 
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Road 5");   // the newest first
   await expect(rows.first()).toContainText("Flat 5, Road 5");
-  await expect(rows.first().locator(".ui-chip-box")).toContainText("km");   // the clock chip carries the distance from the phone
+  // Story #1871, design rule 30 (owner, 30 Nov): no distance for the customer anywhere, neither on a recent row nor on a saved row.
+  await expect(page.locator(".ui-chip-box").first()).toBeVisible();
+  expect((await page.locator(".ui-chip-box").allTextContents()).join(" | ")).not.toMatch(/\d\s?k?m\b/);
   await expect(recents(page).getByRole("button", { name: /Edit or remove/ })).toHaveCount(0);   // no three-dot menu
   await expect(page.getByRole("button", { name: "View all", exact: true })).toHaveCount(0);   // two saved rows: the saved list has no View all
   const all = page.getByRole("button", { name: "View all recent searches" });
