@@ -25,6 +25,13 @@ class Vault(unittest.TestCase):
         (self.sec / "02_databases.env").write_text("KEY=old\n")
         self.assertEqual(self.vault.get("KEY", "02_databases.env"), "new")
 
+    def test_the_project_credentials_folder_is_read_first(self):   # story #1909: the vault moved there
+        d = self.sec / "project_credentials" / "goserve"
+        d.mkdir(parents=True)
+        (d / "goserve.env").write_text("KEY=moved\n")
+        (self.sec / "goserve" / "goserve.env").write_text("KEY=old\n")
+        self.assertEqual(self.vault.get("KEY", "02_databases.env"), "moved")
+
     def test_a_key_only_in_the_old_file_is_still_found(self):
         (self.sec / "goserve" / "goserve.env").write_text("OTHER=1\n")
         (self.sec / "02_databases.env").write_text("KEY=old\n")

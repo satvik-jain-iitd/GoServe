@@ -184,5 +184,58 @@ class SecretGaps(unittest.TestCase):
         self.assertEqual(fake.writes, [])
 
 
+class Story1909(unittest.TestCase):
+    """Story #1909: the vault moved to project_credentials/goserve; a full run must never make a new secret over a live one; --migrations-only runs one file."""
+    def test_T1_vault_path_finds_the_project_credentials_folder(self):
+        home = tempfile.mkdtemp()
+        d = os.path.join(home, "Desktop", "Secrets", "project_credentials", "goserve")
+        os.makedirs(d)
+        open(os.path.join(d, "05_goserve_prod_functions.env"), "w").write("PUSH_NOTIFY_SECRET=x\n")
+        old, os.environ["HOME"] = os.environ["HOME"], home
+        try:
+            self.assertEqual(p.vault_path(), os.path.join(d, "05_goserve_prod_functions.env"))
+        finally:
+            os.environ["HOME"] = old
+
+    def test_T2_dry_run_with_both_fresh_keys_in_the_vault_says_none(self):
+        v = os.path.join(tempfile.mkdtemp(), "v.env")
+        open(v, "w").write("PAYMENTS_WEBHOOK_SECRET=a\nPUSH_NOTIFY_SECRET=b\n")
+        self.assertIn("not yet in the vault file: none", run(Fake(ALL), [], vault=v))
+
+    def test_T3_apply_refuses_to_remake_a_secret_prod_already_has(self):
+        fake = Fake(ALL)
+        fake.secrets = {PROD: ["PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET"]}
+        v = os.path.join(tempfile.mkdtemp(), "v.env")
+        with self.assertRaises(SystemExit) as e:
+            run(fake, ["--apply"], vault=v)
+        self.assertIn(v, str(e.exception))
+        self.assertEqual([w for w in fake.writes if w[0] in ("POST", "sql")], [])
+        self.assertFalse(os.path.exists(v))
+
+    def _fake_missing(self, n=2):
+        return Fake(ALL - {m for f, m in V2[-n:] if m})
+
+    def test_T4_migrations_only_dry_run_names_the_file_and_marker_and_writes_nothing(self):
+        fake = self._fake_missing(1)
+        out = run(fake, ["--migrations-only", "--file", V2[-1][0]])
+        self.assertIn(V2[-1][0], out)
+        self.assertEqual(fake.writes, [])
+
+    def test_T5_migrations_only_apply_runs_that_one_file_and_nothing_else(self):
+        fake = self._fake_missing(1)
+        run(fake, ["--migrations-only", "--file", V2[-1][0], "--apply"])
+        self.assertEqual([w[0] for w in fake.writes], ["sql"])
+
+    def test_T6_migrations_only_refuses_a_file_that_is_not_the_next_missing_one(self):
+        fake = self._fake_missing(2)
+        with self.assertRaises(SystemExit):
+            run(fake, ["--migrations-only", "--file", V2[-1][0], "--apply"])
+        self.assertEqual(fake.writes, [])
+
+    def test_T7_migrations_only_needs_a_file(self):
+        with self.assertRaises(SystemExit):
+            run(self._fake_missing(1), ["--migrations-only"])
+
+
 if __name__ == "__main__":
     unittest.main()

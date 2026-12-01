@@ -3,7 +3,8 @@
 Dry run by default: it only reads and prints the plan (names only, never a secret value). --apply writes. Stops at the first error.
 It refuses goserve-dev and any project not named GoServe. The Management API is used for everything (no supabase CLI).
 The prod address comes from SUPABASE_GOSERVE_PROD_URL (vault 02_databases.env), the token from SUPABASE_ACCESS_TOKEN.
-Fresh secrets are written to the vault file 05_goserve_prod_functions.env first, then sent. Usage: prod_backend_v2.py [--apply] [--functions-only]"""
+Fresh secrets are written to the vault file 05_goserve_prod_functions.env first, then sent. Usage: prod_backend_v2.py [--apply] [--functions-only] | --migrations-only --file <name> [--apply]
+--migrations-only: one named migration, the next missing one in order; never a function, secret, vault row or auth change. --apply always needs the owner's own yes, per file; the tool cannot know it."""
 import glob, json, os, re, secrets, sys, time, tomllib, urllib.error, urllib.request, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +14,14 @@ import release_db   # one place for the API call, the project name and the dev r
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 FUNCS = os.path.join(ROOT, "supabase", "functions")
-VAULT = next((p for p in (os.path.expanduser("~/Desktop/Secrets/goserve/05_goserve_prod_functions.env"), os.path.expanduser("~/Desktop/Secrets/05_goserve_prod_functions.env")) if os.path.exists(p)), os.path.expanduser("~/Desktop/Secrets/goserve/05_goserve_prod_functions.env"))   # the goserve folder first (owner, 29 Oct 2026)
+def vault_path():
+    """Story #1909: the fresh-secret file. The vault moved to project_credentials/goserve; the older places stay as fallbacks. If none exists, the new place is the one it would be made in."""
+    root = os.path.expanduser("~/Desktop/Secrets")
+    paths = [os.path.join(root, *d, "05_goserve_prod_functions.env") for d in (("project_credentials", "goserve"), ("goserve",), ())]
+    return next((p for p in paths if os.path.exists(p)), paths[0])
+
+
+VAULT = vault_path()
 FIXED_CODE = "123456"   # public by design for the test phase (#665)
 FRESH = ("PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET")   # never the dev value: generated here
 SUPERSEDED = {"0023_one_kitchen_per_staff.sql"}   # its index is dropped by the v2 staff_many_kitchens migration, so a good prod does not have it
@@ -208,6 +216,25 @@ def main(argv, env=os.environ):
     have_secrets = sorted(s["name"] for s in release_db._call("GET", ref, "/secrets"))
     want = ["OTP_FIXED_CODE", *FRESH]
     vault = read_vault()
+    mig_only = "--migrations-only" in argv   # story #1909: one migration file, nothing else
+    if mig_only:
+        want_file = argv[argv.index("--file") + 1] if "--file" in argv and argv.index("--file") + 1 < len(argv) else None
+        if not want_file:
+            sys.exit("Refused: --migrations-only needs --file <name>, one migration per call.")
+        if not plan["v2_missing"] or plan["v2_missing"][0] != want_file:
+            sys.exit(f"Refused: {want_file} is not the next missing migration. Next is: {(plan['v2_missing'] or ['none'])[0]}.")
+        mark = dict(v2).get(want_file)
+        print(f"Prod project {name!r} ({ref}). Migrations only: would run {want_file}; marker expected on prod after: {mark}.")
+        if "--apply" not in argv:
+            print("Dry run. Nothing written. --apply only after the owner's own yes for this one file. No function, secret, vault row or auth change is made.")
+            return
+        try:
+            release_db.sql(ref, open(os.path.join(ROOT, "supabase", "migrations", want_file)).read())
+        except Exception as e:
+            sys.exit(f"STOPPED at migration {want_file}: {e}")
+        print("applied", want_file)
+        print("marker now on prod:", mark in present(ref) if mark else "n/a (no marker)")
+        return
     gaps = secret_gaps([x["name"] for x in release_db._call("GET", release_db.DEV_REF, "/secrets")], have_secrets, want)
     print(f"Prod project {name!r} ({ref}).")
     print(f"v1 migrations: {len(v1)} files, gaps: {plan['v1_gaps'] or 'none'}")
@@ -225,6 +252,10 @@ def main(argv, env=os.environ):
     if "--apply" not in argv:
         print("Dry run. Nothing written. Add --apply (after the owner's yes) to run the plan.")
         return
+    if not functions_only:   # story #1909: never make a new secret over one prod already has (the vault file is missing or lacks it)
+        lost = [k for k in FRESH if k in have_secrets and not vault.get(k)]
+        if lost:
+            sys.exit(f"Refused: prod already has {lost} but the vault file {VAULT} does not. A new secret would replace a working one. Find the file first.")
     if plan["v1_gaps"] and not functions_only:
         sys.exit(f"Refused: prod is missing v1 migrations {plan['v1_gaps']}. Stop and ask the owner.")
     sql_dir = {f: os.path.join(ROOT, "supabase", "migrations", f) for f, _ in v2}
