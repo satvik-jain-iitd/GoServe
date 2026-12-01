@@ -42,43 +42,6 @@ public class GoServeFCMService extends FirebaseMessagingService {
             if (notifBody != null) body = notifBody;
         }
 
-        String stage = "placed";
-        String headline = "Order Placed";
-        int progress = 15;
-
-        switch (status) {
-            case "accepted":
-                stage = "cooking";
-                headline = "Order Accepted";
-                progress = 35;
-                break;
-            case "preparing":
-                stage = "cooking";
-                headline = "Preparing Order";
-                progress = 55;
-                break;
-            case "ready":
-                stage = "cooking";
-                headline = "Order Ready";
-                progress = 75;
-                break;
-            case "out_for_delivery":
-                stage = "transit";
-                headline = "On the Way";
-                progress = 90;
-                break;
-            case "delivered":
-                stage = "delivered";
-                headline = "Order Delivered";
-                progress = 100;
-                break;
-            case "cancelled":
-                stage = "cancelled";
-                headline = "Order Cancelled";
-                progress = 100;
-                break;
-        }
-
         String etaLabel = "";
         if (!etaMin.isEmpty() && !"delivered".equals(status) && !"cancelled".equals(status)) {
             try {
@@ -87,18 +50,18 @@ public class GoServeFCMService extends FirebaseMessagingService {
             } catch (NumberFormatException ignored) {}
         }
 
-        Log.d(TAG, "Showing live card: " + headline + " | " + etaLabel + " | " + body + " | status=" + status);
+        Log.d(TAG, "Showing live card: status=" + status + " | " + etaLabel);
         OrderNotificationHelper.createNotificationChannel(this);
         OrderNotificationHelper.showLiveNotification(
                 this,
                 orderId,
-                stage,
+                status,
                 etaLabel,
-                headline,
-                body,
-                progress,
-                null,
-                null
+                data.getOrDefault("kitchen", ""),
+                data.getOrDefault("line", ""),
+                data.getOrDefault("pin", ""),
+                data.getOrDefault("rider_phone", ""),
+                data.getOrDefault("kitchen_phone", "")
         );
     }
 }

@@ -61,113 +61,126 @@ public class OrderNotificationHelper {
         }
     }
 
+    private static final int[] SEG = {R.id.seg0, R.id.seg1, R.id.seg2, R.id.seg3, R.id.seg4};
+
+    /** The five steps of the app, in the app's words (item 39). */
+    static int stepOf(String status) {
+        switch (status == null ? "" : status) {
+            case "accepted": return 1;
+            case "preparing": return 2;
+            case "ready": return 3;
+            case "out_for_delivery": return 4;
+            case "delivered": return 4;
+            default: return 0;
+        }
+    }
+
+    static String wordOf(String status) {
+        switch (status == null ? "" : status) {
+            case "accepted": return "Accepted";
+            case "preparing": return "Cooking";
+            case "ready": return "Ready";
+            case "out_for_delivery": return "On the way";
+            case "delivered": return "Delivered";
+            case "cancelled": return "Cancelled";
+            default: return "Placed";
+        }
+    }
+
     /**
-     * Build and display ongoing notification with minimalist stage icon + ETA below it above progress bar.
+     * Frame A "Minutes first": the step word, one line under it, big minutes on the right, the 5-step bar,
+     * the door PIN chip only when the server sent one, and one call button by stage (kitchen before Ready, rider from Ready).
+     * Fields the server does not send yet (kitchen, line, pin, phones) are simply left out.
      */
     public static void showLiveNotification(
             Context context,
             String orderId,
-            String stage,
+            String status,
+            String minutesLabel,
             String kitchenName,
-            String headline,
-            String statusText,
-            int progressPercent,
+            String line,
+            String pin,
             String riderPhone,
             String kitchenPhone
     ) {
         createNotificationChannel(context);
 
-        boolean isDelivered = "delivered".equalsIgnoreCase(stage) || "arrived".equalsIgnoreCase(stage);
-        boolean isCancelled = "cancelled".equalsIgnoreCase(stage);
+        boolean isDelivered = "delivered".equals(status);
+        boolean isCancelled = "cancelled".equals(status);
         boolean isDone = isDelivered || isCancelled;
-        boolean isCooking = "cooking".equalsIgnoreCase(stage);
-        boolean isTransit = "transit".equalsIgnoreCase(stage);
-
-        int stageIconRes;
-        String primaryLabel;
-        if (isDelivered) {
-            stageIconRes = R.drawable.ic_stage_delivered;
-            primaryLabel = "Rate Meal";
-        } else if (isTransit) {
-            stageIconRes = R.drawable.ic_stage_transit;
-            primaryLabel = "Call Rider";
-        } else if (isCooking) {
-            stageIconRes = R.drawable.ic_stage_cooking;
-            primaryLabel = "Call Rider";
-        } else {
-            stageIconRes = R.drawable.ic_stage_placed;
-            primaryLabel = "Call Kitchen";
-        }
-
-        PendingIntent primaryPendingIntent;
-        if (isDelivered) {
-            Intent rateIntent = new Intent(context, LauncherActivity.class);
-            rateIntent.setAction(Intent.ACTION_VIEW);
-            rateIntent.setData(Uri.parse(DEFAULT_HOST + "?rate_order=" + (orderId != null ? orderId : "")));
-            primaryPendingIntent = PendingIntent.getActivity(
-                    context, 201, rateIntent,
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-            );
-        } else {
-            String phone = (isTransit || isCooking) ? riderPhone : kitchenPhone;
-            if (phone == null || phone.isEmpty()) phone = DEFAULT_SUPPORT_PHONE;
-            Intent dialIntent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone));
-            primaryPendingIntent = PendingIntent.getActivity(
-                    context, 202, dialIntent,
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-            );
-        }
+        boolean fromReady = "ready".equals(status) || "out_for_delivery".equals(status);
 
         Intent detailsIntent = new Intent(context, LauncherActivity.class);
         detailsIntent.setAction(Intent.ACTION_VIEW);
-        detailsIntent.setData(Uri.parse(DEFAULT_HOST + (orderId != null ? "?order_id=" + orderId : "")));
+        detailsIntent.setData(Uri.parse(DEFAULT_HOST + (orderId != null && !orderId.isEmpty() ? "?order_id=" + orderId : "")));
         detailsIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent detailsPendingIntent = PendingIntent.getActivity(
-                context, 203, detailsIntent,
+                context, notificationIdFor(orderId), detailsIntent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
 
-        int clampedProgress = Math.max(5, Math.min(progressPercent, 100));
-        String title = headline != null ? headline : "Order Update";
-        String body = statusText != null ? statusText : "Your order has an update.";
-        String etaLabel = (!isDone && kitchenName != null && !kitchenName.isEmpty()) ? kitchenName : "";
-
-        RemoteViews remoteViews = new RemoteViews(context.getPackageName(), R.layout.notification_order_ongoing);
-        remoteViews.setTextViewText(R.id.tv_eta_headline, title);
-        remoteViews.setTextViewText(R.id.tv_order_status, body);
-        remoteViews.setImageViewResource(R.id.iv_stage_icon, stageIconRes);
-        if (!etaLabel.isEmpty()) {
-            remoteViews.setViewVisibility(R.id.tv_eta_right, View.VISIBLE);
-            remoteViews.setTextViewText(R.id.tv_eta_right, etaLabel);
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.notification_order_ongoing);
+        views.setTextViewText(R.id.tv_eta_headline, wordOf(status));
+        if (line != null && !line.isEmpty() && !isDone) {
+            views.setTextViewText(R.id.tv_order_status, line);
+            views.setViewVisibility(R.id.tv_order_status, View.VISIBLE);
         } else {
-            remoteViews.setViewVisibility(R.id.tv_eta_right, View.GONE);
+            views.setViewVisibility(R.id.tv_order_status, View.GONE);
         }
+        boolean hasMinutes = minutesLabel != null && !minutesLabel.isEmpty() && !isDone;
+        views.setViewVisibility(R.id.tv_eta_right, hasMinutes ? View.VISIBLE : View.GONE);
+        if (hasMinutes) views.setTextViewText(R.id.tv_eta_right, minutesLabel);
+
+        int step = stepOf(status);
+        views.setViewVisibility(R.id.steps, isDone ? View.GONE : View.VISIBLE);
+        for (int i = 0; i < SEG.length; i++) views.setInt(SEG[i], "setBackgroundColor", i <= step ? 0xFF45654E : 0xFFC9D3C5);
+
+        boolean showPin = pin != null && !pin.isEmpty() && "out_for_delivery".equals(status);
+        views.setViewVisibility(R.id.tv_pin, showPin ? View.VISIBLE : View.GONE);
+        if (showPin) views.setTextViewText(R.id.tv_pin, "Door PIN  " + pin);
+
+        PendingIntent callIntent = null;
+        String callWord = null;
         if (!isDone) {
-            remoteViews.setViewVisibility(R.id.pb_order_progress, View.VISIBLE);
-            remoteViews.setProgressBar(R.id.pb_order_progress, 100, clampedProgress, false);
+            String phone = fromReady ? riderPhone : kitchenPhone;
+            if (phone == null || phone.isEmpty()) phone = DEFAULT_SUPPORT_PHONE;
+            callWord = fromReady ? "Call the rider" : "Call the kitchen";
+            callIntent = PendingIntent.getActivity(context, notificationIdFor(orderId) + 100000,
+                    new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone)),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        } else if (isDelivered) {
+            Intent rate = new Intent(context, LauncherActivity.class);
+            rate.setAction(Intent.ACTION_VIEW);
+            rate.setData(Uri.parse(DEFAULT_HOST + "?rate_order=" + (orderId != null ? orderId : "")));
+            callWord = "Share feedback";
+            callIntent = PendingIntent.getActivity(context, notificationIdFor(orderId) + 200000, rate,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        }
+        views.setViewVisibility(R.id.bottom_row, (showPin || callIntent != null) ? View.VISIBLE : View.GONE);
+        if (callIntent != null) {
+            views.setTextViewText(R.id.tv_call, callWord);
+            views.setOnClickPendingIntent(R.id.tv_call, callIntent);
+            views.setViewVisibility(R.id.tv_call, View.VISIBLE);
         } else {
-            remoteViews.setViewVisibility(R.id.pb_order_progress, View.GONE);
+            views.setViewVisibility(R.id.tv_call, View.GONE);
         }
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification_icon)
+                .setSmallIcon(R.drawable.ic_notification_icon)   // items 9, 35: the pin and bag, one colour, clear background
                 .setColor(GOSERVE_GREEN)
-                .setCustomContentView(remoteViews)
-                .setCustomBigContentView(remoteViews)
+                .setSubText(kitchenName != null && !kitchenName.isEmpty() ? kitchenName : null)   // "GoServe · <kitchen> · now"
+                .setShowWhen(true)
+                .setCustomContentView(views)
+                .setCustomBigContentView(views)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setContentIntent(detailsPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOnlyAlertOnce(true)   // item 36: a refresh updates the minutes without a new sound
                 .setOngoing(!isDone)
                 .setAutoCancel(isDone);
-
         if (!isDone) builder.setTimeoutAfter(CARD_TIMEOUT_MS);
-        if (!isDone || isDelivered) {
-            builder.addAction(0, primaryLabel, primaryPendingIntent);
-        }
-        builder.addAction(0, "Order Details", detailsPendingIntent);
 
         try {
             NotificationManagerCompat.from(context).notify(notificationIdFor(orderId), builder.build());
