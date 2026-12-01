@@ -79,3 +79,21 @@ describe("nightlyLeftovers", () => {
     expect(await nightlyLeftovers(dev(f))).toEqual({ kitchens: 1, orders: 2, events: 0 });
   });
 });
+
+import { actOnOrder } from "../live/nightlyKitchen";
+describe("actOnOrder", () => {
+  it("sends the action with the caller's own session and returns the status and the error", async () => {
+    const seen: any[] = [];
+    const f = vi.fn(async (u: string, i: any) => { seen.push({ u, h: i.headers, b: JSON.parse(i.body) }); return new Response(JSON.stringify({ ok: false, error: "cannot_cancel" }), { status: 409 }); }) as unknown as typeof fetch;
+    const r = await actOnOrder(dev(f), "kitchen-jwt", "o1", "cancel", "changed my mind");
+    expect(r).toEqual({ status: 409, ok: false, error: "cannot_cancel" });
+    expect(seen[0].u).toMatch(/\/functions\/v1\/order-actions$/);
+    expect(seen[0].h.authorization).toBe("Bearer kitchen-jwt");
+    expect(seen[0].b).toEqual({ order_id: "o1", action: "cancel", reason: "changed my mind" });
+  });
+  it("refuses prod before any call", async () => {
+    const f = vi.fn();
+    await expect(actOnOrder({ url: "https://vpuumnslnionplrxmqlf.supabase.co", key: key("vpuumnslnionplrxmqlf"), fetch: f as unknown as typeof fetch }, "j", "o", "accept")).rejects.toThrow(/dev/i);
+    expect(f).not.toHaveBeenCalled();
+  });
+});

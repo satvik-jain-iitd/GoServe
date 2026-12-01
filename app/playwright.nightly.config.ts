@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Run: npx playwright test -c playwright.nightly.config.ts   (LIVE_URL changes the app address; the database is always dev)
 export default defineConfig({
   testDir: "./tests/live",
-  testMatch: /nightly\.live\.spec\.ts/,
+  testMatch: /nightly.*\.live\.spec\.ts/,
   workers: 1,
   timeout: 180_000,
   reporter: [["list"], ["json", { outputFile: "test-results/nightly-run.json" }]],
