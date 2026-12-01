@@ -9,6 +9,8 @@ import { useBackCloses } from "../lib/back";
 import { DishList } from "./KitchenTools";
 import { PickupCodeSheet } from "./PickupCodeSheet";
 import { useCodeSwitch } from "../lib/handoverCode";
+import { alertsState, kitchenPush, ringOnce, startRing, unlockSound } from "../lib/push";
+import { readOff, writeOff } from "../lib/alerts";
 import { OrderSheet } from "./OrderSheet";
 import type { KitchenGateState } from "./KitchenGate";
 
@@ -72,6 +74,27 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
     closeAsk();
     setHandoverError(await onHandover(id));
   };
+  // Owner, 1 Dec: a phone notification (queued by the database) and, while this app is open, a loud ring that repeats until no order waits for Accept. Staff only (the demo console has no gate).
+  const push = (ask: boolean) => kitchenPush({
+    vapidKey: import.meta.env.VITE_VAPID_PUBLIC_KEY ?? "",
+    supported: () => "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined",
+    subscribe: async (key) => (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource })),
+    save: async (payload) => (await getClient().rpc("save_push", payload)).error?.message ?? null,
+  }, ask, () => Notification.requestPermission(), () => Notification.permission);
+  const supportedHere = typeof Notification !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
+  const [alerts, setAlerts] = useState(() => alertsState(typeof Notification === "undefined" ? undefined : Notification.permission, supportedHere, readOff(window.localStorage)));
+  const saved = useRef(false);   // one save per open of the app: the tap below saves too, so the effect does not save a second time
+  useEffect(() => { if (gate && alerts === "on" && !saved.current) { saved.current = true; void push(false); } }, [!!gate, alerts]);   // eslint-disable-line react-hooks/exhaustive-deps  -- an allowed phone saves its subscription again for this staff member, with no question
+  const turnOnAlerts = async () => {
+    unlockSound();
+    writeOff(window.localStorage, false);
+    const r = await push(true);
+    if (r === "on") saved.current = true;
+    setAlerts(r === "on" ? "on" : r === "denied" ? "blocked" : "ask");
+  };
+  useEffect(() => { if (!gate) return; const k = () => unlockSound(); window.addEventListener("pointerdown", k, { once: true }); return () => window.removeEventListener("pointerdown", k); }, [!!gate]);   // eslint-disable-line react-hooks/exhaustive-deps  -- any tap lets the ring sound
+  const waiting = fresh.length > 0;
+  useEffect(() => (gate && waiting ? startRing(ringOnce) : undefined), [!!gate, waiting]);   // eslint-disable-line react-hooks/exhaustive-deps  -- rings until Accept or Decline leaves none waiting
   const opened = openId ? orders.find((o) => o.id === openId) ?? null : null;
   const step = async (o: Order) => {
     const next = nextStep(o.status);
@@ -159,6 +182,12 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
         <h1>{head.h}</h1>
         {head.meta && <span className="meta">{tab !== "kitchen" && dot}{head.meta}</span>}
       </header>
+      {gate && (alerts === "ask" || alerts === "blocked") && (   // owner, 1 Dec: the answer is seen where the cook looks, with the one tap that fixes it
+        <div role="status" className="ui-kalert">
+          <span>{alerts === "ask" ? "New-order alerts are off on this phone." : "Alerts are blocked on this phone. Allow notifications in the phone's settings."}</span>
+          {alerts === "ask" && <button type="button" className="ui-btn small" onClick={() => void turnOnAlerts()}>Turn on</button>}
+        </div>
+      )}
       {tab !== "new" && fresh.length > 0 && (() => {   // story #1275 (board K4-NewOrderBar): a new order shows on every tab; a tap opens New
         const oldest = Math.max(0, Math.floor((Date.now() - Math.min(...fresh.map((o) => new Date(o.created_at).getTime()))) / 60_000));
         return <button type="button" className="ui-newbar" onClick={() => setTab("new")}><b>{fresh.length === 1 ? "1 new order" : `${fresh.length} new orders`}</b><span>Oldest {oldest} min · See</span></button>;
