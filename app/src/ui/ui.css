@@ -1213,17 +1213,18 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 @layer gs-glass {
   :root, [data-theme] {
     --gs-glass-blur: 10px;
+    --gs-glass-blur-back: 4px;   /* behind a sheet: a light, fixed blur */
+    --gs-glass-lip-h: var(--gs-space-3);
     --gs-glass-lip: color-mix(in srgb, var(--md-background) 55%, transparent);
-    --gs-glass-scrim: rgb(38 53 40 / 0.38);
     --gs-glass-dark: color-mix(in srgb, var(--md-on-background) 86%, transparent);
     --gs-glass-edge: transparent;
   }
   [data-theme="night"] { --gs-glass-edge: color-mix(in srgb, var(--gs-ink-green) 22%, transparent); }   /* night: a 1 px light edge */
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     html:not(.gs-noglass) .ui-head, html:not(.gs-noglass) .ui-top, html:not(.gs-noglass) .ui-tabs, html:not(.gs-noglass) .ui-bottom:has(*), html:not(.gs-noglass) .ui-sticky.float.bill-foot { position: relative; z-index: 1; }
-    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(black, transparent); mask: linear-gradient(black, transparent); }
-    html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(transparent, black); mask: linear-gradient(transparent, black); }
-    html:not(.gs-noglass) .ui-sheet-back { background: var(--gs-glass-scrim) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }   /* the blur is fixed; only the tint fades */
+    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(black, transparent); mask: linear-gradient(black, transparent); }
+    html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(transparent, black); mask: linear-gradient(transparent, black); }
+    html:not(.gs-noglass) .ui-sheet-back { -webkit-backdrop-filter: blur(var(--gs-glass-blur-back)); backdrop-filter: blur(var(--gs-glass-blur-back)); }   /* the blur is fixed; the tint stays the standard half-dim, and only it fades */
     html:not(.gs-noglass) .ui-undo-bar, html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
   }
 }
