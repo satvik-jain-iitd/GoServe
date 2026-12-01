@@ -86,3 +86,11 @@ export async function nightlyLeftovers(c: Conn): Promise<{ kitchens: number; ord
   };
   return { kitchens: await n("kitchens", "id"), orders: await n("orders", "kitchen_id"), events: await n("order_events", "kitchen_id") };
 }
+
+/** One step on an order through the app's own door (`/functions/v1/order-actions`) with the caller's own session. Returns the HTTP status and the answer, so a race test can read both. */
+export async function actOnOrder(c: Conn, jwt: string, orderId: string, action: string, reason?: string): Promise<{ status: number; ok: boolean; error?: string }> {
+  assertDev(c.url, c.key);
+  const res = await (c.fetch ?? fetch)(`${c.url}/functions/v1/order-actions`, { method: "POST", headers: { apikey: c.key, authorization: `Bearer ${jwt}`, "content-type": "application/json" }, body: JSON.stringify({ order_id: orderId, action, ...(reason ? { reason } : {}) }) });
+  const j: any = await res.json().catch(() => null);
+  return { status: res.status, ok: j?.ok === true, error: j?.error };
+}
