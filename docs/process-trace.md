@@ -837,7 +837,6 @@ Rule: read this first in every session, append before saying done.
 | - | 2026-12-01 | coder | #1863 DB job: empty Supabase db, replay of every migration (0 fail; 0022 via a replay-only step), 1058 DB tests, no real key, gate on new failures; 48 known failures filed as #1874 to #1879; km story #1871; status-jump story #1880. | PR #1873 | none |
 | - | 2026-12-01 | coder | Prod, owner yes in the coder chat for each step: read-only counts of paid_by; read-only look at order 03c7634e (a team test, placed to delivered in 66 s, no events); dry run, then commit, cancelling it with one event row and no triggers; read-only check of day_numbers (29 Nov delivered 0, cash 0). | fix_03c7634e.sql | asked |
 | - | 2026-12-01 | coder | ADR-027 (one home for new migrations) and these records. | this PR | none |
-
 | - | 2026-12-01 | qa | Merged to dev: #1867 polish, #1870 glass; release #1872 to main (owner merged). | records of goserve-qa | reviewed |
 | - | 2026-12-01 | qa | Merged to dev: #1882 no-km, #1873 DB tests in CI, #1883, #1885, #1886, #1887 stale tests, #1892 light CI. Owner: asked (light CI). | records of goserve-qa | none |
 | - | 2026-12-01 | qa | Train `train/2026-12-01`: layers #1890, #1893, #1894 merged. Guard migration applied on dev DB. | records of goserve-qa | none |
