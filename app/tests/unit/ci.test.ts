@@ -46,4 +46,9 @@ describe("ci.yml (story #895)", () => {
     for (const [name, dir] of [["site", "site"], ["app", "app"], ["browser", "app"]] as const) expect(jobs[name], name).toContain(`image: mcr.microsoft.com/playwright:v${lockVersion(dir)}-noble`);
     expect(text).not.toContain("playwright install");
   });
+  it("the DB job gives the empty database the rows dev has by hand, after the replay and before the tests (story 1877)", () => {
+    const fixtures = jobs.db.indexOf("-f scripts/db_replay/fixtures.sql");
+    expect(fixtures).toBeGreaterThan(jobs.db.indexOf("Apply every migration"));
+    expect(fixtures).toBeLessThan(jobs.db.indexOf("Database tests"));
+  });
 });
