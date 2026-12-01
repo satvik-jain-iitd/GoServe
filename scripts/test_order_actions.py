@@ -90,11 +90,12 @@ class OrderActions(unittest.TestCase):
         out = sql("begin; " + "; ".join(SETUP + ["reset role", "set local role anon", f"select act_on_order('{O}', 'accept', null)"]) + "; rollback;")
         self.assertIn("permission denied", str(out))
 
-    def test_the_customer_confirms_cash_once_and_nobody_else_can(self):
+    def test_the_customer_confirms_once_and_nobody_else_can(self):
+        # #1874: the Yes never writes paid_by (story #1293, migration 20261110140000); only the rider's deliver records the method.
         r = run(act(KITCHEN, "accept"), act(KITCHEN, "prepare"), act(KITCHEN, "ready"), act(OTHER, "confirm"), act(CUST, "confirm"), act(CUST, "confirm"),
                 final=EVENTS + ", (select paid_by from orders where id = '" + O + "') as paid, " + STATUS)
         self.assertEqual([x.get("error") for x in r["rs"][3:]], ["not_allowed", None, "already_done"])
-        self.assertEqual((r["status"], r["paid"]), ("delivered", "cash"))
+        self.assertEqual((r["status"], r["paid"]), ("delivered", None))
         self.assertEqual(r["ev"].count("order.confirmed"), 1)
 
     def test_the_customer_may_cancel_a_placed_order_and_it_writes_one_cancelled_event(self):
