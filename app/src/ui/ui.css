@@ -1239,6 +1239,6 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-scroll.capsule-room { padding-bottom: calc(var(--gs-tap-big) + var(--gs-space-6)); }   /* the last dish scrolls clear of the capsule */
 @layer gs-glass {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    html:not(.gs-noglass) .ui-capsule { background: color-mix(in srgb, var(--md-primary) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--md-on-primary) 35%, transparent), 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
+    html:not(.gs-noglass) .ui-capsule { background: color-mix(in srgb, var(--md-primary) 86%, transparent) !important;   /* !important: a layered rule loses to the unlayered solid base above */ -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--md-on-primary) 35%, transparent), 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
   }
 }
