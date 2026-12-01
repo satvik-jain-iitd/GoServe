@@ -1,0 +1,47 @@
+name: Nightly four-role run
+
+# Story 1864 layer (c). Once a night, and by hand, the real dev app is driven through one order by four synthetic users (customer, kitchen, rider, admin),
+# then through the two races (cancel against accept, two riders on one order). The specs are app/tests/live/nightly*.live.spec.ts.
+# DEV ONLY. The run holds the dev project's service key, so it runs on a schedule or by hand and never on a pull request or a branch update: pull request code must never get that key.
+# It knows no address and no secret of the live system (a test proves it). The specs also refuse any other project (assertDev). Each run removes every row it made.
+# A scheduled workflow runs from the default branch, so it starts only after a release carries this file to main.
+on:
+  schedule:
+    - cron: "30 20 * * *"   # 20:30 UTC = 02:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    name: Four roles and two races on dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble   # browsers and their system libraries are in the image
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the nightly specs
+        env:
+          SUPABASE_GOSERVE_DEV_URL: ${{ secrets.SUPABASE_GOSERVE_DEV_URL }}
+          SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY }}
+        run: npx playwright test -c playwright.nightly.config.ts
