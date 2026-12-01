@@ -305,6 +305,7 @@ jobs:
         env:
           GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           APPLIED: "1"   # the migrations are already on this database; tests that would re-run a non-repeatable migration skip it
+          SKIP_MIG: "1"  # the same for the older tests: run against the database as it is, the migration is already in
         run: |
           set -o pipefail
           python3 -m unittest discover -v -s scripts -p "test_*.py" 2>&1 | tee db-tests.log
