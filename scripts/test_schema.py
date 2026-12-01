@@ -61,7 +61,7 @@ def local_sql(query):
                 return rows
 
 
-SEED = "insert into kitchens (id, name) values ('00000000-0000-0000-0000-000000000001', 'Test') ;"
+SEED = "insert into kitchens (id, name, pin_codes) values ('00000000-0000-0000-0000-000000000001', 'Test', '{110001}') ;"   # 0022: an active kitchen needs a pin
 ORDER = "insert into orders (id, kitchen_id, client_order_key, items, total_paise, address) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'k1', '[]', 100, 'x')"
 
 A1 = "'00000000-0000-0000-0000-0000000000a1'"
