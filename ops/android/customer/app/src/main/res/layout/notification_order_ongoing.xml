@@ -5,8 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="2dp"
-    android:paddingBottom="4dp">
+    android:paddingTop="0dp"
+    android:paddingBottom="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,6 +23,7 @@
 
             <TextView
                 android:id="@+id/tv_eta_headline"
+                android:includeFontPadding="false"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Cooking"
@@ -32,9 +33,10 @@
 
             <TextView
                 android:id="@+id/tv_order_status"
+                android:includeFontPadding="false"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:text="On time"
                 android:textColor="#3F4A42"
                 android:textSize="14sp" />
@@ -42,6 +44,7 @@
 
         <TextView
             android:id="@+id/tv_eta_right"
+                android:includeFontPadding="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="20 min"

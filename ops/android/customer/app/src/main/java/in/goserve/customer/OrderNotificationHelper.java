@@ -26,6 +26,8 @@ public class OrderNotificationHelper {
     public static final String DEFAULT_HOST = "https://goserve-app.pages.dev/customer/";
     public static final String DEFAULT_SUPPORT_PHONE = "+919876543210";
     public static final int NOTIFICATION_ID = 4821;
+    private static final String GROUP = "goserve_orders";
+    private static final int SUMMARY_ID = 4820;
     private static final long CARD_TIMEOUT_MS = 8L * 60 * 60 * 1000;   // item 11: a card that never gets its last update goes away by itself
 
     /** Item 27: one card per order. The same order always gets the same id, two orders never share one. */
@@ -174,12 +176,19 @@ public class OrderNotificationHelper {
             views.setViewVisibility(R.id.tv_call, View.GONE);
         }
 
+        // Collapsed: only the step word, the line and the minutes, so the line keeps its full height (QA 1 Dec: the g of "Waiting" was cut).
+        RemoteViews small = views.clone();
+        small.setViewVisibility(R.id.steps, View.GONE);
+        small.setViewVisibility(R.id.bottom_row, View.GONE);
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_icon)   // items 9, 35: the pin and bag, one colour, clear background
                 .setColor(GOSERVE_GREEN)
                 .setSubText(kitchenName != null && !kitchenName.isEmpty() ? kitchenName : null)   // "GoServe · <kitchen> · now"
                 .setShowWhen(true)
-                .setCustomContentView(views)
+                .setContentTitle(wordOf(status))   // the group row and a phone that cannot show custom views read these
+                .setContentText(hasMinutes ? minutesLabel : (line != null ? line : ""))
+                .setCustomContentView(small)
                 .setCustomBigContentView(views)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setContentIntent(detailsPendingIntent)
@@ -188,13 +197,37 @@ public class OrderNotificationHelper {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOnlyAlertOnce(true)   // item 36: a refresh updates the minutes without a new sound
                 .setOngoing(!isDone)
-                .setAutoCancel(isDone);
+                .setAutoCancel(isDone)
+                .setGroup(GROUP);
         if (!isDone) builder.setTimeoutAfter(CARD_TIMEOUT_MS);
 
         try {
-            NotificationManagerCompat.from(context).notify(notificationIdFor(orderId), builder.build());
+            NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+            nm.notify(notificationIdFor(orderId), builder.build());
+            showSummary(context, nm);
         } catch (SecurityException se) {
             // POST_NOTIFICATIONS permission not granted
         }
+    }
+
+    /** QA 1 Dec: two order cards group under one row; that row says how many orders, never a blank body. */
+    static void showSummary(Context context, NotificationManagerCompat nm) {
+        NotificationManager m = context.getSystemService(NotificationManager.class);
+        if (m == null) return;
+        int n = 0;
+        for (android.service.notification.StatusBarNotification sb : m.getActiveNotifications())
+            if (sb.getId() != SUMMARY_ID && GROUP.equals(sb.getNotification().getGroup())) n++;
+        if (n < 2) { nm.cancel(SUMMARY_ID); return; }
+        String text = n + " orders";
+        nm.notify(SUMMARY_ID, new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification_icon)
+                .setColor(GOSERVE_GREEN)
+                .setContentTitle(text)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.InboxStyle().setSummaryText(text))
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .setOnlyAlertOnce(true)
+                .build());
     }
 }
