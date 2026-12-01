@@ -6,3 +6,7 @@ insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id)
 values ('00000000-0000-0000-0000-00000000a0a0', owner_email(), now(), 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')
 on conflict do nothing;
 insert into admins (user_id) select id from auth.users where email_confirmed_at is not null and lower(email) = owner_email() on conflict do nothing;
+-- 3) dish_photos: dev holds 12 licensed photo rows loaded by hand; sim_seed takes a dish's photo from here. One CI-only row is enough for the tests.
+insert into dish_photos (dish_n, image_url, image_credit, source_page, license, fetched_on)
+values (1, 'https://example.com/ci-dish-1.webp', 'CI fixture', 'https://example.com/ci', 'by', '2026-12-01')
+on conflict do nothing;
