@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (src/debug): lets a checker post sample order cards with adb, with no real order and no push. Never in release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name=".DebugCardReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="in.goserve.customer.DEBUG_CARD" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

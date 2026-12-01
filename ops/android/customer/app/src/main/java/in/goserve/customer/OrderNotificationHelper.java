@@ -75,6 +75,15 @@ public class OrderNotificationHelper {
         }
     }
 
+    /** Frame A: the number of minutes is big, the word "min" stays small. */
+    static CharSequence bigNumber(String label) {
+        android.text.SpannableString t = new android.text.SpannableString(label);
+        int end = 0;
+        while (end < label.length() && Character.isDigit(label.charAt(end))) end++;
+        if (end > 0) t.setSpan(new android.text.style.RelativeSizeSpan(2.0f), 0, end, 0);
+        return t;
+    }
+
     static String wordOf(String status) {
         switch (status == null ? "" : status) {
             case "accepted": return "Accepted";
@@ -129,7 +138,7 @@ public class OrderNotificationHelper {
         }
         boolean hasMinutes = minutesLabel != null && !minutesLabel.isEmpty() && !isDone;
         views.setViewVisibility(R.id.tv_eta_right, hasMinutes ? View.VISIBLE : View.GONE);
-        if (hasMinutes) views.setTextViewText(R.id.tv_eta_right, minutesLabel);
+        if (hasMinutes) views.setTextViewText(R.id.tv_eta_right, bigNumber(minutesLabel));
 
         int step = stepOf(status);
         views.setViewVisibility(R.id.steps, isDone ? View.GONE : View.VISIBLE);

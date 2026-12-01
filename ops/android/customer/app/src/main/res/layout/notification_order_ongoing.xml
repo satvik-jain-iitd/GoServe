@@ -56,11 +56,11 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:orientation="horizontal">
-        <View android:id="@+id/seg0" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:background="#45654E" />
-        <View android:id="@+id/seg1" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
-        <View android:id="@+id/seg2" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
-        <View android:id="@+id/seg3" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
-        <View android:id="@+id/seg4" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
+        <FrameLayout android:id="@+id/seg0" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:background="#45654E" />
+        <FrameLayout android:id="@+id/seg1" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
+        <FrameLayout android:id="@+id/seg2" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
+        <FrameLayout android:id="@+id/seg3" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
+        <FrameLayout android:id="@+id/seg4" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#45654E" />
     </LinearLayout>
 
     <LinearLayout
@@ -86,7 +86,7 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
         <TextView
             android:id="@+id/tv_call"
