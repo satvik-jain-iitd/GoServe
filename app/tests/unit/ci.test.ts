@@ -46,4 +46,17 @@ describe("ci.yml (story #895)", () => {
     for (const [name, dir] of [["site", "site"], ["app", "app"], ["browser", "app"]] as const) expect(jobs[name], name).toContain(`image: mcr.microsoft.com/playwright:v${lockVersion(dir)}-noble`);
     expect(text).not.toContain("playwright install");
   });
+  // Story 1891 (owner, 1 Dec 2026): a layer PR into a train/* branch runs the fast jobs only; the train's own PR into dev runs everything.
+  const TRAIN_ONLY = "if: ${{ !startsWith(github.base_ref, 'train/') }}";
+  it("a PR with base train/x skips the browser shards, Regression, Boards and the App job's browser steps (story 1891)", () => {
+    for (const name of ["browser", "regression", "boards"]) expect(jobs[name], name).toContain(`\n    ${TRAIN_ONLY}`);
+    const step = (title: string) => jobs.app.split(/^      - /m).find((s) => s.includes(title)) ?? "";
+    for (const title of ["The Bill with offers off", "Screens (the render gate, once)"]) expect(step(title), title).toContain(TRAIN_ONLY);
+    for (const title of ["Type check", "Unit tests"]) expect(step(title), title).not.toContain("'train/'");
+    for (const name of ["site", "guard", "db"]) expect(jobs[name], name).not.toContain("'train/'");
+  });
+  it("a PR with base dev runs every job: the gate lets a skipped browser shard pass only when the base is train/* (story 1891)", () => {
+    expect(jobs.gate).toContain("startsWith(github.base_ref, 'train/')");
+    expect(jobs.gate).toMatch(/needs\.browser\.result[\s\S]*skipped[\s\S]*train/);
+  });
 });
