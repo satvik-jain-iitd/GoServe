@@ -217,6 +217,12 @@ export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
   if (error) throw error;
   return (data ?? []) as unknown as AdminOrder[];
 }
+// QA call (1 Dec 2026): the open order alarms, oldest first, one plain fact each. A database without the function (or a refusal) gives none: the group simply does not show.
+export type AdminAlarm = { order_id: string; kind: "not_accepted" | "no_rider" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
+export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
+  const { data, error } = await c.rpc("admin_alarms_v1");
+  return error || !Array.isArray(data) ? [] : (data as AdminAlarm[]);
+}
 export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
   const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
   const { data, error } = await c.from("day_numbers").select("day, kitchen_id, kitchen_name, orders, delivered, cancelled, cash_paise").eq("day", today).order("kitchen_name");

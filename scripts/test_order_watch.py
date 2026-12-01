@@ -7,6 +7,8 @@ from test_order_tracking import O, RIDER, SETUP, make_order, ping
 from test_payments import CUST
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIG = open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
+MIG_ADMIN = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201170000_admin_alarms.sql")).read()   # SKIP_MIG=1: the red run
+ADM = "00000000-0000-0000-0000-0000000000a4"
 
 
 def run(*steps, final=""):
@@ -78,3 +80,45 @@ class OrderWatch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# QA call (1 Dec): admin_alarms_v1 gives the admin the open alarms, one plain fact each. Admins only.
+def run_admin(*steps, final=f"(select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(admin_alarms_v1()) x where x ->> 'order_id' = '{O}') as a", as_admin=True):
+    flat = [s for st in steps for s in (st if isinstance(st, list) else [st])]
+    who_adm = ["reset role", "set local role authenticated", f"select set_config('request.jwt.claims', '{{\"sub\":\"{ADM if as_admin else OTHER_USER}\",\"role\":\"authenticated\"}}', true)"]
+    r = sql("begin; " + "; ".join(SETUP) + f"; insert into auth.users (id) values ('{ADM}'); insert into admins (user_id) values ('{ADM}'); " + MIG + "; " + MIG_ADMIN + "; " + "; ".join(flat + who_adm + [f"select {final}"]) + "; rollback;")
+    assert isinstance(r, list), r
+    return r[-1]
+from test_order_tracking import OTHER as OTHER_USER
+
+
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class AdminAlarms(unittest.TestCase):
+    def test_a_a_not_admin_is_refused(self):
+        r = sql("begin; " + "; ".join(SETUP) + "; " + MIG + "; " + MIG_ADMIN + f"; set local role authenticated; select set_config('request.jwt.claims', '{{\"sub\":\"{OTHER_USER}\",\"role\":\"authenticated\"}}', true); select admin_alarms_v1(); rollback;")
+        self.assertIn("not_admin", str(r), r)
+
+    def test_b_not_accepted_for_12_minutes_reads_in_plain_words(self):
+        a = run_admin(make_order("placed"), AGE(12), WATCH)["a"]
+        self.assertEqual([(x["kind"], x["fact"], x["order_id"]) for x in a], [("not_accepted", "Not accepted 12 min", O)], a)
+
+    def test_c_no_rider_for_6_minutes(self):
+        off = "update riders set online = false"   # every rider of the dev database, or a real one is assigned at Ready
+        drop = f"delete from order_events where order_id = '{O}' and event = 'order.ready'"   # the move to Ready wrote one just now; events are frozen, so the trigger is off for this one delete
+        a = run_admin(off, make_order("ready", rider=False), "set local session_replication_role = replica", drop, "set local session_replication_role = origin", EV("order.ready", 6), WATCH)["a"]
+        self.assertEqual([x["fact"] for x in a], ["No rider 6 min"], a)
+
+    def test_d_rider_phone_quiet_for_3_minutes(self):
+        quiet = f"update riders set located_at = now() - interval '3 minutes' where user_id = '{RIDER}'"
+        a = run_admin(make_order("out_for_delivery"), quiet, WATCH)["a"]
+        self.assertEqual([x["fact"] for x in a if x["kind"] == "no_ping"], ["Rider phone quiet 3 min"], a)
+
+    def test_e_a_resolved_alarm_is_not_listed(self):
+        a = run_admin(make_order("placed"), AGE(12), WATCH, f"update orders set status = 'accepted' where id = '{O}'", WATCH)["a"]
+        self.assertEqual(a, [], a)
+
+    def test_f_slow_reads_as_a_ratio(self):
+        a = run_admin(make_order("out_for_delivery"), EV("order.picked_up", 120), WATCH)["a"]
+        slow = [x["fact"] for x in a if x["kind"] == "slow"]
+        self.assertEqual(len(slow), 1, a)
+        self.assertRegex(slow[0], r"^Slow: \d+(\.\d)?x ride$")

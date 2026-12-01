@@ -101,3 +101,42 @@ for (const theme of ["day", "night"] as const) {
     await scan();   // A1
   });
 }
+
+// QA call (1 Dec 2026): "Needs you" above Live, one row per open order alarm with one plain fact; a tap opens the order. No alarm, no group.
+const ALARM = (over: object = {}) => ({ order_id: ORDER().id, kind: "not_accepted", kitchen_id: "k-1", since: new Date().toISOString(), fact: "Not accepted 12 min", ...over });
+const alarmsAre = (page: Page, rows: object[]) => page.route("**/rest/v1/rpc/admin_alarms_v1", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rows) }));
+
+test("S-AL1 an open alarm shows in Needs you above Live, with its fact, and a tap opens the order", async ({ page, context }) => {
+  const net = await setup(context, page, [ORDER({ status: "placed" })]);
+  net.state.admin = true;
+  await alarmsAre(page, [ALARM(), ALARM({ kind: "no_ping", fact: "Rider phone quiet 2 min" })]);
+  await page.goto("/admin/");
+  const group = page.getByRole("region", { name: "Needs you" });
+  await expect(group).toBeVisible();
+  await expect(group.getByText("Not accepted 12 min")).toBeVisible();
+  await expect(group.getByText("Rider phone quiet 2 min")).toBeVisible();
+  const [needs, live] = await Promise.all([group.boundingBox(), page.getByRole("region", { name: "Live" }).boundingBox()]);
+  expect(needs!.y + needs!.height).toBeLessThanOrEqual(live!.y + 1);   // above Live, not on it
+  expect(await axeScan(page, ["wcag2a", "wcag2aa"])).toEqual([]);   // the red fact has the contrast of a red token (rule 31)
+  await group.getByRole("button", { name: /^Open order 0f0f0f0f/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Order", exact: true })).toBeVisible();
+});
+
+test("S-AL2 with no alarm there is no Needs you group", async ({ page, context }) => {
+  const net = await setup(context, page, [ORDER({ status: "placed" })]);
+  net.state.admin = true;
+  await alarmsAre(page, []);
+  await page.goto("/admin/");
+  await expect(page.getByRole("heading", { name: "Live" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Needs you" })).toHaveCount(0);
+});
+
+test("S-AL3 a database without the alarm function shows no group and no error", async ({ page, context }) => {
+  const net = await setup(context, page, [ORDER({ status: "placed" })]);
+  net.state.admin = true;
+  await page.route("**/rest/v1/rpc/admin_alarms_v1", (r) => r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ message: "not found" }) }));
+  await page.goto("/admin/");
+  await expect(page.getByRole("heading", { name: "Live" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Needs you" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
