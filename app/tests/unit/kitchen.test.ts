@@ -234,3 +234,22 @@ describe("item 18: a kitchen row of another day shows its date", () => {
     expect(hhmm(new Date(2026, 11, 1, 0, 10).toISOString(), midnight)).toBe("00:10");
   });
 });
+
+// Item 30 (QA 1 Dec): a cancelled order is never cash owed, whatever day it is from. "From older days" on the hand-over sheet and the rider's older cash count delivered cash orders only.
+import { cashByRider } from "../../src/lib/kitchen";
+import { olderDue } from "../../src/lib/pastDays";
+describe("cancelled orders are never cash owed (item 30)", () => {
+  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: null, cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
+  const all = [o("ddb6a500", "cancelled"), o("older-delivered", "delivered"), o("today", "delivered", { created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:30:00Z", delivered_at: "2026-12-01T10:30:00Z" })];
+  it("the hand-over sheet's older cash leaves out the cancelled order", () => {
+    const rows = cashByRider([all[2]], all);
+    expect(rows).toEqual([{ rider_id: "r1", inHand: 32000, handed: 0, older: 32000 }]);   // only the delivered one of 28 Nov
+  });
+  it("the rider's older cash leaves out the cancelled order", () => {
+    expect(olderDue(all, new Date("2026-12-01T12:00:00Z")).paise).toBe(32000);
+  });
+  it("a cancelled order alone is no cash at all", () => {
+    expect(cashByRider([], [all[0]])).toEqual([]);
+    expect(olderDue([all[0]], new Date("2026-12-01T12:00:00Z")).paise).toBe(0);
+  });
+});
