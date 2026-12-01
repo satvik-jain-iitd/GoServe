@@ -2,10 +2,10 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { deliveredAt, deliveredToday, hhmm, riderActions, riderOrders, shortId, type Order, type RiderAction } from "../lib/kitchen";
 import { formatRupees } from "../lib/money";
-import { cashInHand, DOOR_NEAR_M, firstName, handedOver, hoursOf, type KitchenCard, type RiderGateState } from "../lib/rider";
+import { cashInHand, DOOR_ASK_M, DOOR_NEAR_M, firstName, handedOver, hoursOf, type KitchenCard, type RiderGateState } from "../lib/rider";
 import { distanceText, metres } from "../lib/riderMap";
 import type { DoorMethod } from "../lib/doorMethods";
-import { Skeleton, Tabs } from "../ui";
+import { Sheet, Skeleton, Tabs } from "../ui";
 import { incentiveFor, type Rates } from "../lib/incentive";
 import { dayName, dayShort, olderDue, pastDays as listPastDays } from "../lib/pastDays";
 import { useBackCloses } from "../lib/back";
@@ -44,7 +44,7 @@ export function RiderScreen({ onCodeDelivered, orders, loading, error, busyId, a
   const declined = orders.filter((o) => o.status === "cancelled" && o.cancelled_by === "admin" && o.rider_id && !okIds.includes(o.id) && Date.now() - Date.parse(o.updated_at) < 86_400_000);
   const declinedRows = declined.map((o) => (
     <div key={o.id} className="ui-declined ui-rx-declined" role="status">
-      <div><b className="ui-rx-declined-h">Order declined</b><span className="mono">No. {shortId(o.id)}</span></div>
+      <div><b className="ui-rx-declined-h">Order cancelled</b><span className="mono">No. {shortId(o.id)}</span></div>
       <button type="button" className="ui-link" onClick={() => okDeclined(o.id)}>OK</button>
     </div>
   ));
@@ -123,6 +123,8 @@ export function RiderScreen({ onCodeDelivered, orders, loading, error, busyId, a
   const pinOf = (o: Order) => (typeof o.drop_lat === "number" && typeof o.drop_lng === "number" ? { lat: o.drop_lat, lng: o.drop_lng } : null);
   const [here, setHere] = useState<{ lat: number; lng: number } | "none" | null>(null);   // null: still finding the phone's place
   const [doorTap, setDoorTap] = useState<string | null>(null);
+  const [doorAsk, setDoorAsk] = useState<{ job: Order; metres: number; text: string } | null>(null);   // item 29: the question before a far "I am at the door"
+  const tapDoor = (o: Order, metres: number | null, text: string | null) => { if (metres !== null && metres > DOOR_ASK_M) return setDoorAsk({ job: o, metres, text: text ?? "far" }); setDoorTap(o.id); onAtDoor(o, metres); };
   const nearSeen = useRef<string | null>(null);   // once near, Arriving stays for that order: a jumpy place never takes it away
   const watchId = job && job.status === "out_for_delivery" && pinOf(job) && !arrived.has(job.id) ? job.id : null;
   useEffect(() => {
@@ -365,11 +367,17 @@ export function RiderScreen({ onCodeDelivered, orders, loading, error, busyId, a
           {jobs.length > 1 && <p className="mono ui-foot">{jobs.length - 1} more waiting</p>}
           {declinedRows}
           </div>
+          <Sheet open={!!doorAsk} title={doorAsk ? `You are ${doorAsk.text} away. Still at the door?` : ""} onClose={() => setDoorAsk(null)}>
+            <div className="ui-door-pay">   {/* rule 29: two opposite answers, half the width each, forward (Yes) on the right */}
+              <button type="button" className="ui-btn ghost big" onClick={() => setDoorAsk(null)}>Back</button>
+              <button type="button" className="ui-btn big" onClick={() => { if (doorAsk) { setDoorTap(doorAsk.job.id); onAtDoor(doorAsk.job, Math.round(doorAsk.metres)); } setDoorAsk(null); }}>Yes</button>
+            </div>
+          </Sheet>
           <div className="ui-bottom">
             {door.step === 1 && (
               <div className="ui-rx-door">
                 {door.awayText && <p className="mono">{door.awayText} to the door</p>}
-                <button type="button" className="ui-rx-link" onClick={() => { setDoorTap(job.id); onAtDoor(job, door.away === null ? null : Math.round(door.away)); }}>I am at the door</button>
+                <button type="button" className="ui-rx-link" onClick={() => tapDoor(job, door.away === null ? null : Math.round(door.away), door.awayText)}>I am at the door</button>
               </div>
             )}
             {door.step === 2 && door.awayText && <p className="mono ui-rx-door">{door.awayText} to the door</p>}

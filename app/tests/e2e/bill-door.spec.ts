@@ -64,7 +64,7 @@ test("S6 when the list cannot be read the bill names no method: one neutral line
   await expect(page.getByText("You pay at the door.")).toBeVisible();
   await expect(group(page).getByRole("radio")).toHaveCount(0);
   await expect(page.getByText("Cash at the door")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /At door/ })).toBeVisible();
+  await expect(page.locator(".bill-foot").getByText("To pay at the door")).toBeVisible();   // story 1852: the button says only the action; the wording lives in the row above it
   await page.getByRole("button", { name: /Place order/ }).click();
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   expect(net.calls.place).toHaveLength(1);
@@ -126,4 +126,20 @@ test("S11 a delivered order the customer confirmed, with no way recorded yet, re
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(page.getByText("Paid at the door", { exact: true })).toBeVisible();
   await expect(page.getByText("Cash paid")).toHaveCount(0);
+});
+
+test("S12 story 1852: the bill foot has a line, the page background, a row 'To pay at the door' with the amount, and a button with no rupee sign", async ({ page, context }) => {
+  await toBill(page, context);
+  const foot = page.locator(".bill-foot");
+  const btn = foot.getByRole("button", { name: /Place order/ });
+  await expect(btn).toBeVisible();
+  expect(await btn.innerText()).not.toContain("₹");
+  await expect(foot.getByText("To pay at the door")).toBeVisible();
+  await expect(foot.getByTestId("bill-foot-total")).toContainText("₹");
+  const st = await foot.evaluate((el) => { const c = getComputedStyle(el); return { top: c.borderTopWidth, bg: c.backgroundColor, w: el.getBoundingClientRect().width, vw: window.innerWidth }; });
+  expect(st.top).toBe("1px");
+  expect(st.bg).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));   // the page background
+  expect(st.w).toBe(st.vw);
+  const rowBox = await foot.locator(".bill-foot-row").boundingBox(), btnBox = await btn.boundingBox();
+  expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(btnBox!.y);
 });

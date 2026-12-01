@@ -180,8 +180,9 @@ export function BillScreen({ lines, total, loading = false, failure = null, onRe
       {!empty && (
         <div className="ui-sticky float bill-foot">
           {noPrice && <p className="ui-bar-note ui-bar-fail" role="alert"><span aria-hidden="true" className="ui-mark">!</span>{NO_PRICE}</p>}
+          <div className="bill-foot-row"><span>To pay at the door</span><span className="mono" data-testid="bill-foot-total">{loading ? <Bar n={3} rupee /> : noPrice ? "—" : formatRupees(total)}</span></div>
           <button type="button" className="ui-btn bar" disabled={!(ready || needMap || needPhone || noPrice) || sending || (loading && !needPhone && !needMap)} onClick={noPrice ? onRetry : needPhone ? () => phoneRef.current?.focus() : needMap ? onConfirmPlace : onPlace}>
-            <span className="mono">{door?.value === "upi_door" ? "UPI" : door?.value === "cash" ? "Cash" : "At door"} · {loading ? <Bar n={3} rupee /> : noPrice ? "—" : formatRupees(total)}</span><span className="verb">{sending ? "Placing…" : soldOut ? "Fix the bill first" : noPrice ? "Try again" : needPhone ? (details?.phone.trim() ? "Check your phone number ›" : "Add your phone number ›") : needMap ? "Confirm on the map ›" : "Place order ›"}</span>
+            <span className="verb">{sending ? "Placing…" : soldOut ? "Fix the bill first" : noPrice ? "Try again" : needPhone ? (details?.phone.trim() ? "Check your phone number ›" : "Add your phone number ›") : needMap ? "Confirm on the map ›" : "Place order ›"}</span>
           </button>
         </div>
       )}

@@ -49,7 +49,8 @@ test("TC 21.1 Look: the kitchen and pin, the one line, Delivery, To pay, Add mor
   await expect(pay.getByText("UPI at the door", { exact: true })).toBeVisible();
   await expect(pay.getByText("Card", { exact: true })).toHaveCount(0);
   await phoneBox(page).fill("9000000000");   // BillScreen.tsx: the bar says "Place order ›" once the phone is in
-  await expect(place(page)).toContainText("Cash · ₹320");
+  await expect(place(page)).not.toContainText("₹");   // story 1852: the button says only the action
+  await expect(page.locator(".bill-foot").getByTestId("bill-foot-total")).toContainText("₹320");
   await expect(place(page)).toContainText("Place order ›");
 });
 

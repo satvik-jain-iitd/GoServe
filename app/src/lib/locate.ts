@@ -100,31 +100,21 @@ export const locWords = (why: LocWhy, out: string): { title: string; sub: string
 export const locLine = (why: LocWhy, out: string): string => { const w = locWords(why, out); return `${w.title}. ${w.sub}`; };
 
 // Stories 1529 and 1526: the phone's place, or why not. By itself (no tap) the app never makes the browser ask for the first time. A tap always asks.
-// Story 1610: Safari on iPhone answers "prompt" to permissions.query even after the customer allowed location (WebKit bug 258726), and an older iPhone has no
-// permissions.query. So this phone keeps its own mark, set after any find that worked. With no tap: "denied" never reads; "granted" or the mark reads the place
-// (waitMs); else nothing is read. A read the phone refuses (code 1) clears the mark. Sign out and Delete my account clear it with the rest of localStorage.
-const LOC_OK = "gs-loc-ok";
-const locOk = (set?: boolean): boolean => {
-  try {
-    if (set === undefined) return window.localStorage.getItem(LOC_OK) === "1";
-    if (set) window.localStorage.setItem(LOC_OK, "1"); else window.localStorage.removeItem(LOC_OK);
-  } catch { /* blocked storage: no mark, so the app does not read by itself */ }
-  return !!set;
-};
+// Item 14 (owner, 1 Dec 2026): by itself the app reads the phone's place only when permissions.query says "granted" right now. The old mark gs-loc-ok (story 1610, for
+// Safari on iPhone, which says "prompt" after a grant) came from Chrome, not from the Android app's own permission, and let Android's popup show with no tap. It is gone.
+// iPhone is untested after this change: Safari may now show "ask" on every open until a tap.
 export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000): Promise<Phone | LocWhy> {
   if (!tap) {
     let state: string | undefined;
     try { state = (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { /* never asked */ }
     if (state === "denied") return "denied";
-    if (state !== "granted" && !locOk()) return "ask";
+    if (state !== "granted") return "ask";
   }
   try {
     const at = await (tap ? currentPlace() : Promise.race([currentPlace(), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));
-    locOk(true);
     return at;
   } catch (e) {
     const why = locWhy(e, before);
-    if (why === "denied" || why === "still") locOk(false);   // code 1: the phone said no
     return why;
   }
 }

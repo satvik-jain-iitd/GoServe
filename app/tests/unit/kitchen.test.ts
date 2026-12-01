@@ -60,7 +60,7 @@ describe("kitchenOrders and labels", () => {
 });
 
 // ---- Story #50: rider steps and the customer tracker ----
-import { riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
+import { hhmm, riderActions, riderOrders, trackerSteps } from "../../src/lib/kitchen";
 
 describe("rider steps", () => {
   it("S1 a ready order can be picked up; an order on the road can be marked arriving or delivered", () => {
@@ -212,3 +212,44 @@ describe("cancelLine", () => {
   });
 });
 
+
+it("item 2: an old stuck job never hides the new one: orders from the last 12 hours come first, the stuck ones after", () => {
+  const o = (id: string, status: string, created_at: string) => ({ id, session_id: "s", status, address: "", items: [], total_paise: 1, created_at, updated_at: created_at });
+  const now = Date.parse("2026-11-30T20:00:00Z");
+  const list = [o("stuck", "out_for_delivery", "2026-11-29T20:00:00Z"), o("new-b", "ready", "2026-11-30T19:50:00Z"), o("new-a", "ready", "2026-11-30T19:40:00Z")];
+  expect(riderOrders(list, now).map((r) => r.id)).toEqual(["new-a", "new-b", "stuck"]);
+});
+
+describe("item 18: a kitchen row of another day shows its date", () => {
+  const at = (d: number, h: number, m: number) => new Date(2026, 10, d, h, m).toISOString();   // local time, so the test holds in any zone
+  const now = new Date(2026, 10, 30, 21, 0).getTime();
+  it("today shows the time only, as before", () => { expect(hhmm(at(30, 19, 0), now)).toBe("19:00"); });
+  it("yesterday and older show the date and the time, 24 hour", () => {
+    expect(hhmm(at(29, 19, 0), now)).toBe("29 Nov 19:00");
+    expect(hhmm(at(1, 8, 5), now)).toBe("1 Nov 08:05");
+  });
+  it("across midnight: 23:50 last night is yesterday, 00:10 this morning is today", () => {
+    const midnight = new Date(2026, 11, 1, 0, 30).getTime();
+    expect(hhmm(new Date(2026, 10, 30, 23, 50).toISOString(), midnight)).toBe("30 Nov 23:50");
+    expect(hhmm(new Date(2026, 11, 1, 0, 10).toISOString(), midnight)).toBe("00:10");
+  });
+});
+
+// Item 30 (QA 1 Dec): a cancelled order is never cash owed, whatever day it is from. "From older days" on the hand-over sheet and the rider's older cash count delivered cash orders only.
+import { cashByRider } from "../../src/lib/kitchen";
+import { olderDue } from "../../src/lib/pastDays";
+describe("cancelled orders are never cash owed (item 30)", () => {
+  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: null, cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
+  const all = [o("ddb6a500", "cancelled"), o("older-delivered", "delivered"), o("today", "delivered", { created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:30:00Z", delivered_at: "2026-12-01T10:30:00Z" })];
+  it("the hand-over sheet's older cash leaves out the cancelled order", () => {
+    const rows = cashByRider([all[2]], all);
+    expect(rows).toEqual([{ rider_id: "r1", inHand: 32000, handed: 0, older: 32000 }]);   // only the delivered one of 28 Nov
+  });
+  it("the rider's older cash leaves out the cancelled order", () => {
+    expect(olderDue(all, new Date("2026-12-01T12:00:00Z")).paise).toBe(32000);
+  });
+  it("a cancelled order alone is no cash at all", () => {
+    expect(cashByRider([], [all[0]])).toEqual([]);
+    expect(olderDue([all[0]], new Date("2026-12-01T12:00:00Z")).paise).toBe(0);
+  });
+});

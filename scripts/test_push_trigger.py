@@ -52,5 +52,49 @@ class PushTrigger(unittest.TestCase):
                 self.assertIn("permission denied", str(r), (role, stmt))
 
 
+
+
+OUT = [status("accepted"), status("preparing"), status("ready"), status("out_for_delivery")]
+
+
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class PushArrivingFcm(unittest.TestCase):
+    """Item 26: the rider's Arriving tap queues one FCM job, once per order, and push_job_v2 says 'arriving'."""
+    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201110000_push_arriving_fcm.sql")).read()
+    EV = f"insert into order_events (order_id, kitchen_id, session_id, event) select id, kitchen_id, session_id, 'order.arriving' from orders where id = '{O}'"
+
+    def run_mig(self, *stmts, final):
+        return run([self.MIG], *stmts, final=final)
+
+    def test_arriving_queues_one_job_for_a_customer_with_a_device(self):
+        r = self.run_mig(DEV, *OUT, self.EV, self.EV, final=JOBS)
+        self.assertEqual(r["jobs"], ["accepted", "preparing", "ready", "out_for_delivery", "arriving"], r)
+
+    def test_no_device_no_job(self):
+        r = self.run_mig(*OUT, self.EV, final=JOBS)
+        self.assertEqual(r["jobs"], [], r)
+
+    def test_push_job_v2_says_arriving_only_after_the_event_and_while_out_for_delivery(self):
+        r = self.run_mig(DEV, *OUT, final=f"(select push_job_v2('{O}')->>'status') as s")
+        self.assertEqual(r["s"], "out_for_delivery", r)
+        r = self.run_mig(DEV, *OUT, self.EV, final=f"(select push_job_v2('{O}')->>'status') as s")
+        self.assertEqual(r["s"], "arriving", r)
+
+
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class PushNativeTrace(unittest.TestCase):
+    """Item 5: the push function reports each native send; order_trace gets one line with the counts."""
+    MIG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations", "20261201130000_push_native_trace.sql")).read()
+    LINES = f"(select coalesce(jsonb_agg(jsonb_build_object('event', event, 'result', result, 'detail', detail) order by id), '[]'::jsonb) from order_trace where order_id = '{O}') as lines"
+
+    def test_a_native_send_leaves_one_line_with_the_counts(self):
+        r = run([self.MIG], f"select push_native_trace_v2('{O}', 'accepted', 1, 0, 0)", final=self.LINES)
+        self.assertEqual(r["lines"][-1], {"event": "push_sent", "result": "accepted", "detail": {"text": "native: 1 sent, 0 failed, 0 forgotten"}}, r)   # the order's own placed line comes first
+
+    def test_all_failed_is_push_failed(self):
+        r = run([self.MIG], f"select push_native_trace_v2('{O}', 'ready', 0, 2, 1)", final=self.LINES)
+        self.assertEqual(r["lines"][-1]["event"], "push_failed", r)
+
+
 if __name__ == "__main__":
     unittest.main()

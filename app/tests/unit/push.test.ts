@@ -1,6 +1,6 @@
 // Story A7 (#154): web push. The phone subscribes once; the service worker asks the database what to say; the server only sends a "tickle" with no text.
-import { describe, expect, it, vi } from "vitest";
-import { enablePush, subscriptionPayload, urlBase64ToUint8Array } from "../../src/lib/push";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RING_EVERY_MS, alertsState, enablePush, kitchenPush, startRing, subscriptionPayload, urlBase64ToUint8Array } from "../../src/lib/push";
 import { pushWorkerSource } from "../../src/pwa-push";
 
 describe("urlBase64ToUint8Array", () => {
@@ -85,5 +85,58 @@ describe("the push service worker", () => {
     const w = run(new Error("offline"));
     await w.done();
     expect(w.shown[0].title).toBe("Order Update");
+  });
+});
+
+// Owner, 1 Dec 2026: the kitchen alert. The ring repeats until stopped, the strip state, and the push sign-up asks only on a tap.
+afterEach(() => vi.useRealTimers());
+
+describe("the ring", () => {
+  it("sounds at once, repeats every 4 seconds, and stops when told", () => {
+    vi.useFakeTimers();
+    const play = vi.fn();
+    const stop = startRing(play);
+    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(RING_EVERY_MS * 3);
+    expect(play).toHaveBeenCalledTimes(4);
+    stop();
+    vi.advanceTimersByTime(RING_EVERY_MS * 3);
+    expect(play).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("the alerts strip", () => {
+  it("on, ask, blocked or none", () => {
+    expect(alertsState("granted", true, false)).toBe("on");
+    expect(alertsState("granted", true, true)).toBe("ask");   // turned off earlier on this phone
+    expect(alertsState("default", true, false)).toBe("ask");
+    expect(alertsState("denied", true, false)).toBe("blocked");
+    expect(alertsState("default", false, false)).toBe("none");
+    expect(alertsState(undefined, true, false)).toBe("none");
+  });
+});
+
+describe("the push sign-up", () => {
+  const sub = { toJSON: () => ({ endpoint: "https://p.example/a", keys: { p256dh: "k", auth: "a" } }) };
+  const deps = (saved: unknown[]) => ({ vapidKey: "AAAA", supported: () => true, subscribe: async () => sub, save: async (p: unknown) => { saved.push(p); return null; } });
+
+  it("a tap on a phone that has not decided asks once, then saves", async () => {
+    const saved: unknown[] = []; const request = vi.fn(async () => "granted");
+    expect(await kitchenPush(deps(saved), true, request, () => "default")).toBe("on");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveLength(1);
+  });
+  it("with no tap it never asks the phone, and saves only an allowed one", async () => {
+    const saved: unknown[] = []; const request = vi.fn(async () => "granted");
+    expect(await kitchenPush(deps(saved), false, request, () => "default")).toBe("denied");
+    expect(request).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
+    expect(await kitchenPush(deps(saved), false, request, () => "granted")).toBe("on");
+    expect(saved).toHaveLength(1);
+  });
+  it("a blocked phone saves nothing", async () => {
+    const saved: unknown[] = [];
+    expect(await kitchenPush(deps(saved), true, async () => "denied", () => "denied")).toBe("denied");
+    expect(saved).toHaveLength(0);
   });
 });

@@ -109,10 +109,17 @@ Deno.test("web: every subscription gets one push with the words inside (a generi
   const res = await post(makeHandler(deps({ web: web() })), "web", { outbox_id: 7 }, SEC);
   assertEquals([res.status, await res.json()], [200, { ok: true, sent: 2, failed: 0, forgotten: 0 }]);
   assertEquals(sentWeb, [
-    { endpoint: "https://p.example/a", payload: { title: "GoServe", body: "Your order is ready.", order_id: "o1", status: "ready" } },
-    { endpoint: "https://p.example/b", payload: { title: "GoServe", body: "Your order has an update.", order_id: null, status: null } },
+    { endpoint: "https://p.example/a", payload: { title: "GoServe", body: "Your order is ready.", order_id: "o1", status: "ready", url: null } },
+    { endpoint: "https://p.example/b", payload: { title: "GoServe", body: "Your order has an update.", order_id: null, status: null, url: null } },
   ]);
   assertEquals(webLog, ["job 7", "done 7 2 0"]);
+});
+
+Deno.test("web: a kitchen alert carries the url its tap opens, so the cook lands in /kitchen/", async () => {
+  resetWeb();
+  const kitchen: WebJob = { ok: true, done: false, subscriptions: [{ endpoint: "https://p.example/a", p256dh: "k1", auth: "a1", message: { title: "GoServe Kitchen", body: "New order abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }] };
+  await post(makeHandler(deps({ web: web({ job: async () => kitchen }) })), "web", { outbox_id: 8 }, SEC);
+  assertEquals(sentWeb, [{ endpoint: "https://p.example/a", payload: { title: "GoServe Kitchen", body: "New order abcd1234 · 2 items", order_id: "o1", status: "kitchen_new", url: "/kitchen/" } }]);
 });
 
 Deno.test("web: a dead subscription (404 or 410) is forgotten, another failure is counted and the row is not marked sent when nothing went out", async () => {
@@ -164,4 +171,21 @@ Deno.test("web: why the last send failed goes to the report as a short note (a s
 Deno.test("parseBody: an empty answer (a function that returns nothing) is null, a JSON answer is read", () => {
   assertEquals(parseBody(""), null);
   assertEquals(parseBody('{"ok":true}'), { ok: true });
+});
+
+Deno.test("item 26 notify: the status arriving says the rider is at the door", async () => {
+  reset();
+  const res = await post(makeHandler(deps({ job: async () => ({ ok: true, status: "arriving", devices: [{ platform: "android", token: "tok-a" }] }) })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals((await res.json()).sent, 1);
+  assertEquals(fake.sent.map((s) => s.body), ["Your rider is at your door."]);
+});
+
+Deno.test("item 5 notify: every native send leaves one trace line with the counts; a failing trace does not fail the push", async () => {
+  reset();
+  const lines: unknown[][] = [];
+  const res = await post(makeHandler(deps({ trace: async (...a) => { lines.push(a); } })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals((await res.json()).sent, 2);
+  assertEquals(lines, [[O, "accepted", 2, 0, 0]]);
+  const res2 = await post(makeHandler(deps({ trace: async () => { throw new Error("db down"); } })), "notify", { order_id: O }, { "x-push-secret": SECRET });
+  assertEquals(res2.status, 200);
 });

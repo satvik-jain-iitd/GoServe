@@ -250,7 +250,7 @@ for (const theme of ["day", "night"] as const) {
     await shot("A-Order");
     await page.getByRole("button", { name: "Back to orders" }).click();
     await page.getByRole("button", { name: "Numbers", exact: true }).click();
-    await page.getByTestId("day-total").waitFor();
+    await page.getByTestId("tile-orders").waitFor();
     await shot("A-Numbers");
     net.state.admin = false;
     net.state.anonymous = true;
