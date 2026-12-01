@@ -6,7 +6,7 @@ export const NIGHTLY_DISH_ID = "00000000-0000-4000-8000-00000000d865";
 export const NIGHTLY_PIN = "999864";   // no seeded kitchen serves this pin, so a real order can only reach this kitchen
 // Port Blair: at least 1,600 km from every seeded kitchen (Hyderabad 1,672, Patna 1,747, Chhatarpur 2,025, Mumbai 2,287, Delhi 2,478). Dispatch ranks online riders by distance to the order's kitchen (dispatch_candidates), so a seeded rider is never nearer to this kitchen than the nightly rider (0 m), and the nightly rider is never nearer to a seeded kitchen than that kitchen's own riders.
 export const NIGHTLY_LAT = 11.6234, NIGHTLY_LNG = 92.7265;
-export type RoleIds = { kitchen: string; rider: string; admin: string };
+export type RoleIds = { kitchen: string; rider: string; admin: string; rider2?: string };
 
 const rest = async (c: Conn, method: string, path: string, body?: unknown) => {
   assertDev(c.url, c.key);
@@ -32,6 +32,7 @@ export async function cleanupNightlyKitchen(c: Conn, ids?: RoleIds): Promise<voi
   for (const t of CHILDREN) await rest(c, "DELETE", `${t}?kitchen_id=${k}`);
   if (ids) {
     await rest(c, "DELETE", `riders?user_id=eq.${ids.rider}`);
+    if (ids.rider2) await rest(c, "DELETE", `riders?user_id=eq.${ids.rider2}`);
     await rest(c, "DELETE", `admins?user_id=eq.${ids.admin}`);
   }
   await rest(c, "DELETE", `kitchens?id=${k}`);
@@ -45,6 +46,7 @@ export async function seedNightlyKitchen(c: Conn, ids: RoleIds): Promise<void> {
   await rest(c, "POST", "menu_items", { id: NIGHTLY_DISH_ID, kitchen_id: NIGHTLY_KITCHEN_ID, name: "Nightly thali", price_paise: 10000 });
   await rest(c, "POST", "kitchen_staff", { kitchen_id: NIGHTLY_KITCHEN_ID, user_id: ids.kitchen });
   await rest(c, "POST", "riders", { user_id: ids.rider, name: "Nightly rider", online: true, lat: NIGHTLY_LAT, lng: NIGHTLY_LNG });
+  if (ids.rider2) await rest(c, "POST", "riders", { user_id: ids.rider2, name: "Nightly rider two", online: true, lat: NIGHTLY_LAT, lng: NIGHTLY_LNG });
   await rest(c, "POST", "admins", { user_id: ids.admin });
 }
 
