@@ -19,7 +19,7 @@ const PLACES: { name: string; lat: number; lng: number; real: string[] }[] = [
   { name: "Gurgaon Cyber Hub", lat: 28.495, lng: 77.089, real: ["122002"] },
 ];
 
-describe.skipIf(!isDev || !anon)("nearest_pin on goserve-dev (story #1192)", () => {
+describe.skipIf(!isDev || !anon)("nearest_pin on goserve-dev (story 1192)", () => {
   let c: SupabaseClient;
   beforeAll(() => { c = createClient(url!, anon!, { auth: { persistSession: false } }); });
   const ask = async (client: SupabaseClient, lat: number, lng: number) => {
