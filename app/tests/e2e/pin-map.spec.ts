@@ -77,7 +77,7 @@ test("S3 the resting card says Pin on the map with the lime served strip and the
   const net = await open(page, context);
   await page.getByRole("button", { name: "Add new address" }).click();
   await expect(screen(page).getByText("Pin on the map")).toBeVisible();
-  await expect(screen(page).getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible();
+  await expect(screen(page).getByText("We deliver here", { exact: true })).toBeVisible();
   await expect(screen(page).getByText(/© OpenStreetMap contributors/)).toBeVisible();
   expect(net.calls.geocode).toHaveLength(0);
   expect(net.calls.serve).toHaveLength(1);   // the place alone
@@ -158,7 +158,7 @@ test("S9 Use current location opens the map at the phone; a tapped search result
 test("S10 Confirm & proceed opens the details step over the same map (story #1038), and saving stores the pin's place", async ({ page, context }) => {
   const net = await open(page, context);
   await page.getByRole("button", { name: "Add new address" }).click();
-  await expect(screen(page).getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible();
+  await expect(screen(page).getByText("We deliver here", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Confirm & proceed" }).click();
   const sheet = page.getByRole("dialog", { name: "Address details" });
   await expect(sheet).toBeVisible();

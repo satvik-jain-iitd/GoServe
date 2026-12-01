@@ -12,7 +12,7 @@ test("TC 7.1 pin a place no kitchen serves: yellow distance, red Not in our area
   await STEPS["pin-map-far"](context, page, PATH);
   await expect(invite(page)).toBeVisible();   // the sheet is up, so the next lines can fail
   const map = page.getByRole("region", { name: "Pin map" });
-  const distance = map.getByText(/km from where you are now$/);
+  const distance = map.getByText(/^Far from your current location$/);
   const area = map.getByText("Not in our area yet", { exact: true });
   await expect(distance).toBeVisible();
   await expect(area).toBeVisible();
@@ -66,7 +66,7 @@ test("TC 7.4 drag the pin back into a served area: the sheet turns back into C6e
   await page.mouse.down();
   await page.mouse.move(x - 60, y + 40, { steps: 12 });
   await page.mouse.up();
-  await expect(page.getByText(/We deliver here · the kitchen is/)).toBeVisible();   // the served strip is up: the screen moved and answered
+  await expect(page.getByText("We deliver here", { exact: true })).toBeVisible();   // the served strip is up: the screen moved and answered
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeEnabled();   // C6e: Confirm, after the pin rests
   await expect(invite(page)).toHaveCount(0);
   await expect(page.getByText("Not in our area yet")).toHaveCount(0);

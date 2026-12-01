@@ -8,7 +8,7 @@ import { SignIn } from "./SignIn";
 import { PlaceRow } from "./BillScreen";
 
 type Props = {
-  name: string; phone: string; address: string; farKm: number | null; pin: string | null; photo: string | null; email: string | null;
+  name: string; phone: string; address: string; far: boolean; pin: string | null; photo: string | null; email: string | null;
   onName: (v: string) => void; onPhone: (v: string) => void;
   alerts: "ask" | "on" | "off" | "none"; onAlerts: () => void; alertsError?: string | null;
   live: { label: string; no: string; onOpen: () => void } | null;
@@ -20,7 +20,7 @@ type Props = {
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 
-export function AccountScreen({ name, phone, address, farKm, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, live, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
+export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, live, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
   const sheetRef = useSheetFit();   // story #975: the profile sheet follows the visual viewport too
   const [photoBad, setPhotoBad] = useState(false);
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
@@ -65,7 +65,7 @@ export function AccountScreen({ name, phone, address, farKm, pin, photo, email, 
               <div className="ui-field"><label htmlFor="acc-phone">Phone</label><input id="acc-phone" className="mono-input" type="tel" inputMode="numeric" maxLength={10} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value.replace(/\D/g, "") })} /></div>
             </div>
           )}
-          <PlaceRow words={address} onChange={onAddresses} farKm={farKm} />   {/* story 1532: the place's words; Change opens Deliver to */}
+          <PlaceRow words={address} onChange={onAddresses} far={far} />   {/* story 1532: the place's words; Change opens Deliver to */}
         </section>
         <div className="ui-google"><SignIn returnTo="account" onGivenName={onGivenName} /></div>
         <div className="ui-you-card">

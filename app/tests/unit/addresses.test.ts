@@ -1,24 +1,15 @@
 // Story #976 and #1035: saved addresses. The pick on open (the last used one), the distance words, and the first row made from today's single saved address.
 import { describe, it, expect } from "vitest";
-import { distanceM, distanceWord, hereRow, lastUsed, NEAR_M, nearSaved, type SavedAddress } from "../../src/lib/addresses";
+import { distanceM, hereRow, lastUsed, NEAR_M, nearSaved, type SavedAddress } from "../../src/lib/addresses";
 
 const row = (id: string, label: string, lat: number | null, lng: number | null, used: string): SavedAddress => ({ id, label, address: `${label} street, town`, pin: "900001", lat, lng, last_used_at: used });
 const HOME = row("h", "Home", 28.5677, 77.2432, "2026-11-01T10:00:00Z");
 const OFFICE = row("o", "Office", 28.6, 77.28, "2026-11-05T10:00:00Z");   // about 5 km from Home, used more recently
 
-describe("distanceM and distanceWord", () => {
+describe("distanceM", () => {   // story #1871: distanceWord is gone, the customer sees no distance (rule 30)
   it("is about 111 km for one degree of latitude and 0 for the same place", () => {
     expect(Math.round(distanceM({ lat: 24, lng: 79 }, { lat: 25, lng: 79 }) / 1000)).toBe(111);
     expect(distanceM({ lat: 24, lng: 79 }, { lat: 24, lng: 79 })).toBe(0);
-  });
-  it("story 1608: under 1000 m it says metres to the nearest 10, then kilometres; the word here is the list's, for one row only", () => {
-    expect(distanceWord(150)).toBe("150 m");
-    expect(distanceWord(154)).toBe("150 m");
-    expect(distanceWord(4)).toBe("10 m");   // never "0 m"
-    expect(distanceWord(994)).toBe("990 m");
-    expect(distanceWord(997)).toBe("1 km");   // never "1000 m"
-    expect(distanceWord(3_200)).toBe("3 km");
-    expect(distanceWord(289_400)).toBe("289 km");
   });
 });
 

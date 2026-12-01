@@ -15,8 +15,8 @@ describe("cardWords", () => {
 describe("stripsFor", () => {
   const PIN = { lat: 28.55, lng: 77.2 };
   it("a served pin gets the lime strip with the kitchen distance", () => {
-    expect(stripsFor({ serve: { serviceable: true, kitchenM: 1230 }, here: null, pin: PIN })).toEqual([{ kind: "ready", text: "We deliver here · the kitchen is 1.2 km from the pin" }]);
-    expect(stripsFor({ serve: { serviceable: true, kitchenM: 640 }, here: null, pin: PIN })[0].text).toBe("We deliver here · the kitchen is 640 m from the pin");
+    expect(stripsFor({ serve: { serviceable: true, kitchenM: 1230 }, here: null, pin: PIN })).toEqual([{ kind: "ready", text: "We deliver here" }]);   // story #1871: no km for the customer
+    expect(stripsFor({ serve: { serviceable: true, kitchenM: 640 }, here: null, pin: PIN })[0].text).toBe("We deliver here");
   });
   it("a pin no kitchen reaches gets the red strip", () => {
     expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: null, pin: PIN })).toEqual([{ kind: "error", text: "Not in our area yet" }]);
@@ -24,8 +24,8 @@ describe("stripsFor", () => {
   it("a pin far from the phone adds the warm strip with the distance, above the served one (board C6b)", () => {
     const far = stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 26.07, lng: 77.24 }, pin: PIN });
     expect(far.map((s) => s.kind)).toEqual(["warn", "ready"]);
-    expect(far[0].text).toMatch(/^\d{3} km from where you are now$/);
-    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 26.07, lng: 77.24 }, pin: PIN }).map((s) => s.text)).toEqual([expect.stringMatching(/km from where you are now$/), "Not in our area yet"]);
+    expect(far[0].text).toBe("Far from your current location");   // story #1871: words, no km
+    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 26.07, lng: 77.24 }, pin: PIN }).map((s) => s.text)).toEqual(["Far from your current location", "Not in our area yet"]);
   });
   it("near the phone adds nothing; no answer yet adds nothing; never more than two", () => {
     expect(stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 28.5501, lng: 77.2001 }, pin: PIN })).toHaveLength(1);

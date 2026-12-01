@@ -22,7 +22,7 @@ const at = (url: string) => { const u = new URL(url); return { lat: Number(u.sea
 const metres = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 
 // The map's own answers, registered after the shared step (a route added later wins over the step's). The words follow the pin: FIRST at the phone, MOVED once moved.
-// Serviceability: a kitchen 1.2 km from the phone, 'the kitchen is N m' follows the pin; east of FAR_LNG nothing reaches. holdLookup keeps the words waiting until release() is called.
+// Serviceability: a kitchen 1.2 km from the phone (the customer is not told the distance, story #1871); east of FAR_LNG nothing reaches. holdLookup keeps the words waiting until release() is called.
 async function mapAnswers(context: BrowserContext, { holdLookup = false } = {}) {
   const lookups: { lat: number; lng: number }[] = [];
   let release = () => {};
@@ -73,7 +73,7 @@ test("TC 4.1 map opens: Back and search on top, pin in the middle, Current Locat
   expect(here.y).toBeGreaterThan(pin.y);   // Current Location chip is in the sheet, above the place name
   expect(here.y).toBeLessThan(nameBox.y);
   await expect(page.getByText("Sample Road, Sampletown, Sample State 900001", { exact: true })).toBeVisible();   // full address
-  await expect(page.getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible();
+  await expect(page.getByText("We deliver here", { exact: true })).toBeVisible();
   await expect(confirm(page)).toBeEnabled();   // filled, live
   await expect(page.getByRole("link", { name: "Ola Maps" })).toBeVisible();
   await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
@@ -91,15 +91,14 @@ test("TC 4.2 Confirm & proceed: Address details, no step count, with the same pl
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);   // the map step is gone
 });
 
-test("TC 4.3 drag the map about 1 km: the pin stays centred, the place and the distance update once the map stops", async ({ page, context }) => {
+test("TC 4.3 drag the map about 1 km: the pin stays centred, the place updates once the map stops, and it is still served", async ({ page, context }) => {
   await STEPS["first-open-pin"](context, page, PATH);
   const { lookups } = await mapAnswers(context);
   await expect(page.getByText("Sample Garden Colony", { exact: true })).toBeVisible();   // the first place shows before the drag
   for (let i = 0; i < 5; i++) await dragMap(page, 300, true);   // five drags of 300 px, roughly 1 km at this zoom (3 drags gave about 650 m)
   await expect(page.getByText("Example Nagar", { exact: true })).toBeVisible();   // the place follows the map once it stops
   await expect(page.getByText("Sample Garden Colony", { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/the kitchen is [\d.]+ (km|m) from the pin/)).toBeVisible();   // a distance line shows for the new spot
-  await expect(page.getByText("the kitchen is 1.2 km from the pin")).toHaveCount(0);   // and it moved on from the first spot's 1.2 km
+  await expect(page.getByText("We deliver here", { exact: true })).toBeVisible();   // story #1871: the served line, with no distance (rule 30)
   const last = lookups.at(-1)!;
   expect(metres(last, START)).toBeGreaterThan(700);   // it really moved about a kilometre
   expect(metres(last, START)).toBeLessThan(1600);
@@ -127,7 +126,7 @@ test("TC 4.5 drag to a place no kitchen serves: the sheet becomes the far one, n
   for (let i = 0; i < 7; i++) await dragMap(page);   // about 2.3 km east, past the kitchen's reach
   await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeVisible();
   await expect(page.getByText("Not in our area yet")).toBeVisible();
-  await expect(page.getByText(/km from where you are now/)).toBeVisible();   // the yellow distance line from the phone
+  await expect(page.getByText(/Far from your current location/)).toBeVisible();   // the yellow distance line from the phone
   await expect(confirm(page)).toHaveCount(0);
   expect(lookups.at(-1)!.lng).toBeGreaterThanOrEqual(FAR_LNG);
 });
@@ -140,7 +139,7 @@ test("TC 4.6 the map tiles fail to load: the map is still there and Confirm stil
   await dragMap(page);   // a move asks for new tiles, which now fail (the first ones loaded before this route)
   await expect(mapBox(page)).toBeVisible();
   await expect.poll(() => tiles).toBeGreaterThan(0);   // the failure really happened
-  await expect(page.getByText(/We deliver here · the kitchen is \d+ (m|km) from the pin/)).toBeVisible();   // the moved pin is still served
+  await expect(page.getByText("We deliver here", { exact: true })).toBeVisible();   // the moved pin is still served
   await expect(confirm(page)).toBeEnabled();
   await confirm(page).click();
   await expect(page.getByRole("dialog", { name: "Address details" })).toBeVisible();
