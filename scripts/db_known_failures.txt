@@ -2,4 +2,3 @@
 # One line per test: module.Class.test | #issue | stale / needs-fixture / suspected-bug.
 # The DB job fails on a failure not listed here, and on a listed test that now passes: the fix PR removes its line, so the list only shrinks.
 
-test_purge_pii.PurgePii.test_s4_the_list_matches_the_schema_so_a_new_personal_column_fails_here | #1884 | suspected-bug
