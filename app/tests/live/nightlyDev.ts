@@ -27,6 +27,7 @@ export function assertDev(url: string, key: string): void {
 }
 
 export const nightlyEmail = (role: Role): string => `nightly-${role}@example.com`;   // example.com cannot receive mail
+const NIGHTLY_EMAILS = new Set((["customer", "kitchen", "rider", "admin"] as Role[]).map(nightlyEmail));
 
 const call = async (c: Conn, method: string, path: string, body?: unknown) => {
   assertDev(c.url, c.key);
@@ -63,8 +64,8 @@ export async function signInAs(role: Role, c: Conn): Promise<Session> {
   return { userId: made.json.id, accessToken: tok.json.access_token, refreshToken: tok.json.refresh_token, email };
 }
 
-/** Deletes the users the nightly run made (marked user_metadata.nightly), nobody else. */
+/** Deletes the users the nightly run made: marked user_metadata.nightly AND one of the four nightly addresses. A user can set its own metadata, so the mark alone is not enough. */
 export async function cleanupNightlyUsers(c: Conn): Promise<void> {
   assertDev(c.url, c.key);
-  for (const u of await listUsers(c)) if (u.user_metadata?.nightly === true) await call(c, "DELETE", `/auth/v1/admin/users/${u.id}`);
+  for (const u of await listUsers(c)) if (u.user_metadata?.nightly === true && u.email && NIGHTLY_EMAILS.has(u.email)) await call(c, "DELETE", `/auth/v1/admin/users/${u.id}`);
 }

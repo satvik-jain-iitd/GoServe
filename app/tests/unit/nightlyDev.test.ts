@@ -62,11 +62,17 @@ describe("signInAs and cleanup", () => {
     expect(create.b.password).toMatch(/.{20,}/);
     expect(JSON.stringify(calls)).not.toContain(PROD_REF);
   });
-  it("cleanup deletes only the users marked nightly", async () => {
+  it("cleanup deletes a user only when it is marked nightly AND its address is one of the four nightly addresses", async () => {
     const deleted: string[] = [];
     const f = (async (u: string, init: RequestInit) => {
       if (init.method === "DELETE") { deleted.push(u); return ok({}); }
-      return ok({ users: [{ id: "a", user_metadata: { nightly: true } }, { id: "b", user_metadata: {} }, { id: "c" }, { id: "d", user_metadata: { nightly: true } }] });
+      return ok({ users: [
+        { id: "a", email: nightlyEmail("customer"), user_metadata: { nightly: true } },
+        { id: "b", email: nightlyEmail("rider"), user_metadata: {} },   // right address, no mark: kept
+        { id: "c", email: "real.person@gmail.com", user_metadata: { nightly: true } },   // a user can set their own metadata: kept
+        { id: "d", email: nightlyEmail("admin"), user_metadata: { nightly: true } },
+        { id: "e", user_metadata: { nightly: true } },   // no address: kept
+      ] });
     }) as unknown as typeof fetch;
     await cleanupNightlyUsers({ url: url(DEV_REF), key: key(DEV_REF), fetch: f });
     expect(deleted.map((u) => u.split("/").pop())).toEqual(["a", "d"]);
