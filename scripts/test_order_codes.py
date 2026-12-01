@@ -76,7 +76,8 @@ class OrderCodes(unittest.TestCase):
         self.assertEqual(r["r0"], {"ok": True, "role": "rider", "pickup_code": r["p"]}, r)
 
     def test_the_customer_reads_only_the_drop_code(self):
-        r = reads((CUS, O1))
+        # #1876: since story 1668 (20261124126000) the customer reads the drop code only while drop_code_on is on; test_order_code_switch.py covers off.
+        r = reads((CUS, O1), after=["update settings set value = 'true'::jsonb where name = 'drop_code_on'"])
         self.assertEqual(r["r0"], {"ok": True, "role": "customer", "drop_code": r["d"]}, r)
 
     def test_kitchen_admin_other_customer_other_rider_and_signed_out_read_nothing(self):
