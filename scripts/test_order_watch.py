@@ -6,8 +6,9 @@ from test_schema import TOKEN, sql
 from test_order_tracking import O, RIDER, SETUP, make_order, ping
 from test_payments import CUST
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIG = open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
-MIG_ADMIN = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201170000_admin_alarms.sql")).read()   # SKIP_MIG=1: the red run
+# APPLIED=1: the database already has these migrations (dev after 1 Dec), so a test does not create them again.
+MIG = "" if os.environ.get("APPLIED") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201140000_order_watch.sql")).read()
+MIG_ADMIN = "" if os.environ.get("APPLIED") or os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201170000_admin_alarms.sql")).read()   # SKIP_MIG=1: the red run
 ADM = "00000000-0000-0000-0000-0000000000a4"
 
 
@@ -56,7 +57,8 @@ class OrderWatch(unittest.TestCase):
         self.assertEqual(r["ord"]["status"], "accepted", r)
 
     def test_ready_for_6_minutes_with_no_rider_is_an_alarm_and_a_second_run_adds_nothing(self):
-        r = run(make_order("ready"), EV("order.ready", 6), WATCH, WATCH, final="(select count(*) from order_alarms where kind = 'no_rider') as n")
+        no_rider = f"update orders set rider_id = null where id = '{O}'"   # #1879: the Ready step's dispatch may hand it to the test rider (it does on an empty database)
+        r = run(make_order("ready"), no_rider, EV("order.ready", 6), WATCH, WATCH, final=f"(select count(*) from order_alarms where kind = 'no_rider' and order_id = '{O}') as n")
         self.assertEqual(r["n"], 1, r)   # one row per order and kind; the dispatch that ran may have found a rider (the alarm then ends, so no open alarm is checked here)
 
     def test_ready_for_3_minutes_has_no_alarm(self):

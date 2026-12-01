@@ -18,7 +18,7 @@ async function open(page: Page, context: Parameters<typeof setup>[0], at: { lati
 const AT_HOME = { latitude: 28.5678, longitude: 77.2433 };
 const dialog = (page: Page) => page.getByRole("heading", { name: "Serving at", exact: true, level: 1 });
 
-test("S1 story 1529 (this reverses story 1035): phone at Home, Home is picked on open, not the one used last (Office); Home shows here, Office 8 km", async ({ page, context }) => {
+test("S1 story 1529 (this reverses story 1035): phone at Home, Home is picked on open, not the one used last (Office); Home shows here, Office shows no distance (story 1871)", async ({ page, context }) => {
   await open(page, context, AT_HOME);
   await expect(page.getByRole("button", { name: /^Home\b/ })).toContainText("Green Park Extension");
   await expect(dialog(page)).toHaveCount(0);
@@ -27,7 +27,7 @@ test("S1 story 1529 (this reverses story 1035): phone at Home, Home is picked on
   await expect(page.getByText("2 saved")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Home" })).toContainText("Selected");
   await expect(page.getByRole("listitem").filter({ hasText: "Home" })).toContainText("here");
-  await expect(page.getByRole("listitem").filter({ hasText: "Office" })).toContainText("8 km");
+  await expect(page.getByRole("listitem").filter({ hasText: "Office" })).not.toContainText(/\d\s?k?m\b/);
 });
 
 test("S2 story 1548 (was 1529): phone far from every saved address, the page does not open by itself, the place stays and the box asks, and the radius is read once (100 m when it cannot be)", async ({ page, context }) => {

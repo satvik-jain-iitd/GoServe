@@ -2,7 +2,8 @@
 // The real adapters are `fcm.ts` (Android) and `apns.ts` (iOS), both empty but named. When the owner's clicks are done (FCM project, Apple Developer key):
 // fill those files, set PUSH_PROVIDER=real and the keys.
 export type Platform = "android" | "ios";
-export type Message = { title: string; body: string; status?: string; order_id?: string; eta_min?: number | null };
+// Story 1896: kitchen, line, kitchen_phone and rider_phone are what the Android order card draws. line is the same words as body. No distance, no clock time, no door PIN.
+export type Message = { title: string; body: string; status?: string; order_id?: string; eta_min?: number | null; kitchen?: string | null; line?: string | null; kitchen_phone?: string | null; rider_phone?: string | null };
 // gone = the push service says the token is dead (forget it); any other failure throws.
 export type Push = { send: (platform: Platform, token: string, m: Message) => Promise<{ gone: boolean }> };
 

@@ -55,14 +55,16 @@ try:
     s, o = call("POST", "/functions/v1/orders", {"kitchen_id": kitchen, "lines": [{"menu_item_id": dish, "qty": 1, "option_ids": []}], "address": {"pin_code": "119994", "text": "Flat 4, rating check"},
                                               "idempotency_key": "rating-check-0001", "expected_to_pay_paise": 16000}, bearer=token)
     order = o["order"]["id"]
+    # story 1880: the service key may not write orders.status; the status function is the door
+    step = lambda to: call("POST", "/rest/v1/rpc/change_status", {"p_order": order, "p_session": guest, "p_to": to, "p_actor": "check"}, SERVICE)
     rate = lambda b: call("POST", f"/functions/v1/orders/{order}/rating", b, bearer=token)
     s, e = rate({"food_score": 5, "rider_score": 4})
     ok.append(check("rating a placed order is refused (409 not_delivered)", s == 409 and e.get("error") == "not_delivered", f"{s} {str(e)[:100]}"))
     for st in ("accepted", "preparing", "ready"):
-        call("PATCH", f"/rest/v1/orders?id=eq.{order}", {"status": st}, SERVICE)
+        step(st)
     call("PATCH", f"/rest/v1/orders?id=eq.{order}", {"rider_id": rider}, SERVICE)
     for st in ("out_for_delivery", "delivered"):
-        call("PATCH", f"/rest/v1/orders?id=eq.{order}", {"status": st}, SERVICE)
+        step(st)
     s, e = rate({"food_score": 5, "rider_score": 4, "comment": "Hot and on time"})
     ok.append(check("a delivered order is rated (200)", s == 200 and e.get("ok") is True, f"{s} {str(e)[:100]}"))
     s, row = call("GET", f"/rest/v1/order_ratings?order_id=eq.{order}&select=food_score,rider_score,comment", None, SERVICE)

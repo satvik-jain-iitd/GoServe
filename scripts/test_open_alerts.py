@@ -60,7 +60,7 @@ class OpenAlerts(unittest.TestCase):
     def test_the_notification_names_the_kitchen_once(self):
         r = run(SUB, CLOSE, ADD, OPEN, "select open_alerts_sweep()", f"create temp table p1 as select push_latest('{EP}') as v", f"create temp table p2 as select push_latest('{EP}') as v",
                 "select (select v from p1) as first, (select v from p2) as again")
-        self.assertEqual(r[-1]["first"], {"title": "GoServe", "status": "open", "body": "GoServe Delhi Kitchen is open. Order now."}, r)
+        self.assertEqual(r[-1]["first"], {"title": "GoServe", "status": "open", "order_id": f"kitchen-{K}", "body": "GoServe Delhi Kitchen is open. Order now."}, r)   # #1879: order_id is the notification tag since 20261124210000
         self.assertIsNone(r[-1]["again"], r)   # no order, and the open line was shown already
 
     def test_the_signed_out_cannot_use_them(self):

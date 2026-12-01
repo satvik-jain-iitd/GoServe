@@ -11,7 +11,7 @@ const { checkLayout } = require('../lib/layout_checks');
 
 const IDS = { main01: 'MAIN1', sub11: 'SUB11', sub12: 'SUB12' };
 const wf = build({ ids: { ...IDS, sub15: 'SUB15', alert: 'ALERT1' } });
-const run = (file, json) => new Function('$input', fs.readFileSync(path.join(__dirname, 'code', file), 'utf8'))({ first: () => ({ json }) })[0].json;
+const run = (file, json) => new Function('$input', fs.readFileSync(path.join(__dirname, 'code', file), 'utf8'))({ first: () => ({ json }), all: () => [{ json }] })[0].json;
 const byName = (w, n) => w.nodes.find((x) => x.name === n);
 const UUID = '11111111-1111-1111-1111-111111111111';
 
@@ -156,6 +156,67 @@ test('error alert: the message escapes HTML and carries workflow, node, error an
   assert.match(r.text, /Error: a &amp; b &lt; c/);
   assert.match(r.text, /Execution: 7/);
   assert.doesNotThrow(() => run('format_alert.js', {}));
+});
+
+// Story 1888: one alert per outage. State sits in the workflow's static data, keyed by workflow and node.
+const dedupe = (items, store, now) => {
+  const real = Date.now; Date.now = () => now;
+  try { return new Function('$input', '$getWorkflowStaticData', fs.readFileSync(path.join(__dirname, 'code', 'dedupe_alert.js'), 'utf8'))({ all: () => items.map((json) => ({ json })), first: () => ({ json: items[0] }) }, () => store).map((x) => x.json); }
+  finally { Date.now = real; }
+};
+const fail = (n = 'Take queue', w = 'GS MAIN 34 Push drain') => ({ chat_id: '42', workflow: { name: w }, execution: { id: '1', lastNodeExecuted: n, error: { message: 'x' } } });
+const MIN = 60 * 1000;
+
+test('error alert dedupe: 30 failures of the same workflow and node send one alert', () => {
+  const store = {}; let sent = 0;
+  for (let i = 0; i < 30; i++) sent += dedupe([fail()], store, 1000 + i * 30000).length;
+  assert.equal(sent, 1);
+});
+
+test('error alert dedupe: another node or another workflow still alerts', () => {
+  const store = {};
+  assert.equal(dedupe([fail()], store, 1000).length, 1);
+  assert.equal(dedupe([fail('Mark sent')], store, 2000).length, 1);
+  assert.equal(dedupe([fail('Take queue', 'GS MAIN 31')], store, 3000).length, 1);
+});
+
+test('error alert dedupe: a failure after the quiet time is a new outage and alerts again', () => {
+  const store = {};
+  assert.equal(dedupe([fail()], store, 1000).length, 1);
+  assert.equal(dedupe([fail()], store, 1000 + 11 * MIN).length, 1);
+});
+
+test('error alert dedupe: when the quiet time passes the check sends one back to normal line with the count, once', () => {
+  const store = {};
+  for (let i = 0; i < 30; i++) dedupe([fail()], store, 1000 + i * 30000);
+  const last = 1000 + 29 * 30000;
+  assert.deepEqual(dedupe([{ chat_id: '42' }], store, last + 2 * MIN), []);   // still inside the quiet time
+  const r = dedupe([{ chat_id: '42' }], store, last + 11 * MIN);
+  assert.equal(r.length, 1);
+  assert.match(r[0].text, /Back to normal/);
+  assert.match(r[0].text, /after 30 failures/);
+  assert.match(r[0].text, /Take queue/);
+  assert.equal(r[0].chat_id, '42');
+  assert.deepEqual(dedupe([{ chat_id: '42' }], store, last + 20 * MIN), []);   // said once
+});
+
+test('error alert: two outages quiet in the same tick send two lines, one per outage (Dedupe to Format keeps every item)', () => {
+  const store = {};
+  dedupe([fail('Take queue')], store, 1000); dedupe([fail('Mark sent')], store, 2000);
+  const items = dedupe([{ chat_id: '42' }], store, 1000 + 11 * MIN);
+  assert.equal(items.length, 2);
+  const out = new Function('$input', fs.readFileSync(path.join(__dirname, 'code', 'format_alert.js'), 'utf8'))({ first: () => ({ json: items[0] }), all: () => items.map((json) => ({ json })) });
+  assert.equal(out.length, 2);
+  assert.match(out[0].json.text, /Take queue/);
+  assert.match(out[1].json.text, /Mark sent/);
+});
+
+test('error alert: the workflow has an error trigger and a 5 minute check, both through Config and the dedupe node; Format passes a ready text through', () => {
+  assert.deepEqual(wf.alert.connections['Quiet check'].main[0].map((x) => x.node), ['Config']);
+  assert.deepEqual(wf.alert.connections.Config.main[0].map((x) => x.node), ['Dedupe']);
+  assert.deepEqual(wf.alert.connections.Dedupe.main[0].map((x) => x.node), ['Format message']);
+  assert.match(JSON.stringify(byName(wf.alert, 'Quiet check').parameters), /\*\/5 \* \* \* \*/);
+  assert.equal(run('format_alert.js', { chat_id: '42', text: 'Back to normal' }).text, 'Back to normal');
 });
 
 test('deploy: only the GS workflows (28 on dev), alert first and MAIN last; the PUT body has only the allowed keys', () => {

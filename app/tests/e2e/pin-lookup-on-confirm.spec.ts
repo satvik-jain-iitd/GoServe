@@ -45,7 +45,7 @@ test("Opening the map and Current Location make no Ola call", async ({ page, con
   const net = await toMap(page, context);
   await page.getByRole("button", { name: "Current Location" }).click();
   await expect(confirm(page)).toBeEnabled();
-  await expect(screen(page).getByText("We deliver here · the kitchen is 1.2 km from the pin")).toBeVisible();   // our own yes shows at once
+  await expect(screen(page).getByText("We deliver here", { exact: true })).toBeVisible();   // our own yes shows at once
   expect(net.calls.geocode).toHaveLength(0);
 });
 

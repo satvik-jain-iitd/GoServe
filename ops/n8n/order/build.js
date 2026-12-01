@@ -744,16 +744,20 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
   // ---- ERR 00: tells the owner on Telegram when a GoServe workflow fails (rulebook 84) ----
   const aNodes = [
     node('gs-err00-01', 'Error trigger', 'n8n-nodes-base.errorTrigger', 1, {}),
+    node('gs-err00-05', 'Quiet check', 'n8n-nodes-base.scheduleTrigger', 1.2, { rule: { interval: [{ field: 'cronExpression', expression: '*/5 * * * *' }] } }),
     node('gs-err00-02', 'Config', 'n8n-nodes-base.set', 3.4, { mode: 'manual', includeOtherFields: true, assignments: { assignments: [
       { id: 'cfg-1', name: 'chat_id', type: 'string', value: chatId || PLACEHOLDER }] }, options: {} }),
+    codeNode('gs-err00-06', 'Dedupe', code('dedupe_alert.js')),
     codeNode('gs-err00-03', 'Format message', code('format_alert.js')),
     node('gs-err00-04', 'Send alert', 'n8n-nodes-base.telegram', 1.2, { resource: 'message', operation: 'sendMessage', chatId: '={{ $json.chat_id }}', text: '={{ $json.text }}',
       additionalFields: { parse_mode: 'HTML', appendAttribution: false } }, { credentials: { telegramApi: { id: 'bBVpWzhaY0MCpoQ5', name: 'GoServeBot' } } }),
   ];
-  const aEdges = [['Error trigger', 'Config'], ['Config', 'Format message'], ['Format message', 'Send alert']];
+  const aEdges = [['Error trigger', 'Config'], ['Quiet check', 'Config'], ['Config', 'Dedupe'], ['Dedupe', 'Format message'], ['Format message', 'Send alert']];
   const aSections = [
-    { name: 'CATCH', what: 'n8n starts this when a GoServe order workflow fails.', needs: 'Set as the error workflow of the other three.', nodes: ['Error trigger'], color: 1 },
+    { name: 'CATCH', what: 'n8n starts this when a GoServe order workflow fails.', needs: 'Set as the error workflow of the other workflows.', nodes: ['Error trigger'], color: 1 },
+    { name: 'QUIET CHECK', what: 'Every 5 minutes, look for outages that have gone quiet, so the back to normal line can go out.', needs: 'Nothing.', nodes: ['Quiet check'], color: 1 },
     { name: 'CONFIG', what: 'The owner chat id lives here.', needs: 'Config key: chat_id.', nodes: ['Config'], color: 5 },
+    { name: 'DEDUPE', what: 'One alert for each outage of a workflow and node. Later failures stay quiet until 10 minutes pass with none. Then one back to normal line with the count.', needs: 'Workflow static data (outages).', nodes: ['Dedupe'], color: 5 },
     { name: 'FORMAT', what: 'Make a short message: workflow, node, error, execution id.', needs: 'The error item.', nodes: ['Format message'], color: 5 },
     { name: 'SEND', what: 'Send the message to the owner on Telegram.', needs: 'Credential "GoServeBot". Config: chat_id.', nodes: ['Send alert'], color: 6 },
   ];

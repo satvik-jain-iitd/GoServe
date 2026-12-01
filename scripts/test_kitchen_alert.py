@@ -5,8 +5,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 from test_payments import K, O, CUST, KITCHEN, OTHER, SETUP
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIG = open(os.path.join(HERE, "..", "supabase", "migrations", "20261201150000_kitchen_alert.sql")).read()
-MIG_LATEST = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201160000_push_latest_fix.sql")).read()   # QA 1 Dec: push_latest read orders.customer_id (no such column); SKIP_MIG=1 is the red run
+# APPLIED=1: the database already has these migrations (dev after 1 Dec), so a test does not create them again.
+MIG = "" if os.environ.get("APPLIED") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201150000_kitchen_alert.sql")).read()
+MIG_LATEST = "" if os.environ.get("APPLIED") or os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261201160000_push_latest_fix.sql")).read()   # QA 1 Dec: push_latest read orders.customer_id (no such column); SKIP_MIG=1 is the red run
 O2 = "00000000-0000-0000-0000-0000000000f2"
 SUB = lambda uid, ep="https://p.example/cook": f"insert into push_subscriptions (session_id, endpoint, p256dh, auth) values ('{uid}', '{ep}', 'k', 'a')"
 NEW = lambda items='[{"qty":2},{"qty":1}]': f"insert into orders (id, kitchen_id, session_id, client_order_key, items, total_paise, address) values ('{O2}', '{K}', '{CUST}', 'k2', '{items}', 90000, 'Flat 9')"
