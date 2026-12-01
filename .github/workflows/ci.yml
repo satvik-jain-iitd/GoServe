@@ -278,8 +278,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mig"
           cp app/supabase/migrations/*.sql supabase/migrations/*.sql "$RUNNER_TEMP/mig/"
-          rm supabase/migrations/*.sql
+          mkdir -p "$RUNNER_TEMP/keep" && mv supabase/migrations/*.sql "$RUNNER_TEMP/keep/"   # the CLI starts empty; the next step replays them
           supabase db start
+          mv "$RUNNER_TEMP/keep"/*.sql supabase/migrations/   # the tests read their own migration files
 
       - name: Apply every migration in order, one transaction each, and list the ones that fail
         # The base migrations (0001 to 0054) live in app/supabase/migrations, the rest in supabase/migrations (the ADR of this story names the truth).
