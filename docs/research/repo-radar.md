@@ -602,3 +602,9 @@ Free path if adopted: stories + our own Playwright pictures of each story (no Ch
 
 ### Verdict of 2026-12-01 | need: run every Supabase migration and the SQL tests in GitHub Actions on a throwaway database, no real key (story #1863) | by: coder | confidence 0.8
 `scout.py` found nothing for two phrasings. The GitHub search showed the official `supabase/setup-cli` (213 stars, pushed 1 Dec 2026, not archived). Its README runs `supabase db start` to "execute all migrations on a fresh database". `usebasejump/supabase-test-helpers` (pgTAP helpers, last push May 2024) and `supabase/postgres` (the image) were read too. Adopted: setup-cli plus `supabase db start`. Our own code is only the replay loop and a 40-line gate script (`scripts/db_known.py`).
+
+### Verdict of 2026-12-01 | need: n8n error alert de-duplication, one Telegram alert per outage and one "back to normal" line (story #1888) | by: coder | confidence 0.7
+`scout.py` printed "no repos found"; two GitHub searches (`n8n error alert dedupe`, `n8n error workflow telegram throttle`) found nothing that fits. Built in our own code: a Dedupe node with workflow static data inside the one GS ERR 00 workflow. Run: scout run of 1 Dec 2026, nothing to adopt.
+
+### Verdict of 2026-12-01 | need: FCM data message for an Android order tracking notification card, server side order status push (story #1896) | by: coder | confidence 0.7
+`scout.py` printed "no repos found". The change is five fields in an existing function (`push_job_v2` and the FCM data map), so nothing was adopted. Run: scout run of 1 Dec 2026.

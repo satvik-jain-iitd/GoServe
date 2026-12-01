@@ -837,3 +837,18 @@ Rule: read this first in every session, append before saying done.
 | - | 2026-12-01 | coder | #1863 DB job: empty Supabase db, replay of every migration (0 fail; 0022 via a replay-only step), 1058 DB tests, no real key, gate on new failures; 48 known failures filed as #1874 to #1879; km story #1871; status-jump story #1880. | PR #1873 | none |
 | - | 2026-12-01 | coder | Prod, owner yes in the coder chat for each step: read-only counts of paid_by; read-only look at order 03c7634e (a team test, placed to delivered in 66 s, no events); dry run, then commit, cancelling it with one event row and no triggers; read-only check of day_numbers (29 Nov delivered 0, cash 0). | fix_03c7634e.sql | asked |
 | - | 2026-12-01 | coder | ADR-027 (one home for new migrations) and these records. | this PR | none |
+| - | 2026-12-01 | qa | Merged to dev: #1867 polish, #1870 glass; release #1872 to main (owner merged). | records of goserve-qa | reviewed |
+| - | 2026-12-01 | qa | Merged to dev: #1882 no-km, #1873 DB tests in CI, #1883, #1885, #1886, #1887 stale tests, #1892 light CI. Owner: asked (light CI). | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Train `train/2026-12-01`: layers #1890, #1893, #1894 merged. Guard migration applied on dev DB. | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Prod: order 03c7634e cancelled as a team test (owner: yes). | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Dev Supabase restart by the owner after PGRST003. | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Design: order capsule, frames A/B/C, two directions by six states, glass G1 to G3, owner picked G2. Story #1895 filed. | records of goserve-qa | asked and reviewed |
+| - | 2026-12-01 | qa | Filed: #1896 (Android order card, server half). Closed as superseded: PR #1358, #1360. Marked stale: #1195, #1247. | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Rule 25 exception (owner, 1 Dec): the order capsule on the menu is the one pill. | records of goserve-qa | none |
+| - | 2026-12-01 | qa | Android alerts proved on the emulator against prod with a 1.0.9 debug build: device registered (push_devices 0 to 1), /push/notify sent 1, card shown. | records of goserve-qa | asked |
+| - | 2026-12-01 | qa | Owner found #1899 on prod (kitchen ticket). Declined card of No. 7fd4cfff checked on prod data: it left inside its minute; not a bug. | records of goserve-qa | none |
+| - | 2026-12-01 | qa | PRs opened by dev: #1897 (#1895 capsule), #1898 (#1884 layer). | records of goserve-qa | none |
+| - | 2026-12-01 | coder | Train layers #1890 (#1877), #1893 (#1879), #1894 (#1880 status guard, dry run then apply on dev), #1898 (#1884 purge money note, dev apply), #1903 (#1888 GS ERR 00 one alert per outage, not deployed); train PR #1904 merged by qa. | PRs #1890 #1893 #1894 #1898 #1903 #1904 | asked |
+| - | 2026-12-01 | coder | #1895 order capsule (#1897) and #1899 kitchen ticket card, lip hidden at rest, admin dish row, sweep test card-inset (#1900); 23 baselines from the CI actuals. | PRs #1897 #1900 | asked |
+| - | 2026-12-01 | coder | #1901 Android arriving card (#1902 merged); ShipQuick feedback #610 (no Java runner in check_tdd). | PR #1902, shipquick_latest#610 | asked |
+| - | 2026-12-02 | coder | #1896 server half of the Android card: push_job_v2 adds kitchen and phones, applied on dev by dry run; story note with radar run and four questions. | PR #1905 | asked |
