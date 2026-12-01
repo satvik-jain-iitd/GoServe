@@ -46,7 +46,7 @@ export const statusLabel = (status: string): string => LABELS[status] ?? status;
 const DUE_WORDS: Record<string, string> = { says_already_paid: "Says it is already paid", will_pay_later: "Will pay later", did_not_have_money: "Did not have the money" };
 /** Story #1319: the red line on a Delivered order whose money was not collected; null when nothing is due. */
 export const dueLine = (o: { status: string; money_due_reason?: string | null; money_due_note?: string | null }): string | null => {
-  const why = o.money_due_reason === "other" ? o.money_due_note?.trim() : o.money_due_reason ? DUE_WORDS[o.money_due_reason] : null;
+  const why = o.money_due_reason === "other" ? o.money_due_note?.trim() || "Another reason" : o.money_due_reason ? DUE_WORDS[o.money_due_reason] : null;
   return o.status === "delivered" && why ? `! Money not collected · ${why}` : null;
 };
 export const staffLabel = (status: string): string => (status === "placed" ? "New" : statusLabel(status));

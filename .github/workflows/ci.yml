@@ -307,6 +307,11 @@ jobs:
           echo "$(wc -l < replay.md) migration file(s) failed to replay"
           [ ! -s replay.md ]   # every file must replay; an old file that cannot gets a replay-only fix in scripts/db_replay/
 
+      - name: Rows dev has by hand that some tests need (story #1877; CI only, never dev or prod)
+        env:
+          GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f scripts/db_replay/fixtures.sql
+
       - name: Install the database driver
         run: pip install "psycopg[binary]==3.2.*"
 

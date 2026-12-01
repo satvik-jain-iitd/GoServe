@@ -71,9 +71,10 @@ class SimGroups(unittest.TestCase):
         return run(self.ADD_ADMIN, self.ALLOW, *before, self.as_user(self.ADMIN, clear_loop(limit)), *after, TOTALS)[-1]
 
     def test_clear_empties_the_city_in_slices_and_says_how_much_went(self):
-        x = self.cleared("select sim_seed('{}'::jsonb)", after=("create temp table left_over as select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s",))
+        x = self.cleared("select sim_seed('{}'::jsonb)", limit=50, after=("create temp table left_over as select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s",))
         self.assertGreaterEqual(x["k"], 12); self.assertGreaterEqual(x["d"], 168)
-        self.assertGreater(x["calls"], 1, x)   # one slice per call, so a city with logs and orders takes several calls
+        # story 1877: a seeded city on an empty database has no orders or logs, so one call clears it;
+        # the several-slices case is test_a_city_with_more_orders_than_one_slice_needs_several_calls_and_ends_done
         r = run(self.ADD_ADMIN, self.ALLOW, "select sim_seed('{}'::jsonb)", self.as_user(self.ADMIN, clear_loop()),
                 "select (select count(*) from kitchens) k, (select count(*) from riders) r, (select count(*) from menu_items) d, (select count(*) from orders) o, (select count(*) from kitchen_staff) s")
         self.assertEqual(r[-1], {"k": 0, "r": 0, "d": 0, "o": 0, "s": 0}, r)
