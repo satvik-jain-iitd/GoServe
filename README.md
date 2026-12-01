@@ -31,19 +31,19 @@ Live means on `main` and on the production web address.
 
 ## On `main`, but the database step has not run on production
 
-These four database changes are in [`supabase/migrations`](supabase/migrations). The owner runs them on production by hand. Until then, treat each one as not live.
+These five database changes are in [`supabase/migrations`](supabase/migrations). The owner runs them on production by hand. Until then, treat each one as not live.
 
 - `orders_status_guard`: nobody writes an order status by hand.
 - `purge_money_note`: deleting an account also wipes the rider's note about money not collected.
 - `push_job_card_fields`: the Android order card shows the kitchen name and phone, and the rider's phone.
 - `nearest_pin_trust`: fixes the nearest-pin lookup, which failed with a permission error.
+- `nightly_clear`: adds `nightly_clear_v1`, which removes the nightly test order. Used on dev only. It refuses to run on production, so production needs it for nothing.
 
 ## On dev, not on production yet
 
 Dev is the test copy: [goserve-app-dev.vercel.app](https://goserve-app-dev.vercel.app/customer/).
 
-- A nightly test that drives one order through customer, kitchen, rider and admin. It runs on dev only. Story [#1864](https://github.com/satvik-jain-iitd/GoServe/issues/1864) is open, so it is not finished.
-- `nightly_clear_v1`, a dev-only database function that removes the nightly test order. It refuses to run on production.
+- A nightly test that drives one order through customer, kitchen, rider and admin. Its timer is on `main` and it runs against dev only. Story [#1864](https://github.com/satvik-jain-iitd/GoServe/issues/1864) is open, so it is not finished.
 
 ## Not built
 
