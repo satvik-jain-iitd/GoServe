@@ -500,3 +500,67 @@ short. Say what happened and what to do next time.
 | 2026-12-01 | Scope | In the glass PR I lowered the sheet scrim tint as well as adding blur. It was not in the owner's list, and it broke a test and the token gate. | Change only what the approved list names. A look outside it is a separate question to the owner. |
 | 2026-12-01 | Prod data | A team test order on prod jumped from placed to delivered with no events and no payment, past the status trigger. It stayed in the numbers for two days. | Story #1880: find the path that went around the trigger. Team tests on prod are cancelled with a reason the same day. |
 | 2026-12-01 | Dev infra | Dev REST hung for 76 minutes (12:48 to 14:04 UTC). pgbouncer rotated its server connection at 12:46 UTC ("server lifetime over, age=3600s"). PostgREST 14.18 never got its pool back, so every call returned PGRST003 ("Timed out acquiring connection from connection pool"), a 504. Postgres itself was fine: no lock, no long query. A `notify pgrst, 'reload schema'` did nothing. The owner's project restart fixed it. QA's first guess, a stuck lock, was wrong. | When REST hangs but `/auth/v1/health` answers, read `postgrest_logs` first (GET /v1/projects/{ref}/analytics/endpoints/logs, ClickHouse table `logs`, filter `source`; `logs.all` is gone). PGRST003 plus no authenticator pool session in `pg_stat_activity` means restart the API. A lock hunt will not find it. |
+| 2026-12-01 | Git | I ran a bare `git stash` twice while other worktrees and sessions share one stash stack; I recovered by SHA each time. | Never a bare `git stash`: a WIP commit, or `git stash push -u -m <tag>` and apply by SHA. |
+| 2026-12-01 | Commits | I reused `git log -1 --format=%B` to rebuild a message after a failed commit and the file held the previous squash commit's text, so a commit carried #1897's whole body and the `## Red` check read the wrong test names. | Write a commit message from a file you typed, never from `git log -1` after a hook failure; read `git log -1` once the commit exists. |
+| 2026-12-01 | Baselines | I took the new screen pictures from the `screens-out` folder of the CI artifact; that folder is at device scale (1082x2402). The accepted pictures are the `*-actual.png` files in `test-results` (412x915). qa caught it by size. | Rebaseline from the `test-results` actuals. Check a picture's size equals the old baseline before committing it. |
+| 2026-12-01 | Tests | A test took a ticket's padding as the gap above the first row. When the ticket became a card with its own padding, the probe read 14 where the list gap is 12. | A probe measures the thing it names (the list's padding), not a look-alike. |
+| 2026-12-01 | Local gate | The pre-push tdd check reads the `## Red` of the commit bodies and knows no Java test name, so a JUnit file cannot be named. I did not skip the gate; qa merged #1902 as it stood and I opened ShipQuick feedback #610. | A gate that blocks is reported, not skipped. A new language gets a feedback issue. |
+
+
+## Lessons of 1 Dec 2026 in the five-part shape (written by goserve-qa, committed as written)
+
+1. **Wrong first guess on the n8n alert flood.**
+   - Situation: GoServe dev, n8n workflow "GS MAIN 34 Push drain" (`cFceR8QcGbECUHmb`), 1 Dec 12:48 to 14:04 UTC, one error alert per run. QA said "a database lock" before reading the logs.
+   - Root cause: pgbouncer "server lifetime over" at 12:46:14 UTC, then `PGRST003 Timed out acquiring connection from connection pool` on every REST call. No lock. QA named a cause without a test.
+   - Fix: the owner restarted the dev project. Story #1888 (one alert per outage). No code PR.
+   - Applies when: every REST call of a Supabase project times out with PGRST003 and SQL over the pooler still works.
+   - Does not apply to: one slow query, or a real lock (shown in `pg_locks`).
+
+2. **Wrong guess that the prod simulator moved order 03c7634e.**
+   - Situation: prod order `03c7634e`, 29 Nov, delivered with `paid_by` null. QA said the PROD simulator did it.
+   - Root cause: no n8n execution ran in that window; it was a team test by hand. A guess was told as a finding.
+   - Fix: the order was cancelled by admin with the owner's yes (dry run first). `day_numbers` 29 Nov: cash 0.
+   - Applies when: a prod row looks machine-made. Read the execution list first.
+   - Does not apply to: rows with an `order_events` actor that names the machine.
+
+3. **QA promised a light CI for trains that did not exist.**
+   - Situation: owner asked for one PR to save CI time. QA said train layers already skip the browser jobs. No `docs/PR_RULES.md` on the branch, no skip logic.
+   - Root cause: QA quoted CLAUDE.md rule 4 as if the code existed.
+   - Fix: PR #1892 (base `train/*` skips E2E, Regression, Boards; the train PR runs all).
+   - Applies when: a rule file names a script or a CI behaviour. Check the file exists before telling the owner.
+   - Does not apply to: rules about people's steps.
+
+4. **The owner's order-bar ask of 30 Nov was dropped for a day.**
+   - Situation: owner asked for the live order to leave the You screen. QA showed frames, got no pick, and did not carry it to the next day. On 1 Dec "placed order wala urgent hai" was read as story #1880.
+   - Root cause: an open design ask had no issue and no work-state row.
+   - Fix: story #1895 filed the minute he picked (frame G2).
+   - Applies when: frames are shown and no pick comes. File a `design-open` issue the same day.
+   - Does not apply to: asks that already have a story.
+
+5. **Fixture pictures in a preview misled the owner.**
+   - Situation: menu card preview, Playwright fixture dishes had thali photos. Owner thought the default dish image was changed.
+   - Root cause: the preview data did not match the state under review (dishes with no photo).
+   - Fix: fixtures use `image_url: null`. The app's fork-and-spoon plate never changed.
+   - Applies when: a preview is shown to the owner. Its data must be the case he is judging.
+   - Does not apply to: screenshot baselines in CI.
+
+6. **A layer PR on a train closes its story too early.**
+   - Situation: `check_closes` needs `Closes #N` in a layer body; `review_merge.sh` then closes the story when the layer merges into `train/*`, before dev has it.
+   - Root cause: ShipQuick knows no train. Feedback issue #609 on ShipQuick.
+   - Fix (for now): QA reopens the story after each layer merge with "on the train, closes with the train PR".
+   - Applies when: a PR's base is `train/*`.
+   - Does not apply to: PRs into `dev`.
+
+7. **An UNDO line ran as live code (#1894, story #1880).**
+   - Situation: `20261201180000_orders_status_guard.sql`, second push: `alter function change_status … security invoker reset search_path;` sat outside the comment block.
+   - Root cause: the UNDO block was written as SQL, then commented by hand, one line missed.
+   - Fix: file rewritten; UNDO is comments only; QA read the live code at 37436e81.
+   - Applies when: a migration carries its undo. Every undo line starts with `--`.
+   - Does not apply to: separate down-migration files.
+
+8. **A white fill went on a flat row and broke the kitchen ticket on prod (#1899).**
+   - Situation: GoServe prod, release #1872 (PR #1867, story #1868), kitchen app, New tab, iPhone, 1 Dec 22:55 IST. The ticket showed as a white box with text on its left edge.
+   - Root cause: `.ui-ticket` was added to the white-card list in `@layer gs-depth`, but it is a flat row (`padding: 14px 0`, a bottom line). goserve-qa approved without opening the kitchen New tab; the screen baselines were re-made in the same PR, so the gate could not see it.
+   - Fix: story #1899 (the ticket becomes a real card; sweep of the whole list).
+   - Applies when: a shared CSS rule adds a surface (fill, shadow) to a list of selectors. Open every selector's screen at phone width, all four roles, before approving.
+   - Does not apply to: a rule that touches one component only.
