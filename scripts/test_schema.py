@@ -75,7 +75,7 @@ class Schema(unittest.TestCase):
                    and column_name in ('kitchen_id','session_id') group by table_name
                    having count(*)=2 or table_name='kitchens' order by 1""")
         names = {row["table_name"] for row in r} if isinstance(r, list) else set()
-        self.assertEqual(names, {"kitchens", "menu_items", "orders", "order_events", "decision_log", "run_log", "params"}, r)
+        self.assertEqual(names, {"kitchens", "menu_items", "orders", "order_events", "decision_log", "run_log", "params", "push_outbox", "feedback", "open_alerts"}, r)   # #1878: three tables joined since
 
     def test_s2_illegal_step_is_rejected_by_the_database(self):
         r = sql(f"begin; {SEED} {ORDER}; update orders set status='ready' where id='00000000-0000-0000-0000-0000000000a1'; rollback;")
