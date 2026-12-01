@@ -12,7 +12,7 @@ def _root():
 def read(old_file):
     """The text of goserve.env followed by the old file, so a regex over the text finds the goserve value first."""
     text = ""
-    for p in (os.path.join(_root(), "goserve", "goserve.env"), os.path.join(_root(), old_file)):
+    for p in (os.path.join(_root(), "project_credentials", "goserve", "goserve.env"), os.path.join(_root(), "goserve", "goserve.env"), os.path.join(_root(), old_file)):   # story #1909: the vault moved to project_credentials/goserve; the old folder stays a fallback
         try:
             with open(p, encoding="utf-8") as f:
                 text += f.read().rstrip("\n") + "\n"
