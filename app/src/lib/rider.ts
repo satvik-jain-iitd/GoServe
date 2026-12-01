@@ -9,6 +9,8 @@ export type RiderGateState = { name: string | null; phone: string | null; online
 export const LOCATION_EVERY_MS = 10_000;
 /** Story 1182: the rider is "near" the door within this many metres of the order's pin, and the Arriving button shows. A guess (docs/assumptions.md). */
 export const DOOR_NEAR_M = 150;
+/** Item 29 (QA 1 Dec): "I am at the door" from farther than this many metres asks first ("You are 1.5 km away. Still at the door?"). A guess (docs/assumptions.md). */
+export const DOOR_ASK_M = 300;
 export const shouldSendLocation = (lastSentMs: number | null, nowMs: number): boolean => lastSentMs === null || nowMs - lastSentMs >= LOCATION_EVERY_MS;
 
 type Client = Pick<SupabaseClient, "from" | "rpc">;
