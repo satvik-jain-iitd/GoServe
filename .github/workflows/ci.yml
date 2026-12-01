@@ -275,7 +275,11 @@ jobs:
           version: latest
 
       - name: Start an empty database and apply every migration in order
-        run: supabase db start
+        # The base migrations (0001 to 0054) live in app/supabase/migrations, the rest in supabase/migrations (the ADR of this story names the truth).
+        # By name, 0001 sorts before 2026..., the same order scripts/release_db.py and prod_backend_v2.py use.
+        run: |
+          cp app/supabase/migrations/*.sql supabase/migrations/
+          supabase db start
 
       - name: Install the database driver
         run: pip install "psycopg[binary]==3.2.*"
