@@ -586,7 +586,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-danger-after { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--gs-text-muted); }
 
 /* Story 936: dish rows with no buttons (board M1-DishRows-B), the Edit sheet (board M2-DishEdit) and the invite trash icon. */
-.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-dish-line { width: 100%; min-height: 60px; gap: 10px; padding: 0 var(--gs-space-3); border-radius: var(--gs-radius-s); background: transparent; border: 0; border-bottom: 1px solid var(--md-outline-variant); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ui-dish-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .ui-dish-main.off, .ui-krow-price.off { opacity: 0.55; }
 .ui-dish-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
