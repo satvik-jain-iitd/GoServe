@@ -605,3 +605,56 @@ short. Say what happened and what to do next time.
    - Fix: one rerun of the failed job on the same commit, which passed; the approval says so. The gate was not skipped.
    - Applies when: a failing test is in files the PR does not touch and the same commit passes on a rerun.
    - Does not apply to: a test in the PR's own area, or a second failure on the rerun.
+
+## 2 Dec 2026, later: release 2, prod steps, deploys (qa's five lessons, then two of goserve-dev)
+
+5. A commit subject of 75 characters
+   - Situation, exactly: GoServe, release PR #1923, Guard job 143219121382, 2 Dec 2026: "commit subject over 72 characters: 75". The subject was given by goserve-qa.
+   - Root cause: the length was not measured before the subject was sent on.
+   - Fix: a 65 character subject. It cost one more owner yes (the no-config commit) and one CI round.
+   - Applies when: a commit subject is written for someone else to commit.
+   - Does not apply to: a subject that `scripts/guard.py msg` already passed.
+   - Rule: run `scripts/guard.py msg "<subject>"` before sending a subject to anyone.
+
+6. Three loose PRs in one lane
+   - Situation, exactly: GoServe, pwa lane, #1926, #1929, #1930, 2 Dec 2026. Each went BEHIND dev after the one before merged.
+   - Root cause: three PRs open side by side, not stacked (rule 19).
+   - Fix: update with dev after each merge; two extra CI rounds. Next time `gh stack` layers.
+   - Applies when: two or more small PRs in one lane are open at once.
+   - Does not apply to: PRs in different lanes.
+
+7. A status line that went stale twice in one hour
+   - Situation, exactly: GoServe, README PR #1926, 2 Dec 2026. Prod steps ran while it was in review, so its sentence about what is on production was wrong twice.
+   - Root cause: the line was written between the steps of a batch.
+   - Fix: rewritten after the last step (five migrations, then push and GS ERR 00).
+   - Applies when: a README line states what is live and prod steps are still running.
+   - Does not apply to: a line about code, not about production.
+
+8. A deploy tool without a narrow door
+   - Situation, exactly: GoServe, `scripts/prod_backend_v2.py` and `ops/n8n/order/deploy.js`, 2 Dec 2026. The first could only redeploy every function, the second every workflow. One push function and one alert workflow needed two tool PRs (#1929, #1930) on release day.
+   - Root cause: the tools were built with the full run only.
+   - Fix: `--only` on both. The `--only` plan print still lists every workflow (story #1932).
+   - Applies when: a deploy tool is built or extended.
+   - Does not apply to: a one-off script that deploys one thing.
+
+9. `.bak` files in a PR
+   - Situation, exactly: GoServe, PR #1929, 2 Dec 2026. `scripts/prod_backend_v2.py.bak` and `scripts/test_prod_backend_v2.py.bak` were committed (made by `sed -i.bak`).
+   - Root cause: `git add scripts` took everything in the folder.
+   - Fix: both removed in a new commit; qa caught it in review.
+   - Applies when: `sed -i` with a suffix, or any tool that leaves a copy, runs in a folder that is then added whole.
+   - Does not apply to: a commit with named files only. Check `git status` for stray files before the push.
+
+10. A test line broken by my own replace, pushed unchecked (goserve-dev)
+   - Situation, exactly: GoServe, README PR #1926, commit ee77d977, 2 Dec 2026. A string replace removed the argument of `assertNotIn`; `python3 -m unittest scripts.test_readme` printed `errors=1` and I committed and pushed anyway.
+   - Root cause: I chained the test, the commit and the push with `;` and read only the last lines.
+   - Fix: commit c7acf1d1 fixed the test; qa was told to review that commit, not ee77d977.
+   - Applies when: a commit follows an edit of a test file in the same command.
+   - Does not apply to: a commit after a test run that printed OK.
+
+11. "Failed first" written before it was seen (goserve-dev)
+   - Situation, exactly: GoServe, README PR #1922, 2 Dec 2026. The PR body said the test failed first; I had edited the README and the test together and only saw it pass.
+   - Root cause: the red step was assumed because the old README obviously lacked the new text.
+   - Fix: said so to the owner in chat; later README PRs (#1926, #1933) ran the test red before the edit.
+   - Applies when: a PR body claims a test failed first.
+   - Does not apply to: a test run red and read before the change.
+

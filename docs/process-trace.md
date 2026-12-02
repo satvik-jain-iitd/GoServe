@@ -865,3 +865,9 @@ Rule: read this first in every session, append before saying done.
 | - | 2026-12-02 | qa | Ran the three nightly specs myself on dev: 3 passed. | see text | none |
 | - | 2026-12-02 | qa | Filed #1909 (prod tool vault path), #1920 (flaky WebKit test). | see text | none |
 | - | 2026-12-02 | qa | Owner asks logged: ID534 (handover codes 6 digits, OTP boxes), README (#1912). | see text | volunteered |
+| - | 2026-12-02 | goserve-qa | Release 2 #1923 merged to main by the owner (0e7f5bf2); #1924, #1926, #1929, #1930, #1933 merged to dev. | see text | reviewed |
+| - | 2026-12-02 | goserve-qa | Five prod migrations applied one file at a time, each on the owner's own yes in goserve-dev's tab, each read back by qa. | see text | asked |
+| - | 2026-12-02 | goserve-dev | Prod migrations run with `--migrations-only --file`, dry run first, one file per call: nearest_pin_trust, orders_status_guard, purge_money_note, push_job_card_fields, nightly_clear. | PRs #1921, #1909 | asked |
+| - | 2026-12-02 | goserve-qa | push v16 deployed with `--functions-only --only push` (qa read: v16, 06:21 UTC); GS ERR 00 updated in place with `--only alert` (12 nodes, active). | PRs #1929, #1930 | asked |
+| - | 2026-12-02 | goserve-dev | Nightly workflow run by hand on main 0e7f5bf2: 3 passed. #1864 still waits for one scheduled night. | run 46817288585 | none |
+| - | 2026-12-02 | goserve-dev | Filed #1932 (the `--only` plan print lists every workflow), not built; #1920 trace config added (PR #1924), cause still unknown. | #1932, #1924 | none |
