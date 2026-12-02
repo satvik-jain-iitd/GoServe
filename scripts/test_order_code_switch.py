@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAMES = ("20261124110000_order_codes.sql", "20261124120000_kitchen_handover_code.sql", "20261124125000_rider_deliver_code.sql", "20261124126000_order_code_switch.sql")
+NAMES = ("20261124110000_order_codes.sql", "20261124120000_kitchen_handover_code.sql", "20261124125000_rider_deliver_code.sql", "20261124126000_order_code_switch.sql", "20261202130000_order_code_both_roles.sql")
 MIGS = [] if os.environ.get("SKIP_MIG") else [open(os.path.join(HERE, "..", "supabase", "migrations", f)).read() for f in NAMES]
 CUS, CUS2, RID = ("00000000-0000-0000-0000-0000000000c%d" % i for i in range(1, 4))
 KIT = "00000000-0000-0000-0000-0000000000f3"
@@ -70,6 +70,14 @@ class OrderCodeSwitch(unittest.TestCase):
 
     def test_the_riders_pickup_code_does_not_depend_on_the_switch(self):
         r = run(OFF, status("out_for_delivery"), read(RID))
+        self.assertEqual(r["rs"], [{"ok": True, "role": "rider", "pickup_code": r["p"]}], r)
+
+    def test_one_account_that_is_both_customer_and_rider_gets_both_codes(self):   # story 1941
+        r = run(ON, f"update orders set session_id = '{RID}' where id = '{O1}'", status("out_for_delivery"), read(RID))
+        self.assertEqual(r["rs"], [{"ok": True, "role": "rider", "pickup_code": r["p"], "drop_code": r["d"]}], r)
+
+    def test_both_with_the_switch_off_gives_only_the_pickup_code(self):   # story 1941
+        r = run(OFF, f"update orders set session_id = '{RID}' where id = '{O1}'", status("out_for_delivery"), read(RID))
         self.assertEqual(r["rs"], [{"ok": True, "role": "rider", "pickup_code": r["p"]}], r)
 
     def test_the_migration_is_safe_to_run_twice(self):
