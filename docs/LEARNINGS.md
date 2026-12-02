@@ -700,3 +700,10 @@ short. Say what happened and what to do next time.
    - Fix: the migration makes `order_code_new` and `order_codes_make` again (body unchanged), so every connection plans them fresh. Found by the DB test, not by reading.
    - Applies when: a constant a trigger depends on (an immutable SQL function) changes in a migration.
    - Does not apply to: a change to the trigger function's own body.
+
+18. **A DB test that makes its "old" row after the migration is not testing old data** (3 Dec 2026, GoServe, #1944 DB red).
+   - Situation: `test_order_code_six` made order O1 "before" the new migration, but CI replays every migration first, so O1 got 6 digits. `test_order_codes` still asked for 4. Both passed on the Mac, red on CI.
+   - Root cause: the test leaned on the order the files were applied, which differs between my run and CI.
+   - Fix: the old order's 4 digit codes are written by hand in the test; the other test reads `order_code_len()`. Run the files the CI way (all migrations first) before the push.
+   - Applies when: a test needs data from before a migration.
+   - Does not apply to: tests that only need the new behaviour.
