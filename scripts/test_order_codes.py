@@ -59,8 +59,8 @@ def codes(oid):
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class OrderCodes(unittest.TestCase):
-    def test_the_two_codes_are_four_digits_and_differ(self):
-        r = run("select bool_and(pickup_code ~ '^[0-9]{4}$' and drop_code ~ '^[0-9]{4}$') as fmt, count(*) filter (where pickup_code = drop_code) as same, count(*) as n "
+    def test_the_two_codes_have_the_set_length_and_differ(self):
+        r = run("select bool_and(pickup_code ~ ('^[0-9]{' || order_code_len() || '}$') and drop_code ~ ('^[0-9]{' || order_code_len() || '}$')) as fmt, count(*) filter (where pickup_code = drop_code) as same, count(*) as n "
                 "from order_codes where order_id in ('%s','%s')" % (O1, O2))[-1]
         self.assertEqual(r, {"fmt": True, "same": 0, "n": 2}, r)
 

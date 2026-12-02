@@ -78,7 +78,7 @@ test("MN3 customer code switch on: Not collected opens the existing Customer's c
   await context.route("**/rest/v1/rpc/rider_money_not_collected_v1*", async (route) => {
     const body = JSON.parse(route.request().postData() ?? "{}");
     sent.push(body);
-    const reply = body.p_code === "1234" ? { ok: true, order: { id: ID, status: "delivered" } } : { ok: false, error: "wrong_code", message: "x", tries_left: 4 };
+    const reply = body.p_code === "123456" ? { ok: true, order: { id: ID, status: "delivered" } } : { ok: false, error: "wrong_code", message: "x", tries_left: 4 };
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) }).catch(() => {});
   });
   await page.goto("/rider/");
@@ -92,10 +92,10 @@ test("MN3 customer code switch on: Not collected opens the existing Customer's c
   await expect(code).toBeVisible();
   expect(sent).toHaveLength(0);   // no call before the code is typed
   const boxes = code.locator(".ui-code-boxes input");
-  for (let i = 0; i < 4; i++) await boxes.nth(i).fill("9876"[i]);
+  for (let i = 0; i < 6; i++) await boxes.nth(i).fill("987654"[i]);
   await expect(code.locator(".ui-code-line")).toContainText("That code does not match this order");
-  for (let i = 0; i < 4; i++) await boxes.nth(i).fill("1234"[i]);
+  for (let i = 0; i < 6; i++) await boxes.nth(i).fill("123456"[i]);
   await expect(code).toHaveCount(0);
-  expect(sent.map((s) => [s.p_reason, s.p_note, s.p_code])).toEqual([["will_pay_later", null, "9876"], ["will_pay_later", null, "1234"]]);
+  expect(sent.map((s) => [s.p_reason, s.p_note, s.p_code])).toEqual([["will_pay_later", null, "987654"], ["will_pay_later", null, "123456"]]);
   await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
 });
