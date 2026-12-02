@@ -15,10 +15,13 @@ OUT = ("select (select pickup_code from order_codes where order_id = '%s') as p1
        "(select pickup_code from order_codes where order_id = '%s') as p2, (select drop_code from order_codes where order_id = '%s') as d2, "
        "order_code_len_v1('%s') as n1, order_code_len_v1('%s') as n2, order_code_len_v1('00000000-0000-0000-0000-0000000000ee') as n3, order_code_len() as len")
 
+# O1 is an old open order: its codes are written by hand with 4 digits, whatever the migration order.
+OLD = f"update order_codes set pickup_code = '1234', drop_code = '5678' where order_id = '{base.O1}'"
+
 
 def run():
     # O1 is made under the old length (4); the new migration comes after it; O2 is made under the new one.
-    stmts = base.MIGS + base.SETUP[:-3] + [NEW_SQL, MORE]
+    stmts = base.MIGS + base.SETUP[:-3] + [NEW_SQL, MORE, OLD]
     out = sql("begin; " + "; ".join(s for s in stmts if s) + "; " + OUT % (base.O1, base.O1, O2, O2, base.O1, O2) + "; rollback;")
     return out[-1] if isinstance(out, list) else {"error": out}
 
