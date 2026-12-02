@@ -17,9 +17,10 @@ class Readme(unittest.TestCase):
 
     def test_says_all_five_changes_are_applied_on_production(self):   # after the owner's prod steps of 2 Dec 2026
         self.assertNotIn("has not been applied on production", README)
-        self.assertNotIn(README)
+        self.assertNotIn("## On `main`, but the database step has not run on production", README)
         for m in ("orders_status_guard", "purge_money_note", "push_job_card_fields", "nearest_pin_trust", "nightly_clear"):
             self.assertIn(f"`{m}`", README.split("## On dev")[0], m)
+        self.assertIn("not been deployed to production", README)   # the push function and the n8n GS ERR 00 change are still waiting
         self.assertIn("Five database changes were applied on production on 2 Dec 2026", README)
 
     def test_makes_no_promise_with_a_date(self):

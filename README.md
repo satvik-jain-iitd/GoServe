@@ -35,6 +35,7 @@ Live means on `main` and on the production web address.
 Dev is the test copy: [goserve-app-dev.vercel.app](https://goserve-app-dev.vercel.app/customer/).
 
 - A nightly test that drives one order through customer, kitchen, rider and admin. Its timer is on `main` and it runs against dev only. Story [#1864](https://github.com/satvik-jain-iitd/GoServe/issues/1864) is open, so it is not finished.
+- The latest `push` function and the n8n `GS ERR 00` change have not been deployed to production.
 
 ## Not built
 
