@@ -22,7 +22,7 @@ async function open(context: BrowserContext, page: Page, status: string, answer:
   await expect(page.getByRole("region", { name: /^Order/ }).first()).toBeVisible();
   return { net, reads };
 }
-const OK: Answer = { status: 200, body: { ok: true, role: "customer", drop_code: "4729" } };
+const OK: Answer = { status: 200, body: { ok: true, role: "customer", drop_code: "472901" } };
 const NONE: Answer = { status: 200, body: { ok: false, error: "no_code", message: "No code for you on this order." } };
 
 test("1668B the box shows the code on the way, as text with spacing from CSS", async ({ page, context }) => {
@@ -30,10 +30,10 @@ test("1668B the box shows the code on the way, as text with spacing from CSS", a
   await expect(box(page)).toBeVisible();
   await expect(box(page)).toContainText("Delivery code");
   await expect(box(page)).toContainText("Tell it to the rider when the food is in your hands.");
-  const digits = box(page).getByText("4729", { exact: true });
+  const digits = box(page).getByText("472901", { exact: true });
   await expect(digits).toBeVisible();
   expect(parseFloat(await digits.evaluate((e) => getComputedStyle(e).letterSpacing))).toBeGreaterThan(0);
-  expect(await page.title()).not.toContain("4729");
+  expect(await page.title()).not.toContain("472901");
 });
 
 test("1668B no_code (switch off): no box and no error text", async ({ page, context }) => {
@@ -59,7 +59,7 @@ test("1668B a slow read: nothing while it waits, then the box", async ({ page, c
   await expect.poll(() => reads.length).toBe(1);
   await expect(box(page)).toHaveCount(0);       // still waiting: nothing, no spinner text
   await expect(box(page)).toBeVisible({ timeout: 5000 });
-  await expect(box(page)).toContainText("4729");
+  await expect(box(page)).toContainText("472901");
 });
 
 test("1668B no box before the way and none after delivered", async ({ page, context }) => {
@@ -96,5 +96,21 @@ for (const size of SIZES) {
     expect(on.fit.s).toBeLessThanOrEqual(on.fit.h);                       // the 1677 guard: nothing scrolls
     expect(on.foot.y + on.foot.height).toBeLessThanOrEqual(size.height);  // the foot button is inside the screen
     if (size.width === 390) await page.screenshot({ path: "/Users/satvikjain/Documents/GoServe/.claude/handoff/dev/1668-delivery-code-390x844.png" });
+  });
+}
+
+// Story 1942: six digits sit on one line inside their box (the box is the card with the label and the digits), at 360 and 390 px.
+for (const width of [360, 390]) {
+  test(`1942 six digits sit on one line inside their box at ${width} px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(context, page, "out_for_delivery", { current: OK });
+    const digits = box(page).locator(".ui-dropcode-digits");
+    await expect(digits).toHaveText(/^\d{6}$/);
+    const d = (await digits.boundingBox())!, b = (await box(page).boundingBox())!;
+    const lh = await digits.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5);
+    expect(d.height).toBeLessThanOrEqual(lh * 1.3);                                // one line, never wrapped
+    expect(d.x).toBeGreaterThanOrEqual(b.x);
+    expect(d.x + d.width).toBeLessThanOrEqual(b.x + b.width);                      // inside the box
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
