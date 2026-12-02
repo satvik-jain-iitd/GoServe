@@ -48,8 +48,8 @@ Deno.test("notify: every device of the order gets a push that says the order sta
   assertEquals(res.status, 200);
   assertEquals((await res.json()).sent, 2);
   assertEquals(fake.sent.map((s) => [s.platform, s.token, s.title, s.body]), [
-    ["android", "tok-a", "GoServe", "The kitchen accepted your order."],
-    ["ios", "tok-i", "GoServe", "The kitchen accepted your order."],
+    ["android", "tok-a", "Cooking now", "The kitchen accepted your order."],
+    ["ios", "tok-i", "Cooking now", "The kitchen accepted your order."],
   ]);
 });
 
@@ -109,8 +109,8 @@ Deno.test("web: every subscription gets one push with the words inside (a generi
   const res = await post(makeHandler(deps({ web: web() })), "web", { outbox_id: 7 }, SEC);
   assertEquals([res.status, await res.json()], [200, { ok: true, sent: 2, failed: 0, forgotten: 0 }]);
   assertEquals(sentWeb, [
-    { endpoint: "https://p.example/a", payload: { title: "GoServe", body: "Your order is ready.", order_id: "o1", status: "ready", url: null } },
-    { endpoint: "https://p.example/b", payload: { title: "GoServe", body: "Your order has an update.", order_id: null, status: null, url: null } },
+    { endpoint: "https://p.example/a", payload: { title: "Food is ready", body: "Your order is ready.", order_id: "o1", status: "ready", url: null } },
+    { endpoint: "https://p.example/b", payload: { title: "Order update", body: "Your order has an update.", order_id: null, status: null, url: null } },
   ]);
   assertEquals(webLog, ["job 7", "done 7 2 0"]);
 });
@@ -209,4 +209,22 @@ Deno.test("notify: before a rider has the order the message has no rider phone",
   const m = fake.sent[0] as Record<string, unknown>;
   assertEquals(m.rider_phone ?? null, null);
   assertEquals(m.kitchen, "Hauz Khas Kitchen");
+});
+
+// Story 1936: the title is the fact (the words of capsuleView), never the app name: the iPhone adds "from GoServe" itself.
+const TITLES: [string, string][] = [["placed", "Order placed"], ["accepted", "Cooking now"], ["preparing", "Cooking now"], ["ready", "Food is ready"], ["out_for_delivery", "On the way"], ["arriving", "At your door"], ["delivered", "Delivered"], ["cancelled", "Order cancelled"], ["open", "Kitchen is open"]];
+Deno.test("story 1936 notify: every order step has its own title and none is GoServe; an unknown step says Order update", async () => {
+  for (const [status, title] of [...TITLES, ["something_new", "Order update"]]) {
+    reset();
+    await post(makeHandler(deps({ job: async () => ({ ok: true, status, devices: [{ platform: "ios" as const, token: "tok-i" }] }) })), "notify", { order_id: O }, SEC);
+    assertEquals(fake.sent[0].title, title, status);
+  }
+});
+
+Deno.test("story 1936 web: the title is the fact for the step and keeps the minutes the database leads with (25 min • On the way); a kitchen alert keeps its own title", async () => {
+  resetWeb();
+  const sub = (title: string, status: string) => ({ endpoint: `https://p.example/${status}`, p256dh: "k", auth: "a", message: { title, body: "b", order_id: "o1", status } });
+  const job: WebJob = { ok: true, done: false, subscriptions: [sub("GoServe", "preparing"), sub("25 min \u2022 GoServe", "out_for_delivery"), sub("GoServe", "door_check"), sub("GoServe", "cancelled"), sub("GoServe", "open"), sub("GoServe Kitchen", "kitchen_new")] };
+  await post(makeHandler(deps({ web: web({ job: async () => job }) })), "web", { outbox_id: 9 }, SEC);
+  assertEquals(sentWeb.map((w) => (w.payload as { title: string }).title), ["Cooking now", "25 min \u2022 On the way", "At your door", "Order cancelled", "Kitchen is open", "GoServe Kitchen"]);
 });
