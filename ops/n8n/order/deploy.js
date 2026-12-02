@@ -63,6 +63,14 @@ const onlyOf = (order, name) => {   // --only: one workflow and nothing else
   return [name];
 };
 
+// With --only nothing else is created and no secret is made: shells only for the named workflows, and a missing demo token stops the run.
+const shellTargets = (order, todo, ids, only) => (only ? todo : order).filter((k) => !ids[k]);
+const requireToken = (token, only) => {
+  if (token) return token;
+  if (only) throw new Error('--only: the demo token is not in the vault, and --only will not make one. Run a full deploy first, or ask the owner.');
+  return null;
+};
+
 async function main() {
   const apply = process.argv.includes('--apply');
   const env = process.argv.includes('--env') ? process.argv[process.argv.indexOf('--env') + 1] : 'dev';
@@ -98,13 +106,13 @@ async function main() {
 
   if (!vapidCredential) throw new Error('credential "' + VAPID_CREDENTIAL + '" not found: ask the owner for "yes vapid"');
   if (!jevCredential) throw new Error('credential "' + JEV_CREDENTIAL + '" not found: ask the owner for a yes to create it');
-  let token = vault('04_integrations.env', E.tokenVar);
+  let token = requireToken(vault('04_integrations.env', E.tokenVar), !!only);
   if (!token) {   // saved to the vault at once (rule A6)
     token = crypto.randomBytes(24).toString('hex');
     gsvault.append('04_integrations.env',
       '\n# GoServe ' + env + ' demo token for the n8n order webhook, ' + new Date().toISOString() + '. Low value by design (ADR-009); rotate each release.\n' + E.tokenVar + '=' + token + '\n');
   }
-  for (const k of ORD) {   // shells first, so every workflow knows the others' ids
+  for (const k of shellTargets(ORD, todo, ids, !!only)) {   // shells first, so every workflow knows the others' ids
     if (!ids[k]) ids[k] = (await call('POST', '/workflows', { name: NM[k], nodes: [{ id: 'shell', name: 'Shell', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} }], connections: {}, settings: { executionOrder: 'v1' } })).id;
   }
   const n8nApiCredential = creds.find((c) => c.name === 'GoServe n8n API');   // made by the owner; without it the n8n error line of the report says "could not read"
@@ -120,4 +128,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { makeCall, resumeFrom, onlyOf, payload, NAMES, ORDER, ENVS, namesFor, orderFor };
+module.exports = { makeCall, resumeFrom, onlyOf, shellTargets, requireToken, payload, NAMES, ORDER, ENVS, namesFor, orderFor };
