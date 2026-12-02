@@ -20,7 +20,9 @@ class Readme(unittest.TestCase):
         self.assertNotIn("## On `main`, but the database step has not run on production", README)
         for m in ("orders_status_guard", "purge_money_note", "push_job_card_fields", "nearest_pin_trust", "nightly_clear"):
             self.assertIn(f"`{m}`", README.split("## On dev")[0], m)
-        self.assertIn("not been deployed to production", README)   # the push function and the n8n GS ERR 00 change are still waiting
+        self.assertNotIn("not been deployed", README)
+        live = README.split("## On dev")[0]
+        self.assertIn("The `push` function (version 16) and the n8n `GS ERR 00` alert workflow were deployed to production on 2 Dec 2026", live)
         self.assertIn("Five database changes were applied on production on 2 Dec 2026", README)
 
     def test_makes_no_promise_with_a_date(self):

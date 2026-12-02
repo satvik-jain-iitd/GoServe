@@ -28,6 +28,7 @@ Live means on `main` and on the production web address.
 | The order workflows and the error alert are built in n8n. | [`ops/n8n/order`](ops/n8n/order). |
 | The Android app is built from this folder. It shows the web app and takes push messages. | [`ops/android/customer`](ops/android/customer), [`build-apk.yml`](.github/workflows/build-apk.yml). |
 | Five database changes were applied on production on 2 Dec 2026, one file at a time. `nearest_pin_trust` fixes the nearest-pin lookup. `orders_status_guard` stops anyone writing an order status by hand. `purge_money_note` makes deleting an account also wipe the rider's note about money not collected. `push_job_card_fields` puts the kitchen name and phone, and the rider's phone, on the Android order card. `nightly_clear` adds `nightly_clear_v1` for the nightly test on dev; it refuses to run on production. | [`supabase/migrations`](supabase/migrations). |
+| The `push` function (version 16) and the n8n `GS ERR 00` alert workflow were deployed to production on 2 Dec 2026, each on its own yes. `GS ERR 00` now sends one alert for each outage and one back-to-normal line. | [`supabase/functions/push`](supabase/functions/push), [`ops/n8n/order`](ops/n8n/order). |
 | Tests run on every pull request. | [`ci.yml`](.github/workflows/ci.yml), [Actions](https://github.com/satvik-jain-iitd/GoServe/actions). |
 
 ## On dev, not on production yet
@@ -35,7 +36,6 @@ Live means on `main` and on the production web address.
 Dev is the test copy: [goserve-app-dev.vercel.app](https://goserve-app-dev.vercel.app/customer/).
 
 - A nightly test that drives one order through customer, kitchen, rider and admin. Its timer is on `main` and it runs against dev only. Story [#1864](https://github.com/satvik-jain-iitd/GoServe/issues/1864) is open, so it is not finished.
-- The latest `push` function and the n8n `GS ERR 00` change have not been deployed to production.
 
 ## Not built
 
