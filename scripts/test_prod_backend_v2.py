@@ -237,5 +237,29 @@ class Story1909(unittest.TestCase):
             run(self._fake_missing(1), ["--migrations-only"])
 
 
+class Story1927(unittest.TestCase):
+    """Story: --only <function> with --functions-only deploys that one function and nothing else."""
+    def test_U1_only_deploys_the_one_named_function(self):
+        fake = Fake(ALL)
+        run(fake, ["--apply", "--functions-only", "--only", "push"])
+        self.assertEqual([w for w in fake.writes if w[0] == "deploy"], [("deploy", "push")])
+
+    def test_U2_an_unknown_name_is_refused_before_any_write(self):
+        fake = Fake(ALL)
+        with self.assertRaises(SystemExit):
+            run(fake, ["--apply", "--functions-only", "--only", "nope"])
+        self.assertEqual(fake.writes, [])
+
+    def test_U3_only_without_functions_only_is_refused(self):
+        fake = Fake(ALL)
+        with self.assertRaises(SystemExit):
+            run(fake, ["--apply", "--only", "push"])
+        self.assertEqual(fake.writes, [])
+
+    def test_U4_the_dry_run_names_the_one_function(self):
+        out = run(Fake(ALL), ["--functions-only", "--only", "push"])
+        self.assertIn("will deploy only push", out)
+
+
 if __name__ == "__main__":
     unittest.main()

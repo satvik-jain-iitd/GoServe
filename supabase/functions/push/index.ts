@@ -33,6 +33,16 @@ const TEXT: Record<string, string> = {
   placed: "Your order is placed.", accepted: "The kitchen accepted your order.", preparing: "Your order is being cooked.", ready: "Your order is ready.",
   out_for_delivery: "Your order is on the way.", arriving: "Your rider is at your door.", delivered: "Your order was delivered.", cancelled: "Your order was cancelled.",
 };
+// Story 1936: the title is the fact for the step, the words of the menu bar (capsuleView). Never the app name: the iPhone adds "from GoServe" to every alert itself.
+const TITLE: Record<string, string> = {
+  placed: "Order placed", accepted: "Cooking now", preparing: "Cooking now", ready: "Food is ready", out_for_delivery: "On the way",
+  arriving: "At your door", door_check: "At your door", delivered: "Delivered", cancelled: "Order cancelled", open: "Kitchen is open",
+};
+const MINUTES = /^\d+ min \u2022 /;   // the web title leads with the minutes (owner, 29 Nov, for the lock screen); the fact follows them
+const titleOf = (status?: string | null, own?: string | null) => {
+  const fact = TITLE[status ?? ""] ?? (status?.startsWith("kitchen_") && own ? own : "Order update");   // a kitchen alert keeps the title its database row gave it
+  return (own?.match(MINUTES)?.[0] ?? "") + fact;
+};
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: r.error, message: r.message });
 // Constant time: the time taken does not tell how many characters matched.
@@ -55,7 +65,7 @@ async function web(w: WebDeps | undefined, outbox: unknown): Promise<Response> {
   let sent = 0, failed = 0, forgotten = 0, note: string | undefined;   // note: why the last send failed (a status or the error's name and start), for the trace line; never a key or an address
   for (const s of job.subscriptions) {
     const m = s.message ?? {};
-    const payload = JSON.stringify({ title: m.title ?? "GoServe", body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null, url: m.url ?? null });
+    const payload = JSON.stringify({ title: titleOf(m.status, m.title), body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null, url: m.url ?? null });
     try {
       const { status } = await w.send({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload);
       if (GONE.has(status)) { await w.forget(s.endpoint); forgotten++; } else if (status >= 200 && status < 300) sent++; else { failed++; note = `status ${status}`; }
@@ -81,7 +91,7 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       const job = await deps.job(b.order_id);
       if (!job.ok) return refuse(job);
       const body = TEXT[job.status] ?? "Your order has an update.";
-      const m = { title: "GoServe", body, status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null, kitchen: job.kitchen ?? null, line: body, kitchen_phone: job.kitchen_phone ?? null, rider_phone: job.rider_phone ?? null };   // story 1896: the Android card draws these
+      const m = { title: titleOf(job.status), body, status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null, kitchen: job.kitchen ?? null, line: body, kitchen_phone: job.kitchen_phone ?? null, rider_phone: job.rider_phone ?? null };   // story 1896: the Android card draws these
       let sent = 0, failed = 0, forgotten = 0;
       for (const d of job.devices) {
         try {

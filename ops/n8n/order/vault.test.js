@@ -40,3 +40,15 @@ test('V4 a new secret is appended to the goserve file when it exists, else to th
     assert.match(fs.readFileSync(path.join(sec, '04_integrations.env'), 'utf8'), /C=3/);
   });
 });
+test('V4 the moved vault folders are read: project_credentials/goserve first, infrastructure_and_cloud for the account files', () => {
+  withHome({ '02_databases.env': 'KEY=old\n' }, (v, sec) => {
+    fs.mkdirSync(path.join(sec, 'project_credentials/goserve'), { recursive: true });
+    fs.mkdirSync(path.join(sec, 'infrastructure_and_cloud'), { recursive: true });
+    fs.writeFileSync(path.join(sec, 'project_credentials/goserve/goserve.env'), 'KEY=moved\n');
+    fs.writeFileSync(path.join(sec, 'infrastructure_and_cloud/04_integrations.env'), 'N8N_API_KEY=acct\n');
+    delete require.cache[require.resolve('../lib/vault')];
+    const w = require('../lib/vault');
+    assert.equal(w.get('02_databases.env', 'KEY'), 'moved');
+    assert.equal(w.get('04_integrations.env', 'N8N_API_KEY'), 'acct');
+  });
+});
