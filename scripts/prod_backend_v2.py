@@ -3,7 +3,7 @@
 Dry run by default: it only reads and prints the plan (names only, never a secret value). --apply writes. Stops at the first error.
 It refuses goserve-dev and any project not named GoServe. The Management API is used for everything (no supabase CLI).
 The prod address comes from SUPABASE_GOSERVE_PROD_URL (vault 02_databases.env), the token from SUPABASE_ACCESS_TOKEN.
-Fresh secrets are written to the vault file 05_goserve_prod_functions.env first, then sent. Usage: prod_backend_v2.py [--apply] [--functions-only] | --migrations-only --file <name> [--apply]
+Fresh secrets are written to the vault file 05_goserve_prod_functions.env first, then sent. Usage: prod_backend_v2.py [--apply] [--functions-only [--only <function>]] | --migrations-only --file <name> [--apply]
 --migrations-only: one named migration, the next missing one in order; never a function, secret, vault row or auth change. --apply always needs the owner's own yes, per file; the tool cannot know it."""
 import glob, json, os, re, secrets, sys, time, tomllib, urllib.error, urllib.request, uuid
 
@@ -212,6 +212,12 @@ def main(argv, env=os.environ):
     except Refused as e:
         sys.exit(f"Refused: {e}")
     funcs = function_names()
+    if "--only" in argv:   # story #1927: one function, with --functions-only; an unknown name or no --functions-only is refused before any call
+        i = argv.index("--only")
+        one = argv[i + 1] if i + 1 < len(argv) else None
+        if "--functions-only" not in argv or one not in funcs:
+            sys.exit(f"Refused: --only <function> needs --functions-only and a name from {funcs}.")
+        funcs = [one]
     have_funcs = sorted(f["slug"] for f in release_db._call("GET", ref, "/functions"))
     have_secrets = sorted(s["name"] for s in release_db._call("GET", ref, "/secrets"))
     want = ["OTP_FIXED_CODE", *FRESH]
@@ -239,7 +245,7 @@ def main(argv, env=os.environ):
     print(f"Prod project {name!r} ({ref}).")
     print(f"v1 migrations: {len(v1)} files, gaps: {plan['v1_gaps'] or 'none'}")
     print(f"v2 migrations: {len(v2)} files, missing (in this order): {plan['v2_missing'] or 'none'}")
-    print(f"functions: deployed {have_funcs or 'none'}; will deploy all {len(funcs)}: {funcs}")
+    print(f"functions: deployed {have_funcs or 'none'}; will deploy {"only " + funcs[0] if "--only" in argv else "all " + str(len(funcs)) + ": " + str(funcs)}")
     print(f"secrets set now: {have_secrets or 'none'}; will set: {want}; fresh ones not yet in the vault file: {[k for k in FRESH if not vault.get(k)] or 'none'}")
     print("push vault pair (push_notify_url, push_notify_secret): will be written. Anonymous sign-in is", "ON" if release_db.get_auth(ref).get("external_anonymous_users_enabled") else "OFF (will be switched on)")
     if gaps:   # story #1191: a release does not go on while dev has a function secret that prod lacks (the VAPID keys were missing on prod for days)
