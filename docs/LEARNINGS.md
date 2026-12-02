@@ -739,6 +739,6 @@ short. Say what happened and what to do next time.
 23. **In SQL review, ask what every boolean is for a caller with no session** (2 Dec 2026, GoServe, #1943, goserve-qa, checker's column).
    - Situation: qa read `not (is_rider or is_cust)` and missed that a null made a signed-out caller get `ok: true` with no code. The DB check caught it.
    - Root cause: three-valued logic was not considered in review.
-   - Fix: `coalesce(..., false)` in `is_order_rider` (see row 12 to 17 on #1943).
+   - Fix: `coalesce(..., false)` in `is_order_rider` (see row 15).
    - Applies when: a guard in SQL compares against `auth.uid()` or any value that can be null.
    - Does not apply to: columns that are `not null`.
