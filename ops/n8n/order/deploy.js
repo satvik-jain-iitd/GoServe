@@ -1,6 +1,7 @@
 // Deploys the GS order workflows to n8n. Default is a DRY RUN: it only reads and prints the plan.
 //   node ops/n8n/order/deploy.js            plan only (reads the workflow list and the credential list)
 //   node ops/n8n/order/deploy.js --apply    create missing workflows (inactive), then PUT the real content
+//   --only alert                            deploy that one workflow and nothing else
 //   --from sub15                            start the deploy at that workflow (after a stop); earlier ones are left as they are
 //   --env prod                              the PROD copy (nine workflows, `PROD` in the name, own webhook path, prod address, credential and token)
 // It never activates, deletes or touches any other workflow. Deploy order: ERR 00, SUB 11 to 17 and 91, then MAIN 01 and MAIN 90 (rulebook 95.16).
@@ -57,12 +58,18 @@ const resumeFrom = (order, from) => {
   return order.slice(order.indexOf(from));
 };
 
+const onlyOf = (order, name) => {   // --only: one workflow and nothing else
+  if (!order.includes(name)) throw new Error('--only ' + name + ' is not one of: ' + order.join(', '));
+  return [name];
+};
+
 async function main() {
   const apply = process.argv.includes('--apply');
   const env = process.argv.includes('--env') ? process.argv[process.argv.indexOf('--env') + 1] : 'dev';
   if (!ENVS[env]) throw new Error('unknown --env ' + env + ' (dev or prod)');
   const E = ENVS[env], ORD = orderFor(env), NM = namesFor(env);
-  const todo = resumeFrom(ORD, process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : undefined);   // refuses a wrong name before any call
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : undefined;
+  const todo = only ? onlyOf(ORD, only) : resumeFrom(ORD, process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : undefined);   // refuses a wrong name before any call
   const apiKey = vault('04_integrations.env', 'N8N_API_KEY');
   const call = makeCall(fetch, apiKey);
   const wfs = (await call('GET', '/workflows?limit=250')).data;
@@ -113,4 +120,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { makeCall, resumeFrom, payload, NAMES, ORDER, ENVS, namesFor, orderFor };
+module.exports = { makeCall, resumeFrom, onlyOf, payload, NAMES, ORDER, ENVS, namesFor, orderFor };
