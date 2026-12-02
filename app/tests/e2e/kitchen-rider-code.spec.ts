@@ -1,5 +1,5 @@
 // Story 1667 (epic 1652), board k3code (owner, 21 Nov 2026): with the Kitchen handoff code switch on, a Ready ticket that has a rider shows "Enter code".
-// The sheet "Rider's code" has four boxes and no button; the fourth digit checks the code by itself. Wrong: boxes empty and red, one red line. Right: a tick,
+// The sheet "Rider's code" has six boxes and no button; the last digit checks the code by itself. Wrong: boxes empty and red, one red line. Right: a tick,
 // "Given to the rider", the order goes On the way and the sheet closes by itself. Switch off: as today. The rpcs are mocked here.
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { SESSION, order, setup } from "./helpers";
@@ -46,35 +46,35 @@ test("KC2 switch off: no Enter code, the rider line stays as today", async ({ pa
   await expect(page.getByText("Amit Kumar")).toBeVisible();
 });
 
-test("KC3 the sheet: four boxes, the lead line, no submit button, Close is the link", async ({ page, context }) => {
+test("KC3 the sheet: six boxes, the lead line, no submit button, Close is the link", async ({ page, context }) => {
   const { sheet } = await open(context, page, true);
   await enter(page).click();
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText("Ask the rider for the 4 digit code.");
-  await expect(boxes(page)).toHaveCount(4);
+  await expect(sheet).toContainText("Ask the rider for the 6 digit code.");
+  await expect(boxes(page)).toHaveCount(6);
   await expect(sheet.locator(".ui-btn")).toHaveCount(0);
   await expect(sheet.locator("button.ui-link.ui-sheet-close")).toHaveText("Close");
 });
 
-test("KC4 the fourth digit checks by itself: one call with the order and the four digits", async ({ page, context }) => {
+test("KC4 the last digit checks by itself: one call with the order and the six digits", async ({ page, context }) => {
   const { sent } = await open(context, page, true);
   await enter(page).click();
-  await type(page, "123");
+  await type(page, "12345");
   expect(sent).toHaveLength(0);
-  await boxes(page).nth(3).fill("4");
+  await boxes(page).nth(5).fill("6");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0].p_code).toBe("1234");
+  expect(sent[0].p_code).toBe("123456");
   expect(sent[0].p_order).toBe(READY.id);
 });
 
 test("KC5 wrong code: the frame's line, boxes empty and red, the order stays Ready, typing again works", async ({ page, context }) => {
   const { sheet, sent } = await open(context, page, true, WRONG);
   await enter(page).click();
-  await type(page, "1111");
+  await type(page, "111111");
   await expect(sheet.getByRole("alert")).toHaveText("That code does not match this order. Ask the rider to read it again.");
-  for (let i = 0; i < 4; i++) { await expect(boxes(page).nth(i)).toHaveValue(""); await expect(boxes(page).nth(i)).toHaveAttribute("aria-invalid", "true"); }
+  for (let i = 0; i < 6; i++) { await expect(boxes(page).nth(i)).toHaveValue(""); await expect(boxes(page).nth(i)).toHaveAttribute("aria-invalid", "true"); }
   await expect(enter(page)).toBeVisible();   // behind the sheet, still Ready
-  await type(page, "2222");
+  await type(page, "222222");
   await expect.poll(() => sent.length).toBe(2);
 });
 
@@ -82,7 +82,7 @@ test("KC6 right code: tick, Given to the rider, the sheet closes by itself and t
   await open(context, page, true, RIGHT);
   const sheet = page.getByRole("dialog");
   await enter(page).click();
-  await type(page, "1234");
+  await type(page, "123456");
   await expect(sheet.getByText("Given to the rider")).toBeVisible();
   await expect(sheet.getByText(/is on the way\.$/)).toBeVisible();
   await expect(sheet).toHaveCount(0, { timeout: 5000 });
@@ -92,15 +92,15 @@ test("KC6 right code: tick, Given to the rider, the sheet closes by itself and t
 test("KC7 locked: the approved line, the boxes are asleep", async ({ page, context }) => {
   const { sheet } = await open(context, page, true, LOCKED);
   await enter(page).click();
-  await type(page, "1111");
+  await type(page, "111111");
   await expect(sheet.getByRole("alert")).toHaveText("Too many wrong codes. This code is locked. Ask your admin to hand this order over.");
-  for (let i = 0; i < 4; i++) await expect(boxes(page).nth(i)).toBeDisabled();
+  for (let i = 0; i < 6; i++) await expect(boxes(page).nth(i)).toBeDisabled();
 });
 
 test("KC8 no network: the approved line and the boxes are empty to type again", async ({ page, context }) => {
   const { sheet } = await open(context, page, true, "abort");
   await enter(page).click();
-  await type(page, "1111");
+  await type(page, "111111");
   await expect(sheet.getByRole("alert")).toHaveText("We could not check the code. Check your internet and type it again.");
   await expect(boxes(page).nth(0)).toHaveValue("");
   await expect(boxes(page).nth(0)).toBeEnabled();
@@ -109,7 +109,7 @@ test("KC8 no network: the approved line and the boxes are empty to type again", 
 test("KC9 switch turned off while the sheet is open: the approved line, the rider can tap Picked up", async ({ page, context }) => {
   const { sheet } = await open(context, page, true, SWITCH_OFF);
   await enter(page).click();
-  await type(page, "1111");
+  await type(page, "111111");
   await expect(sheet.getByRole("alert")).toHaveText("The hand-over code is switched off now. The rider can tap Picked up, as before.");
 });
 
@@ -120,7 +120,7 @@ for (const size of SIZES) {
     await enter(page).click();
     await page.waitForTimeout(600);   // the sheet slides up first
     const before = await boxes(page).nth(0).boundingBox();
-    await type(page, "1111");
+    await type(page, "111111");
     const line = sheet.getByRole("alert");
     await expect(line).toBeVisible();
     const after = await boxes(page).nth(0).boundingBox();
@@ -158,14 +158,14 @@ test("KC12 a focused box turns its own border the brand colour: no ring, the box
 });
 
 for (const size of SIZES) {
-  test(`KC13 the four boxes sit in the middle of the sheet: equal space left and right at ${size.width}x${size.height}`, async ({ page, context }) => {
+  test(`KC13 the six boxes sit in the middle of the sheet: equal space left and right at ${size.width}x${size.height}`, async ({ page, context }) => {
     await page.setViewportSize(size);
     await open(context, page, true);
     await enter(page).click();
     await page.waitForTimeout(600);
     const sheet = (await page.getByRole("dialog").boundingBox())!;
     const f = (await boxes(page).nth(0).boundingBox())!;
-    const l = (await boxes(page).nth(3).boundingBox())!;
+    const l = (await boxes(page).nth(5).boundingBox())!;
     expect(Math.abs((f.x - sheet.x) - (sheet.x + sheet.width - (l.x + l.width)))).toBeLessThanOrEqual(1);
   });
 }

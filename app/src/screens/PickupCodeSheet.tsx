@@ -1,9 +1,9 @@
-// Story 1667 (epic 1652), board k3code: the cook types the rider's 4 digit code. The fourth digit checks it; there is no button.
+// Story 1667 (epic 1652), board k3code: the cook types the rider's 6 digit code. The last digit checks it; there is no button.
 // Right: a tick, "Given to the rider", the sheet closes by itself. Wrong: boxes empty and red, one red line. The lines are the owner-approved words.
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "../ui";
 import { CodeBoxes } from "../ui/CodeBoxes";
-import { kitchenHandover } from "../lib/handoverCode";
+import { kitchenHandover, useCodeLength } from "../lib/handoverCode";
 
 const LINES = {
   wrong: "That code does not match this order. Ask the rider to read it again.",
@@ -13,6 +13,7 @@ const LINES = {
 } as const;
 
 export function PickupCodeSheet({ orderId, ticket, short, onHandedOver, onClose }: { orderId: string; ticket: string; short: string; onHandedOver: () => void; onClose: () => void }) {
+  const len = useCodeLength(orderId);   // 6; 4 for an order made before story 1942
   const [line, setLine] = useState<string | null>(null);
   const [kind, setKind] = useState<"idle" | "checking" | "wrong" | "locked" | "other" | "done">("idle");
   const [reset, setReset] = useState(0);
@@ -38,8 +39,8 @@ export function PickupCodeSheet({ orderId, ticket, short, onHandedOver, onClose 
   );
   return (
     <Sheet open title="Rider's code" onClose={onClose}>
-      <p className="ui-sheet-lead">Ask the rider for the 4 digit code. Order {short} · {ticket}</p>
-      <CodeBoxes resetKey={reset} disabled={kind === "locked" || kind === "checking"} invalid={kind === "wrong" || kind === "locked"} onFull={(c) => void check(c)} />
+      <p className="ui-sheet-lead">Ask the rider for the 6 digit code. Order {short} · {ticket}</p>
+      <CodeBoxes length={len} resetKey={reset} disabled={kind === "locked" || kind === "checking"} invalid={kind === "wrong" || kind === "locked"} onFull={(c) => void check(c)} />
       <p role={line ? "alert" : undefined} className="ui-field-error ui-code-line">{line}</p>
     </Sheet>
   );
