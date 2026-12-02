@@ -36,9 +36,13 @@ const TEXT: Record<string, string> = {
 // Story 1936: the title is the fact for the step, the words of the menu bar (capsuleView). Never the app name: the iPhone adds "from GoServe" to every alert itself.
 const TITLE: Record<string, string> = {
   placed: "Order placed", accepted: "Cooking now", preparing: "Cooking now", ready: "Food is ready", out_for_delivery: "On the way",
-  arriving: "At your door", door_check: "At your door", delivered: "Delivered", cancelled: "Order not taken",
+  arriving: "At your door", door_check: "At your door", delivered: "Delivered", cancelled: "Order cancelled", open: "Kitchen is open",
 };
-const titleOf = (status?: string | null, own?: string | null) => TITLE[status ?? ""] ?? (status?.startsWith("kitchen_") && own ? own : "Order update");   // a kitchen alert keeps the title its database row gave it
+const MINUTES = /^\d+ min \u2022 /;   // the web title leads with the minutes (owner, 29 Nov, for the lock screen); the fact follows them
+const titleOf = (status?: string | null, own?: string | null) => {
+  const fact = TITLE[status ?? ""] ?? (status?.startsWith("kitchen_") && own ? own : "Order update");   // a kitchen alert keeps the title its database row gave it
+  return (own?.match(MINUTES)?.[0] ?? "") + fact;
+};
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: r.error, message: r.message });
 // Constant time: the time taken does not tell how many characters matched.
