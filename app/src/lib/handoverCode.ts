@@ -109,6 +109,9 @@ export function parseCodeLength(v: unknown): number {
   return typeof v === "number" && Number.isInteger(v) && v >= 4 && v <= 6 ? v : 6;
 }
 
+// The words follow the boxes: "6 digit code" for a new order, "4 digit code" for one made before.
+export const codeWords = (len: number) => `${len} digit code`;
+
 export function useCodeLength(orderId: string): number {
   const [len, setLen] = useState(6);
   useEffect(() => {

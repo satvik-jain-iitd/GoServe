@@ -8,7 +8,7 @@ const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const mine = (status = "ready") => ({ ...order(status, NOW), rider_id: SESSION, customer_name: "Customer 1", address: "House 1, Lajpat Nagar II" });
 type Code = { status: number; body: unknown };
-const GOOD: Code = { status: 200, body: { ok: true, role: "rider", pickup_code: "6138" } };
+const GOOD: Code = { status: 200, body: { ok: true, role: "rider", pickup_code: "613852" } };
 
 async function open(context: BrowserContext, page: Page, on: boolean | "down", code: Code = GOOD, status = "ready") {
   const net = await setup(context, page, [mine(status)]);
@@ -27,13 +27,13 @@ test("PC1 switch on: the code shows under the slip as text, the two lines of the
   await open(context, page, true);
   await expect(box(page)).toBeVisible();
   await expect(box(page)).toContainText("Code for the kitchen");
-  const digits = box(page).getByText("6138", { exact: true });
+  const digits = box(page).getByText("613852", { exact: true });
   await expect(digits).toBeVisible();
   expect(parseFloat(await digits.evaluate((e) => getComputedStyle(e).letterSpacing))).toBeGreaterThan(0);
   await expect(page.getByText("Tell this code to the kitchen.")).toBeVisible();
   await expect(page.getByText("The order goes On the way by itself.")).toBeVisible();
   await expect(pickedUp(page)).toHaveCount(0);
-  expect(await page.title()).not.toContain("6138");
+  expect(await page.title()).not.toContain("613852");
 });
 
 test("PC2 switch off: the screen is as today, Picked up and no code, and no code is read", async ({ page, context }) => {
@@ -79,5 +79,21 @@ for (const size of SIZES) {
     expect(lines).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
     if (size.width === 390) await page.screenshot({ path: "/Users/satvikjain/Documents/GoServe/.worktrees/hc/.claude/handoff/dev/1666-rider-pickup-code-390x844.png" });
+  });
+}
+
+// Story 1942: six digits sit on one line inside their box (the box is the card with the label and the digits), at 360 and 390 px.
+for (const width of [360, 390]) {
+  test(`1942 six digits sit on one line inside their box at ${width} px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(context, page, true);
+    const digits = box(page).locator(".ui-dropcode-digits");
+    await expect(digits).toHaveText(/^\d{6}$/);
+    const d = (await digits.boundingBox())!, b = (await box(page).boundingBox())!;
+    const lh = await digits.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5);
+    expect(d.height).toBeLessThanOrEqual(lh * 1.3);                                // one line, never wrapped
+    expect(d.x).toBeGreaterThanOrEqual(b.x);
+    expect(d.x + d.width).toBeLessThanOrEqual(b.x + b.width);                      // inside the box
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

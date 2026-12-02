@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { CodeBoxes } from "../../src/ui/CodeBoxes";
-import { parseCodeLength } from "../../src/lib/handoverCode";
+import { parseCodeLength, codeWords } from "../../src/lib/handoverCode";
 
 const boxes = (props: Record<string, unknown>) => (renderToStaticMarkup(createElement(CodeBoxes, { resetKey: 0, onFull: () => {}, ...props })).match(/<input/g) ?? []).length;
 
@@ -18,6 +18,20 @@ describe("parseCodeLength (story 1942)", () => {
     expect(parseCodeLength(4)).toBe(4);
     expect(parseCodeLength(6)).toBe(6);
     for (const bad of [null, undefined, "6", 3, 7, 0, NaN, {}]) expect(parseCodeLength(bad)).toBe(6);
+  });
+});
+
+describe("the words follow the length (story 1942)", () => {
+  it("say 6 digit code for six boxes and 4 digit code for four", () => {
+    expect(codeWords(6)).toBe("6 digit code");
+    expect(codeWords(4)).toBe("4 digit code");
+  });
+  it("the sheets take the number from the length, never from a typed digit count", () => {
+    for (const f of ["screens/DoorCodeSheet.tsx", "screens/PickupCodeSheet.tsx"]) {
+      const t = readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8").replace(/\/\/[^\n]*/g, "");
+      expect(t, f).not.toMatch(/\b\d digit/);
+      expect(t, f).toMatch(/codeWords\(/);
+    }
   });
 });
 
