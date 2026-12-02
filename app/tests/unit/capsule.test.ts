@@ -43,9 +43,24 @@ describe("capsuleOrder: one capsule, the newest open order, a declined one until
     expect(capsuleOrder([d] as never, new Set(), now)?.id).toBe("d");
     expect(capsuleOrder([d] as never, new Set(["d"]), now)).toBeNull();
   });
-  it("a declined order older than a week is gone (a week away)", () => {
-    const old = o("d", "cancelled", { cancelled_by: "admin", updated_at: "2026-11-20T10:00:00Z" });
+  it("a declined order older than 24 hours is gone", () => {
+    const old = o("d", "cancelled", { cancelled_by: "admin", updated_at: "2026-12-01T09:00:00Z" });
     expect(capsuleOrder([old] as never, new Set(), now)).toBeNull();
+    const fresh = o("f", "cancelled", { cancelled_by: "admin", updated_at: "2026-12-01T11:00:00Z" });
+    expect(capsuleOrder([fresh] as never, new Set(), now)?.id).toBe("f");
+  });
+  it("story 1935: after the newest declined order is seen, an older unseen one never takes its place", () => {
+    const older = o("older", "cancelled", { cancelled_by: "admin", created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-02T08:00:00Z" });
+    const newest = o("newest", "cancelled", { cancelled_by: "admin", created_at: "2026-12-01T09:00:00Z", updated_at: "2026-12-02T09:00:00Z" });
+    expect(capsuleOrder([older, newest] as never, new Set(), now)?.id).toBe("newest");
+    expect(capsuleOrder([older, newest] as never, new Set(["newest"]), now)).toBeNull();
+  });
+  it("story 1935: an older declined order is never shown once a newer order exists", () => {
+    const d = o("d", "cancelled", { cancelled_by: "admin", created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-02T08:00:00Z" });
+    const later = o("later", "delivered", { created_at: "2026-12-01T09:00:00Z" });
+    expect(capsuleOrder([d, later] as never, new Set(), now)).toBeNull();
+    const byCustomer = o("c", "cancelled", { cancelled_by: "customer", created_at: "2026-12-01T09:00:00Z" });
+    expect(capsuleOrder([d, byCustomer] as never, new Set(), now)).toBeNull();
   });
   it("an open order wins over a declined one", () => {
     const d = o("d", "cancelled", { cancelled_by: "kitchen" });

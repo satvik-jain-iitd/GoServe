@@ -10,7 +10,7 @@ export type CapsuleState = "placed" | "cooking" | "ready" | "way" | "door" | "de
 export type CapsuleLine = { state: CapsuleState; head: string; sub: string };
 type Row = { id: string; status: string; created_at: string; updated_at: string; cancelled_by?: string | null; cancel_reason?: string | null };
 
-const WEEK_MS = 7 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
 export const DECLINED_SEEN_KEY = "gs-declined-seen";
 type Store = Pick<Storage, "getItem" | "setItem">;
 
@@ -32,12 +32,13 @@ export function markDeclinedSeen(id: string, store: Store = localStorage): void 
   try { const seen = declinedSeen(store); if (seen.has(id)) return; seen.add(id); store.setItem(DECLINED_SEEN_KEY, JSON.stringify([...seen].slice(-20))); } catch { /* a blocked store: the capsule may show once more, never an error */ }
 }
 
-/** The one order the capsule shows: the newest open order, else the newest declined one the customer has not opened (and under a week old), else none. */
+/** The one order the capsule shows: the newest open order, else the customer's newest order of all when the kitchen or admin declined it, it is under 24 hours old and not yet opened, else none (story 1935: an older declined order never takes its place). */
 export function capsuleOrder<T extends Row>(orders: T[], seen: Set<string>, now = Date.now()): T | null {
   const newest = (a: T, b: T) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
   const open = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled").sort(newest)[0];
   if (open) return open;
-  return orders.filter((o) => cancelKind(o) === "declined" && !seen.has(o.id) && now - (Date.parse(o.updated_at) || 0) < WEEK_MS).sort(newest)[0] ?? null;
+  const last = [...orders].sort(newest)[0];
+  return last && cancelKind(last) === "declined" && !seen.has(last.id) && now - (Date.parse(last.updated_at) || 0) < DAY_MS ? last : null;
 }
 
 /** The minutes and the door of the order in the capsule: read now and every 30 s; a failed read keeps what is shown (no spinner, no error in the capsule). The number never goes up (rule 32). */
