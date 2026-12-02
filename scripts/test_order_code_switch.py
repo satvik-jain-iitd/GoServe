@@ -80,6 +80,11 @@ class OrderCodeSwitch(unittest.TestCase):
         r = run(OFF, f"update orders set session_id = '{RID}' where id = '{O1}'", status("out_for_delivery"), read(RID))
         self.assertEqual(r["rs"], [{"ok": True, "role": "rider", "pickup_code": r["p"]}], r)
 
+    def test_a_signed_out_caller_gets_no_code(self):   # story 1941: null auth.uid() must not pass the check
+        r = run(ON, status("out_for_delivery"), ["reset role", "set local role authenticated", "select set_config('request.jwt.claims', '', true)",
+                "insert into res (r) select order_code_v1('%s')" % O1])
+        self.assertEqual(r["rs"], [NONE], r)
+
     def test_the_migration_is_safe_to_run_twice(self):
         r = run(ON, status("out_for_delivery"), read(CUS), twice=True)
         self.assertEqual(r["rs"], [{"ok": True, "role": "customer", "drop_code": r["d"]}], r)
