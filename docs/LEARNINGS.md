@@ -707,3 +707,38 @@ short. Say what happened and what to do next time.
    - Fix: the old order's 4 digit codes are written by hand in the test; the other test reads `order_code_len()`. Run the files the CI way (all migrations first) before the push.
    - Applies when: a test needs data from before a migration.
    - Does not apply to: tests that only need the new behaviour.
+
+19. **A merge job must test for the required greens, not for the absence of red** (2 Dec 2026, GoServe, #1943, goserve-qa).
+   - Situation: a background loop on `gh pr checks` counted "no fail, no pending" and ran `review_merge.sh` while only 17 ShipQuick rows were listed; the CI rows were gone during a re-run. GitHub refused: required check Guard expected. A label was added wrongly and removed.
+   - Root cause: the job tested for no red, not for the required greens.
+   - Fix: the job needs Guard = pass, DB = pass, at least 27 pass, zero fail or pending, and a pinned head hash.
+   - Applies when: a script decides to merge from a check list.
+   - Does not apply to: a merge a person does in the browser, where GitHub shows the missing rows.
+
+20. **Read the branch rule before saying what it allows** (2 Dec 2026, GoServe, #1943, goserve-qa).
+   - Situation: during the Actions outage qa told the owner he could merge by exception as admin. `gh pr merge 1943 --squash --admin` was refused: "Required status check Guard... is expected".
+   - Root cause: a branch rule was stated from memory; the rule on `dev` was not read.
+   - Fix: the owner was told qa was wrong; the note and the refusal are on #1943; it merged the normal way.
+   - Applies when: anyone says what a branch rule allows.
+   - Does not apply to: branches with no required checks.
+
+21. **A settled ask is not an open question** (2 Dec 2026, GoServe, #1942, goserve-qa).
+   - Situation: the owner had said both codes must be 6 digits. qa waited for a reply before filing the story; the owner called it out.
+   - Root cause: a settled ask was treated as open.
+   - Fix: #1942 was filed at once.
+   - Applies when: the owner has stated the outcome in his own words.
+   - Does not apply to: a design choice he has not picked yet.
+
+22. **Dependent work is stacked, not waited on** (2 Dec 2026, GoServe, #1944, goserve-qa).
+   - Situation: #1944 depended on open #1943; qa told dev to wait. Rule 19 says dependent work goes in a layer on top.
+   - Root cause: rule 19 was not applied during the outage.
+   - Fix: #1944 was stacked on #1943, then retargeted to dev after the merge.
+   - Applies when: new work depends on an open PR in the same lane.
+   - Does not apply to: work in another lane.
+
+23. **In SQL review, ask what every boolean is for a caller with no session** (2 Dec 2026, GoServe, #1943, goserve-qa, checker's column).
+   - Situation: qa read `not (is_rider or is_cust)` and missed that a null made a signed-out caller get `ok: true` with no code. The DB check caught it.
+   - Root cause: three-valued logic was not considered in review.
+   - Fix: `coalesce(..., false)` in `is_order_rider` (see row 12 to 17 on #1943).
+   - Applies when: a guard in SQL compares against `auth.uid()` or any value that can be null.
+   - Does not apply to: columns that are `not null`.
