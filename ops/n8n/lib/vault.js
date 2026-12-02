@@ -6,10 +6,12 @@ const path = require('path');
 
 const root = () => path.join(os.homedir(), 'Desktop', 'Secrets');
 const goserve = () => path.join(root(), 'goserve', 'goserve.env');
+const moved = () => path.join(root(), 'project_credentials', 'goserve', 'goserve.env');   // story: the vault moved here
+const account = (f) => path.join(root(), 'infrastructure_and_cloud', f);   // the account-level files (SUPABASE_ACCESS_TOKEN, N8N_API_KEY) moved here
 
 function read(oldFile) {
   let text = '';
-  for (const p of [goserve(), path.join(root(), oldFile)]) {
+  for (const p of [moved(), goserve(), path.join(root(), oldFile), account(oldFile)]) {
     try { text += fs.readFileSync(p, 'utf8').replace(/\n*$/, '\n'); } catch { /* not there */ }
   }
   return text;
@@ -19,7 +21,7 @@ const get = (oldFile, key) => { const m = read(oldFile).match(new RegExp('^' + k
 
 // A new secret goes to goserve.env when it exists, otherwise to the old file.
 function append(oldFile, text) {
-  fs.appendFileSync(fs.existsSync(goserve()) ? goserve() : path.join(root(), oldFile), text);
+  fs.appendFileSync(fs.existsSync(moved()) ? moved() : fs.existsSync(goserve()) ? goserve() : path.join(root(), oldFile), text);
 }
 
 module.exports = { read, get, append };
