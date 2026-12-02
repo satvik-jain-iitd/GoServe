@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Run: npm run test:live   (LIVE_URL changes the address; prod only after the owner's yes)
 export default defineConfig({
   testDir: "./tests/live",
+  testIgnore: /nightly.*\.live\.spec\.ts/,   // story 1864: the nightly run has its own config (one run, not 20)
   repeatEach: 20,
   workers: 1,
   timeout: 120_000,
