@@ -102,3 +102,27 @@ export function usePickupCodes(ids: string[], active: boolean): TripCodes | null
   const complete = ids.length > 0 && ids.every((id) => codes[id]);
   return { codes, complete, failed: failed && !complete };
 }
+
+// Story 1942: how many digits THIS order's codes have. New orders have 6; an order made before keeps 4 and must still finish.
+// Anything the server does not say clearly (a failed read, a number outside 4 to 6) is the current 6.
+export function parseCodeLength(v: unknown): number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 4 && v <= 6 ? v : 6;
+}
+
+// The words follow the boxes: "6 digit code" for a new order, "4 digit code" for one made before.
+export const codeWords = (len: number) => `${len} digit code`;
+
+export function useCodeLength(orderId: string): number {
+  const [len, setLen] = useState(6);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const { data, error } = await getClient().rpc("order_code_len_v1", { p_order: orderId });
+        if (live) setLen(error ? 6 : parseCodeLength(data));
+      } catch { /* the current length */ }
+    })();
+    return () => { live = false; };
+  }, [orderId]);
+  return len;
+}
