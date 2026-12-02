@@ -27,14 +27,8 @@ Live means on `main` and on the production web address.
 | The code the rider takes from the customer exists but is switched off on production (setting `drop_code_on` is false, read on 2 Dec 2026). | [`handoverCode.ts`](app/src/lib/handoverCode.ts). |
 | The order workflows and the error alert are built in n8n. | [`ops/n8n/order`](ops/n8n/order). |
 | The Android app is built from this folder. It shows the web app and takes push messages. | [`ops/android/customer`](ops/android/customer), [`build-apk.yml`](.github/workflows/build-apk.yml). |
-| Four database changes were applied on production on 2 Dec 2026, one file at a time. `nearest_pin_trust` fixes the nearest-pin lookup. `orders_status_guard` stops anyone writing an order status by hand. `purge_money_note` makes deleting an account also wipe the rider's note about money not collected. `push_job_card_fields` puts the kitchen name and phone, and the rider's phone, on the Android order card. | [`supabase/migrations`](supabase/migrations). |
+| Five database changes were applied on production on 2 Dec 2026, one file at a time. `nearest_pin_trust` fixes the nearest-pin lookup. `orders_status_guard` stops anyone writing an order status by hand. `purge_money_note` makes deleting an account also wipe the rider's note about money not collected. `push_job_card_fields` puts the kitchen name and phone, and the rider's phone, on the Android order card. `nightly_clear` adds `nightly_clear_v1` for the nightly test on dev; it refuses to run on production. | [`supabase/migrations`](supabase/migrations). |
 | Tests run on every pull request. | [`ci.yml`](.github/workflows/ci.yml), [Actions](https://github.com/satvik-jain-iitd/GoServe/actions). |
-
-## On `main`, but the database step has not run on production
-
-One database change is in [`supabase/migrations`](supabase/migrations) and has not been applied on production:
-
-- `nightly_clear`: adds `nightly_clear_v1`, which removes the nightly test order. Used on dev only. It refuses to run on production, so production needs it for nothing.
 
 ## On dev, not on production yet
 

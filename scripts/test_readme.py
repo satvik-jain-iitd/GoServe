@@ -12,17 +12,15 @@ class Readme(unittest.TestCase):
             self.assertTrue(f"https://goserve-app.pages.dev{path}" in README, path)
 
     def test_has_the_four_honest_sections(self):
-        for heading in ("## Live today", "## On `main`, but the database step has not run on production", "## On dev, not on production yet", "## Not built"):
+        for heading in ("## Live today", "## On dev, not on production yet", "## Not built"):
             self.assertTrue(heading in README, heading)
 
-    def test_says_four_changes_are_applied_on_production_and_only_nightly_clear_is_not(self):   # after the owner's prod steps of 2 Dec 2026
-        self.assertNotIn("These five database changes", README)
-        sec = README.split("## On `main`, but the database step has not run on production")[1].split("## On dev")[0]
-        self.assertIn("`nightly_clear`", sec)
-        for m in ("orders_status_guard", "purge_money_note", "push_job_card_fields", "nearest_pin_trust"):
-            self.assertNotIn(f"`{m}`", sec, m)
-            self.assertIn(f"`{m}`", README.split("## On `main`")[0], m)   # named in Live today
-        self.assertIn("applied on production on 2 Dec 2026", README)
+    def test_says_all_five_changes_are_applied_on_production(self):   # after the owner's prod steps of 2 Dec 2026
+        self.assertNotIn("has not been applied on production", README)
+        self.assertNotIn(README)
+        for m in ("orders_status_guard", "purge_money_note", "push_job_card_fields", "nearest_pin_trust", "nightly_clear"):
+            self.assertIn(f"`{m}`", README.split("## On dev")[0], m)
+        self.assertIn("Five database changes were applied on production on 2 Dec 2026", README)
 
     def test_makes_no_promise_with_a_date(self):
         self.assertIsNone(re.search(r"\bby (Sunday )?\d{0,2} ?(January|February|March|April|May|June|July|August|September|October|November|December)", README), "no 'by <date>' promise")
