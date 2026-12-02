@@ -245,7 +245,8 @@ def main(argv, env=os.environ):
     print(f"Prod project {name!r} ({ref}).")
     print(f"v1 migrations: {len(v1)} files, gaps: {plan['v1_gaps'] or 'none'}")
     print(f"v2 migrations: {len(v2)} files, missing (in this order): {plan['v2_missing'] or 'none'}")
-    print(f"functions: deployed {have_funcs or 'none'}; will deploy {"only " + funcs[0] if "--only" in argv else "all " + str(len(funcs)) + ": " + str(funcs)}")
+    will = f"only {funcs[0]}" if "--only" in argv else f"all {len(funcs)}: {funcs}"
+    print(f"functions: deployed {have_funcs or 'none'}; will deploy {will}")
     print(f"secrets set now: {have_secrets or 'none'}; will set: {want}; fresh ones not yet in the vault file: {[k for k in FRESH if not vault.get(k)] or 'none'}")
     print("push vault pair (push_notify_url, push_notify_secret): will be written. Anonymous sign-in is", "ON" if release_db.get_auth(ref).get("external_anonymous_users_enabled") else "OFF (will be switched on)")
     if gaps:   # story #1191: a release does not go on while dev has a function secret that prod lacks (the VAPID keys were missing on prod for days)
