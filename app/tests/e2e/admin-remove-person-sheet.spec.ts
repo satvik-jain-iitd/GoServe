@@ -67,3 +67,19 @@ test("S5 Back closes the sheet", async ({ page, context }) => {
   await expect(sheet).toHaveCount(0);
   expect(removes(net)).toHaveLength(0);
 });
+
+// #1947: the bin on a kitchen's Staff row did nothing, because the sheet was drawn only on the City list.
+test("K1 the bin on a kitchen's Staff row asks first, and Remove sends that kitchen", async ({ page, context }) => {
+  const net = await setup(context, page);
+  net.state.admin = true;
+  net.state.people = [{ kind: "kitchen", user_id: "u-7", email: "cook@example.com", kitchen_id: "k-1", kitchen_name: "Hauz Khas Kitchen" }];
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "City", exact: true }).click();
+  await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
+  await page.getByRole("button", { name: "Remove cook@example.com" }).click();
+  const sheet = page.getByRole("dialog", { name: "Remove cook@example.com? They lose access at once." });
+  await expect(sheet).toBeVisible();
+  expect(removes(net as never)).toHaveLength(0);
+  await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect.poll(() => removes(net as never)[0]?.body).toEqual({ p_kind: "kitchen", p_user: "u-7", p_kitchen: "k-1" });
+});
