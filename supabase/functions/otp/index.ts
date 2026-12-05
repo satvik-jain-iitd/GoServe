@@ -74,7 +74,8 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       const me = await deps.identify((req.headers.get("authorization") ?? "").replace(/^Bearer /i, ""));
       if (!me?.anonymous) return refuse(linked);
       const owner = await deps.owner(checked.phone);
-      if (!owner || owner.staff) return refuse({ ok: false, error: "not_a_customer", message: "This number signs in on a GoServe staff app with Google. Use another number." });
+      if (!owner) return refuse(linked);   // no confirmed owner: the staff line would be false for this person (reviewer, 6 Dec 2026)
+      if (owner.staff) return refuse({ ok: false, error: "not_a_customer", message: "This number signs in on a GoServe staff app with Google. Use another number." });
       const s = await deps.grant(owner.id, checked.phone);
       if (!s.ok) return refuse(s);
       return json(200, { ok: true, signed_in: true, phone: checked.phone, session: s.session });
@@ -114,7 +115,8 @@ export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, ano
     if (!a?.access_token || !a?.refresh_token) return { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
     return { ok: true, session: { access_token: a.access_token, refresh_token: a.refresh_token, expires_in: a.expires_in } };
   } finally {
-    await setPw(secret());
+    // The first password is never disclosed, so a failed second overwrite is safe to leave; the sign-in that worked is kept (reviewer, 6 Dec 2026).
+    try { await setPw(secret()); } catch { console.error("otp grant: the second overwrite of the one-time password failed"); }
   }
 };
 

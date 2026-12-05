@@ -201,14 +201,21 @@ Deno.test("in use: a caller that is not a guest gets phone_in_use as before, not
   assertEquals([res.status, (await res.json()).error, granted], [409, "phone_in_use", 0]);
 });
 
-Deno.test("in use: a staff number, or a number with no confirmed owner, is refused on the server", async () => {
-  for (const owner of [{ id: "u-k", staff: true }, null]) {
-    let granted = 0;
-    const res = await post(makeHandler(inUse({ owner: async () => owner, grant: async () => { granted++; return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
-    const a = await res.json();
-    assertEquals([res.status, a.error, granted], [403, "not_a_customer", 0]);
-    assertEquals(typeof a.message, "string");
-  }
+Deno.test("in use: a staff number is refused on the server with the staff line", async () => {
+  let granted = 0;
+  const res = await post(makeHandler(inUse({ owner: async () => ({ id: "u-k", staff: true }), grant: async () => { granted++; return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
+  const a = await res.json();
+  assertEquals([res.status, a.error, granted], [403, "not_a_customer", 0]);
+  assertEquals(typeof a.message, "string");
+});
+
+// Reviewer, 6 Dec 2026: the staff line is false for a number with no confirmed owner (unconfirmed on another account, or not found). That caller gets phone_in_use, as before.
+Deno.test("in use: a number with no confirmed owner gets phone_in_use as before, never the staff line, nothing is granted", async () => {
+  let granted = 0;
+  const res = await post(makeHandler(inUse({ owner: async () => null, grant: async () => { granted++; return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
+  const a = await res.json();
+  assertEquals([res.status, a.error, granted], [409, "phone_in_use", 0]);
+  assertEquals(/staff/i.test(a.message), false);
 });
 
 Deno.test("in use: a failed grant (two at once) is a true line and no session", async () => {
@@ -236,4 +243,23 @@ Deno.test("grant: password is 32+ random bytes, never in the answer, and overwri
     assertEquals(r.ok, tokenOk);
     if (r.ok) assertEquals(r.session, SESSION);
   }
+});
+
+// Reviewer, 6 Dec 2026: the second overwrite can fail (network). The sign-in already worked, so the session still comes back; one line is logged, with no value.
+Deno.test("grant: a failed second overwrite keeps the session and logs one line with no password", async () => {
+  let n = 0;
+  const f = (async (url: string) => {
+    if (url.includes("/admin/users/")) { if (++n === 2) throw new Error("network down"); return new Response("{}", { status: 200 }); }
+    return new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" } }), { status: 200 });
+  }) as typeof fetch;
+  const logs: string[] = [];
+  const err = console.error;
+  console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")); };
+  try {
+    const r = await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210");
+    assertEquals(r.ok, true);
+    if (r.ok) assertEquals(r.session, SESSION);
+  } finally { console.error = err; }
+  assertEquals(logs.length, 1);
+  assertEquals(/password|[A-Za-z0-9_-]{40,}/.test(logs[0].replace("one-time password", "")), false);
 });
