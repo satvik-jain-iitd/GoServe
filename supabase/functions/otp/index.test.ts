@@ -2,7 +2,7 @@
 // The rules (3 sends in 10 minutes, 5 tries, 10 minutes, one use) are in the database (scripts/test_otp.py); this handler checks the request, sends the
 // code through an injected sender, and on the right code links the phone to the caller's own user, so the guest orders stay with the account.
 import { assertEquals } from "jsr:@std/assert@1";
-import { makeHandler, withFixedCode, type Deps } from "./index.ts";
+import { makeHandler, mobileReady, withFixedCode, type Deps } from "./index.ts";
 
 const sent: unknown[][] = [];
 const linked: unknown[][] = [];
@@ -14,7 +14,7 @@ const deps = (o: Partial<Deps> = {}): Deps => ({
   check: async () => ({ ok: true, phone: "919876543210" }),
   link: async (...a) => { linked.push(a); return { ok: true }; },
   identify: async (token) => (token === "guest-tok" ? { id: "g1", anonymous: true } : token === "old-tok" ? { id: "u-old", anonymous: false } : null),
-  claim: async (...a) => { claimed.push(a); return { ok: true, orders: 2 }; }, ...o,
+  claim: async (...a) => { claimed.push(a); return { ok: true, orders: 2 }; }, ready: () => false, ...o,
 });
 const post = (h: ReturnType<typeof makeHandler>, route: string, b: unknown, opts: { token?: string | null; method?: string } = {}) =>
   h(new Request(`https://x.test/otp/${route}`, { method: opts.method ?? "POST", headers: { "content-type": "application/json", ...(opts.token === null ? {} : { authorization: `Bearer ${opts.token ?? "t"}` }) }, body: (opts.method ?? "POST") === "POST" ? JSON.stringify(b) : undefined }));
@@ -148,4 +148,30 @@ Deno.test("fixed code: a handler with it signs a number in on 123456", async () 
   const res = await post(makeHandler(withFixedCode(deps({ check: async () => ({ ok: false, error: "wrong_code", message: "m" }) }), "123456")), "verify", { phone: "9876543210", code: "123456" });
   assertEquals(res.status, 200);
   assertEquals(linked.length, 1);
+});
+
+// Story #1959 (S6 of epic #1953): the app asks if the mobile way can deliver a code. The answer is true or false, never the code, never the reason.
+Deno.test("ready: answers true or false with no digits in it, and needs no login", async () => {
+  for (const r of [true, false]) {
+    const res = await post(makeHandler(deps({ ready: () => r })), "ready", {}, { token: null });
+    const text = await res.text();
+    assertEquals(res.status, 200);
+    assertEquals(JSON.parse(text), { ok: true, ready: r });
+    assertEquals(/[0-9]/.test(text), false);
+  }
+});
+
+Deno.test("ready: true with a real sender or a six digit fixed code, false with neither", () => {
+  assertEquals(mobileReady({}), false);
+  assertEquals(mobileReady({ OTP_FIXED_CODE: "12345" }), false);
+  assertEquals(mobileReady({ OTP_FIXED_CODE: "123456" }), true);
+  assertEquals(mobileReady({ OTP_SMS_PROVIDER: "msg91" }), true);
+});
+
+Deno.test("fixed code: it passes only for a valid Indian mobile; any other number goes to the database", async () => {
+  let asked = 0;
+  const d = withFixedCode(deps({ check: async () => { asked++; return { ok: false, error: "wrong_code", message: "m" }; } }), "123456");
+  assertEquals((await d.check("9876543210", "123456")).ok, true);
+  for (const p of ["5876543210", "987654321", "98765432100", "abcdefghij"]) assertEquals((await d.check(p, "123456")).ok, false, p);
+  assertEquals(asked, 4);
 });

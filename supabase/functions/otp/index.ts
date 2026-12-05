@@ -17,6 +17,8 @@ export type Deps = {
   // story #558, the returning customer: who a token belongs to, and the one database move of a guest's orders to the signed-in account
   identify: (token: string) => Promise<{ id: string; anonymous: boolean } | null>;
   claim: (from: string, to: string) => Promise<{ ok: true; orders: number } | Refusal>;
+  // story #1959: can a code reach this number at all (a real sender, or the fixed test code)? The app hides the mobile way when it cannot.
+  ready: () => boolean;
 };
 const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, not_signed_in: 403, not_a_guest: 409, same_user: 400, claim_failed: 502 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -27,6 +29,7 @@ const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: 
 export const makeHandler = (deps: Deps) => async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const route = new URL(req.url).pathname.split("/").pop();
+  if (route === "ready") return json(200, { ok: true, ready: deps.ready() });   // true or false only: never the code, never which of the two made it true
   if (route !== "send" && route !== "verify" && route !== "claim") return json(404, { ok: false, error: "not_found" });
   let b: any;
   try { b = await req.json(); } catch { return json(400, { ok: false, error: "invalid_request" }); }
@@ -82,7 +85,11 @@ const identify = async (token: string) => {
   const u = await res.json();
   return u?.id ? { id: u.id as string, anonymous: u.is_anonymous === true } : null;
 };
+// Story #1959: the mobile way is ready when a real sender is set (OTP_SMS_PROVIDER) or the fixed test code is (OTP_FIXED_CODE, six digits).
+const SIX = /^[0-9]{6}$/;
+export const mobileReady = (env: { OTP_SMS_PROVIDER?: string; OTP_FIXED_CODE?: string }) => !!env.OTP_SMS_PROVIDER || SIX.test(env.OTP_FIXED_CODE ?? "");
 const live: Deps = {
+  ready: () => mobileReady({ OTP_SMS_PROVIDER: Deno.env.get("OTP_SMS_PROVIDER"), OTP_FIXED_CODE: Deno.env.get("OTP_FIXED_CODE") }),
   identify,
   claim: (from, to) => rpc("claim_guest_orders_v2", { p_from: from, p_to: to }),
   session: async (req) => {
@@ -104,8 +111,8 @@ const live: Deps = {
 // database check. `issue` and `sms` are untouched, so the send rules still hold. A wrong code still goes to the database. Risk, said once: anyone can sign in as any
 // number while this is set; it is the owner's call for the test phase (the privacy page already says the app is in testing).
 export const withFixedCode = (deps: Deps, fixed: string | undefined): Deps =>
-  fixed && /^[0-9]{6}$/.test(fixed)
-    ? { ...deps, check: (phone, code) => (code === fixed ? Promise.resolve({ ok: true as const, phone: stored(phone) }) : deps.check(phone, code)) }
+  fixed && SIX.test(fixed)
+    ? { ...deps, check: (phone, code) => (code === fixed && /^[6-9][0-9]{9}$/.test(phone) ? Promise.resolve({ ok: true as const, phone: stored(phone) }) : deps.check(phone, code)) }
     : deps;
 // The env is read when a code is checked, not at import: the test run has no env permission.
 const liveWithFixed: Deps = { ...live, check: (phone, code) => withFixedCode(live, Deno.env.get("OTP_FIXED_CODE")).check(phone, code) };
