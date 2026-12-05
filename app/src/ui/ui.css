@@ -513,7 +513,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-welcome header { display: flex; flex-direction: column; gap: 10px; }
 .ui-welcome h1 { margin: 0; }
 .ui-welcome .ui-lockup { display: block; width: 100%; height: auto; }
-.ui-welcome-kicker { margin: 0; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); letter-spacing: 0.04em; color: var(--gs-text-muted); }
+.ui-welcome-kicker { margin: 0; font-family: var(--gs-font-mono); letter-spacing: 0.04em; color: var(--gs-text-muted); }
 .ui-welcome .ui-slip { margin-top: 40px; flex: 1; }
 .ui-welcome .ui-slip-body { gap: var(--gs-space-4); }
 .ui-welcome-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
