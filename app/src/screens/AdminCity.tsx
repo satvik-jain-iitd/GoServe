@@ -137,6 +137,12 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
   };
   const removeButton = (p: Person) => <button type="button" className="ui-btn ghost icon ui-trash" aria-label={`Remove ${p.email ?? p.user_id}`} title="Remove" onClick={() => void remove(p)}>{TRASH}</button>;
 
+  const leavingSheet = (   // #1947: one sheet for every view that has a remove button (the kitchen's Staff rows and the City list)
+    <Sheet open={leaving !== null} title={leaving ? `Remove ${leaving.email ?? leaving.user_id}? They lose access at once.` : ""} onClose={() => setLeaving(null)}>
+      {leaving && <div className="ui-sheet-acts"><div className="ui-row-pair"><button type="button" className="ui-btn big danger-fill" onClick={() => void reallyRemove(leaving)}>Remove</button><button type="button" className="ui-btn ghost big" autoFocus onClick={() => setLeaving(null)}>Keep</button></div></div>}
+    </Sheet>
+  );
+
   if (view.kind === "add") return (   // A7
     <>
       <header className="ui-head">
@@ -214,6 +220,7 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
           {invitesOf(k.id).map(inviteRow)}
         </section>
         {editing && <KitchenSheet k={k} onClose={() => setEditing(false)} onDone={async () => { setEditing(false); await reload(); }} />}
+        {leavingSheet}
         <AdminMenu kitchenId={k.id} kitchenName={k.name} onError={onError} onAdd={() => onView({ kind: "adddish", id: k.id })} />
         {k.active && (
           <section className="ui-group" aria-label="Leaving GoServe">
@@ -263,9 +270,7 @@ export function AdminCity({ kitchens, people, invites, riders, onError, reload, 
         {people.filter((p) => p.kind === "admin").map((p) => <div key={p.user_id} className="ui-row ui-row-static"><span className="ui-row-label"><span>{firstName(p)}</span><span className="ui-row-sub mono">Admin · {p.email ?? p.user_id}</span></span>{isOwner(p) ? <span className="ui-tag ready">Owner</span> : removeButton(p)}</div>)}
         <div className="ui-pad-y"><button type="button" className="ui-btn ghost" onClick={() => { onError(null); markLeft(); onView({ kind: "addperson" }); }}>+ Add a person</button></div>
       </section>
-      <Sheet open={leaving !== null} title={leaving ? `Remove ${leaving.email ?? leaving.user_id}? They lose access at once.` : ""} onClose={() => setLeaving(null)}>
-        {leaving && <div className="ui-sheet-acts"><div className="ui-row-pair"><button type="button" className="ui-btn big danger-fill" onClick={() => void reallyRemove(leaving)}>Remove</button><button type="button" className="ui-btn ghost big" autoFocus onClick={() => setLeaving(null)}>Keep</button></div></div>}
-      </Sheet>
+      {leavingSheet}
       <Sheet open={fix !== null} title="Rider's name and number" onClose={() => setFix(null)}>
         {fix && <div className="ui-form ui-form-flush">
           <div className="ui-field"><label htmlFor="f-name">Name</label><input id="f-name" type="text" value={fix.name} onChange={(e) => setFix({ ...fix, name: e.target.value })} /></div>
