@@ -22,6 +22,8 @@ export type Deps = {
   // story #1959: a number that already has an account. Who owns it (a confirmed number; staff flagged), and a session for that owner, made on the server.
   owner: (phone: string) => Promise<{ id: string; staff: boolean } | null>;
   grant: (userId: string, phone: string) => Promise<{ ok: true; session: Session } | Refusal>;
+  // reviewer, 6 Dec 2026: put back every grant hold older than 60 seconds (a grant that died), before a route that touches sign-in does anything else
+  sweep: () => Promise<void>;
 };
 export type Session = { access_token: string; refresh_token: string; expires_in: number };
 const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, sign_in_clash: 409, not_a_customer: 403, not_signed_in: 403, not_a_guest: 409, same_user: 400, claim_failed: 502 };
@@ -59,6 +61,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
     const user = await deps.session(req);
     if (!user) return json(401, { ok: false, error: "unauthorized", message: "Sign in first." });
     if (bad) return json(400, { ok: false, error: "invalid_request" });
+    if (route === "verify") {
+      try { await deps.sweep(); } catch { console.error("otp: putting back stale grant holds failed"); }   // never stops the sign-in; the next route sweeps again
+    }
     if (route === "send") {
       const issued = await deps.issue(b.phone);
       if (!issued.ok) return refuse(issued);
@@ -111,9 +116,19 @@ export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, ano
     f(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body) });
   const clash: Refusal = { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
   const pw = secret();
-  const began = await rpc("otp_grant_begin_v1", { p_user: userId, p_secret: pw });
-  if (!began.ok) throw new Error("grant failed");
-  if ((await began.json()) !== true) return clash;
+  // Once begin was sent, end runs unless begin clearly said "another grant is running" (reviewer, 6 Dec 2026): an answer that could not be read may come
+  // after the database changed. ponytail: if that unreadable answer was really a refusal, end puts back the other grant's hold early and that grant gets
+  // the clash line (a retry works); the customer's own password is never lost.
+  let began: unknown;
+  try {
+    const res = await rpc("otp_grant_begin_v1", { p_user: userId, p_secret: pw });
+    if (!res.ok) throw new Error("grant failed");
+    began = await res.json();
+  } catch (e) {
+    try { await rpc("otp_grant_end_v1", { p_user: userId }); } catch { console.error("otp grant: putting the saved password back failed"); }
+    throw e;
+  }
+  if (began !== true) return clash;
   try {
     const res = await f(`${base}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anonKey, "content-type": "application/json" }, body: JSON.stringify({ phone, password: pw }) });
     const a = res.ok ? await res.json() : null;
@@ -133,6 +148,7 @@ const live: Deps = {
   identify,
   owner: async (phone) => { const o = await rpc("otp_phone_owner_v2", { p_phone: phone }); return o?.id ? { id: o.id, staff: o.staff === true } : null; },
   grant: (id, phone) => makeGrant(fetch, url(), service(), Deno.env.get("SUPABASE_ANON_KEY")!)(id, phone),
+  sweep: async () => { await rpc("otp_grant_sweep_v1", {}); },
   claim: (from, to) => rpc("claim_guest_orders_v2", { p_from: from, p_to: to }),
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");

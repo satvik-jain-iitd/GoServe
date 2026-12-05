@@ -46,3 +46,14 @@ begin
 end $$;
 revoke all on function otp_grant_end_v1(uuid) from public, anon, authenticated;
 grant execute on function otp_grant_end_v1(uuid) to service_role;
+
+-- A grant that died before its end leaves the one-time hash on the account, and the customer's own password fails until the next grant for that account.
+-- The sweep puts back every hold older than 60 seconds (same body as end); the otp routes that touch sign-in call it first (reviewer, 6 Dec 2026).
+create or replace function otp_grant_sweep_v1() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update auth.users u set encrypted_password = h.saved_hash from otp_grant_holds h where h.user_id = u.id and h.at <= now() - interval '60 seconds';
+  delete from otp_grant_holds where at <= now() - interval '60 seconds';
+end $$;
+revoke all on function otp_grant_sweep_v1() from public, anon, authenticated;
+grant execute on function otp_grant_sweep_v1() to service_role;

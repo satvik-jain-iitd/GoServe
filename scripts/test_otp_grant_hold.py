@@ -61,10 +61,22 @@ class GrantHold(unittest.TestCase):
                 f"select otp_grant_begin_v1('{U}', 'next') as ok", f"select otp_grant_end_v1('{U}')", f"select {PW} as pw")
         self.assertEqual(r[-1]["pw"], OWN, r)
 
+    def test_the_sweep_puts_back_a_stale_hold_so_the_customer_password_works_again(self):
+        # Reviewer, 6 Dec 2026: a grant that died (no end) leaves the one-time hash on the account; the otp routes sweep at their start.
+        r = run(user(OWN), f"select otp_grant_begin_v1('{U}', 'crashed')", f"update otp_grant_holds set at = now() - interval '61 seconds' where user_id = '{U}'",
+                "select otp_grant_sweep_v1()", f"select {PW} as pw, (select count(*) from otp_grant_holds where user_id = '{U}') as holds")
+        self.assertEqual((r[-1]["pw"], r[-1]["holds"]), (OWN, 0), r)
+
+    def test_the_sweep_leaves_a_running_grant_alone(self):
+        r = run(user(OWN), f"select otp_grant_begin_v1('{U}', 'running')", "select otp_grant_sweep_v1()",
+                f"select {PW} <> '{OWN}' as one_time, (select count(*) from otp_grant_holds where user_id = '{U}') as holds")
+        self.assertEqual((r[-1]["one_time"], r[-1]["holds"]), (True, 1), r)
+
     def test_only_the_service_role_may_call_them(self):
         for who in ("set local role anon", "set local role authenticated"):
             self.assertIn("permission denied", str(run(user(OWN), who, f"select otp_grant_begin_v1('{U}', 'x')")), who)
             self.assertIn("permission denied", str(run(user(OWN), who, f"select otp_grant_end_v1('{U}')")), who)
+            self.assertIn("permission denied", str(run(user(OWN), who, "select otp_grant_sweep_v1()")), who)
 
 
 if __name__ == "__main__":

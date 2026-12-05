@@ -15,7 +15,7 @@ const deps = (o: Partial<Deps> = {}): Deps => ({
   link: async (...a) => { linked.push(a); return { ok: true }; },
   identify: async (token) => (token === "guest-tok" ? { id: "g1", anonymous: true } : token === "old-tok" ? { id: "u-old", anonymous: false } : null),
   claim: async (...a) => { claimed.push(a); return { ok: true, orders: 2 }; }, ready: () => false,
-  owner: async () => null, grant: async () => ({ ok: false, error: "no", message: "m" }), ...o,
+  owner: async () => null, grant: async () => ({ ok: false, error: "no", message: "m" }), sweep: async () => {}, ...o,
 });
 const post = (h: ReturnType<typeof makeHandler>, route: string, b: unknown, opts: { token?: string | null; method?: string } = {}) =>
   h(new Request(`https://x.test/otp/${route}`, { method: opts.method ?? "POST", headers: { "content-type": "application/json", ...(opts.token === null ? {} : { authorization: `Bearer ${opts.token ?? "t"}` }) }, body: (opts.method ?? "POST") === "POST" ? JSON.stringify(b) : undefined }));
@@ -226,12 +226,16 @@ Deno.test("in use: a failed grant (two at once) is a true line and no session", 
 
 // The grant itself (reviewer, 6 Dec 2026): the account's password state is the same after the grant. otp_grant_begin_v1 saves the account's own hash and sets
 // a one-time one from a random secret of 32 bytes; the password grant runs; otp_grant_end_v1 puts the saved hash back, also after a failed grant.
-const grantFetch = (o: { begin?: boolean; token?: boolean; endThrows?: boolean } = {}) => {
+const grantFetch = (o: { begin?: boolean | "throws" | "500"; token?: boolean; endThrows?: boolean } = {}) => {
   const calls: { url: string; body: Record<string, unknown> }[] = [];
   const f = (async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body ?? "{}"));
     calls.push({ url, body });
-    if (url.endsWith("/rpc/otp_grant_begin_v1")) return new Response(JSON.stringify(o.begin ?? true), { status: 200 });
+    if (url.endsWith("/rpc/otp_grant_begin_v1")) {
+      if (o.begin === "throws") throw new Error("connection reset after the database answered");
+      if (o.begin === "500") return new Response("upstream timeout", { status: 504 });
+      return new Response(JSON.stringify(o.begin ?? true), { status: 200 });
+    }
     if (url.endsWith("/rpc/otp_grant_end_v1")) { if (o.endThrows) throw new Error("network down"); return new Response("null", { status: 200 }); }
     if (url.includes("/admin/users/")) throw new Error("the admin password API must not be used");
     return (o.token ?? true) ? new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" } }), { status: 200 }) : new Response("{}", { status: 400 });
@@ -277,4 +281,38 @@ Deno.test("grant: a failed put-back keeps the session and logs one line with no 
   const secret = String(calls[0].body.p_secret);
   assertEquals(logs.length, 1);
   assertEquals(logs[0].includes(secret), false);
+});
+
+// Reviewer, 6 Dec 2026 (stale holds): once begin was sent, end always runs, also when begin's answer could not be read (the database may have changed).
+Deno.test("grant: begin's answer unreadable still puts the saved password back, and the caller gets otp_unavailable", async () => {
+  for (const begin of ["throws", "500"] as const) {
+    const { f, calls } = grantFetch({ begin });
+    let threw = false;
+    try { await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210"); } catch { threw = true; }
+    assertEquals(threw, true, begin);
+    assertEquals(calls.filter((c) => c.url.endsWith("/rpc/otp_grant_end_v1")).map((c) => c.body), [{ p_user: "u-old" }], begin);
+    assertEquals(calls.some((c) => c.url.includes("grant_type=password")), false, begin);
+  }
+});
+
+// Reviewer, 6 Dec 2026: a grant that died leaves a hold; every sign-in route puts back holds older than 60 seconds before it does anything else.
+Deno.test("verify: stale holds are swept first, and a failed sweep does not stop the sign-in", async () => {
+  const order: string[] = [];
+  const h = makeHandler(deps({ sweep: async () => { order.push("sweep"); }, check: async () => { order.push("check"); return { ok: true, phone: "919876543210" }; } }));
+  assertEquals((await post(h, "verify", { phone: "9876543210", code: "123456" })).status, 200);
+  assertEquals(order, ["sweep", "check"]);
+  const logs: string[] = [];
+  const err = console.error;
+  console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")); };
+  try {
+    const h2 = makeHandler(deps({ sweep: async () => { throw new Error("db down"); } }));
+    assertEquals((await post(h2, "verify", { phone: "9876543210", code: "123456" })).status, 200);
+  } finally { console.error = err; }
+  assertEquals(logs, ["otp: putting back stale grant holds failed"]);
+});
+
+Deno.test("send: no sweep (it touches no account)", async () => {
+  let swept = 0;
+  await post(makeHandler(deps({ sweep: async () => { swept++; } })), "send", { phone: "9876543210" });
+  assertEquals(swept, 0);
 });
