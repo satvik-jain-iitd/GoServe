@@ -1,7 +1,7 @@
 // The phone code sheets of the Ink journeys boards O1 to O9 (story #551): number, code with a resend timer, the contract's errors, a number that is already used.
 import { useEffect, useRef, useState } from "react";
 import { useBackCloses } from "../lib/back";
-import { useSheetFit } from "../ui";
+import { Lockup, useSheetFit } from "../ui";
 import { capture } from "../lib/analytics";
 import { finishSignIn, isMobile, sendCode, sendSignInCode, showPhone, verifyCode, type OtpResult } from "../lib/otp";
 import { getClient } from "../lib/supabase";
@@ -16,7 +16,7 @@ function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins"
   return (
     <main className="ui-welcome">
       <header>
-        <h1><img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="350" height="50" /></h1>
+        <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
         <p className="ui-welcome-kicker">{kicker}</p>
       </header>

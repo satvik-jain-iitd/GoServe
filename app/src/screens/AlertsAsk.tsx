@@ -1,5 +1,6 @@
 // Story #1049 part 2 (board N0): first open, after the number, the customer is asked for order alerts once, so they never have to find the switch in the profile.
 // Turn on asks the phone's notification permission and moves on either way; I'll check the app myself moves on and the profile switch stays off.
+import { Lockup } from "../ui";
 import { useRef } from "react";
 import { useAfterMotion } from "../lib/afterMotion";
 
@@ -11,7 +12,7 @@ export function AlertsAsk({ busy, onTurnOn, onNotNow }: Props) {
   return (
     <section className="ui-landing">
       <header className="ui-landing-head">
-        <h1><img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="350" height="50" /></h1>
+        <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
         <p className="ui-kicker">Hot meals from our kitchen for you in 20 mins</p>
       </header>
