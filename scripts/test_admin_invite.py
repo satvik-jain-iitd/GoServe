@@ -17,7 +17,7 @@ def run(*stmts):
 
 def user(uid, email, confirmed=True):
     at = "now()" if confirmed else "null"
-    return f"insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('{uid}', {email!r}, {at}, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')"
+    return f"insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('{uid}', {email!r}, {at}, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'); insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at) select 'google-' || id, id, jsonb_build_object('sub', id, 'email', email), 'google', now(), now() from auth.users where id = '{uid}'"   # epic 1953: staff rights come only from a Google identity, so the stand-in user signs in with Google
 
 
 SETUP = [user(ADMIN, "boss@example.com"), user(EXISTING, "old.customer@example.com"), user(NOBODY, "nobody@example.com"), f"insert into admins (user_id) values ('{ADMIN}')"]
