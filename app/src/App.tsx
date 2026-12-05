@@ -58,8 +58,8 @@ import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { OtpSheet } from "./screens/OtpSheet";
 import { Skeleton, Sheet } from "./ui";
-import { otpLoginOn, rememberOtpSetting } from "./lib/otpGate";
-import { watchOtpSwitch } from "./lib/otpSwitch";
+import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
+import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
 import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
@@ -153,6 +153,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const stop = watchOtpSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberOtpSetting(v); setOtpSetting(v); });   // story #1106: the last read is kept for offline
     return () => { clearTimeout(giveUp); stop(); };
   }, [lock]);
+  // Story #1961: the email sign-in switch (settings row email_login_on). It never holds the first screen: until it is read, the last value this phone read stands in.
+  const [emailSetting, setEmailSetting] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (lock !== "customer") return;
+    return watchEmailSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberEmailSetting(v); setEmailSetting(v); });
+  }, [lock]);
+  const emailWay = lock === "customer" && emailLoginOn(emailSetting, window.localStorage);
   const wall = lock === "customer";   // the customer app's front door: a signed-out customer meets Google (or the phone code) before the menu
   const gate = lock === "customer" && otpSetting !== undefined && otpLoginOn(otpSetting, import.meta.env, window.localStorage);
   const [verified, setVerified] = useState(false);
