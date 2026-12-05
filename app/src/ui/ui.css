@@ -858,8 +858,11 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 
 /* Story 1103, board O0g-B: the thali picture of the welcome screen, 306 x 181, centred between the title and Continue with Google. */
 
-/* Story 1107: a failed logo keeps its shape (the lockup is 350 x 50), so offline it can never become a huge box. */
+/* Story 1107: a failed logo keeps its shape (the lockup box is 7:1), so offline it can never become a huge box. */
 .ui-lockup { aspect-ratio: 7 / 1; object-fit: contain; }
+/* Story 1949: one lockup everywhere, GoServe as one word (1477 x 246 file). The box does not change (a seventh of the row high, so nothing on any screen moves); the picture is centred in it, and so is the line under it. Landscape: the narrow box is centred. After the base rules on purpose. */
+.ui-landing-head .ui-logo, .ui-welcome .ui-lockup { object-position: center; margin-inline: auto; }
+.ui-landing-head .ui-kicker, .ui-welcome-kicker { text-align: center; }
 
 /* Story 1129, board NK-L2: the co-founder's letter after Tell me. The slip runs to the bottom of the screen like every onboarding step; Share and Change location sit at its foot. */
 .ui-founder { display: flex; flex-direction: column; }
