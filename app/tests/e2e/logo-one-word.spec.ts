@@ -1,4 +1,4 @@
-// Story #1949: GoServe is one word with the pin after it, on every app. The lockup is 1477 x 246 (letters keep the height they had), centred with the line under it.
+// Story 1949: GoServe is one word with the pin after it, on every app. The file is 1477 x 246; its box stays the old 7:1 (so nothing moves), the picture is centred in it, and so is the line under it.
 import { test, expect, type Page } from "@playwright/test";
 import { setup } from "./helpers";
 
@@ -8,7 +8,7 @@ const centre = (page: Page, kicker: string) => page.evaluate((k) => {
   const r = img.getBoundingClientRect();
   const p = Array.from(document.querySelectorAll(".ui-welcome-kicker, .ui-kicker")).find((e) => e.textContent === k) as HTMLElement;
   const t = document.createRange(); t.selectNodeContents(p); const tr = t.getBoundingClientRect();
-  return { natural: [img.naturalWidth, img.naturalHeight], ratio: r.width / r.height, logoGap: (r.left - row.left) - (row.right - r.right), textGap: (tr.left - row.left) - (row.right - tr.right), letterH: r.height, rowW: row.width };
+  return { natural: [img.naturalWidth, img.naturalHeight], ratio: r.width / r.height, logoGap: (r.left - row.left) - (row.right - r.right), textGap: (tr.left - row.left) - (row.right - tr.right), letterH: r.height, rowW: row.width, fit: { fit: getComputedStyle(img).objectFit, pos: getComputedStyle(img).objectPosition } };
 }, kicker);
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -21,10 +21,11 @@ for (const [path, kicker, guest] of [["/customer/", "Hot meals from our kitchen 
     await expect.poll(() => page.locator("img.ui-lockup").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
     const m = await centre(page, kicker);
     expect(m.natural).toEqual([1477, 246]);
-    expect(Math.abs(m.ratio - 1477 / 246)).toBeLessThan(0.02);
+    expect(Math.abs(m.ratio - 7)).toBeLessThan(0.02);   // the box is the old one: a seventh of the row high, nothing moves
+    expect(m.fit).toEqual({ fit: "contain", pos: "50% 50%" });
     expect(Math.abs(m.logoGap)).toBeLessThan(2);
     expect(Math.abs(m.textGap)).toBeLessThan(2);
-    expect(Math.abs(m.letterH - m.rowW * 246 / 1716)).toBeLessThan(1.5);   // the letters keep the height the old lockup had: the old file was row-wide at 1716 x 246
+    expect(Math.abs(m.letterH - m.rowW / 7)).toBeLessThan(0.5);   // the letters keep the height the old lockup had: a seventh of the row (the old box was 7:1)
   });
 }
 
@@ -43,7 +44,7 @@ test("L3 offline the logo keeps its shape (story 1107)", async ({ page, context 
   await page.route("**/brand/lockup-day.png", (r) => r.abort());
   await page.goto("/customer/");
   const box = await page.locator("img.ui-lockup").boundingBox();
-  expect(box!.width / box!.height).toBeCloseTo(1477 / 246, 1);
+  expect(box!.width / box!.height).toBeCloseTo(7, 1);
 });
 
 test("L4 the rider landing (a signed-in phone that is not a rider) is centred too", async ({ page, context }) => {
