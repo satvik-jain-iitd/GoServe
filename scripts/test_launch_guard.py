@@ -1,0 +1,68 @@
+# Story #1963 (S10 of epic #1953): the launch guard for the fixed test code. The nightly run reads prod (names of the function secrets, and the settings row
+# live_customers) and is red when the fixed code could meet a real customer: OTP_FIXED_CODE with live_customers on, or OTP_FIXED_CODE beside a real SMS sender.
+# Run: python3 -m unittest scripts/test_launch_guard.py
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from launch_guard import reasons, main
+
+
+class Guard(unittest.TestCase):
+    def test_quiet_while_testing(self):
+        self.assertEqual(reasons({"OTP_FIXED_CODE"}, live=False), [])
+        self.assertEqual(reasons(set(), live=True), [])
+        self.assertEqual(reasons({"OTP_SMS_PROVIDER"}, live=True), [])
+
+    def test_red_with_the_fixed_code_and_live_customers(self):
+        r = reasons({"OTP_FIXED_CODE"}, live=True)
+        self.assertEqual(len(r), 1)
+        self.assertIn("live_customers", r[0])
+        self.assertIn("OTP_FIXED_CODE", r[0])
+
+    def test_red_with_the_fixed_code_beside_a_real_sender(self):
+        r = reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=False)
+        self.assertEqual(len(r), 1)
+        self.assertIn("OTP_SMS_PROVIDER", r[0])
+
+    def test_both_reasons_are_named(self):
+        self.assertEqual(len(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=True)), 2)
+
+    def test_main_exits_1_and_names_the_reason(self):
+        out = []
+        code = main(read=lambda: ({"OTP_FIXED_CODE"}, True), say=out.append)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("live_customers" in o for o in out), out)
+
+    def test_main_exits_0_when_quiet_and_never_prints_a_value(self):
+        out = []
+        self.assertEqual(main(read=lambda: ({"OTP_FIXED_CODE"}, False), say=out.append), 0)
+        self.assertFalse(any("123456" in o for o in out), out)
+
+    def test_a_failed_read_is_red_not_quiet(self):
+        out = []
+        def boom():
+            raise RuntimeError("401")
+        self.assertEqual(main(read=boom, say=out.append), 1)
+
+
+class Workflow(unittest.TestCase):
+    """The guard runs in its own scheduled workflow, never in the nightly run (that one is dev only, story 1864)."""
+    W = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+
+    def test_its_own_scheduled_job_runs_the_guard_with_the_management_token_only(self):
+        t = open(os.path.join(self.W, "launch-guard.yml")).read()
+        self.assertIn("schedule:", t)
+        self.assertIn("python3 scripts/launch_guard.py", t)
+        self.assertIn("secrets.SUPABASE_ACCESS_TOKEN", t)
+        self.assertNotIn("SERVICE_ROLE", t)
+        self.assertNotIn("pull_request", t)
+
+    def test_the_privacy_page_says_the_app_is_in_testing_while_the_code_is_set(self):
+        t = open(os.path.join(self.W, "..", "..", "app", "public", "privacy", "index.html")).read()
+        self.assertIn("GoServe is in testing.", t)
+
+    def test_the_nightly_run_stays_dev_only(self):
+        self.assertNotIn("launch_guard", open(os.path.join(self.W, "nightly.yml")).read())
+
+
+if __name__ == "__main__":
+    unittest.main()
