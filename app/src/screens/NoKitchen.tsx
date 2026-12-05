@@ -1,5 +1,6 @@
 // Story #1049 part 3 (board NK-A, replaces the old pin-code screen S-NoKitchen): no kitchen serves this pin. The place in the customer's own words, Change location (back to the map),
 // and Tell me when you come here (one stored ask per person and pin).
+import { Lockup } from "../ui";
 import { useEffect, useRef, useState } from "react";
 import { cardWords } from "../lib/pinMap";
 import { KICKER, MOTTO, RULE, SIGN, SITE, TITLE, letterParas, letterText } from "../lib/founderLetter";
@@ -73,7 +74,7 @@ function FounderNote({ place, offerPaise, onChange }: { place: string; offerPais
   return (
     <section className="ui-landing">
       <header className="ui-landing-head">
-        <h1><img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="350" height="50" /></h1>
+        <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
       </header>
       <div ref={letter} className="ui-slip ui-founder" role="group" aria-label={KICKER}>
@@ -109,7 +110,7 @@ export function NoKitchen({ address, ask, error, offerPaise, onChange, onTell, o
   return (
     <section className="ui-landing">
       <header className="ui-landing-head">
-        <h1><img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="350" height="50" /></h1>
+        <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
         <p className="ui-kicker">Hot meals from our kitchen for you in 20 mins</p>
       </header>

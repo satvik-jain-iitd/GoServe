@@ -4,6 +4,7 @@
 // from the pin code and, when allowed, the place.
 // Story 1528: no box to type an address and a postal code here; a place always comes with a point from the map. When the kitchen of a place could not be read (no internet),
 // the same box says so and the filled button is "Try again".
+import { Lockup } from "../ui";
 import { useEffect, useRef, useState, type Ref } from "react";
 import type { Area } from "../lib/area";
 import { currentPlace, locLine, locWhy, type LocWhy, type Place } from "../lib/locate";
@@ -45,7 +46,7 @@ export function AreaScreen({ busy, error, onRetry, onMap, onSearch, finding }: P
   return (
     <section className="ui-landing">
       <header className="ui-landing-head">
-        <h1><img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="350" height="50" /></h1>
+        <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
         <p className="ui-kicker">Hot meals from our kitchen for you in 20 mins</p>
       </header>
