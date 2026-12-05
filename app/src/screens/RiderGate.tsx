@@ -1,6 +1,6 @@
 // The rider app's door on the Ink v3 boards R1 and R2 (story H11, #194; story A5): sign in, the gate, and while online the location every 10 seconds.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { claimInvites } from "../lib/admin";
+import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateState, type RiderRow } from "../lib/rider";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { SignIn } from "./SignIn";
@@ -11,6 +11,7 @@ import { ScooterIcon } from "../ui/LineIcons";
 export function RiderGate({ children }: { children: (gate: RiderGateState) => ReactNode }) {
   const [rider, setRider] = useState<RiderRow | null | undefined>(undefined);   // undefined: still loading
   const [uid, setUid] = useState<string | null>(null);
+  const [hasPassword, setHasPassword] = useState(false);   // epic 1953: the claim was refused because the account has a password
   const [anonymous, setAnonymous] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [noLocation, setNoLocation] = useState(false);   // story 1497: the phone refused the location while Online; the rider is told, since the customer cannot see him
@@ -22,7 +23,9 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
       let guest = true;
       try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); } catch { /* unknown: treat as not signed in */ }
       let r = await getRider(getClient(), id);
-      if (!r && !guest && (await claimInvites(getClient())) > 0) r = await getRider(getClient(), id);   // story 875: an invite the sign-up trigger missed
+      const claimed = !r && !guest ? await claimInvites(getClient()) : 0;
+      setHasPassword(claimed === -1);
+      if (claimed > 0) r = await getRider(getClient(), id);   // story 875: an invite the sign-up trigger missed
       setRider(r);
     }, () => setRider(null))
       .catch(() => { setError("Could not load your rider details. Check your connection."); setRider(null); });
@@ -59,7 +62,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right="Signed in" label="Not a rider" error={error}>
             <>
               <h2 className="ui-slip-title">Not a rider yet</h2>
-              <p role="status">This Google account is not on the rider list. Ask the admin to add it, then open this page again.</p>
+              <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the rider list. Ask the admin to add it, then open this page again.</>}</p>
               <button type="button" className="ui-btn big" onClick={() => window.location.reload()}>Check again</button>
               <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
             </>

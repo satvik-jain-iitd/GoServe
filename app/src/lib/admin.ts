@@ -101,6 +101,8 @@ export async function listInvites(c: Client): Promise<Invite[]> {
 export const cancelInvite = async (c: Client, id: string) => adminMessage((await c.rpc("admin_cancel_invite", { p_id: id })).error);
 /** The link an invited person opens: the kitchen app for a cook, the rider app for a rider, the admin app for an admin (story #968). */
 export const inviteLink = (kind: "kitchen" | "rider" | "admin", origin: string): string => `${origin.replace(/\/$/, "")}/${kind}/`;
+/** Epic 1953 (S14): the claim answers -1 when an invite or the owner email waits but the account also has a password; staff sign in with Google only. */
+export const HAS_PASSWORD = "This account also has a GoServe password. Staff sign in with Google only. Ask the owner.";
 /** The gate's safety check (story 875): how many waiting invites this signed-in account just claimed. Any failure is 0 and the gate carries on. */
 export async function claimInvites(c: Client): Promise<number> {
   try {
