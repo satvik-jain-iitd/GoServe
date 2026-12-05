@@ -19,8 +19,12 @@ export type Deps = {
   claim: (from: string, to: string) => Promise<{ ok: true; orders: number } | Refusal>;
   // story #1959: can a code reach this number at all (a real sender, or the fixed test code)? The app hides the mobile way when it cannot.
   ready: () => boolean;
+  // story #1959: a number that already has an account. Who owns it (a confirmed number; staff flagged), and a session for that owner, made on the server.
+  owner: (phone: string) => Promise<{ id: string; staff: boolean } | null>;
+  grant: (userId: string, phone: string) => Promise<{ ok: true; session: Session } | Refusal>;
 };
-const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, not_signed_in: 403, not_a_guest: 409, same_user: 400, claim_failed: 502 };
+export type Session = { access_token: string; refresh_token: string; expires_in: number };
+const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, sign_in_clash: 409, not_a_customer: 403, not_signed_in: 403, not_a_guest: 409, same_user: 400, claim_failed: 502 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 // Indian mobiles are stored as 91 plus the ten digits, in otp_codes and in Supabase Auth (migration 20261027210000_otp.sql).
 export const stored = (digits: string) => "91" + digits;
@@ -64,6 +68,17 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
     const checked = await deps.check(b.phone, b.code);
     if (!checked.ok) return refuse(checked);
     const linked = await deps.link(user, checked.phone);
+    if (!linked.ok && linked.error === "phone_in_use") {
+      // Story #1959: the code passed and the number is another account's. A guest is signed in as that account here, on the server; anyone else gets
+      // phone_in_use as before. The app sets the session, then /otp/claim moves the guest's orders.
+      const me = await deps.identify((req.headers.get("authorization") ?? "").replace(/^Bearer /i, ""));
+      if (!me?.anonymous) return refuse(linked);
+      const owner = await deps.owner(checked.phone);
+      if (!owner || owner.staff) return refuse({ ok: false, error: "not_a_customer", message: "This number signs in on a GoServe staff app with Google. Use another number." });
+      const s = await deps.grant(owner.id, checked.phone);
+      if (!s.ok) return refuse(s);
+      return json(200, { ok: true, signed_in: true, phone: checked.phone, session: s.session });
+    }
     if (!linked.ok) return refuse(linked);
     return json(200, { ok: true, linked: true, phone: checked.phone, user_id: user });
   } catch {
@@ -85,12 +100,32 @@ const identify = async (token: string) => {
   const u = await res.json();
   return u?.id ? { id: u.id as string, anonymous: u.is_anonymous === true } : null;
 };
+// Story #1959: a session for the owner of a number, made on the server after the code passed. A random one-time password (32 bytes) is set with the
+// Auth admin API, the password grant gives the session, and the password is overwritten with a second random value at once, also when the grant fails.
+// The password is never logged and never in the answer. Two grants at once: the second overwrite makes the other grant fail, which is a true line, never half a session.
+const secret = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, anonKey: string) => async (userId: string, phone: string): Promise<{ ok: true; session: Session } | Refusal> => {
+  const setPw = (password: string) => f(`${base}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify({ password }) });
+  const pw = secret();
+  if (!(await setPw(pw)).ok) throw new Error("grant failed");
+  try {
+    const res = await f(`${base}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anonKey, "content-type": "application/json" }, body: JSON.stringify({ phone, password: pw }) });
+    const a = res.ok ? await res.json() : null;
+    if (!a?.access_token || !a?.refresh_token) return { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
+    return { ok: true, session: { access_token: a.access_token, refresh_token: a.refresh_token, expires_in: a.expires_in } };
+  } finally {
+    await setPw(secret());
+  }
+};
+
 // Story #1959: the mobile way is ready when a real sender is set (OTP_SMS_PROVIDER) or the fixed test code is (OTP_FIXED_CODE, six digits).
 const SIX = /^[0-9]{6}$/;
 export const mobileReady = (env: { OTP_SMS_PROVIDER?: string; OTP_FIXED_CODE?: string }) => !!env.OTP_SMS_PROVIDER || SIX.test(env.OTP_FIXED_CODE ?? "");
 const live: Deps = {
   ready: () => mobileReady({ OTP_SMS_PROVIDER: Deno.env.get("OTP_SMS_PROVIDER"), OTP_FIXED_CODE: Deno.env.get("OTP_FIXED_CODE") }),
   identify,
+  owner: async (phone) => { const o = await rpc("otp_phone_owner_v2", { p_phone: phone }); return o?.id ? { id: o.id, staff: o.staff === true } : null; },
+  grant: (id, phone) => makeGrant(fetch, url(), service(), Deno.env.get("SUPABASE_ANON_KEY")!)(id, phone),
   claim: (from, to) => rpc("claim_guest_orders_v2", { p_from: from, p_to: to }),
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");

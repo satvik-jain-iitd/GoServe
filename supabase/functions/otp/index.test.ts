@@ -2,7 +2,7 @@
 // The rules (3 sends in 10 minutes, 5 tries, 10 minutes, one use) are in the database (scripts/test_otp.py); this handler checks the request, sends the
 // code through an injected sender, and on the right code links the phone to the caller's own user, so the guest orders stay with the account.
 import { assertEquals } from "jsr:@std/assert@1";
-import { makeHandler, mobileReady, withFixedCode, type Deps } from "./index.ts";
+import { makeGrant, makeHandler, mobileReady, withFixedCode, type Deps } from "./index.ts";
 
 const sent: unknown[][] = [];
 const linked: unknown[][] = [];
@@ -14,7 +14,8 @@ const deps = (o: Partial<Deps> = {}): Deps => ({
   check: async () => ({ ok: true, phone: "919876543210" }),
   link: async (...a) => { linked.push(a); return { ok: true }; },
   identify: async (token) => (token === "guest-tok" ? { id: "g1", anonymous: true } : token === "old-tok" ? { id: "u-old", anonymous: false } : null),
-  claim: async (...a) => { claimed.push(a); return { ok: true, orders: 2 }; }, ready: () => false, ...o,
+  claim: async (...a) => { claimed.push(a); return { ok: true, orders: 2 }; }, ready: () => false,
+  owner: async () => null, grant: async () => ({ ok: false, error: "no", message: "m" }), ...o,
 });
 const post = (h: ReturnType<typeof makeHandler>, route: string, b: unknown, opts: { token?: string | null; method?: string } = {}) =>
   h(new Request(`https://x.test/otp/${route}`, { method: opts.method ?? "POST", headers: { "content-type": "application/json", ...(opts.token === null ? {} : { authorization: `Bearer ${opts.token ?? "t"}` }) }, body: (opts.method ?? "POST") === "POST" ? JSON.stringify(b) : undefined }));
@@ -174,4 +175,65 @@ Deno.test("fixed code: it passes only for a valid Indian mobile; any other numbe
   assertEquals((await d.check("9876543210", "123456")).ok, true);
   for (const p of ["5876543210", "987654321", "98765432100", "abcdefghij"]) assertEquals((await d.check(p, "123456")).ok, false, p);
   assertEquals(asked, 4);
+});
+
+// Story #1959 (S6 of epic #1953): a number that already has an account. The otp function is the one judge of the code; after the code passes it signs the guest in
+// as the number's owner and returns only the session. The app then sets the session and calls /otp/claim (unchanged).
+const SESSION = { access_token: "at", refresh_token: "rt", expires_in: 3600 };
+const inUse = (o: Partial<Deps> = {}) => deps({
+  link: async () => ({ ok: false, error: "phone_in_use", message: "This number already has a GoServe account." }),
+  identify: async (t) => (t === "guest-tok" ? { id: "g1", anonymous: true } : t === "google-tok" ? { id: "u-google", anonymous: false } : null),
+  owner: async () => ({ id: "u-old", staff: false }),
+  grant: async () => ({ ok: true, session: SESSION }), ...o,
+});
+
+Deno.test("in use: a guest with the right code is signed in as the number's owner, and only the session comes back", async () => {
+  const granted: string[] = [];
+  const res = await post(makeHandler(inUse({ grant: async (id) => { granted.push(id); return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true, signed_in: true, phone: "919876543210", session: SESSION });
+  assertEquals(granted, ["u-old"]);
+});
+
+Deno.test("in use: a caller that is not a guest gets phone_in_use as before, nothing is granted", async () => {
+  let granted = 0;
+  const res = await post(makeHandler(inUse({ grant: async () => { granted++; return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "google-tok" });
+  assertEquals([res.status, (await res.json()).error, granted], [409, "phone_in_use", 0]);
+});
+
+Deno.test("in use: a staff number, or a number with no confirmed owner, is refused on the server", async () => {
+  for (const owner of [{ id: "u-k", staff: true }, null]) {
+    let granted = 0;
+    const res = await post(makeHandler(inUse({ owner: async () => owner, grant: async () => { granted++; return { ok: true, session: SESSION }; } })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
+    const a = await res.json();
+    assertEquals([res.status, a.error, granted], [403, "not_a_customer", 0]);
+    assertEquals(typeof a.message, "string");
+  }
+});
+
+Deno.test("in use: a failed grant (two at once) is a true line and no session", async () => {
+  const res = await post(makeHandler(inUse({ grant: async () => ({ ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." }) })), "verify", { phone: "9876543210", code: "123456" }, { token: "guest-tok" });
+  const a = await res.json();
+  assertEquals([res.status, a.error, "session" in a], [409, "sign_in_clash", false]);
+});
+
+// The grant itself: a random one-time password of 32 bytes is set, the password grant runs on the server, and the password is overwritten at once after, also on a failure.
+Deno.test("grant: password is 32+ random bytes, never in the answer, and overwritten after success and after failure", async () => {
+  for (const tokenOk of [true, false]) {
+    const puts: string[] = [];
+    let grantBody = "";
+    const f = (async (url: string, init: RequestInit) => {
+      if (url.includes("/admin/users/")) { puts.push(JSON.parse(String(init.body)).password); return new Response("{}", { status: 200 }); }
+      grantBody = String(init.body);
+      return tokenOk ? new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" }, token_type: "bearer" }), { status: 200 }) : new Response("{}", { status: 400 });
+    }) as typeof fetch;
+    const r = await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210");
+    assertEquals(puts.length, 2);
+    assertEquals(puts[0] !== puts[1], true);
+    for (const p of puts) assertEquals(p.length >= 43, true);   // 32 bytes in base64url
+    assertEquals(JSON.parse(grantBody), { phone: "919876543210", password: puts[0] });
+    assertEquals(JSON.stringify(r).includes(puts[0]), false);
+    assertEquals(r.ok, tokenOk);
+    if (r.ok) assertEquals(r.session, SESSION);
+  }
 });
