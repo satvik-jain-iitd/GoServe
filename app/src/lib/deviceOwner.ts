@@ -16,6 +16,12 @@ const signedIn = (s: Store, keys: string[]): { id: string; guest: boolean } | nu
 };
 export const GUEST_KEY = "gs-device-guest";   // "1" when the account that holds the phone is a guest (an anonymous login)
 
+/** Story #1962 (S9): a sign-out on purpose. The person's keys go, and so does the mark of who held the phone, so the next person starts clean
+ * (a guest who then signs in is not taken for the same person). The phone's own settings stay. */
+export function forgetPerson(s?: Pick<Storage, "removeItem">): void {
+  try { const st = s ?? window.localStorage; for (const k of [...PERSONAL, OWNER_KEY, GUEST_KEY]) st.removeItem(k); } catch { /* blocked storage: nothing was kept either */ }
+}
+
 /** Story 1586: the holder of the phone was a real user (an owner is recorded and it is not a guest). A guest login that shows up later must not take the phone from them. */
 export const wasSignedIn = (s: Store = window.localStorage): boolean => { try { return !!s.getItem(OWNER_KEY) && s.getItem(GUEST_KEY) !== "1"; } catch { return false; } };
 
