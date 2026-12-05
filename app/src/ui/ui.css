@@ -973,6 +973,10 @@ body .ui-form textarea:focus-visible,
 body .otp-phone:not(.otp-box) input:focus-visible,
 body .ui-sheet-text:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 9px 11px; }
 body .ui-field select:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 11px; }
+/* Epic 1953, design rule 15 on the boxed sign-in fields (number, email, password): the box is the field, so the box's own border turns the brand colour
+   and grows to 2 px; the input inside draws no border. The input gives back the 1 px on its left, so the typed text does not move. */
+body .otp-phone.otp-box:focus-within { border: 2px solid var(--md-primary); }
+body .ui-field .otp-phone.otp-box input:focus-visible { outline: none; border: 0; padding: 0 11px; }
 
 /* Story 1248, design system F8: our own clear cross (boards SX1, SX1L). The browser's cross is hidden; ours is a 44 px touch area with a small grey cross,
    a flex part after the input, so the words slide left under the box's edge and never run under it. */
@@ -1268,7 +1272,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* Epic 1953, frame pb2: the password field holds Show or Hide at its right end, a 44 px tap target */
 .ui-pw { position: relative; }
 .otp-box.ui-pw input { padding-right: calc(var(--gs-space-7) + var(--gs-space-4)); }   /* 64 px: room for Show or Hide */
-body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs-space-7) + var(--gs-space-4) - 1px); }   /* the tapped field (story 1397) keeps the room; its border grew by 1 px */
+body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs-space-7) + var(--gs-space-4) - 1px); }   /* the tapped field keeps the room; the box border grew by 1 px (rule 15) */
 .ui-signin-step .ui-code-row { margin-top: 0; }   /* frame pb2: the Change email row sits right under the field */
 .ui-pw-show { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 44px; padding: 0 10px; font-weight: 600; font-size: 14px; text-decoration: none; }
 .ui-welcome .otp-boxes { margin-bottom: 0; }
