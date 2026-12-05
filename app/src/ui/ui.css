@@ -1250,3 +1250,24 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
     html:not(.gs-noglass) .ui-capsule { background: color-mix(in srgb, var(--md-primary) 86%, transparent) !important;   /* !important: a layered rule loses to the unlayered solid base above */ -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--md-on-primary) 35%, transparent), 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
   }
 }
+/* Epic #1953 (stories #1954 to #1958): three ways to sign in, ported from the approved frames (canvas-work/signin-frames a.html, num_after.html, em.html, c1.html). */
+.ui-ways { display: flex; flex-direction: column; gap: var(--gs-space-3); }
+.ui-ways .ui-btn { justify-content: flex-start; gap: 12px; white-space: nowrap; padding-inline: max(var(--gs-space-3), calc(50% - 107px)) 0; }   /* one start line for the marks and the words: a 214 px block, centred */
+.ui-ways .ui-btn:not(:has(.ui-way-ico, .ui-g-chip)) { justify-content: center; padding-inline: var(--gs-space-5); }   /* a button with words only (Send code, Verify) stays centred */
+.ui-way-ico { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; }
+.ui-way-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ui-ways .ui-btn.ghost .ui-g-chip { background: transparent; }
+.ui-welcome .ui-slip-body > .ui-welcome-terms + .ui-ways { margin-top: 0; }
+.ui-ways-end { margin-top: auto; }   /* the main button sits on the same pixels as the welcome's main button */
+.ui-signin-step { display: contents; }
+.ui-signin-line { margin: 0; min-height: 1.4em; text-align: center; }   /* rule 23: the line keeps its room, a message never moves the rest */
+.ui-code-row { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: -4px; font-size: 14px; }
+.ui-code-row .ui-link { min-height: 44px; text-decoration: none; font-weight: 600; }
+.ui-code-row .ui-link:disabled { color: var(--gs-text-muted); cursor: default; }
+.ui-code-wait { color: var(--gs-text-muted); }
+.ui-welcome .otp-boxes { margin-bottom: 0; }
+.ui-welcome-thali { container-type: size; }
+@container (max-height: 95.9px) { .ui-welcome-thali .ui-thali { display: none; } }   /* S1: a thali under 96 px is worse than none */
+@media (max-height: 700px) { .ui-ways { gap: 8px; } }
+@media (max-height: 560px) { .ui-ways .ghost:first-child:nth-last-child(2) { display: none; } }   /* frame rule: on a very short screen the step keeps only its main button; Back still goes back */
+.ui-ways .ui-btn:not(.ghost) { border: 1px solid transparent; }   /* the filled button has the outline buttons' 1 px edge, so all marks start on one line */

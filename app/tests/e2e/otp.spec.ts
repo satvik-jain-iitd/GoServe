@@ -18,6 +18,7 @@ async function withOtp(context: BrowserContext, page: Page, initial: Partial<Otp
   await context.route("https://test.supabase.co/functions/v1/otp/*", async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (route.request().url().endsWith("/otp/ready")) return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: true, ready: true }) });   // story #1959
     const which = req.url().split("/").pop()!;
     const body = JSON.parse(req.postData() ?? "{}");
     if (which === "send") { otp.sends.push(body); return json(route, otp.send.status, otp.send.body); }
@@ -43,6 +44,7 @@ async function typeCode(page: Page, code: string) {
 }
 async function toNumber(page: Page, phone: string) {
   await page.goto("/customer/");
+  await dialog(page).getByRole("button", { name: "Continue with mobile" }).click();   // epic #1953: the number is one tap from the welcome
   await dialog(page).getByLabel("Mobile", { exact: true }).fill(phone);
 }
 async function toCodeStep(page: Page, phone = "9876543210") {
@@ -123,33 +125,7 @@ test("S6 a server that cannot send the code says so in plain words, not that the
   await expect(dialog(page).getByRole("alert")).toHaveText("Codes are down for a moment. Try again in a minute.");
 });
 
-test("S7 a number already used offers Sign in with this number: Supabase's own code, then the guest orders move", async ({ page, context }) => {
-  const taken = { status: 409, body: { ok: false, error: "phone_in_use", message: "This number is already used by another account." } };
-  const { otp } = await withOtp(context, page, { verify: taken });
-  await toCodeStep(page);
-  await typeCode(page, "482913");
-  await dialog(page).getByRole("button", { name: "Verify" }).click();
-  await expect(dialog(page).getByRole("alert")).toHaveText("This number is already used by another account.");
-  await dialog(page).getByRole("button", { name: "Sign in with this number" }).click();
-  await expect.poll(() => otp.authOtp.length).toBe(1);   // Supabase's own code is asked for before the boxes are used again
-  await expect(dialog(page).getByText(/Resend code in \d+ sec/)).toBeVisible();
-  expect(otp.authOtp[0]).toMatchObject({ phone: "+919876543210" });
-  await typeCode(page, "123456");
-  await dialog(page).getByRole("button", { name: "Verify" }).click();
-  await expect.poll(() => otp.claims.length).toBe(1);
-  expect(otp.authVerify[0]).toMatchObject({ phone: "+919876543210", token: "123456", type: "sms" });
-  expect(otp.claims[0].auth).toBe("Bearer old-account-token");
-  expect(typeof otp.claims[0].body.guest_token).toBe("string");
-});
-
-test("S8 Use another number goes back to the number box, empty", async ({ page, context }) => {
-  await withOtp(context, page, { verify: { status: 409, body: { ok: false, error: "phone_in_use", message: "This number is already used by another account." } } });
-  await toCodeStep(page);
-  await typeCode(page, "482913");
-  await dialog(page).getByRole("button", { name: "Verify" }).click();
-  await dialog(page).getByRole("button", { name: "Use another number" }).click();
-  await expect(dialog(page).getByLabel("Mobile", { exact: true })).toHaveValue("");
-});
+// S7 and S8 (the "Sign in with this number" choice) are gone with epic #1953: the server signs a guest in to the number's own account (signin-code.spec.ts C9, C10).
 
 test("S9 a customer whose phone is already linked sees it on the Bill and places with it, no sheet", async ({ page, context }) => {
   const { net } = await withOtp(context, page, {}, true);
