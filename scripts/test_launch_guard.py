@@ -10,7 +10,6 @@ class Guard(unittest.TestCase):
     def test_quiet_while_testing(self):
         self.assertEqual(reasons({"OTP_FIXED_CODE"}, live=False), [])
         self.assertEqual(reasons(set(), live=True), [])
-        self.assertEqual(reasons({"OTP_SMS_PROVIDER"}, live=True), [])
 
     def test_red_with_the_fixed_code_and_live_customers(self):
         r = reasons({"OTP_FIXED_CODE"}, live=True)
@@ -20,11 +19,16 @@ class Guard(unittest.TestCase):
 
     def test_red_with_the_fixed_code_beside_a_real_sender(self):
         r = reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=False)
-        self.assertEqual(len(r), 1)
-        self.assertIn("OTP_SMS_PROVIDER", r[0])
+        self.assertTrue(any("remove OTP_FIXED_CODE" in x and "OTP_SMS_PROVIDER" in x for x in r), r)
 
-    def test_both_reasons_are_named(self):
-        self.assertEqual(len(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=True)), 2)
+    def test_red_with_a_real_sender_while_the_per_caller_cap_is_a_loan(self):
+        # Loan of epic 1953: no per-caller cap on code guesses; repaid before a real SMS sender is set. Remove this case with the cap.
+        r = reasons({"OTP_SMS_PROVIDER"}, live=False)
+        self.assertEqual(len(r), 1)
+        self.assertIn("#1966", r[0])
+
+    def test_every_reason_is_named(self):
+        self.assertEqual(len(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=True)), 3)
 
     def test_main_exits_1_and_names_the_reason(self):
         out = []

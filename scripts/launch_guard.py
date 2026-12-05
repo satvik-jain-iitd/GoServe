@@ -22,6 +22,8 @@ def reasons(secret_names, live):
         out.append("OTP_FIXED_CODE is set on prod and live_customers is on: anyone can sign in as any number. Remove OTP_FIXED_CODE or turn live_customers off.")
     if "OTP_FIXED_CODE" in secret_names and "OTP_SMS_PROVIDER" in secret_names:
         out.append("OTP_FIXED_CODE is set on prod beside a real SMS sender (OTP_SMS_PROVIDER): the sender is live, so remove OTP_FIXED_CODE.")
+    if "OTP_SMS_PROVIDER" in secret_names:   # the loan of epic 1953: remove this line when issue 1966 is built
+        out.append("OTP_SMS_PROVIDER is set on prod but code guesses have no per-caller cap yet (#1966): one caller can spend 15 guesses on each of many numbers. Build #1966 first.")
     return out
 
 
