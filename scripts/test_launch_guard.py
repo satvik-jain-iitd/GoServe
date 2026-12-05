@@ -27,18 +27,26 @@ class Guard(unittest.TestCase):
         self.assertEqual(len(r), 1)
         self.assertIn("#1966", r[0])
 
+    def test_red_with_the_email_way_on_and_live_customers_while_the_sign_up_proves_nothing(self):
+        # Loan of epic 1953: an email sign-up does not prove the email is the person's own (no mail sender yet, #1968). Fine while testing.
+        self.assertEqual(reasons(set(), live=False, email=True), [])
+        r = reasons(set(), live=True, email=True)
+        self.assertEqual(len(r), 1)
+        self.assertIn("#1968", r[0])
+        self.assertIn("email_login_on", r[0])
+
     def test_every_reason_is_named(self):
-        self.assertEqual(len(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=True)), 3)
+        self.assertEqual(len(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=True, email=True)), 4)
 
     def test_main_exits_1_and_names_the_reason(self):
         out = []
-        code = main(read=lambda: ({"OTP_FIXED_CODE"}, True), say=out.append)
+        code = main(read=lambda: ({"OTP_FIXED_CODE"}, True, False), say=out.append)
         self.assertEqual(code, 1)
         self.assertTrue(any("live_customers" in o for o in out), out)
 
     def test_main_exits_0_when_quiet_and_never_prints_a_value(self):
         out = []
-        self.assertEqual(main(read=lambda: ({"OTP_FIXED_CODE"}, False), say=out.append), 0)
+        self.assertEqual(main(read=lambda: ({"OTP_FIXED_CODE"}, False, False), say=out.append), 0)
         self.assertFalse(any("123456" in o for o in out), out)
 
     def test_a_failed_read_is_red_not_quiet(self):

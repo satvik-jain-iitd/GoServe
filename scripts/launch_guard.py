@@ -16,7 +16,7 @@ PROD_REF = "vpuumnslnionplrxmqlf"
 API = "https://api.supabase.com/v1/projects"
 
 
-def reasons(secret_names, live):
+def reasons(secret_names, live, email=False):
     out = []
     if "OTP_FIXED_CODE" in secret_names and live:
         out.append("OTP_FIXED_CODE is set on prod and live_customers is on: anyone can sign in as any number. Remove OTP_FIXED_CODE or turn live_customers off.")
@@ -24,6 +24,8 @@ def reasons(secret_names, live):
         out.append("OTP_FIXED_CODE is set on prod beside a real SMS sender (OTP_SMS_PROVIDER): the sender is live, so remove OTP_FIXED_CODE.")
     if "OTP_SMS_PROVIDER" in secret_names:   # the loan of epic 1953: remove this line when issue 1966 is built
         out.append("OTP_SMS_PROVIDER is set on prod but code guesses have no per-caller cap yet (#1966): one caller can spend 15 guesses on each of many numbers. Build #1966 first.")
+    if email and live:   # the loan of epic 1953: remove this line when issue 1968 (a mail sender that proves the email) is built
+        out.append("email_login_on and live_customers are on, but an email sign-up does not prove the email is the person's own (#1968): someone could set a password on another person's email. Turn email_login_on off or build #1968 first.")
     return out
 
 
@@ -37,22 +39,22 @@ def _get(url, token, body=None):
 def read_prod():
     token = os.environ["SUPABASE_ACCESS_TOKEN"]
     names = {s["name"] for s in _get(f"{API}/{PROD_REF}/secrets", token)}
-    rows = _get(f"{API}/{PROD_REF}/database/query", token, {"query": "select value from settings where name = 'live_customers'", "read_only": True})
-    live = bool(rows) and rows[0].get("value") is True
-    return names, live
+    rows = _get(f"{API}/{PROD_REF}/database/query", token, {"query": "select name, value from settings where name in ('live_customers', 'email_login_on')", "read_only": True})
+    on = {r.get("name") for r in rows if r.get("value") is True}
+    return names, "live_customers" in on, "email_login_on" in on
 
 
 def main(read=read_prod, say=print):
     try:
-        names, live = read()
+        names, live, email = read()
     except Exception as e:   # a failed read is red: a guard that cannot see must not say all is well
         say(f"launch guard: could not read prod ({type(e).__name__}); red until it can")
         return 1
-    found = reasons(names, live)
+    found = reasons(names, live, email)
     for r in found:
         say(f"launch guard: {r}")
     if not found:
-        say(f"launch guard OK: fixed code {'set' if 'OTP_FIXED_CODE' in names else 'not set'}, live_customers {'on' if live else 'off'}")
+        say(f"launch guard OK: fixed code {'set' if 'OTP_FIXED_CODE' in names else 'not set'}, live_customers {'on' if live else 'off'}, email way {'on' if email else 'off'}")
     return 1 if found else 0
 
 
