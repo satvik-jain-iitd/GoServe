@@ -9,6 +9,6 @@ describe("offline brand files", () => {
   });
   it("every logo image has a fixed shape (aspect ratio) so a failed load cannot make a huge box", () => {
     const css = readFileSync("src/ui/ui.css", "utf8");
-    expect(css).toMatch(/\.ui-lockup\s*\{[^}]*aspect-ratio:\s*7\s*\/\s*1/);
+    expect(css).toMatch(/\.ui-lockup\s*\{[^}]*aspect-ratio:\s*1477\s*\/\s*246/);
   });
 });

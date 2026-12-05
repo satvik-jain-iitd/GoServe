@@ -858,9 +858,9 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 
 /* Story 1103, board O0g-B: the thali picture of the welcome screen, 306 x 181, centred between the title and Continue with Google. */
 
-/* Story 1107: a failed logo keeps its shape (the lockup is 1477 x 246 since #1949), so offline it can never become a huge box. */
+/* Story 1107: a failed logo keeps its shape (the lockup is 1477 x 246 since story 1949), so offline it can never become a huge box. */
 .ui-lockup { aspect-ratio: 1477 / 246; object-fit: contain; }
-/* Story #1949: one lockup everywhere, GoServe as one word (1477 x 246). Its letters keep the height the old lockup had (1716 wide at that height), so it is 1477/1716 of the row wide, centred, and so is the kicker under it. After the base rules on purpose. */
+/* Story 1949: one lockup everywhere, GoServe as one word (1477 x 246). Its letters keep the height the old lockup had (1716 wide at that height), so it is 1477/1716 of the row wide, centred, and so is the kicker under it. After the base rules on purpose. */
 .ui-landing-head .ui-logo, .ui-welcome .ui-lockup { width: calc(100% * 1477 / 1716); margin-inline: auto; }
 .ui-landing-head .ui-kicker, .ui-welcome-kicker { text-align: center; }
 @media (orientation: landscape) and (max-height: 520px) { .ui-landing-head .ui-logo, .ui-welcome .ui-lockup { width: min(calc(100% * 1477 / 1716), 8.61rem); } }
