@@ -1,5 +1,6 @@
 // The screens of docs/screens.txt and the steps that reach them. Shared by screens.spec.ts (pictures) and overflow.webkit.spec.ts (iPhone width gate, story #999).
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { signinSetup, toCode, toEmail, toMobile } from "./signin-steps";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { answeredAt, ID, order, setup, typePlace, toDeliverTo, whereBox, openSetting } from "./helpers";
@@ -51,7 +52,12 @@ async function deliverFrom(context: BrowserContext, page: Page, path: string, ro
 
 export const STEPS: Record<string, (context: BrowserContext, page: Page, path: string) => Promise<void>> = {
   welcome: async (context, page, path) => { await setup(context, page, [], { guest: true }); await page.goto(path); await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible(); },
-  "welcome-phone": async (context, page, path) => { const net = await setup(context, page, [], { guest: true }); net.state.otpLogin = true; await page.goto(path); await expect(page.getByLabel("Mobile", { exact: true })).toBeVisible(); },
+  "welcome-phone": async (context, page, path) => { const net = await setup(context, page, [], { guest: true }); net.state.otpLogin = true; await page.goto(path); await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible(); },   // epic 1953: the switch on adds the mobile way under Google
+  // Epic 1953: the three ways, and the number, email and code steps (boards in canvas-work/signin-frames).
+  "welcome-three": async (context, page, path) => { await signinSetup(context, page, { size: page.viewportSize()! }); await page.goto(path); await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible(); },
+  "signin-number": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toMobile(page); },
+  "signin-email": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toEmail(page); },
+  "signin-code": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toCode(page); },
   menu: async (context, page, path) => { await setup(context, page); await page.goto(path); await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible(); },
   bill: async (context, page, path) => {
     await setup(context, page); await page.goto(path);
