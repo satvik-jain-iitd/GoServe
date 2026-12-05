@@ -23,7 +23,7 @@ export const cleanEmail = (s: string) => s.trim().toLowerCase();
 export const isEmail = (s: string) => s.length <= 254 && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(s);
 export const cleanCode = (s: string) => digitsOf(s).slice(0, 6);
 
-async function call(route: "send" | "verify" | "claim", body: object, token?: string): Promise<OtpResult> {
+async function call(route: "send" | "verify" | "claim" | "email-signup", body: object, token?: string): Promise<OtpResult> {
   try {
     const t = token ?? (await getClient().auth.getSession()).data.session?.access_token ?? "";
     const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/${route}`, {
@@ -52,7 +52,7 @@ export async function verifyCode(phone: string, code: string): Promise<OtpResult
   return r;
 }
 const NOT_MOVED: OtpResult = { ok: false, error: "claim_failed", message: "You are signed in. Your orders from before did not move to this account. Sign in again to try once more." };
-async function becomeOwner(s: Session, guest: string, phone: string): Promise<OtpResult> {
+async function becomeOwner(s: Session, guest: string, phone?: string): Promise<OtpResult> {
   try { window.localStorage.setItem(GUEST_KEY, "1"); } catch { /* blocked storage */ }   // story #1139: a guest becoming the old account keeps the phone's area and draft
   const { error } = await getClient().auth.setSession(s);
   if (error) return NETWORK;
@@ -60,29 +60,37 @@ async function becomeOwner(s: Session, guest: string, phone: string): Promise<Ot
   return moved.ok ? { ok: true, phone } : NOT_MOVED;
 }
 
-// Story #1960 (S7): email sign-in with Supabase's own email code. A guest links the email to its own account (the user id stays, so its cart and orders stay).
-// An email that already has an account signs in to it, and /otp/claim moves the guest's orders, the same way as a number.
-export type EmailMode = "link" | "signin";
-const TOO_MANY: OtpResult = { ok: false, error: "too_many_sends", message: "Too many codes. Try again in a few minutes." };
-export async function sendEmailCode(email: string): Promise<OtpResult & { mode?: EmailMode }> {
-  const auth = getClient().auth;
+// Epic #1953, the email and password way (customer app only, owner, 6 Dec 2026). /otp/email says what the email step shows; a new email sets a password and
+// /otp/email-signup makes the account and sends back its session; an email with a password signs in with Supabase's own password sign-in. Then /otp/claim
+// moves the guest's orders with the guest's own token, the same way as a number. The password is sent only to those two places, never stored by the app.
+export type EmailState = "new" | "password" | "google";
+export async function emailState(email: string): Promise<{ ok: true; state: EmailState } | { ok: false; error: string; message: string }> {
   try {
-    const linked = await auth.updateUser({ email });
-    if (!linked.error) return { ok: true, mode: "link" };
-    if (linked.error.status === 429) return TOO_MANY;
-    if (!/already|exists|registered/i.test(linked.error.message ?? "") && linked.error.code !== "email_exists") return NETWORK;
-    const { error } = await auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-    if (!error) return { ok: true, mode: "signin" };
-    return error.status === 429 ? TOO_MANY : NETWORK;
+    const t = (await getClient().auth.getSession()).data.session?.access_token ?? "";
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/email`, {
+      method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${t}` }, body: JSON.stringify({ email }),
+    });
+    const a = await res.json().catch(() => null);
+    if (res.ok && a?.ok && ["new", "password", "google"].includes(a.state)) return { ok: true, state: a.state };
+    if (a?.ok === false && typeof a.error === "string") return { ok: false, error: a.error, message: typeof a.message === "string" ? a.message : FAULTS[a.error] ?? FAULT };
+    return NETWORK as { ok: false; error: string; message: string };
   } catch {
-    return NETWORK;
+    return NETWORK as { ok: false; error: string; message: string };
   }
 }
-export async function verifyEmailCode(email: string, code: string, mode: EmailMode, guest: string): Promise<OtpResult> {
-  const { data, error } = await getClient().auth.verifyOtp({ email, token: code, type: mode === "link" ? "email_change" : "email" }).catch(() => ({ data: { session: null }, error: { status: 0 } as { status?: number } }));
-  if (error) return error.status === 0 ? NETWORK : { ok: false, error: "wrong_code", message: "That code is not right." };
-  if (mode === "link" || !data.session) return { ok: true };
-  try { window.localStorage.setItem(GUEST_KEY, "1"); } catch { /* blocked storage */ }
+export async function emailSignUp(email: string, password: string): Promise<OtpResult> {
+  const guest = (await getClient().auth.getSession().catch(() => null))?.data.session?.access_token ?? "";
+  const r = await call("email-signup", { email, password }, guest);
+  if (!r.ok) return r;
+  return r.session ? await becomeOwner(r.session, guest) : NETWORK;
+}
+const WRONG_PASSWORD: OtpResult = { ok: false, error: "wrong_password", message: "Wrong password. Forgot it? Change email or use another way." };
+export async function emailSignIn(email: string, password: string): Promise<OtpResult> {
+  const guest = (await getClient().auth.getSession().catch(() => null))?.data.session?.access_token ?? "";
+  try { window.localStorage.setItem(GUEST_KEY, "1"); } catch { /* blocked storage */ }   // story #1139: the phone keeps the guest's area and draft
+  const { data, error } = await getClient().auth.signInWithPassword({ email, password }).catch(() => ({ data: { session: null }, error: { status: 0 } as { status?: number } }));
+  if (error) return error.status === 400 ? WRONG_PASSWORD : error.status === 429 ? { ok: false, error: "too_many_tries", message: "Too many tries. Wait a few minutes, or use another way." } : NETWORK;
+  if (!data.session) return NETWORK;
   const moved = guest ? await call("claim", { guest_token: guest }, data.session.access_token) : { ok: true as const };
   return moved.ok ? { ok: true } : NOT_MOVED;
 }

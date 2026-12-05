@@ -5,7 +5,7 @@ import { scan as axeScan } from "./helpers";
 import { signinSetup, slip, toCode, toEmail } from "./signin-steps";
 
 for (const t of ["day", "night"] as const) {
-  test(`A1 the ways, the email step and the code step have no serious contrast or role fault in ${t}`, async ({ page, context }) => {
+  test(`A1 the ways, the email, password and code steps have no serious contrast or role fault in ${t}`, async ({ page, context }) => {
     await context.addInitScript((v) => localStorage.setItem("gs-theme", v), t);
     await signinSetup(context, page);
     await page.goto("/customer/");
@@ -13,6 +13,10 @@ for (const t of ["day", "night"] as const) {
     expect(await axeScan(page)).toEqual([]);
     await slip(page).getByRole("button", { name: "Continue with email" }).click();
     expect(await axeScan(page)).toEqual([]);
+    await slip(page).getByLabel("Email", { exact: true }).fill("asha@example.com");
+    await slip(page).getByRole("button", { name: "Continue" }).click();
+    await expect(slip(page).getByRole("heading", { name: "Set a password" })).toBeVisible();
+    expect(await axeScan(page)).toEqual([]);   // the password step (frame pb2)
     await toCode(page);
     expect(await axeScan(page)).toEqual([]);
   });
@@ -24,11 +28,12 @@ test("A2 the longest email (254 characters) stays inside its box and the page do
   const long = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(58)}.in`;
   expect(long.length).toBe(254);
   await slip(page).getByLabel("Email", { exact: true }).fill(long);
-  await expect(slip(page).getByRole("button", { name: "Send code" })).toBeEnabled();
+  await expect(slip(page).getByRole("button", { name: "Continue" })).toBeEnabled();
   const w = await page.evaluate(() => ({ doc: document.scrollingElement!.scrollWidth - innerWidth, box: document.querySelector("#otp-email")!.getBoundingClientRect().right }));
   expect(w.doc).toBeLessThanOrEqual(0);
   expect(w.box).toBeLessThanOrEqual(320);
-  await slip(page).getByRole("button", { name: "Send code" }).click();
+  await slip(page).getByRole("button", { name: "Continue" }).click();
+  await expect(slip(page).getByRole("heading", { name: "Set a password" })).toBeVisible();   // the "For <email>" line of the password step
   const sent = await page.evaluate(() => { const e = document.querySelector<HTMLElement>(".ui-welcome-sub")!; return { right: e.getBoundingClientRect().right, doc: document.scrollingElement!.scrollWidth - innerWidth }; });
   expect(sent.doc).toBeLessThanOrEqual(0);
   expect(sent.right).toBeLessThanOrEqual(320);

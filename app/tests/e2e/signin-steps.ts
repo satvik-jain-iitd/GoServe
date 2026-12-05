@@ -1,11 +1,11 @@
-// Epic #1953: the shared setup for the sign-in step specs. The otp function and Supabase Auth's email code routes are answered by the test.
+// Epic #1953: the shared setup for the sign-in step specs. The otp function (number, email, email-signup) and Supabase Auth's password sign-in are answered by the test.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { setup, SESSION } from "./helpers";
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 type Reply = { status: number; body: unknown; delayMs?: number };
-export type Calls = { sends: any[]; verifies: any[]; claims: any[]; emailLinks: any[]; emailOtps: any[]; emailVerifies: any[]; sessions: any[];
-  send: Reply; verify: Reply; claim: Reply; emailLink: Reply; emailOtp: Reply; emailVerify: Reply };
+export type Calls = { sends: any[]; verifies: any[]; claims: any[]; emails: any[]; signups: any[]; passwords: any[]; sessions: any[];
+  send: Reply; verify: Reply; claim: Reply; email: Reply; signup: Reply; password: Reply };
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 export const OWNER_JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "old-user", role: "authenticated", is_anonymous: false, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 export const SIGNED_IN = { access_token: OWNER_JWT, token_type: "bearer", expires_in: 3600, refresh_token: "r2",
@@ -16,10 +16,10 @@ export async function signinSetup(context: BrowserContext, page: Page, o: { emai
   const net = await setup(context, page, [], { guest: true });
   net.state.emailLogin = o.email ?? true;
   net.state.otpLogin = o.mobile ?? true;
-  const c: Calls = { sends: [], verifies: [], claims: [], emailLinks: [], emailOtps: [], emailVerifies: [], sessions: [],
+  const c: Calls = { sends: [], verifies: [], claims: [], emails: [], signups: [], passwords: [], sessions: [],
     send: { status: 200, body: { ok: true, expires_in_s: 600 } }, verify: { status: 200, body: { ok: true, linked: true, phone: "919876543210", user_id: SESSION } },
-    claim: { status: 200, body: { ok: true, moved: 1 } }, emailLink: { status: 200, body: { id: SESSION, aud: "authenticated", role: "authenticated", is_anonymous: true, app_metadata: {}, user_metadata: {}, created_at: "2026-12-01T00:00:00Z" } },
-    emailOtp: { status: 200, body: {} }, emailVerify: { status: 200, body: SIGNED_IN }, ...initial };
+    claim: { status: 200, body: { ok: true, moved: 1 } }, email: { status: 200, body: { ok: true, state: "new" } },
+    signup: { status: 200, body: { ok: true, signed_in: true, session: { access_token: OWNER_JWT, refresh_token: "r2", expires_in: 3600 } } }, password: { status: 200, body: SIGNED_IN }, ...initial };
   const reply = async (route: any, r: Reply) => { if (r.delayMs) await new Promise((d) => setTimeout(d, r.delayMs)); return route.fulfill({ status: r.status, headers: { ...CORS, "content-type": "application/json" }, body: typeof r.body === "string" ? r.body : JSON.stringify(r.body) }); };
   await context.route("https://test.supabase.co/functions/v1/otp/*", async (route) => {
     const req = route.request();
@@ -29,16 +29,12 @@ export async function signinSetup(context: BrowserContext, page: Page, o: { emai
     if (which === "ready") return reply(route, { status: 200, body: { ok: true, ready: true } });
     if (which === "send") { c.sends.push(body); return reply(route, c.send); }
     if (which === "verify") { c.verifies.push(body); return reply(route, c.verify); }
+    if (which === "email") { c.emails.push({ body, auth: req.headers()["authorization"] }); return reply(route, c.email); }
+    if (which === "email-signup") { c.signups.push({ body, auth: req.headers()["authorization"] }); return reply(route, c.signup); }
     c.claims.push({ body, auth: req.headers()["authorization"] });
     return reply(route, c.claim);
   });
-  await context.route("https://test.supabase.co/auth/v1/user**", async (route) => {
-    if (route.request().method() !== "PUT") return route.fallback();
-    c.emailLinks.push(JSON.parse(route.request().postData() ?? "{}"));
-    return reply(route, c.emailLink);
-  });
-  await context.route("https://test.supabase.co/auth/v1/otp**", async (route) => { c.emailOtps.push(JSON.parse(route.request().postData() ?? "{}")); return reply(route, c.emailOtp); });
-  await context.route("https://test.supabase.co/auth/v1/verify**", async (route) => { c.emailVerifies.push(JSON.parse(route.request().postData() ?? "{}")); return reply(route, c.emailVerify); });
+  await context.route("https://test.supabase.co/auth/v1/token?grant_type=password", async (route) => { c.passwords.push(JSON.parse(route.request().postData() ?? "{}")); return reply(route, c.password); });
   return { net, c };
 }
 

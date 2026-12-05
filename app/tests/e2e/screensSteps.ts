@@ -53,10 +53,11 @@ async function deliverFrom(context: BrowserContext, page: Page, path: string, ro
 export const STEPS: Record<string, (context: BrowserContext, page: Page, path: string) => Promise<void>> = {
   welcome: async (context, page, path) => { await setup(context, page, [], { guest: true }); await page.goto(path); await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible(); },
   "welcome-phone": async (context, page, path) => { const net = await setup(context, page, [], { guest: true }); net.state.otpLogin = true; await page.goto(path); await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible(); },   // epic 1953: the switch on adds the mobile way under Google
-  // Epic 1953: the three ways, and the number, email and code steps (boards in canvas-work/signin-frames).
+  // Epic 1953: the three ways, and the number, email, password and code steps (boards in canvas-work/signin-frames).
   "welcome-three": async (context, page, path) => { await signinSetup(context, page, { size: page.viewportSize()! }); await page.goto(path); await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible(); },
   "signin-number": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toMobile(page); },
   "signin-email": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toEmail(page); },
+  "signin-password": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toEmail(page); await page.getByLabel("Email", { exact: true }).fill("asha@example.com"); await page.getByRole("button", { name: "Continue" }).click(); await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible(); },
   "signin-code": async (context, page) => { await signinSetup(context, page, { size: page.viewportSize()! }); await toCode(page); },
   menu: async (context, page, path) => { await setup(context, page); await page.goto(path); await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible(); },
   bill: async (context, page, path) => {

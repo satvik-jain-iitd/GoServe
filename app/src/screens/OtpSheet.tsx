@@ -1,12 +1,12 @@
-// Epic #1953: the customer's welcome with three ways to sign in (email, Google, mobile), the number and email steps, and the code step (option A).
-// Built from the approved frames in canvas-work/signin-frames (a.html, num_after.html, em.html, c1.html). Stories #1954 to #1958.
+// Epic #1953: the customer's welcome with three ways to sign in (email, Google, mobile), the number and email steps, the code step (option A), and the
+// password step of the email way (owner, 6 Dec 2026: option B, two steps). Built from the approved frames in canvas-work/signin-frames (a.html,
+// num_after.html, pb1.html, pb2.html, c1.html). Stories #1954 to #1958.
 // The welcome is the one caller (story 1417: checkout opens no sheet), so the old sheet and its "Or, Google" welcome are gone.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useBackCloses } from "../lib/back";
 import { Lockup } from "../ui";
 import { capture } from "../lib/analytics";
-import { cleanCode, cleanEmail, cleanPhone, isEmail, isMobile, sendCode, sendEmailCode, showPhone, verifyCode, verifyEmailCode, type EmailMode, type OtpResult } from "../lib/otp";
-import { getClient } from "../lib/supabase";
+import { cleanCode, cleanEmail, cleanPhone, emailSignIn, emailSignUp, emailState, isEmail, isMobile, sendCode, showPhone, verifyCode, type EmailState, type OtpResult } from "../lib/otp";
 import { Thali } from "../ui/Thali";
 import { SignIn } from "./SignIn";
 
@@ -47,7 +47,9 @@ const MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 7
 const PHONE = <><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M11 18.3h2" /></>;
 
 export type Ways = { email: boolean; mobile: boolean };
-type Step = "ways" | "mobile" | "email" | "code";
+type Step = "ways" | "mobile" | "email" | "password" | "code";
+const MIN_PW = 8;
+const GOOGLE_EMAIL = { ok: false as const, error: "google", message: "This email signs in with Google. Tap Other ways to sign in, then Google." };
 const blurField = () => { const a = document.activeElement; if (a instanceof HTMLElement && a.matches("input")) a.blur(); };
 
 // Story #1958 (S5): a tap on any place that is not a field or a button closes the keyboard and presses nothing.
@@ -55,23 +57,23 @@ const closeKeyboardOnBlank = (e: React.PointerEvent) => { if (!(e.target as HTML
 
 export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void }) {
   const [step, setStep] = useState<Step>("ways");
-  const [via, setVia] = useState<"mobile" | "email">("mobile");
   const [phone, setPhone] = useState(isMobile(start) ? start : "");
   const [email, setEmail] = useState("");
-  const [emailMode, setEmailMode] = useState<EmailMode>("link");
+  const [has, setHas] = useState<EmailState>("new");   // what the server said the email has: new sets a password, password enters it
+  const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const [error, setError] = useState<(OtpResult & { ok: false }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState(0);   // the time the resend opens
   const [now, setNow] = useState(() => Date.now());
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
-  const guest = useRef("");
   const inFlight = useRef(0);
   const [retry, setRetry] = useState(0);   // a wrong code: the first box takes the focus once the boxes are awake again
   useEffect(() => { if (retry) boxes.current[0]?.focus(); }, [retry]);   // edge 18: an answer for a send that was left behind is dropped
   // Story 1415 and edge 50: Back goes one step back (code, then number or email, then the welcome); the welcome has nowhere to go back to. One history step per depth.
   useBackCloses(step !== "ways", () => { setError(null); setStep("ways"); });
-  useBackCloses(step === "code", () => back());
+  useBackCloses(step === "code" || step === "password", () => back());
 
   useEffect(() => {
     if (until <= Date.now()) return;
@@ -85,7 +87,35 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
 
   function back() {
     setError(null);
-    if (step === "code") { inFlight.current++; setBusy(false); setStep(via); } else setStep("ways");
+    if (step === "code" || step === "password") { inFlight.current++; setBusy(false); setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
+  }
+  async function checkEmail() {
+    if (busy) return;
+    const me = ++inFlight.current;
+    setBusy(true);
+    setError(null);
+    blurField();
+    const r = await emailState(email1);
+    if (me !== inFlight.current) return;
+    setBusy(false);
+    if (!r.ok) return setError(r);
+    if (r.state === "google") return setError(GOOGLE_EMAIL);
+    setHas(r.state);
+    setPassword("");
+    setShown(false);
+    setStep("password");
+  }
+  async function enter() {
+    if (busy || password.length < (has === "new" ? MIN_PW : 1)) return;   // a double tap sends once
+    const me = ++inFlight.current;
+    setBusy(true);
+    setError(null);
+    blurField();
+    const r = has === "new" ? await emailSignUp(email1, password) : await emailSignIn(email1, password);
+    if (me !== inFlight.current) return;
+    setBusy(false);
+    if (r.ok) { capture("code_ok"); onVerified(null); return; }
+    setError(r);
   }
   async function send() {
     if (busy) return;   // edge 13: a double tap sends one code
@@ -93,12 +123,10 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
     setBusy(true);
     setError(null);
     blurField();
-    guest.current = (await getClient().auth.getSession().catch(() => null))?.data.session?.access_token ?? "";   // the guest's orders move with this token
-    const r = via === "email" ? await sendEmailCode(email1) : await sendCode(phone);
+    const r = await sendCode(phone);
     if (me !== inFlight.current) return;
     setBusy(false);
     if (!r.ok) { setError(r); return; }
-    if (via === "email") setEmailMode((r as { mode?: EmailMode }).mode ?? "link");
     setDigits(Array(6).fill(""));
     setStep("code");
     setNow(Date.now());
@@ -109,10 +137,10 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
     const me = ++inFlight.current;
     setBusy(true);
     setError(null);
-    const r = via === "email" ? await verifyEmailCode(email1, code, emailMode, guest.current) : await verifyCode(phone, code);
+    const r = await verifyCode(phone, code);
     if (me !== inFlight.current) return;   // edge 15: Back before the answer
     setBusy(false);
-    if (r.ok) { capture("code_ok"); onVerified(via === "mobile" ? phone : null); return; }
+    if (r.ok) { capture("code_ok"); onVerified(phone); return; }
     setError(r);
     if (r.error === "wrong_code") { setDigits(Array(6).fill("")); setRetry((n) => n + 1); }
     if (r.error === "code_expired") setUntil(0);   // a true line, and Resend is awake at once
@@ -132,16 +160,16 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
     else boxes.current[Math.min(i + only.length, 5)]?.focus();
   }
 
-  const shown = [ways.email && "email", "google", ways.mobile && "mobile"].filter(Boolean) as ("email" | "google" | "mobile")[];
-  if (step === "ways" && shown.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} />;
+  const listed = [ways.email && "email", "google", ways.mobile && "mobile"].filter(Boolean) as ("email" | "google" | "mobile")[];
+  if (step === "ways" && listed.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} />;
 
   const frame = (inner: ReactNode) => <WelcomeFrame onBlank={closeKeyboardOnBlank}>{inner}</WelcomeFrame>;
   const others = <button type="button" className="ui-btn ghost big" onClick={back}>Other ways to sign in</button>;
 
   if (step === "ways") {
-    const last = shown[shown.length - 1];
+    const last = listed[listed.length - 1];
     const way = (k: "email" | "mobile", text: string, d: ReactNode) => (
-      <button key={k} type="button" className={k === last ? "ui-btn big" : "ui-btn ghost big"} onClick={() => { setVia(k); setError(null); setStep(k); }}>
+      <button key={k} type="button" className={k === last ? "ui-btn big" : "ui-btn ghost big"} onClick={() => { setError(null); setStep(k); }}>
         <Ico d={d} /><span>{text}</span>
       </button>
     );
@@ -152,7 +180,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
         <div className="ui-welcome-thali"><Thali /></div>
         <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>
         <div className="ui-ways">
-          {shown.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
+          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
         </div>
       </>
     );
@@ -160,7 +188,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
 
   if (step === "mobile" || step === "email") {
     const ok = step === "mobile" ? isMobile(phone) : isEmail(email1);
-    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void send(); };   // S5: the keyboard's Go or Enter key sends, as a tap on Send code
+    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void (step === "mobile" ? send() : checkEmail()); };   // S5: the keyboard's Go or Enter key sends, as a tap on the button
     return frame(
       <form className="ui-signin-step" onSubmit={submit} noValidate>
         <h2 className="ui-welcome-title">{step === "mobile" ? "Where do we reach you?" : "What is your email?"}</h2>
@@ -177,7 +205,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
             <>
               <label htmlFor="otp-email">Email</label>
               <div className="otp-phone otp-box">
-                <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="send" placeholder="name@example.com" value={email}
+                <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" placeholder="name@example.com" value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(null); }} />
               </div>
             </>
@@ -188,7 +216,37 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
         </p>
         <div className="ui-ways ui-ways-end">
           {others}
-          <button type="submit" className="ui-btn big" disabled={!ok || busy || error?.error === "too_many_sends"}>{busy ? "Sending…" : "Send code"}</button>
+          {step === "mobile"
+            ? <button type="submit" className="ui-btn big" disabled={!ok || busy || error?.error === "too_many_sends"}>{busy ? "Sending…" : "Send code"}</button>
+            : <button type="submit" className="ui-btn big" disabled={!ok || busy}>{busy ? "Checking…" : "Continue"}</button>}
+        </div>
+      </form>
+    );
+  }
+
+  if (step === "password") {
+    const ok = password.length >= (has === "new" ? MIN_PW : 1);
+    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void enter(); };
+    return frame(
+      <form className="ui-signin-step" onSubmit={submit} noValidate>
+        <h2 className="ui-welcome-title">{has === "new" ? "Set a password" : "Enter your password"}</h2>
+        <p className="ui-welcome-sub">For {email1}</p>
+        <input type="email" name="username" autoComplete="username" value={email1} readOnly hidden />   {/* a password manager saves the pair */}
+        <div className="ui-field">
+          <label htmlFor="otp-password">Password</label>
+          <div className="otp-phone otp-box ui-pw">
+            <input id="otp-password" className="mono-input" type={shown ? "text" : "password"} autoComplete={has === "new" ? "new-password" : "current-password"} autoCapitalize="none"
+              enterKeyHint="go" placeholder={has === "new" ? "8 characters or more" : ""} value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
+            <button type="button" className="ui-link ui-pw-show" onClick={() => setShown((v) => !v)}>{shown ? "Hide" : "Show"}</button>
+          </div>
+        </div>
+        <div className="ui-code-row">
+          <button type="button" className="ui-link" onClick={back}>Change email</button>
+          {has === "new" && <span className="ui-code-wait">8 characters or more</span>}
+        </div>
+        <p role={error ? "alert" : "status"} className="ui-field-error ui-signin-line">{error?.message ?? ""}</p>   {/* rule 23: the line keeps its room */}
+        <div className="ui-ways ui-ways-end">
+          <button type="submit" className="ui-btn big" disabled={!ok || busy}>{busy ? "Checking…" : "Continue"}</button>
         </div>
       </form>
     );
@@ -197,7 +255,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
   return frame(
     <>
       <h2 className="ui-welcome-title">Enter the 6 digit code</h2>
-      <p className="ui-welcome-sub">Sent to {via === "mobile" ? showPhone(phone) : email1}</p>
+      <p className="ui-welcome-sub">Sent to {showPhone(phone)}</p>
       <div className="otp-boxes">
         {digits.map((d, i) => (
           <input key={i} ref={(el) => { boxes.current[i] = el; }} aria-label={`Digit ${i + 1}`} className="mono-input" type="text" inputMode="numeric"
@@ -207,7 +265,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
         ))}
       </div>
       <div className="ui-code-row">
-        <button type="button" className="ui-link" onClick={back}>{via === "mobile" ? "Change number" : "Change email"}</button>
+        <button type="button" className="ui-link" onClick={back}>Change number</button>
         {wait > 0 ? <span role="timer" className="ui-code-wait">Resend code in {wait} sec</span>
           : <button type="button" className="ui-link" disabled={busy || error?.error === "too_many_sends"} onClick={() => void send()}>Resend code</button>}
       </div>
