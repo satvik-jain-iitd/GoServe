@@ -1,4 +1,4 @@
-// Story #339: POST /otp/send and POST /otp/verify. Phone login by a six digit code.
+// Story #339: POST /otp/send and POST /otp/verify. Phone login by a six digit code. Epic #1953: POST /otp/email and /otp/email-signup (email and password).
 // TEST DOUBLE: the SMS sender is injected (`sms`). The dev sender, FakeSms, delivers nothing: the code only exists as a hash in `otp_codes`, and a test or the
 // owner can read it with the service key. The real sender is one function and one env var (OTP_SMS_PROVIDER), added when the owner picks and clicks the
 // provider (docs/product/founder-checklist.md). Until then this endpoint cannot log a real customer in.
@@ -24,9 +24,15 @@ export type Deps = {
   grant: (userId: string, phone: string) => Promise<{ ok: true; session: Session } | Refusal>;
   // reviewer, 6 Dec 2026: put back every grant hold older than 60 seconds (a grant that died), before a route that touches sign-in does anything else
   sweep: () => Promise<void>;
+  // epic #1953, the email and password way (customer app only): what the email step shows, may this guest sign up this email now, make the account
+  // (email confirmed, as the owner chose "Confirm email" stays on and the free plan has no mail sender), and sign it in
+  emailState: (guest: string, email: string) => Promise<{ ok: true; state: "new" | "password" | "google" } | Refusal>;
+  signupCheck: (guest: string, email: string) => Promise<{ ok: true } | Refusal>;
+  createUser: (email: string, password: string) => Promise<{ ok: true } | Refusal>;
+  passwordGrant: (email: string, password: string) => Promise<{ ok: true; session: Session } | Refusal>;
 };
 export type Session = { access_token: string; refresh_token: string; expires_in: number };
-const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, sign_in_clash: 409, not_a_customer: 403, not_signed_in: 403, not_a_guest: 409, same_user: 400, claim_failed: 502 };
+const STATUS: Record<string, number> = { invalid_phone: 400, too_many_sends: 429, too_many_attempts: 429, wrong_code: 422, code_expired: 422, no_code: 422, phone_in_use: 409, sign_in_clash: 409, not_a_customer: 403, not_signed_in: 403, not_a_guest: 409, email_off: 403, too_many_tries: 429, invalid_email: 400, email_other_way: 409, email_in_use: 409, weak_password: 400, same_user: 400, claim_failed: 502 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 // Indian mobiles are stored as 91 plus the ten digits, in otp_codes and in Supabase Auth (migration 20261027210000_otp.sql).
 export const stored = (digits: string) => "91" + digits;
@@ -36,9 +42,39 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const route = new URL(req.url).pathname.split("/").pop();
   if (route === "ready") return json(200, { ok: true, ready: deps.ready() });   // true or false only: never the code, never which of the two made it true
-  if (route !== "send" && route !== "verify" && route !== "claim") return json(404, { ok: false, error: "not_found" });
+  if (route !== "send" && route !== "verify" && route !== "claim" && route !== "email" && route !== "email-signup") return json(404, { ok: false, error: "not_found" });
   let b: any;
   try { b = await req.json(); } catch { return json(400, { ok: false, error: "invalid_request" }); }
+  if (route === "email" || route === "email-signup") {
+    // Epic #1953: the password is never logged, never echoed, never in an error (the run log keeps only the status and the error code).
+    try {
+      const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
+      const me = token ? await deps.identify(token) : null;
+      if (!me) return json(401, { ok: false, error: "unauthorized", message: "Sign in first." });
+      if (!me.anonymous) return refuse({ ok: false, error: "not_a_guest", message: "You are already signed in." });
+      const email = typeof b?.email === "string" ? b.email.trim().toLowerCase() : "";
+      const pw = b?.password;
+      if (route === "email-signup") {
+        const bytes = typeof pw === "string" ? new TextEncoder().encode(pw).length : 0;   // bcrypt reads 72 bytes at most
+        if (typeof pw !== "string" || pw.length < 8) return refuse({ ok: false, error: "weak_password", message: "Use 8 characters or more." });
+        if (bytes > 72) return refuse({ ok: false, error: "weak_password", message: "Use 72 characters or fewer." });
+      }
+      try { await deps.sweep(); } catch { console.error("otp: putting back stale grant holds failed"); }
+      if (route === "email") {
+        const s = await deps.emailState(me.id, email);
+        return s.ok ? json(200, { ok: true, state: s.state }) : refuse(s);
+      }
+      const ok = await deps.signupCheck(me.id, email);
+      if (!ok.ok) return refuse(ok);
+      const made = await deps.createUser(email, pw);   // two at once: the Auth unique email lets one through, the other gets email_in_use
+      if (!made.ok) return refuse(made);
+      const s = await deps.passwordGrant(email, pw);
+      if (!s.ok) return refuse(s);
+      return json(200, { ok: true, signed_in: true, session: s.session });   // the app sets it, then /otp/claim moves the guest's orders
+    } catch {
+      return json(502, { ok: false, error: "otp_unavailable" });
+    }
+  }
   if (route === "claim") {
     // The old account's session is the caller's; the guest's token is in the body. Both are real, the caller is signed in, the other is a guest.
     try {
@@ -149,6 +185,20 @@ const live: Deps = {
   owner: async (phone) => { const o = await rpc("otp_phone_owner_v2", { p_phone: phone }); return o?.id ? { id: o.id, staff: o.staff === true } : null; },
   grant: (id, phone) => makeGrant(fetch, url(), service(), Deno.env.get("SUPABASE_ANON_KEY")!)(id, phone),
   sweep: async () => { await rpc("otp_grant_sweep_v1", {}); },
+  emailState: (guest, email) => rpc("email_state_v1", { p_guest: guest, p_email: email }),
+  signupCheck: (guest, email) => rpc("email_signup_check_v1", { p_guest: guest, p_email: email }),
+  createUser: async (email, password) => {
+    const res = await fetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify({ email, password, email_confirm: true }) });
+    if (res.ok) return { ok: true };
+    if (/email_exists|already been registered/.test(await res.text())) return { ok: false, error: "email_in_use", message: "This email already has a GoServe account. Enter its password." };
+    throw new Error("create failed");   // no body: it could echo the request
+  },
+  passwordGrant: async (email, password) => {
+    const res = await fetch(`${url()}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const a = res.ok ? await res.json() : null;
+    if (!a?.access_token || !a?.refresh_token) throw new Error("grant failed");
+    return { ok: true, session: { access_token: a.access_token, refresh_token: a.refresh_token, expires_in: a.expires_in } };
+  },
   claim: (from, to) => rpc("claim_guest_orders_v2", { p_from: from, p_to: to }),
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
