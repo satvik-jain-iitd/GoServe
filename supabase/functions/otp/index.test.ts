@@ -224,42 +224,57 @@ Deno.test("in use: a failed grant (two at once) is a true line and no session", 
   assertEquals([res.status, a.error, "session" in a], [409, "sign_in_clash", false]);
 });
 
-// The grant itself: a random one-time password of 32 bytes is set, the password grant runs on the server, and the password is overwritten at once after, also on a failure.
-Deno.test("grant: password is 32+ random bytes, never in the answer, and overwritten after success and after failure", async () => {
-  for (const tokenOk of [true, false]) {
-    const puts: string[] = [];
-    let grantBody = "";
-    const f = (async (url: string, init: RequestInit) => {
-      if (url.includes("/admin/users/")) { puts.push(JSON.parse(String(init.body)).password); return new Response("{}", { status: 200 }); }
-      grantBody = String(init.body);
-      return tokenOk ? new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" }, token_type: "bearer" }), { status: 200 }) : new Response("{}", { status: 400 });
-    }) as typeof fetch;
+// The grant itself (reviewer, 6 Dec 2026): the account's password state is the same after the grant. otp_grant_begin_v1 saves the account's own hash and sets
+// a one-time one from a random secret of 32 bytes; the password grant runs; otp_grant_end_v1 puts the saved hash back, also after a failed grant.
+const grantFetch = (o: { begin?: boolean; token?: boolean; endThrows?: boolean } = {}) => {
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  const f = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body ?? "{}"));
+    calls.push({ url, body });
+    if (url.endsWith("/rpc/otp_grant_begin_v1")) return new Response(JSON.stringify(o.begin ?? true), { status: 200 });
+    if (url.endsWith("/rpc/otp_grant_end_v1")) { if (o.endThrows) throw new Error("network down"); return new Response("null", { status: 200 }); }
+    if (url.includes("/admin/users/")) throw new Error("the admin password API must not be used");
+    return (o.token ?? true) ? new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" } }), { status: 200 }) : new Response("{}", { status: 400 });
+  }) as typeof fetch;
+  return { f, calls };
+};
+
+Deno.test("grant: the one-time secret is 32+ random bytes, used once, never in the answer, and the saved password goes back after success and failure", async () => {
+  for (const token of [true, false]) {
+    const { f, calls } = grantFetch({ token });
     const r = await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210");
-    assertEquals(puts.length, 2);
-    assertEquals(puts[0] !== puts[1], true);
-    for (const p of puts) assertEquals(p.length >= 43, true);   // 32 bytes in base64url
-    assertEquals(JSON.parse(grantBody), { phone: "919876543210", password: puts[0] });
-    assertEquals(JSON.stringify(r).includes(puts[0]), false);
-    assertEquals(r.ok, tokenOk);
+    const begin = calls.find((c) => c.url.endsWith("/rpc/otp_grant_begin_v1"))!;
+    const secret = String(begin.body.p_secret);
+    assertEquals(begin.body.p_user, "u-old");
+    assertEquals(secret.length >= 43, true);   // 32 bytes in base64url
+    assertEquals(calls.find((c) => c.url.includes("grant_type=password"))!.body, { phone: "919876543210", password: secret });
+    assertEquals(calls.filter((c) => c.url.endsWith("/rpc/otp_grant_end_v1")).map((c) => c.body), [{ p_user: "u-old" }]);
+    assertEquals(calls.at(-1)!.url.endsWith("/rpc/otp_grant_end_v1"), true);
+    assertEquals(JSON.stringify(r).includes(secret), false);
+    assertEquals(r.ok, token);
     if (r.ok) assertEquals(r.session, SESSION);
   }
 });
 
-// Reviewer, 6 Dec 2026: the second overwrite can fail (network). The sign-in already worked, so the session still comes back; one line is logged, with no value.
-Deno.test("grant: a failed second overwrite keeps the session and logs one line with no password", async () => {
-  let n = 0;
-  const f = (async (url: string) => {
-    if (url.includes("/admin/users/")) { if (++n === 2) throw new Error("network down"); return new Response("{}", { status: 200 }); }
-    return new Response(JSON.stringify({ ...SESSION, user: { id: "u-old" } }), { status: 200 });
-  }) as typeof fetch;
+Deno.test("grant: another grant running for the account is a true line, and nothing is put back that this call did not save", async () => {
+  const { f, calls } = grantFetch({ begin: false });
+  const r = await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210");
+  assertEquals(r.ok ? "" : r.error, "sign_in_clash");
+  assertEquals(calls.some((c) => c.url.includes("grant_type=password") || c.url.endsWith("/rpc/otp_grant_end_v1")), false);
+});
+
+// Reviewer, 6 Dec 2026: the put-back can fail (network). The sign-in already worked, so the session still comes back; one line is logged, with no value.
+// The next grant for the account takes the hold over and puts the saved password back (scripts/test_otp_grant_hold.py).
+Deno.test("grant: a failed put-back keeps the session and logs one line with no secret", async () => {
+  const { f, calls } = grantFetch({ endThrows: true });
   const logs: string[] = [];
   const err = console.error;
   console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")); };
   try {
     const r = await makeGrant(f, "https://x.test", "svc", "anon")("u-old", "919876543210");
     assertEquals(r.ok, true);
-    if (r.ok) assertEquals(r.session, SESSION);
   } finally { console.error = err; }
+  const secret = String(calls[0].body.p_secret);
   assertEquals(logs.length, 1);
-  assertEquals(/password|[A-Za-z0-9_-]{40,}/.test(logs[0].replace("one-time password", "")), false);
+  assertEquals(logs[0].includes(secret), false);
 });

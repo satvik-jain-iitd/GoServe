@@ -101,22 +101,27 @@ const identify = async (token: string) => {
   const u = await res.json();
   return u?.id ? { id: u.id as string, anonymous: u.is_anonymous === true } : null;
 };
-// Story #1959: a session for the owner of a number, made on the server after the code passed. A random one-time password (32 bytes) is set with the
-// Auth admin API, the password grant gives the session, and the password is overwritten with a second random value at once, also when the grant fails.
-// The password is never logged and never in the answer. Two grants at once: the second overwrite makes the other grant fail, which is a true line, never half a session.
+// Story #1959: a session for the owner of a number, made on the server after the code passed. The password grant needs a password for a moment, so
+// otp_grant_begin_v1 saves the account's own hash (a customer's own password, or empty) and sets a one-time one from a random secret of 32 bytes; the
+// grant runs; otp_grant_end_v1 puts the saved hash back, also when the grant failed. The account's password state is the same after (reviewer, 6 Dec 2026).
+// The secret is never logged and never in the answer. A second grant for the same account while one runs is refused by the database (a true line).
 const secret = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, anonKey: string) => async (userId: string, phone: string): Promise<{ ok: true; session: Session } | Refusal> => {
-  const setPw = (password: string) => f(`${base}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify({ password }) });
+  const rpc = (name: string, body: Record<string, unknown>) =>
+    f(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const clash: Refusal = { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
   const pw = secret();
-  if (!(await setPw(pw)).ok) throw new Error("grant failed");
+  const began = await rpc("otp_grant_begin_v1", { p_user: userId, p_secret: pw });
+  if (!began.ok) throw new Error("grant failed");
+  if ((await began.json()) !== true) return clash;
   try {
     const res = await f(`${base}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anonKey, "content-type": "application/json" }, body: JSON.stringify({ phone, password: pw }) });
     const a = res.ok ? await res.json() : null;
-    if (!a?.access_token || !a?.refresh_token) return { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
+    if (!a?.access_token || !a?.refresh_token) return clash;
     return { ok: true, session: { access_token: a.access_token, refresh_token: a.refresh_token, expires_in: a.expires_in } };
   } finally {
-    // The first password is never disclosed, so a failed second overwrite is safe to leave; the sign-in that worked is kept (reviewer, 6 Dec 2026).
-    try { await setPw(secret()); } catch { console.error("otp grant: the second overwrite of the one-time password failed"); }
+    // A failed put-back is safe: the secret was never disclosed, and the next grant for the account takes the hold over and puts the saved hash back.
+    try { await rpc("otp_grant_end_v1", { p_user: userId }); } catch { console.error("otp grant: putting the saved password back failed"); }
   }
 };
 
