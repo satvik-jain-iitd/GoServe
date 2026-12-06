@@ -28,10 +28,6 @@ STEPS = {
     ("ci.yml", "app", "Unit tests"): None,
     ("ci.yml", "app", "The Bill with offers off (the dev deploy's switches)"): None,
     ("ci.yml", "app", "Screens (the render gate, once)"): None,   # off Linux screens.sh prints one line and exits 0 (#1975)
-    ("ci.yml", "boards", "Install dependencies"): "the same npm ci as the app job",
-    ("ci.yml", "boards", "Match each screen to its board"): None,
-    ("ci.yml", "regression", "Install dependencies"): "the same npm ci as the app job",
-    ("ci.yml", "regression", "Run the regression cases"): None,
     ("ci.yml", "browser", "Install dependencies"): "the same npm ci as the app job",
     ("ci.yml", "browser", "End-to-end tests (build included)"): None,   # every shard at once: --shard=1/1
     ("ci.yml", "guard", "Guard unit tests"): None,

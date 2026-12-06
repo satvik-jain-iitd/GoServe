@@ -4,11 +4,19 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const text = readFileSync(new URL("../../../.github/workflows/ci.yml", import.meta.url), "utf8");
-const jobs = Object.fromEntries([...text.split(/^jobs:\n/m)[1].matchAll(/^  ([a-z]+):\n((?:(?:    .*|)\n?)*)/gm)].map((m) => [m[1], m[2]]));
+const jobsOf = (t: string) => Object.fromEntries([...t.split(/^jobs:\n/m)[1].matchAll(/^  ([a-z]+):\n((?:(?:    .*|)\n?)*)/gm)].map((m) => [m[1], m[2]]));
+const jobs = jobsOf(text);
+// Issue 1978: Boards and Regression run nightly and by hand, in reports.yml, not on every push.
+const reports = readFileSync(new URL("../../../.github/workflows/reports.yml", import.meta.url), "utf8");
+const reportJobs = jobsOf(reports);
 const lockVersion = (dir: string): string => JSON.parse(readFileSync(new URL(`../../../${dir}/package-lock.json`, import.meta.url), "utf8")).packages["node_modules/@playwright/test"].version;
 
 describe("ci.yml (story #895)", () => {
-  it("has the board-match job (story 1168), the regression job (story 1178), the browser shards (story 1641) and the DB job (story 1863)", () => expect(Object.keys(jobs).sort()).toEqual(["app", "boards", "browser", "db", "gate", "guard", "regression", "site"]));
+  it("has the browser shards (story 1641) and the DB job (story 1863); Boards and Regression are in reports.yml (issue 1978)", () => {
+    expect(Object.keys(jobs).sort()).toEqual(["app", "browser", "db", "gate", "guard", "site"]);
+    expect(Object.keys(reportJobs).sort()).toEqual(["boards", "regression"]);
+    expect(reports).toMatch(/^on:\n  schedule:\n.*\n  workflow_dispatch:\n\n/m);
+  });
   it("jobs.app keeps the name the repo ruleset requires (App (typecheck, unit, e2e, build))", () => expect(jobs.app).toMatch(/^    name: App \(typecheck, unit, e2e, build\)$/m));
   it("the browser e2e tests run in parallel shards, and the App job keeps only the unit and screen checks (story 1641)", () => {
     expect(jobs.browser).toMatch(/^ {6}fail-fast: false$/m);
@@ -26,11 +34,11 @@ describe("ci.yml (story #895)", () => {
     expect(jobs.gate).toContain("successsuccesssuccesssuccesssuccess");
   });
   it("the regression job is report only: failures are a warning, and the gate does not wait for it (story #1178)", () => {
-    expect(jobs.regression).toMatch(/npm run test:regression \|\| echo "::warning::/);
+    expect(reportJobs.regression).toMatch(/npm run test:regression \|\| echo "::warning::/);
     expect(jobs.gate).not.toMatch(/regression/);
   });
   it("the board-match job is report only: mismatches are a warning, the check stays green, and the gate does not wait for it (story #1168)", () => {
-    expect(jobs.boards).toMatch(/npm run test:boards \|\| echo "::warning::/);
+    expect(reportJobs.boards).toMatch(/npm run test:boards \|\| echo "::warning::/);
     expect(jobs.gate).not.toMatch(/boards/);
   });
   it("every job has a timeout-minutes, so a hung step is cancelled and the check fails", () => {
@@ -53,8 +61,8 @@ describe("ci.yml (story #895)", () => {
   });
   // Story 1891 (owner, 1 Dec 2026): a layer PR into a train/* branch runs the fast jobs only; the train's own PR into dev runs everything.
   const TRAIN_ONLY = "if: ${{ !startsWith(github.base_ref, 'train/') }}";
-  it("a PR with base train/x skips the browser shards, Regression, Boards and the App job's browser steps (story 1891)", () => {
-    for (const name of ["browser", "regression", "boards"]) expect(jobs[name], name).toContain(`\n    ${TRAIN_ONLY}`);
+  it("a PR with base train/x skips the browser shards and the App job's browser steps (story 1891)", () => {
+    for (const name of ["browser"]) expect(jobs[name], name).toContain(`\n    ${TRAIN_ONLY}`);
     const step = (title: string) => jobs.app.split(/^      - /m).find((s) => s.includes(title)) ?? "";
     for (const title of ["The Bill with offers off", "Screens (the render gate, once)"]) expect(step(title), title).toContain(TRAIN_ONLY);
     for (const title of ["Type check", "Unit tests"]) expect(step(title), title).not.toContain("'train/'");
