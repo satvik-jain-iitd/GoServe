@@ -23,12 +23,18 @@ export const cleanEmail = (s: string) => s.trim().toLowerCase();
 export const isEmail = (s: string) => s.length <= 254 && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(s);
 export const cleanCode = (s: string) => digitsOf(s).slice(0, 6);
 
+// Epic #1953: every call to the otp function goes through here, so no route can leave out what the gateway checks (verify_jwt is on: no "Bearer <JWT>", 401).
+// The token is the one asked for, else the phone's session (the function reads who is asking), else the anon key (only /otp/ready asks nothing of the caller).
+async function otpFetch(route: string, body: object, token?: string): Promise<Response> {
+  const t = token || (await getClient().auth.getSession().catch(() => null))?.data.session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY;
+  return fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/${route}`, {
+    method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${t}` }, body: JSON.stringify(body),
+  });
+}
+
 async function call(route: "send" | "verify" | "claim" | "email-signup", body: object, token?: string): Promise<OtpResult> {
   try {
-    const t = token ?? (await getClient().auth.getSession()).data.session?.access_token ?? "";
-    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/${route}`, {
-      method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${t}` }, body: JSON.stringify(body),
-    });
+    const res = await otpFetch(route, body, token);
     const a = await res.json().catch(() => null);
     if (res.ok && a?.ok) return { ok: true, phone: typeof a.phone === "string" ? a.phone : undefined, session: a.signed_in && a.session?.access_token ? a.session : undefined };
     if (a?.ok === false && typeof a.error === "string") return { ok: false, error: a.error, message: typeof a.message === "string" ? a.message : FAULTS[a.error] ?? FAULT };
@@ -66,10 +72,7 @@ async function becomeOwner(s: Session, guest: string, phone?: string): Promise<O
 export type EmailState = "new" | "password" | "google";
 export async function emailState(email: string): Promise<{ ok: true; state: EmailState } | { ok: false; error: string; message: string }> {
   try {
-    const t = (await getClient().auth.getSession()).data.session?.access_token ?? "";
-    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/email`, {
-      method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${t}` }, body: JSON.stringify({ email }),
-    });
+    const res = await otpFetch("email", { email });
     const a = await res.json().catch(() => null);
     if (res.ok && a?.ok && ["new", "password", "google"].includes(a.state)) return { ok: true, state: a.state };
     if (a?.ok === false && typeof a.error === "string") return { ok: false, error: a.error, message: typeof a.message === "string" ? a.message : FAULTS[a.error] ?? FAULT };
@@ -112,7 +115,7 @@ export async function finishSignIn(phone: string, code: string, guestToken: stri
 // Story #1959: can a code reach a number at all? true or false from the server; null when it could not be asked (then the mobile way is not shown).
 export async function readMobileReady(): Promise<boolean | null> {
   try {
-    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/otp/ready`, { method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY }, body: "{}" });
+    const res = await otpFetch("ready", {});
     const a = await res.json().catch(() => null);
     return typeof a?.ready === "boolean" ? a.ready : null;
   } catch {
