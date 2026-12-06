@@ -608,3 +608,6 @@ Free path if adopted: stories + our own Playwright pictures of each story (no Ch
 
 ### Verdict of 2026-12-01 | need: FCM data message for an Android order tracking notification card, server side order status push (story #1896) | by: coder | confidence 0.7
 `scout.py` printed "no repos found". The change is five fields in an existing function (`push_job_v2` and the FCM data map), so nothing was adopted. Run: scout run of 1 Dec 2026.
+
+### Verdict of 2026-12-06 | need: three ways to sign in (email code, Google, phone code) on a Supabase PWA, and a native shell later (epic #1953) | by: coder | confidence 0.7
+Two keyword runs of `scout.py` found nothing that fits. Scores of the shells looked at for the later native step: expo 68, capacitor 58, react-native-webview 53; none is adopted in this epic. The email way uses Supabase Auth's own email code (`updateUser` and `verifyOtp`), so nothing new is built for it. The phone way keeps our own `/otp` function (ADR-028). Run: scout runs of 6 Dec 2026.

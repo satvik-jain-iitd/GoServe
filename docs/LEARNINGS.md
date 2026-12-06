@@ -742,3 +742,100 @@ short. Say what happened and what to do next time.
    - Fix: `coalesce(..., false)` in `is_order_rider` (see row 15).
    - Applies when: a guard in SQL compares against `auth.uid()` or any value that can be null.
    - Does not apply to: columns that are `not null`.
+
+24. **A sign-out helper is shared by every role; a customer rule does not go in it** (6 Dec 2026, GoServe, #1962, goserve-dev).
+   - Situation: for S9 dev put `forgetPerson()` (clears the bag, the address and the owner mark) inside `signOutHere`. Admin, kitchen and rider Sign out call it too. An admin Sign out in a second tab then wiped the customer's bag in the shared storage, and the sign-in wall did not show. `session-loss` P3 and `no-silent-guest` G4 failed.
+   - Root cause: dev did not list the callers of `signOutHere` before changing it, and did not see that the customer's own "Sign out of this phone" already clears all storage (`forgetMe`).
+   - Fix: the change was reverted (339d2695). The S9 Gherkin is met by `forgetMe`.
+   - Applies when: a change goes into a helper in `app/src/lib/` that more than one role calls.
+   - Does not apply to: a helper with one caller.
+
+25. **A pipe hides a failed test from `&&`** (6 Dec 2026, GoServe, #1963, goserve-dev).
+   - Situation: `python3 -m unittest ... | tail -2 && git commit` committed while one test failed. `tail` succeeded, so `&&` went on.
+   - Root cause: the exit code of a pipe is the last command's.
+   - Fix: the commit was amended after the fix (1f40338d). Run the test alone, read OK, then commit.
+   - Applies when: a test command is piped and then chained with `&&`.
+   - Does not apply to: `set -o pipefail` scripts such as `scripts/screens.sh`.
+
+26. **A relayed owner call can change within a minute; act on the final one** (6 Dec 2026, GoServe, #1953, goserve-dev and goserve-qa).
+   - Situation: qa relayed "123456 visible nowhere" and dev changed the pin placeholders. A minute later the owner kept the placeholders. Dev reverted before any commit.
+   - Root cause: the first line was read as final.
+   - Fix: nothing was committed. The bundle test allows the two placeholders by exact match.
+   - Applies when: an owner call reverses an earlier dated call of his (here 8 Nov 2026).
+   - Does not apply to: a call with no older call against it.
+
+27. **Screen baselines are made only on Linux, so a one-push rule cannot hold for a UI change** (6 Dec 2026, GoServe, #1953, goserve-dev).
+   - Situation: the owner asked for one push. New sign-in screens need new baselines. Those come only from the CI container (`mcr.microsoft.com/playwright:v1.64.0-noble`). On a Mac, 43 screens fail even at the base commit.
+   - Root cause: fonts and anti-aliasing differ per OS, and the gate allows 10 pixels.
+   - Fix: the owner allowed two pushes (code, then baselines only). ID544 asks for local screen checks that are true.
+   - Applies when: a PR adds or changes a screen in `docs/screens.txt`.
+   - Does not apply to: PRs that change no screen.
+
+28. **Say what a project holds only after reading it** (6 Dec 2026, GoServe, #1953, goserve-dev).
+   - Situation: dev told qa "OTP_FIXED_CODE is not on dev" and put it on the owner's click list. After the otp deploy, POST /otp/ready answered `ready: true`; a read of the secret names showed OTP_FIXED_CODE was already set on dev.
+   - Root cause: the claim came from memory of the plan, not from a read of the project's secrets.
+   - Fix: the claim was corrected the same hour; step 3 left the dev list and stays on the prod list.
+   - Applies when: a message says a secret, a switch or a migration is or is not on a project.
+   - Does not apply to: values the owner keeps to himself (read the names only, never a value).
+
+29. **Dev drift was red for three days and nobody saw it** (6 Dec 2026, GoServe, #1967, goserve-dev).
+   - Situation: the 2 Dec migrations of #1943 and #1944 were not on dev until 6 Dec. "Migrations are applied on dev" was red on both merges.
+   - Root cause: a red run on `dev` after a merge reaches nobody, and the job reruns only on `supabase/**` pushes.
+   - Fix: applied on the owner's yes (6 Dec). The cause is issue #1967.
+   - Applies when: a PR into `dev` holds a file in `supabase/migrations`.
+   - Does not apply to: prod, which has its own release plan.
+
+30. **Reading a setting is not checking that it can be changed** (6 Dec 2026, GoServe, #1953, goserve-dev).
+   - Situation: dev read the dev email templates (a link, no `{{ .Token }}`) and put "add the code line" on the owner's click list. On the dashboard the templates were locked: "Set up custom SMTP to edit templates." The free plan cannot edit them.
+   - Root cause: dev checked the value, not whether the owner's plan allows the change.
+   - Fix: the email way ships switched off; #1968 (mail sender) comes first. The owner's click list puts the sender before the template.
+   - Applies when: a plan asks the owner to change a hosted setting (Supabase, Vercel, Google).
+   - Does not apply to: settings we change in our own code or database.
+31. **A boxed field drew a second border when tapped** (6 Dec 2026, GoServe, #1953, goserve-dev; found by goserve-dev, fix asked by goserve-qa).
+   - Situation, exactly: the sign-in number and email fields are an `.otp-phone.otp-box` box with an input inside. On focus the shared rule `body .ui-field input:...:focus-visible` (story 1397) gave the input its own 2 px brand border and padding `9px 11px`. The box kept its 1 px line, so a tapped field showed two borders. It also beat the new password field's room for Show (WebKit spec caught it).
+   - Root cause: story 1397's rule was written for plain inputs, where the input is the field. In a boxed field the box is the field, and no rule said so. Text tests could not see it.
+   - Fix: `body .otp-phone.otp-box:focus-within` takes the 2 px brand border; the input inside draws none and gives back 1 px on the left. Test in a real browser, Chromium and WebKit: one border, same box size, text does not move (`signin-field-focus-cases.ts`). UI_MISTAKES row 24.
+   - Applies when: an input sits inside a styled box that draws the field's border (a prefix, a Show button, a clear cross).
+   - Does not apply to: a plain input that is its own field (story 1397 stays), or `.ui-search-box`, which already had its own focus-within rule.
+32. **A mock that ignores headers hid a gateway 401** (6 Dec 2026, GoServe, #1953, goserve-dev; found on the emulator against the dev project).
+   - Situation, exactly: on dev, with `otp_login_on` true, the customer welcome showed no "Continue with mobile". `readMobileReady` (app/src/lib/otp.ts) sent `POST /functions/v1/otp/ready` with only an `apikey` header. The otp function has no `[functions.otp]` block in `supabase/config.toml`, so `verify_jwt` is true and the gateway answered 401 `UNAUTHORIZED_NO_AUTH_HEADER`. The app read that as "unknown" and hid the way. Every e2e mock answered `/otp/ready` 200 without looking at headers, so the whole suite stayed green over it.
+   - Root cause: each otp call built its own headers, and the test mocks copied the function's answer but not the gateway in front of it.
+   - Fix: one helper (`otpFetch`) builds the headers for every otp route: the session's token, else the anon key. `helpers.ts` adds a page route that answers 401 to any otp call without `Bearer <token>`, so every spec's mock gets the gateway check. Red: 70 failed, 77 passed; then green.
+   - Applies when: an Edge Function keeps `verify_jwt` on and the app calls it with `fetch`, not the Supabase client.
+   - Does not apply to: functions with `verify_jwt = false` in `config.toml` (health, push, payments); calls through `supabase.functions.invoke`, which adds the header itself.
+33. **One sister screen was left on the old frame** (6 Dec 2026, GoServe, #1971, goserve-dev; found by the owner).
+   - Situation, exactly: efbc23aa (#1858, 30 Nov) moved the kitchen and rider sign-in to the welcome frame, with Google at the bottom (y 745 at 390x844). The admin sign-in stayed on `StaffLanding`, with Google under the title (y 270). The owner saw it on the dev preview.
+   - Root cause: the change was made screen by screen, and no test compared the main button's place across the three staff apps.
+   - Fix: 6c4073eb. `StaffLanding` carries `ui-staff`; its first button or Google stack takes `margin-top: auto`, so the sign-in and the "not staff" gates of all three apps end at the bottom. Test B1 and B2 in `staff-signin-bottom.spec.ts`. UI_MISTAKES row 25.
+   - Applies when: a set of sister screens (staff apps, sign-in steps) share a role and one of them gets a new layout.
+   - Does not apply to: screens that are meant to differ by an approved board.
+34. **"Local green" was a hand-picked list, not the CI's list** (6 Dec 2026, GoServe, PR #1973, goserve-dev; found by CI and goserve-qa).
+   - Situation, exactly: before push one, dev ran unit, tsc, chosen e2e specs, three DB test files on dev and `deno test supabase/functions/otp`. CI run 47611283547 then failed on four jobs: the Deno type check over every function (the otp `fixture.ts` still had the old `Deps`), Guard (`test_prod_backend_v2` counted 129 where six migrations made 135), DB (8 tests of `test_staff` and `test_owner_admin`) and the team-block check of the PR body. A second round failed on the tagline at 375 px.
+   - Root cause: the local run was chosen by hand from what the change seemed to touch, not read from `ci.yml` and `backend.yml`. A migration that changes `is_admin()` touches every test that makes a staff user.
+   - Fix: commits 2508e268, d6fa3adf, 34960398; and a script that runs every CI job's own command and prints each exit code (dev scratchpad `ci-local.sh`). Process issue #1975 makes it one local command.
+   - Applies when: any push to a PR; the list of commands comes from the workflow files.
+   - Does not apply to: a docs-only PR into `documents`, whose CI is the team-block and markdown checks.
+35. **A fixture without the new rule's shape is a fixture bug, not a reason to weaken the rule** (6 Dec 2026, GoServe, #1953, goserve-dev).
+   - Situation, exactly: migration 20261206130000 gives staff rights only to an account with a Google identity and no password. `test_staff` made its kitchen person with `insert into auth.users (id)` only (no email, no identity), and the CI replay fixture made the owner with no identity, so `staff_add_v2` answered `staff_needs_google` and `is_admin()` was false.
+   - Root cause: the fixtures copied an older shape of a staff account. The owner on dev has `google` and `phone` identities and no password.
+   - Fix: 34960398 gives both fixtures a Google identity. Proof: the old fixture failed 6 of 9 on dev, as in CI; a CI-shaped owner on dev (rolled back) had `is_admin()` false before the identity insert and true after. No assertion changed.
+   - Applies when: a security rule changes what a real account must have, and old tests fail.
+   - Does not apply to: a test that fails because the rule broke real behaviour; that needs a new migration.
+36. **Linux Chromium rounds each letter's width to a whole pixel; a Mac does not** (6 Dec 2026, GoServe, #1953 S11, goserve-dev).
+   - Situation, exactly: the welcome tagline (45 letters, DM Mono, 0.6 em a letter) was sized by a factor of the screen width. On a Mac it fit at 360 and 375 px; in CI it wrapped. A first fix (61a7dcc1, a smaller factor) was explained as "Linux is 1% wider" and still wrapped at 375 px.
+   - Root cause: at 11.19 px a letter of 6.71 px is drawn 7 px wide on Linux, so 45 letters needed 335.1 px in a 335 px box. The model 45 x (round(0.6s) + 0.04s) matched all seven CI results; the "1% wider" guess did not (at 390 px Linux is narrower).
+   - Fix: 4e5deebe. Below 390 px each letter is a whole pixel (7 px from 355 px, 6 px below), with no letter spacing, so both engines measure the same line. The spec checks the whole-pixel width on the Mac.
+   - Applies when: a one-line text is sized by a fraction and must fit exactly; monospace makes it measurable.
+   - Does not apply to: text that may wrap; screens of 390 px and up, which keep 12 px.
+37. **A render for the reviewer must freeze motion as the compare does** (6 Dec 2026, GoServe, #1953, goserve-dev; found by goserve-qa).
+   - Situation, exactly: the six Linux pictures for push two came from `screens-out`, written by a plain `page.screenshot`. Both welcome pictures showed an empty slip where the thali goes; the compare's own `*-actual.png` had the thali.
+   - Root cause: `toHaveScreenshot` runs with `animations: "disabled"` (playwright.config.ts); the render did not. The thali is a 6 s loop whose plate is invisible for its first 2.5%.
+   - Fix: 540564d3, the render passes `animations: "disabled"` too. On the Mac 9 of 10 renders were blank before, 0 of 10 after. Baselines are copied from the compare actuals (82bbe8f7).
+   - Applies when: a picture is read by a person and compared by a test; both must be taken the same way.
+   - Does not apply to: a test about the motion itself.
+38. **Pushes and skips need the owner in this tab, not a relay** (6 Dec 2026, GoServe, PR #1973, goserve-dev).
+   - Situation, exactly: with the owner's yes relayed by qa ("Is PR par hara hone tak fix push karne do", "Is PR ke baaki pushes par bhi sirf file-ginti wali jaanch chhodo"), `SKIP=check-local-push git push` was refused twice by the Claude Code auto-mode check, also after the owner's "haan" in dev's tab. The owner then ran each push himself with `!`. Once he pushed (540564d3) before the local CI list had ended.
+   - Root cause: a push that skips a hook needs the owner's own act in the tab that pushes; a relayed yes does not pass the check, and asking for a push before the list ends invites it early.
+   - Fix: give the owner the exact command only after the list is green, in one line, with no earlier "you will need to run".
+   - Applies when: a push skips any hook check.
+   - Does not apply to: a plain push with every hook check green.

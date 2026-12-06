@@ -237,6 +237,14 @@ What was read for this page is listed in Appendix C.
 - **Decided:** The owner, 13 Nov 2026, in chat: "I like A". The reviewer had leaned to the growing box.
 - **Source:** `row 2bh`, `row 4af`, `note ad3l-acc`, `note ad3l-rej`, `#1421`.
 
+### F10 · A rule under a field is said once, under it; the box stays empty
+- **What:** The password box for a new account is empty. The row under it says "8 characters or more" and stays while the person types.
+- **Why (the owner's rule 14, better by removing):** frame pb2 said the same words twice, as the box's placeholder and on the row under it. A placeholder goes away on the first letter; the row does not.
+- **In the app:** on branch `feat/1953-signin` (commit 735053fb), not on dev yet. Test: `signin-email.spec.ts` E12.
+- **Boards:** `canvas-work/signin-frames/pb2.html` still shows the placeholder. The app differs from pb2 on this one point, by his call.
+- **Decided:** The owner, 6 Dec 2026, through goserve-qa. His answer was "1" to "Neeche wali rakho, dabba khaali".
+- **Source:** `#1953`, `discussions 2026-12-06`.
+
 ### Do not use: fields
 
 | Id | What | Why, with source | Use instead |
