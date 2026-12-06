@@ -109,7 +109,7 @@ describe("the nearest pin when the reverse lookup has none (story 987)", () => {
 // Bug 1526: every failure was called "blocked". The browser's error code says which of the three it is; the line is true for that cause.
 describe("locWhy and its words (bug 1526)", () => {
   it("reads the error code: 1 blocked, 2 the phone's location is off, 3 too slow; no code is a line true for any cause", () => {
-    expect(locWhy({ code: 1 })).toBe("denied");
+    expect(locWhy({ code: 1, state: "denied" })).toBe("denied");
     expect(locWhy({ code: 2 })).toBe("off");
     expect(locWhy({ code: 3 })).toBe("slow");
     expect(locWhy(new Error("no_geolocation"))).toBe("none");   // story 1530: an error with no code is not called "off"
@@ -118,9 +118,9 @@ describe("locWhy and its words (bug 1526)", () => {
     expect(locLine("none" as never, "search above")).not.toMatch(/off|blocked/i);
   });
   it("blocked again after a tap says so, so the second tap shows something new", () => {
-    expect(locWhy({ code: 1 }, "denied")).toBe("still");
-    expect(locWhy({ code: 1 }, "still")).toBe("still");
-    expect(locWhy({ code: 1 }, "off")).toBe("denied");
+    expect(locWhy({ code: 1, state: "denied" }, "denied")).toBe("still");
+    expect(locWhy({ code: 1, state: "denied" }, "still")).toBe("still");
+    expect(locWhy({ code: 1, state: "denied" }, "off")).toBe("denied");
     expect(locWhy({ code: 2 }, "denied")).toBe("off");
   });
   it("only the blocked lines say blocked", () => {
@@ -227,11 +227,16 @@ describe("in the Play app the page asks Android through the bridge (epic 1986 W3
     expect(await findPhone(true, null, 5000, shell(true))).toMatchObject({ lat: 28.5, lng: 77.2 });
     expect(order).toEqual(["state", "ask", "read"]);
   });
-  it("Given the Play app, when I say no to Android's popup, then nothing is read and I read that it is blocked; a second no says still", async () => {
+  it("Given the Play app, when I say no to Android's popup and it can still ask, then nothing is read and the words do not claim a block (story 1995)", async () => {
     const { read, shell } = setup("prompt", "denied");
+    expect(await findPhone(true, null, 5000, shell(true))).toBe("either");
+    expect(await findPhone(true, "either", 5000, shell(true))).toBe("again");
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("Given the Play app where only the app's settings can allow it, when I tap and get no, then I read that it is blocked, then still blocked", async () => {
+    const { shell } = setup("denied", "denied");
     expect(await findPhone(true, null, 5000, shell(true))).toBe("denied");
     expect(await findPhone(true, "denied", 5000, shell(true))).toBe("still");
-    expect(read).not.toHaveBeenCalled();
   });
   it("Given location is allowed in the Play app, when I tap, then the place is read with no ask", async () => {
     const { order, shell } = setup("granted", null);
@@ -261,11 +266,11 @@ describe("in the Play app the page asks Android through the bridge (epic 1986 W3
 // Story 1989: each failure says its own true cause and its own way out, not "Your phone's location is off" for all of them.
 describe("each failure says its own true cause (story 1989)", () => {
   it("Given location is blocked for GoServe, when I tap, then I read that it is blocked and how to allow it", () => {
-    expect(locLine(locWhy({ code: 1 }), "search above")).toBe("Location is blocked for GoServe. Allow location for GoServe in settings, or search above.");
-    expect(locLine(locWhy({ code: 1 }), "search above")).not.toMatch(/turn (it )?on/i);   // blocked is not the phone's switch
+    expect(locLine(locWhy({ code: 1, state: "denied" }), "search above")).toBe("Location is blocked for GoServe. Allow location for GoServe in settings, or search above.");
+    expect(locLine(locWhy({ code: 1, state: "denied" }), "search above")).not.toMatch(/turn (it )?on/i);   // blocked is not the phone's switch
   });
   it("Given it is still blocked, when I tap again, then I read that it is still blocked", () => {
-    expect(locWords(locWhy({ code: 1 }, "denied"), "search above")).toEqual({ title: "Still blocked for GoServe", sub: "Allow location for GoServe in settings, or search above." });
+    expect(locWords(locWhy({ code: 1, state: "denied" }, "denied"), "search above")).toEqual({ title: "Still blocked for GoServe", sub: "Allow location for GoServe in settings, or search above." });
   });
   it("Given the phone's location switch is off, when I tap, then I read that it may be off and to turn it on", () => {
     expect(locLine(locWhy({ code: 2 }), "search for your address")).toBe("Your phone's location may be off. Turn it on, or search for your address.");
@@ -289,5 +294,39 @@ describe("each failure says its own true cause (story 1989)", () => {
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
     await currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch(() => {});
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Story 1995: "blocked" is said only when it is true. The browser gives code 1 for a block, and also (iPhone Safari, Chrome on Android) when the phone's own
+// location switch is off. The site's permission tells them apart: granted means the site is allowed, so it is the phone; denied is a real block; no answer
+// (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed) cannot tell, so the words are true for both.
+describe("blocked is only said when it is true (story 1995)", () => {
+  const refuse = (perm: string | null) => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, no: (e: unknown) => void) => no({ code: 1 }) }, permissions: perm === null ? undefined : { query: async () => ({ state: perm }) } });
+    return currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch((x) => x);
+  };
+  it("Given location is allowed for GoServe but the phone's switch is off, when I tap, then I read that the phone's location may be off, not blocked", async () => {
+    const e = await refuse("granted");
+    expect(locWhy(e)).toBe("off");
+    expect(locLine(locWhy(e), "search above")).toBe("Your phone's location may be off. Turn it on, or search above.");
+  });
+  it("Given location is blocked for GoServe, when I tap, then I read that it is blocked", async () => {
+    expect(locWhy(await refuse("denied"))).toBe("denied");
+    expect(locWhy(await refuse("denied"), "denied")).toBe("still");
+  });
+  it("Given the page cannot tell a block from the switch, when I tap, then the words are true for both", async () => {
+    for (const perm of [null, "prompt"]) {
+      const e = await refuse(perm);
+      expect(locLine(locWhy(e), "search above")).toBe("Location is off or not allowed. Turn on location and allow GoServe in settings, or search above.");
+      expect(locLine(locWhy(e), "search above")).not.toMatch(/blocked/i);
+    }
+  });
+  it("Given the page cannot tell, when I tap again and it fails again, then I read something new", async () => {
+    const e = await refuse(null);
+    const first = locWhy(e);
+    expect(locWords(locWhy(e, first), "search above")).toEqual({ title: "Still no location for GoServe", sub: "Turn on location and allow GoServe in settings, or search above." });
+  });
+  it("Given the page cannot tell, the Deliver to box still shows the cause with no tap", () => {
+    expect([boxWhy("either", false), boxWhy("again", false)]).toEqual(["either", "again"]);
   });
 });

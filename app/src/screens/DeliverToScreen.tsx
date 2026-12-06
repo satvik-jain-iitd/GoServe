@@ -73,7 +73,7 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
   const { found, ask: submit } = usePlaces(query, search, forMap ?? here);
   // Story 1529 (owner's pick, Way 2): no box when the place is a saved address (its row says Selected). The box shows the place that is not a saved one, or why the phone was not found.
   const fault = why ? locWords(why, "search above") : null;
-  const going = fault ? { ...fault, sub: why === "denied" || why === "still" ? "Turn it on in settings, or search above." : fault.sub, here: false } : current ? { title: "Where you are now", sub: current, here: true } : null;   // story 1734: the short line for the two blocked messages, on this card only (the sheet keeps its own words)
+  const going = fault ? { ...fault, sub: why === "denied" || why === "still" || why === "either" || why === "again" ? "Turn it on in settings, or search above." : fault.sub, here: false } : current ? { title: "Where you are now", sub: current, here: true } : null;   // story 1734: the short line for the blocked messages (story 1995: and off-or-not-allowed), on this card only (the sheet keeps its own words)
   const bold = (text: string) => { const [a, m, b] = splitMatch(text, query.trim()); return m ? <>{a}<b>{m}</b>{b}</> : text; };
   return (
     <>

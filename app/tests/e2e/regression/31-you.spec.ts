@@ -83,7 +83,7 @@ test("TC 31.2 Order alerts: allowed shows On with a green switch, not asked show
   await expect(askPage.getByRole("switch", { name: "Order alerts" })).toBeVisible();   // proves the card shows before the absence is checked
   await expect(askPage.getByRole("switch", { name: "Order alerts" })).not.toBeChecked();
   await expect(askPage.getByText("On for this phone")).toHaveCount(0);
-  await expect(askPage.getByText(/^Blocked in your phone settings/)).toHaveCount(0);
+  await expect(askPage.getByText(/^Blocked for GoServe/)).toHaveCount(0);
   await askCtx.close();
 
   // Blocked: the exact line, the switch locked off.
@@ -91,7 +91,7 @@ test("TC 31.2 Order alerts: allowed shows On with a green switch, not asked show
   const blockedPage = await blockedCtx.newPage();
   await phone(blockedCtx, "denied");
   await STEPS["account"](blockedCtx, blockedPage, PATH);
-  await expect(blockedPage.getByText("Blocked in your phone settings. Settings › Notifications › GoServe, then come back.")).toBeVisible();
+  await expect(blockedPage.getByText("Blocked for GoServe. Allow notifications for GoServe in settings, then come back.")).toBeVisible();
   await expect(blockedPage.getByRole("switch", { name: "Order alerts" })).not.toBeChecked();
   await expect(blockedPage.getByRole("switch", { name: "Order alerts" })).toBeDisabled();
   await blockedCtx.close();

@@ -91,10 +91,13 @@ const geoState = async (): Promise<string | undefined> => {
 };
 /** A tap's read of the phone: every screen's "Use my current location" comes here. In the Play app Android asks first; with no yes, nothing is read. */
 export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
-  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1 };
+  // Story 1995: the "no" carries the state, so the words say "blocked" only when the app's settings are the one way left (state "denied").
+  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1, state: (await shell.state()) ?? "unknown" };
   // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
   // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
-  return readPlace().catch((e) => (e?.code === 3 ? readPlace(5_000) : Promise.reject(e)));
+  // Story 1995: code 1 is also what a browser gives when the phone's own switch is off. The site's permission, read now, tells them apart (locWhy).
+  const state = async () => (shell.inShell ? await shell.state() : await geoState()) ?? "unknown";
+  return readPlace().catch((e) => (e?.code === 3 ? readPlace(5_000) : Promise.reject(e))).catch(async (e) => Promise.reject(e?.code === 1 ? { code: 1, state: await state() } : e));
 };
 const readPlace = (timeout = 10_000): Promise<Phone> =>
   new Promise((resolve, reject) => {
@@ -107,7 +110,10 @@ const readPlace = (timeout = 10_000): Promise<Phone> =>
 // covers both the app's settings and a browser's site settings. 2 is the phone's switch off, or no location provider: the browser's code cannot tell these apart,
 // so the words say "may be off". 3 is no fix in time with location on, after a second read (currentPlace): try again.
 // "ask": the phone was never asked (no permission yet), so nothing failed. "still": blocked, tapped again and blocked again, so the second tap says something new.
-export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none";   // none (story 1530): an error with no code; the line claims no cause
+// Story 1995: code 1 says "blocked" only when the site's permission is denied. Granted means the site is allowed, so it is the phone's switch ("off"). With no
+// answer (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed; Safari also says it after a grant) the page cannot tell: "either", then
+// "again" on the next tap, words true for both.
+export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again";   // none (story 1530): an error with no code; the line claims no cause
 const WORDS: Record<LocWhy, [string, string]> = {
   ask: ["We can't see where you are right now", "Tap Use current location"],
   denied: ["Location is blocked for GoServe", "Allow location for GoServe in settings"],
@@ -115,10 +121,14 @@ const WORDS: Record<LocWhy, [string, string]> = {
   off: ["Your phone's location may be off", "Turn it on"],
   slow: ["Your phone has not found you yet", "Try again"],
   none: ["We could not find where you are", "Try again"],
+  either: ["Location is off or not allowed", "Turn on location and allow GoServe in settings"],
+  again: ["Still no location for GoServe", "Turn on location and allow GoServe in settings"],
 };
 export const locWhy = (e: unknown, before?: LocWhy | null): LocWhy => {
-  const code = (e as { code?: unknown } | null)?.code;
-  return code === 1 ? (before === "denied" || before === "still" ? "still" : "denied") : code === 3 ? "slow" : code === 2 ? "off" : "none";
+  const { code, state } = (e ?? {}) as { code?: unknown; state?: unknown };
+  if (code === 1 && state === "denied") return before === "denied" || before === "still" ? "still" : "denied";
+  if (code === 1 && state !== "granted") return before === "either" || before === "again" ? "again" : "either";
+  return code === 1 || code === 2 ? "off" : code === 3 ? "slow" : "none";
 };
 /** The true words for a cause: the fact, and the way out. `out` is the other way this screen offers ("search above"). */
 export const locWords = (why: LocWhy, out: string): { title: string; sub: string } => ({ title: WORDS[why][0], sub: `${WORDS[why][1]}, or ${out}.` });   // the way out is the screen's own: "pick a place" only where there is a list

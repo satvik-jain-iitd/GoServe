@@ -39,8 +39,8 @@ test("S2 with location allowed Use my location opens the pin map at the phone; C
 test("S4 location not given: a true line says why (bug 1526), and Search for my address opens the search", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });
   await page.goto("/customer/");
-  await page.getByRole("button", { name: "Use my current location" }).click();   // not allowed in this context
-  await expect(page.getByRole("group", { name: "Your address" }).getByRole("status")).toContainText("Location is blocked for GoServe");
+  await page.getByRole("button", { name: "Use my current location" }).click();   // not allowed in this context; the page cannot tell a block from the switch (story 1995)
+  await expect(page.getByRole("group", { name: "Your address" }).getByRole("status")).toContainText("Location is off or not allowed");
   await page.getByRole("button", { name: "Search for my address" }).click();
   await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeVisible();
 });
