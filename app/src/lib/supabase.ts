@@ -19,7 +19,9 @@ let leaving = false;
 export const markLeaving = () => { leaving = true; };
 export const isLeaving = () => leaving;
 // Story 1996: it also drops the person's details kept on this phone (leaveDevice), so the next person does not see them.
-export const signOutHere = (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0]) => { markLeaving(); leaveDevice(s); return c.auth.signOut({ scope: "local" }); };
+// Review of 1996 (e2e G4): the staff apps share the login with the customer tab, not the customer's bag, so their sign out leaves the phone's details alone.
+const staffApp = (path: string) => /^\/(admin|kitchen|rider)(\/|$)/.test(path);
+export const signOutHere = (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0], path: string = typeof window === "undefined" ? "/" : window.location.pathname) => { markLeaving(); if (!staffApp(path)) leaveDevice(s); return c.auth.signOut({ scope: "local" }); };
 
 // Retries are off and the wait is short: with a bad network the saved menu should show in seconds, not after the library's retries.
 const MENU_TIMEOUT_MS = 4000;
