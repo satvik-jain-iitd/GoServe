@@ -23,14 +23,12 @@ public class LocationAskTest {
         assertEquals(LocationAsk.SETTINGS, LocationAsk.step(false, true, false));
     }
 
-    @Test public void onlyTheLinkOfThisAppIsTakenAsAnAsk() {
-        assertEquals(true, LocationAsk.isAsk("goserve", "location"));
-        assertEquals(false, LocationAsk.isAsk("goserve", "other"));
-        assertEquals(false, LocationAsk.isAsk("https", "location"));
+    @Test public void givenNoTapThePageReadsTheTrueStateFromTheApp() {
+        assertEquals("granted", LocationAsk.state(true, true));
+        assertEquals("denied", LocationAsk.state(false, true));
+        assertEquals("prompt", LocationAsk.state(false, false));
     }
 
-    // Measured on the Android 14 emulator: a popup closed with Back (no answer) came back as a "no" and the next tap opened Settings.
-    // Android says "can ask again" (rationale) only after a real "no"; after a close with no answer it says false, the same as "never again".
     @Test public void aPopupClosedWithNoAnswerIsNotKeptAsANo() {
         assertEquals(false, LocationAsk.deniedAfter(false, false, false));
     }

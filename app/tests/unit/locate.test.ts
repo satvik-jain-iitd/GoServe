@@ -1,7 +1,7 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { addressFrom, boxWhy, currentPlace, findPhone, inPlayApp, shellBack, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
+import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
 
 const NOMINATIM = { display_name: "B-12, Lajpat Nagar II, Lajpat Nagar, South Delhi, New Delhi, Delhi, 110024, India", address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110024", country: "India" } };
 
@@ -205,96 +205,56 @@ describe("findPhone with no tap (item 14)", () => {
   });
 });
 
-// Story 1988: in the Play app Android 14 blocks the location popup that Chrome's bridge opens from the background. A tap opens the shell's own ask
-// (goserve://location), the shell asks in the foreground and closes, and the page reads the place when it is shown again.
-describe("the Play app's own ask on a tap (story 1988)", () => {
+// Epic 1986, W2 and W3 (ADR-029): the Play app is now a WebView of its own. The page knows it is there by the user agent mark, and asks Android through
+// the bridge (locationState, askLocation); the app's activity is in front, so Android's popup always shows. The story 1988 rules live in the app
+// (LocationAsk.java): a real "no" is kept, after two noes the ask opens the app's settings, a popup closed with no answer is not a "no".
+describe("in the Play app the page asks Android through the bridge (epic 1986 W3)", () => {
   const HERE = { coords: { latitude: 28.5, longitude: 77.2, accuracy: 20, speed: null } };
-  const setup = (perm: string) => {
-    const read = vi.fn((ok: (p: unknown) => void) => ok(HERE));
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read }, permissions: { query: async () => ({ state: perm }) } });
-    const open = vi.fn(() => { perm = "granted"; });   // the customer allows in the shell's popup
-    return { read, shell: (inShell: boolean) => ({ inShell, open, back: async () => {} }), open };
+  const setup = (state: string | null, answer: string | null) => {
+    const order: string[] = [];
+    const read = vi.fn((ok: (p: unknown) => void) => { order.push("read"); ok(HERE); });
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });   // the WebView has no navigator.permissions
+    const shell = (inShell: boolean) => ({
+      inShell,
+      state: async () => { order.push("state"); return state; },
+      ask: async () => { order.push("ask"); if (answer === "granted") state = "granted"; return answer; },
+    });
+    return { order, read, shell };
   };
 
-  it("Given a fresh install in the Play app, when I tap, then the shell's ask opens and the place is read after it", async () => {
-    const { read, shell, open } = setup("prompt");
+  it("Given a fresh install in the Play app, when I tap, then Android asks and the place is read after a yes", async () => {
+    const { order, shell } = setup("prompt", "granted");
     expect(await findPhone(true, null, 5000, shell(true))).toMatchObject({ lat: 28.5, lng: 77.2 });
-    expect(open).toHaveBeenCalledWith("intent://location#Intent;scheme=goserve;package=in.goserve.customer;end");
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["state", "ask", "read"]);
   });
-  it("Given I said no before, a second tap opens the shell's ask again (the shell picks the popup or the settings page)", async () => {
-    const { shell, open } = setup("denied");
-    await findPhone(true, "denied", 5000, shell(true));
-    expect(open).toHaveBeenCalledWith("intent://location#Intent;scheme=goserve;package=in.goserve.customer;end");
-  });
-  it("Given location is allowed, a tap reads the place with no ask", async () => {
-    const { shell, open } = setup("granted");
-    await findPhone(true, null, 5000, shell(true));
-    expect(open).not.toHaveBeenCalled();
-  });
-  it("Given a browser, not the Play app, nothing opens", async () => {
-    const { shell, open } = setup("prompt");
-    await findPhone(true, null, 5000, shell(false));
-    expect(open).not.toHaveBeenCalled();
-  });
-  it("the Play app is known by the referrer of the first page, kept for the tab", () => {
-    const kept = new Map<string, string>();
-    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-    expect(inPlayApp("android-app://in.goserve.customer/", store)).toBe(true);
-    expect(inPlayApp("", store)).toBe(true);   // a reload in the same tab
-    expect(inPlayApp("https://www.google.com/", { getItem: () => null, setItem: () => {} })).toBe(false);
-  });
-});
-
-// Story 1988, found on the emulator: the first-open step (AreaScreen) and the pin map read the phone with currentPlace(), not findPhone, so the shell's ask must sit there.
-describe("every tap path asks the shell first (story 1988)", () => {
-  it("currentPlace in the Play app with no grant opens the shell's ask before the read", async () => {
-    const order: string[] = [];
-    let state = "prompt";
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => { order.push("read"); ok({ coords: { latitude: 1, longitude: 2 } }); } }, permissions: { query: async () => ({ state }) } });
-    await currentPlace({ inShell: true, open: () => { order.push("open"); state = "granted"; }, back: async () => { order.push("back"); } });
-    expect(order).toEqual(["open", "back", "read"]);
-  });
-});
-
-// Story 1988, found on the emulator: the Play app's first page is left (a sign-in redirect, a reload), and the next page's referrer is the site itself. So the mark
-// is set at boot, on the first page, not at the first tap.
-describe("the Play app is marked at boot (story 1988)", () => {
-  it("main.tsx marks it before anything else runs", () => {
-    const main = readFileSync("src/main.tsx", "utf8");
-    expect(main).toMatch(/inPlayApp\(document\.referrer, sessionStorage\)/);
-    expect(main.indexOf("inPlayApp(")).toBeLessThan(main.indexOf("createRoot("));
-  });
-});
-
-// Story 1988, measured on the Android 13 emulator: the shell's ask is see-through, so Chrome is paused, not hidden. The page gets blur then focus, never
-// visibilitychange, and the wait ran its full 60 s after Allow. The wait now also ends on focus.
-describe("the page knows the shell's ask is over (story 1988)", () => {
-  it("focus ends the wait at once", async () => {
-    const t = new EventTarget();
-    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
-    let done = false;
-    const p = shellBack(t, doc, 60_000).then(() => { done = true; });
-    t.dispatchEvent(new Event("focus"));
-    await p;
-    expect(done).toBe(true);
-  });
-});
-
-// Story 1988, measured on the Android 14 emulator: after the shell's popup was closed with no grant, the page's read went to Chrome's own bridge, which opened
-// Android's popup a second time (BAL_ALLOW_GRACE_PERIOD). One tap asks once: with no grant after the shell's ask, the page does not read, and says so.
-describe("one tap asks once (story 1988)", () => {
-  it("no grant after the shell's ask: no read, a 'no' comes back", async () => {
-    const read = vi.fn();
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read }, permissions: { query: async () => ({ state: "prompt" }) } });
-    await expect(currentPlace({ inShell: true, open: () => {}, back: async () => {} }, 0)).rejects.toMatchObject({ code: 1 });
+  it("Given the Play app, when I say no to Android's popup, then nothing is read and I read that it is blocked; a second no says still", async () => {
+    const { read, shell } = setup("prompt", "denied");
+    expect(await findPhone(true, null, 5000, shell(true))).toBe("denied");
+    expect(await findPhone(true, "denied", 5000, shell(true))).toBe("still");
     expect(read).not.toHaveBeenCalled();
   });
-  it("a grant that Chrome learns a moment after focus is still read", async () => {
-    let state = "prompt";
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }) }, permissions: { query: async () => ({ state }) } });
-    const p = currentPlace({ inShell: true, open: () => {}, back: async () => { setTimeout(() => { state = "granted"; }, 50); } }, 1000);
-    await expect(p).resolves.toMatchObject({ lat: 1, lng: 2 });
+  it("Given location is allowed in the Play app, when I tap, then the place is read with no ask", async () => {
+    const { order, shell } = setup("granted", null);
+    await findPhone(true, null, 5000, shell(true));
+    expect(order).toEqual(["state", "read"]);
+  });
+  it("Given a browser, not the Play app, when I tap, then the bridge is never asked", async () => {
+    const { order, shell } = setup("prompt", "granted");
+    await findPhone(true, null, 5000, shell(false));
+    expect(order).toEqual(["read"]);
+  });
+  it("Given the Play app with no tap, when the app says granted, denied or prompt, then the page reads, says blocked, or waits for a tap", async () => {
+    for (const [state, want] of [["granted", { lat: 28.5 }], ["denied", "denied"], ["prompt", "ask"], [null, "ask"]] as const) {
+      const { order, shell } = setup(state, "granted");
+      const got = await findPhone(false, null, 5000, shell(true));
+      if (typeof want === "string") expect(got).toBe(want);
+      else expect(got).toMatchObject(want);
+      expect(order).not.toContain("ask");   // no tap never asks
+    }
+  });
+  it("Given the old Chrome shell is gone, when the page boots, then no intent link or referrer mark is left", () => {
+    expect(readFileSync("src/lib/locate.ts", "utf8")).not.toMatch(/intent:\/\/|android-app:/);
+    expect(readFileSync("src/main.tsx", "utf8")).not.toMatch(/inPlayApp/);
   });
 });
 
@@ -313,21 +273,21 @@ describe("each failure says its own true cause (story 1989)", () => {
   it("Given GPS is on but has no fix yet, when the first read runs out of time, then it reads once more and finds me", async () => {
     const read = vi.fn().mockImplementationOnce((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 })).mockImplementationOnce((ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }));
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
-    await expect(currentPlace({ inShell: false, open: () => {}, back: async () => {} })).resolves.toMatchObject({ lat: 1, lng: 2 });
+    await expect(currentPlace({ inShell: false, state: async () => null, ask: async () => null })).resolves.toMatchObject({ lat: 1, lng: 2 });
     expect(read).toHaveBeenCalledTimes(2);
     expect(read.mock.calls[1][2]).toMatchObject({ timeout: 5000 });   // review: the second read is short, so a tap waits 15 s at most, not 20 s
   });
   it("Given GPS is on but still has no fix after the second read, when I tap, then I read that the phone has not found me yet and to try again", async () => {
     const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 }));
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
-    const e = await currentPlace({ inShell: false, open: () => {}, back: async () => {} }).catch((x) => x);
+    const e = await currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch((x) => x);
     expect(read).toHaveBeenCalledTimes(2);
     expect(locLine(locWhy(e), "search above")).toBe("Your phone has not found you yet. Try again, or search above.");
   });
   it("Given the phone's location is off, when the read fails, then it does not read again (only no fix yet tries twice)", async () => {
     const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }));
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
-    await currentPlace({ inShell: false, open: () => {}, back: async () => {} }).catch(() => {});
+    await currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch(() => {});
     expect(read).toHaveBeenCalledTimes(1);
   });
 });

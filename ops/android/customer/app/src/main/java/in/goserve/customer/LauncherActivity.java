@@ -103,8 +103,7 @@ public class LauncherActivity extends Activity {
         ports[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
             @Override
             public void onMessage(WebMessagePort port, WebMessage message) {
-                String reply = Bridge.answer(message.getData(), phone);
-                if (reply != null) port.postMessage(new WebMessage(reply));
+                Bridge.handle(message.getData(), phone, reply -> port.postMessage(new WebMessage(reply)));
             }
         });
         view.postWebMessage(new WebMessage(Bridge.HELLO, new WebMessagePort[]{ports[1]}), Uri.parse(Bridge.origin(host())));
@@ -120,10 +119,60 @@ public class LauncherActivity extends Activity {
             return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "granted" : "prompt";
         }
 
-        @Override public String locationState() {   // W3 adds "denied" from the LocationAsk rules
-            return checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ? "granted" : "prompt";
+        @Override public String locationState() {
+            boolean granted = locationGranted();
+            if (granted) locPrefs().edit().putBoolean("denied", false).apply();   // allowed in Settings since: the kept "no" is over
+            return LocationAsk.state(granted, locPrefs().getBoolean("denied", false));
+        }
+
+        @Override public void askLocation(java.util.function.Consumer<String> done) {
+            if (locDone != null) locDone.accept("denied");   // an older ask still open (a second tap): it ends without a grant
+            locDone = done;
+            switch (LocationAsk.step(locationGranted(), locPrefs().getBoolean("denied", false), shouldShowRequestPermissionRationale(LOC[1]))) {
+                case LocationAsk.ASK: requestPermissions(LOC, LOC_REQUEST); return;
+                case LocationAsk.SETTINGS:
+                    inLocSettings = true;
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                    return;
+                default: endLocAsk();
+            }
         }
     };
+
+    // W3 (story 1988 rules): our activity is in front, so Android's popup always shows. The answer goes back to the page's ask through the bridge.
+    private static final String[] LOC = {android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION};
+    private static final int LOC_REQUEST = 1988;
+    private java.util.function.Consumer<String> locDone;
+    private boolean inLocSettings;
+
+    private boolean locationGranted() {
+        return checkSelfPermission(LOC[1]) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private SharedPreferences locPrefs() {
+        return getSharedPreferences("goserve_loc", MODE_PRIVATE);
+    }
+
+    private void endLocAsk() {
+        java.util.function.Consumer<String> done = locDone;
+        locDone = null;
+        if (done != null) done.accept(phone.locationState().equals("granted") ? "granted" : "denied");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code != LOC_REQUEST) return;
+        boolean any = false;
+        for (int r : results) any |= r == PackageManager.PERMISSION_GRANTED;
+        locPrefs().edit().putBoolean("denied", LocationAsk.deniedAfter(any, shouldShowRequestPermissionRationale(LOC[1]), locPrefs().getBoolean("denied", false))).apply();
+        endLocAsk();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (inLocSettings) { inLocSettings = false; endLocAsk(); }   // back from the app's settings page: the page hears what is true now
+    }
 
     private String startUrl(Intent intent) {
         Uri link = intent.getData();

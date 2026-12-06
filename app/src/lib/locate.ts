@@ -1,3 +1,5 @@
+import { askShell, inAppAgent } from "./shellBridge";
+
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location. The browser gives the place; OpenStreetMap's reverse lookup (Nominatim, no key) gives the address.
 // One call per customer, only after they allow location. Any failure is "type it by hand". Public server rules (1 call a second, our page as the referrer) are met by one call.
 // Later, for many customers: a small proxy with a cache (the policy asks for it).
@@ -70,32 +72,15 @@ export async function reverseAddress(lat: number, lng: number, fetchFn: typeof f
   }
 }
 
-// Story 1988: Android 14 blocks the popup that Chrome's location bridge opens for the Play app from the background. So in the Play app a tap with no grant opens
-// the shell's own ask (LocationAsk.java), which asks in the foreground (or opens the app's settings when Android will not ask again) and closes; the page reads the
-// place when it is shown again. Chrome opens an intent link only for that package, so a browser tab is never sent anywhere.
-const SHELL_ASK = "intent://location#Intent;scheme=goserve;package=in.goserve.customer;end";
-type Store = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
-/** The Play app opens the first page with its own referrer; the mark keeps it for reloads in the same tab. */
-export const inPlayApp = (ref: string, store: Store): boolean => {
-  if (ref.startsWith("android-app://in.goserve.customer")) store.setItem("gs-play", "1");
-  return store.getItem("gs-play") === "1";
-};
-type Shell = { inShell: boolean; open: (url: string) => void; back: () => Promise<void> };
-const BACK_WAIT_MS = 60_000;
+// Epic 1986, W2 and W3 (ADR-029): the Play app is a WebView of its own (the user agent mark "GoServeApp/"), with no navigator.permissions. The page asks Android
+// through the bridge: locationState with no tap, askLocation on a tap. The app's activity is in front, so Android's popup always shows (the Chrome shell's
+// background popup on Android 14 was story 1988). The story 1988 rules live in the app (LocationAsk.java).
+type Shell = { inShell: boolean; state: () => Promise<string | null>; ask: () => Promise<string | null> };
 const shellNow = (): Shell => ({
-  inShell: typeof document !== "undefined" && inPlayApp(document.referrer, sessionStorage),
-  open: (url) => { window.location.href = url; },
-  back: () => shellBack(window, document, BACK_WAIT_MS),
+  inShell: typeof navigator !== "undefined" && inAppAgent(navigator.userAgent),
+  state: () => askShell("locationState"),
+  ask: () => askShell("askLocation", 10 * 60_000),   // the customer may sit on the popup, or in the app's settings, for a while
 });
-/** The shell's ask is over when the page is shown again or gets focus back (the ask is see-through, so Chrome is only paused: measured, focus comes, visibilitychange does not). */
-export const shellBack = (win: EventTarget, doc: EventTarget & { visibilityState: string }, ms: number): Promise<void> =>
-  new Promise((done) => {
-    const end = () => { clearTimeout(t); win.removeEventListener("focus", end); doc.removeEventListener("visibilitychange", vis); done(); };
-    const vis = () => { if (doc.visibilityState === "visible") end(); };
-    const t = setTimeout(end, ms);   // or after a minute, when the read after it says what is true
-    win.addEventListener("focus", end);
-    doc.addEventListener("visibilitychange", vis);
-  });
 
 // The phone's place, once. Rejects when location is not allowed or not found.
 // Story 1548: the fix also says how rough it is (accuracy, metres) and how fast the phone moves (speed, metres a second); null when the phone does not say.
@@ -104,19 +89,9 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const geoState = async (): Promise<string | undefined> => {
   try { return (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { return undefined; }   // never asked
 };
-/** A tap's read of the phone: every screen's "Use my current location" comes here (story 1988: in the Play app the shell asks first). */
-export const currentPlace = async (shell: Shell = shellNow(), settleMs = 1000): Promise<Phone> => {
-  if (shell.inShell && (await geoState()) !== "granted") {
-    shell.open(SHELL_ASK);
-    await shell.back();
-    // One tap asks once: with no grant now, a read would make Chrome's own bridge open Android's popup a second time (measured on Android 14). Chrome may learn
-    // of a grant a moment after the page gets focus back, so it is looked at for up to settleMs.
-    const until = Date.now() + settleMs;
-    while ((await geoState()) !== "granted") {
-      if (Date.now() >= until) throw { code: 1 };
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+/** A tap's read of the phone: every screen's "Use my current location" comes here. In the Play app Android asks first; with no yes, nothing is read. */
+export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
+  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1 };
   // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
   // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
   return readPlace().catch((e) => (e?.code === 3 ? readPlace(5_000) : Promise.reject(e)));
@@ -153,14 +128,14 @@ export const locLine = (why: LocWhy, out: string): string => { const w = locWord
 // Item 14 (owner, 1 Dec 2026): by itself the app reads the phone's place only when permissions.query says "granted" right now. The old mark gs-loc-ok (story 1610, for
 // Safari on iPhone, which says "prompt" after a grant) came from Chrome, not from the Android app's own permission, and let Android's popup show with no tap. It is gone.
 // iPhone is untested after this change: Safari may now show "ask" on every open until a tap.
-export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000, shell?: Shell): Promise<Phone | LocWhy> {
+export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000, shell: Shell = shellNow()): Promise<Phone | LocWhy> {
   if (!tap) {
-    const state = await geoState();
+    const state = shell.inShell ? await shell.state() : await geoState();
     if (state === "denied") return "denied";
     if (state !== "granted") return "ask";
   }
   try {
-    const at = await (tap ? currentPlace(shell) : Promise.race([currentPlace(), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));
+    const at = await (tap ? currentPlace(shell) : Promise.race([currentPlace(shell), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));
     return at;
   } catch (e) {
     const why = locWhy(e, before);

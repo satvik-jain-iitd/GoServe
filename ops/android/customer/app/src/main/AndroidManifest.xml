@@ -56,19 +56,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Story 1988: the page opens goserve://location on the customer's tap; the shell asks for location in the foreground (Android 14 blocks the background ask). -->
-        <activity android:name=".LocationAsk"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="goserve" android:host="location" />
-            </intent-filter>
-        </activity>
-
         <!-- FCM Native Push Service - Chrome branding permanently hatata hai -->
         <service
             android:name=".GoServeFCMService"
