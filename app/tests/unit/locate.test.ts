@@ -249,3 +249,13 @@ describe("the Play app's own ask on a tap (story 1988)", () => {
     expect(inPlayApp("https://www.google.com/", { getItem: () => null, setItem: () => {} })).toBe(false);
   });
 });
+
+// Story 1988, found on the emulator: the first-open step (AreaScreen) and the pin map read the phone with currentPlace(), not findPhone, so the shell's ask must sit there.
+describe("every tap path asks the shell first (story 1988)", () => {
+  it("currentPlace in the Play app with no grant opens the shell's ask before the read", async () => {
+    const order: string[] = [];
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => { order.push("read"); ok({ coords: { latitude: 1, longitude: 2 } }); } }, permissions: { query: async () => ({ state: "prompt" }) } });
+    await currentPlace({ inShell: true, open: () => order.push("open"), back: async () => { order.push("back"); } });
+    expect(order).toEqual(["open", "back", "read"]);
+  });
+});
