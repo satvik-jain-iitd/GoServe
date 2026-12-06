@@ -92,7 +92,7 @@ const geoState = async (): Promise<string | undefined> => {
 /** A tap's read of the phone: every screen's "Use my current location" comes here. In the Play app Android asks first; with no yes, nothing is read. */
 export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
   // Story 1995: the "no" carries the state, so the words say "blocked" only when the app's settings are the one way left (state "denied").
-  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1, state: (await shell.state()) ?? "unknown" };
+  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1, state: (await shell.state()) ?? "unknown", app: true };
   // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
   // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
   // Story 1995: code 1 is also what a browser gives when the phone's own switch is off. The site's permission, read now, tells them apart (locWhy).
@@ -112,8 +112,9 @@ const readPlace = (timeout = 10_000): Promise<Phone> =>
 // "ask": the phone was never asked (no permission yet), so nothing failed. "still": blocked, tapped again and blocked again, so the second tap says something new.
 // Story 1995: code 1 says "blocked" only when the site's permission is denied. Granted means the site is allowed, so it is the phone's switch ("off"). With no
 // answer (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed; Safari also says it after a grant) the page cannot tell: "either", then
-// "again" on the next tap, words true for both.
-export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again";   // none (story 1530): an error with no code; the line claims no cause
+// "again" on the next tap, words true for both. Review of 1995: in the Play app "prompt" after Android's popup is a known fact (the person said no and Android can
+// still ask), so it says that: "refused", and the way out is the next tap, not settings.
+export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again" | "refused";   // none (story 1530): an error with no code; the line claims no cause
 const WORDS: Record<LocWhy, [string, string]> = {
   ask: ["We can't see where you are right now", "Tap Use current location"],
   denied: ["Location is blocked for GoServe", "Allow location for GoServe in settings"],
@@ -123,10 +124,12 @@ const WORDS: Record<LocWhy, [string, string]> = {
   none: ["We could not find where you are", "Try again"],
   either: ["Location is off or not allowed", "Turn on location and allow GoServe in settings"],
   again: ["Still no location for GoServe", "Turn on location and allow GoServe in settings"],
+  refused: ["You did not allow location", "Allow it when your phone asks"],
 };
 export const locWhy = (e: unknown, before?: LocWhy | null): LocWhy => {
-  const { code, state } = (e ?? {}) as { code?: unknown; state?: unknown };
+  const { code, state, app } = (e ?? {}) as { code?: unknown; state?: unknown; app?: unknown };
   if (code === 1 && state === "denied") return before === "denied" || before === "still" ? "still" : "denied";
+  if (code === 1 && app === true && state === "prompt") return "refused";
   if (code === 1 && state !== "granted") return before === "either" || before === "again" ? "again" : "either";
   return code === 1 || code === 2 ? "off" : code === 3 ? "slow" : "none";
 };

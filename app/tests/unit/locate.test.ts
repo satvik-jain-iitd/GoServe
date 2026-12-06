@@ -1,7 +1,7 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
+import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress, type LocWhy } from "../../src/lib/locate";
 
 const NOMINATIM = { display_name: "B-12, Lajpat Nagar II, Lajpat Nagar, South Delhi, New Delhi, Delhi, 110024, India", address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110024", country: "India" } };
 
@@ -227,11 +227,18 @@ describe("in the Play app the page asks Android through the bridge (epic 1986 W3
     expect(await findPhone(true, null, 5000, shell(true))).toMatchObject({ lat: 28.5, lng: 77.2 });
     expect(order).toEqual(["state", "ask", "read"]);
   });
-  it("Given the Play app, when I say no to Android's popup and it can still ask, then nothing is read and the words do not claim a block (story 1995)", async () => {
+  it("Given the Play app, when I say no to Android's popup and it can still ask, then nothing is read and I read that I did not allow it, and how to allow it", async () => {
     const { read, shell } = setup("prompt", "denied");
-    expect(await findPhone(true, null, 5000, shell(true))).toBe("either");
-    expect(await findPhone(true, "either", 5000, shell(true))).toBe("again");
+    const why = await findPhone(true, null, 5000, shell(true));
+    expect(why).toBe("refused");
+    expect(locLine(why as LocWhy, "search above")).toBe("You did not allow location. Allow it when your phone asks, or search above.");
+    expect(await findPhone(true, "refused", 5000, shell(true))).toBe("refused");   // Android can still ask, so the same true line
     expect(read).not.toHaveBeenCalled();
+  });
+  it("Given the Play app with location allowed but the phone's switch off, when I tap, then I read that the phone's location may be off", async () => {
+    const { shell } = setup("granted", null);
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }) } });
+    expect(await findPhone(true, null, 5000, shell(true))).toBe("off");
   });
   it("Given the Play app where only the app's settings can allow it, when I tap and get no, then I read that it is blocked, then still blocked", async () => {
     const { shell } = setup("denied", "denied");
