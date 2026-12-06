@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { linkGoogle, rememberReturn, signedInName, takeReturn } from "../../src/lib/auth";
+import { googleInApp, linkGoogle, rememberReturn, signedInName, takeReturn } from "../../src/lib/auth";
 
 describe("linkGoogle", () => {
   it("links a Google identity to the current user and comes back to the same page", async () => {
@@ -121,5 +121,43 @@ describe("where Google comes back to (story #801)", () => {
     for (const p of ["screens/OtpSheet.tsx", "screens/KitchenGate.tsx", "screens/RiderGate.tsx", "screens/AdminScreen.tsx", "App.tsx"]) {
       expect(src(p), p).not.toMatch(/returnTo="account"/);
     }
+  });
+});
+
+// Epic 1986, W6: in the Play app Google refuses its page inside a WebView, so Android's own account sheet gives an ID token through the bridge.
+describe("Google sign-in in the Play app (epic 1986, W6)", () => {
+  const ok = { data: {}, error: null };
+  it("Given a guest in the app, when I pick my Google account, then the token is linked to my guest user and the app opens again signed in", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue(ok), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity } }, "link", async () => "tok.en nonce1", reload)).resolves.toBeNull();
+    expect(linkIdentity).toHaveBeenCalledWith({ provider: "google", token: "tok.en", nonce: "nonce1" });
+    expect(reload).toHaveBeenCalled();
+  });
+  it("Given my Google account is already another user, when I pick it, then this phone signs in to that user (story 635)", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue({ data: {}, error: { code: "identity_already_exists", message: "Identity is already linked to another user" } });
+    const signInWithIdToken = vi.fn().mockResolvedValue(ok), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity, signInWithIdToken } }, "link", async () => "t n", reload)).resolves.toBeNull();
+    expect(signInWithIdToken).toHaveBeenCalledWith({ provider: "google", token: "t", nonce: "n" });
+    expect(reload).toHaveBeenCalled();
+  });
+  it("Given the account sheet, when I close it, then nothing changes and no error shows", async () => {
+    const reload = vi.fn();
+    await expect(googleInApp({ auth: {} }, "link", async () => "cancelled", reload)).resolves.toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("Given no token comes back (an older app, a failed sheet), when I tap, then I read our own line", async () => {
+    for (const got of [null, "", "unknown", "only-one-part"]) await expect(googleInApp({ auth: {} }, "link", async () => got, vi.fn())).resolves.toBe("Could not sign in with Google. Try again.");
+  });
+  it("Given the auth server refuses the token, when I tap, then I read our own line, never its words", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue({ data: {}, error: { code: "bad_jwt", message: "invalid nonce" } }), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity } }, "link", async () => "t n", reload)).resolves.toBe("Could not sign in with Google. Try again.");
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Google button in the Play app (epic 1986, W6)", () => {
+  it("Given the Play app, when I tap Continue with Google, then Android's account sheet is asked through the bridge, not Google's web page", () => {
+    const src = readFileSync(resolve(__dirname, "../../src/screens/SignIn.tsx"), "utf8");
+    expect(src).toMatch(/inAppAgent\(navigator\.userAgent\)\s*\?\s*await googleInApp\(getClient\(\), mode, \(\) => askShell\("googleSignIn"/);
   });
 });

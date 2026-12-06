@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { cachedSignedInName, friendlyAuth, givenNameOf, linkGoogle, markTried, rememberReturn, signedInName, takeTried, type ReturnScreen } from "../lib/auth";
+import { cachedSignedInName, friendlyAuth, givenNameOf, googleInApp, linkGoogle, markTried, rememberReturn, signedInName, takeTried, type ReturnScreen } from "../lib/auth";
 import { forgetNative } from "../lib/pushNative";
+import { askShell, inAppAgent } from "../lib/shellBridge";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { Button } from "../ui";
 
@@ -33,7 +34,9 @@ export function SignIn({ mode = "link", returnTo = "menu", big, filled, mark, on
         onClick={async () => {
           if (typeof navigator !== "undefined" && navigator.onLine === false) { setError("No internet. Connect and tap again."); return; }   // story #1108: never leave for the browser's error page
           setError(null);
-          rememberReturn(returnTo); await ensureSession().catch(() => {}); setError(await linkGoogle(getClient(), window.location.href.split("?")[0], mode)); }}>
+          rememberReturn(returnTo); await ensureSession().catch(() => {});
+          // Epic 1986, W6: in the Play app Google's page cannot open in the WebView; Android's own account sheet answers through the bridge (the person may sit on it a while).
+          setError(inAppAgent(navigator.userAgent) ? await googleInApp(getClient(), mode, () => askShell("googleSignIn", 5 * 60_000)) : await linkGoogle(getClient(), window.location.href.split("?")[0], mode)); }}>
         {mark && <span className="ui-g-chip" aria-hidden="true"><img src="/brand/google-g.svg" width={20} height={20} alt="" /></span>}   {/* story 1373, Google's rule: the standard colour G on white */}
         {mark ? <span>Continue with Google</span> : "Continue with Google"}
       </Button>
