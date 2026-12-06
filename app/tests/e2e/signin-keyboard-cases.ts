@@ -1,14 +1,13 @@
 // Story #1958 (S5 of epic #1953): the keyboard cases, run in Chromium and in WebKit. A browser test cannot open a real keyboard; it checks that focus moves
 // nothing, that a tap on a blank place closes it (blurs the field) and presses nothing, and that the tenth digit and the sixth code digit close it.
 // The real keyboard is checked once on the Android emulator goserve_1gb before the push (screenshots in the PR).
-import type { Page, TestType, Expect } from "@playwright/test";
+import type { Page, TestType, Expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions } from "@playwright/test";
 import { signinSetup, slip, toCode, toMobile, typeCode } from "./signin-steps";
 
 const tops = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ui-welcome-title, .ui-field, .ui-signin-line, .ui-btn")].map((e) => Math.round(e.getBoundingClientRect().top)));
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? "");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function keyboardCases(test: TestType<any, any>, expect: Expect) {
+export function keyboardCases(test: TestType<PlaywrightTestArgs & PlaywrightTestOptions, PlaywrightWorkerArgs & PlaywrightWorkerOptions>, expect: Expect) {
   for (const size of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
     test(`K1 ${size.width}x${size.height}: focusing the field moves nothing on the screen`, async ({ page, context }) => {
       await signinSetup(context, page, {}, {});

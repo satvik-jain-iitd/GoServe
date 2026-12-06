@@ -3,7 +3,8 @@
 import type { Page } from "@playwright/test";
 import { signinSetup, slip, toEmail, toMobile } from "./signin-steps";
 
-const BRAND = "rgb(69, 101, 78)";
+// The brand colour as the page resolves the token --md-primary, read at run time (no colour literal in the test).
+const brand = (page: Page) => page.evaluate(() => { const e = document.createElement("i"); e.style.color = "var(--md-primary)"; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
 const steps: [string, (page: Page) => Promise<void>, string][] = [
   ["number", (p) => toMobile(p), "#otp-phone"],
   ["email", (p) => toEmail(p), "#otp-email"],
@@ -29,7 +30,7 @@ export function focusCases(test: any, expect: any) {
       const after = await look(page, id);
       expect(after.inputBorder, "no second border inside the box").toBe("0px");
       expect(after.outline, "no ring").toBe("none");
-      expect(after.boxColour).toBe(BRAND);
+      expect(after.boxColour).toBe(await brand(page));
       expect(after.boxBorder).toBe("2px");
       expect(after.box, "the box keeps its size and place").toEqual(before.box);
       expect(after.text, "the typed text does not move").toBe(before.text);

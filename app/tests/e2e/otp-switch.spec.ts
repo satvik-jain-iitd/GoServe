@@ -33,7 +33,7 @@ test("S1 with the switch off the welcome screen is Continue with Google only, an
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
 });
 
-test("S2 with the switch on the welcome shows Continue with mobile (filled, last) and Google above it as outline (epic #1953)", async ({ page, context }) => {
+test("S2 with the switch on the welcome shows Continue with mobile (filled, last) and Google above it as outline (epic 1953)", async ({ page, context }) => {
   await open(context, page, true);
   await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible();
   await expect(page.getByTestId("google-signin")).toHaveClass(/\bghost\b/);
