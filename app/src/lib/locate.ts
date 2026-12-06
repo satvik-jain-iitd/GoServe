@@ -75,11 +75,12 @@ export async function reverseAddress(lat: number, lng: number, fetchFn: typeof f
 // Epic 1986, W2 and W3 (ADR-029): the Play app is a WebView of its own (the user agent mark "GoServeApp/"), with no navigator.permissions. The page asks Android
 // through the bridge: locationState with no tap, askLocation on a tap. The app's activity is in front, so Android's popup always shows (the Chrome shell's
 // background popup on Android 14 was story 1988). The story 1988 rules live in the app (LocationAsk.java).
-type Shell = { inShell: boolean; state: () => Promise<string | null>; ask: () => Promise<string | null> };
+type Shell = { inShell: boolean; state: () => Promise<string | null>; ask: () => Promise<string | null>; on?: () => Promise<string | null> };
 const shellNow = (): Shell => ({
   inShell: typeof navigator !== "undefined" && inAppAgent(navigator.userAgent),
   state: () => askShell("locationState"),
-  ask: () => askShell("askLocation", 10 * 60_000),   // the customer may sit on the popup, or in the app's settings, for a while
+  ask: () => askShell("askLocation", 10 * 60_000),
+  on: () => askShell("locationOn"),   // review of 1995: the phone's own switch; an older app answers "unknown"   // the customer may sit on the popup, or in the app's settings, for a while
 });
 
 // The phone's place, once. Rejects when location is not allowed or not found.
@@ -93,6 +94,7 @@ const geoState = async (): Promise<string | undefined> => {
 export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
   // Story 1995: the "no" carries the state, so the words say "blocked" only when the app's settings are the one way left (state "denied").
   if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1, state: (await shell.state()) ?? "unknown", app: true };
+  if (shell.inShell && (await shell.on?.()) === "off") throw { code: 2, switchOff: true };   // allowed, but the switch is off: say it for sure, and skip a read that can only fail
   // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
   // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
   // Story 1995: code 1 is also what a browser gives when the phone's own switch is off. The site's permission, read now, tells them apart (locWhy).
@@ -114,7 +116,7 @@ const readPlace = (timeout = 10_000): Promise<Phone> =>
 // answer (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed; Safari also says it after a grant) the page cannot tell: "either", then
 // "again" on the next tap, words true for both. Review of 1995: in the Play app "prompt" after Android's popup is a known fact (the person said no and Android can
 // still ask), so it says that: "refused", and the way out is the next tap, not settings.
-export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again" | "refused";   // none (story 1530): an error with no code; the line claims no cause
+export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again" | "refused" | "switchOff";   // switchOff: the Play app read the switch   // none (story 1530): an error with no code; the line claims no cause
 const WORDS: Record<LocWhy, [string, string]> = {
   ask: ["We can't see where you are right now", "Tap Use current location"],
   denied: ["Location is blocked for GoServe", "Allow location for GoServe in settings"],
@@ -125,9 +127,11 @@ const WORDS: Record<LocWhy, [string, string]> = {
   either: ["Location is off or not allowed", "Turn on location and allow GoServe in settings"],
   again: ["Still no location for GoServe", "Turn on location and allow GoServe in settings"],
   refused: ["You did not allow location", "Allow it when your phone asks"],
+  switchOff: ["Your phone's location is off", "Turn it on"],
 };
 export const locWhy = (e: unknown, before?: LocWhy | null): LocWhy => {
-  const { code, state, app } = (e ?? {}) as { code?: unknown; state?: unknown; app?: unknown };
+  const { code, state, app, switchOff } = (e ?? {}) as { code?: unknown; state?: unknown; app?: unknown; switchOff?: unknown };
+  if (switchOff === true) return "switchOff";
   if (code === 1 && state === "denied") return before === "denied" || before === "still" ? "still" : "denied";
   if (code === 1 && app === true && state === "prompt") return "refused";
   if (code === 1 && state !== "granted") return before === "either" || before === "again" ? "again" : "either";

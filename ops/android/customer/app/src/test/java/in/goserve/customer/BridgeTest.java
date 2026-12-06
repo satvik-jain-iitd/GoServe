@@ -16,6 +16,7 @@ public class BridgeTest {
         @Override public String fcmToken() { return token; }
         @Override public String alertsState() { return "granted"; }
         @Override public String locationState() { return "prompt"; }
+        @Override public String locationOn() { return "off"; }
         @Override public void askLocation(Consumer<String> done) { pendingAsk = done; }
         @Override public void askAlerts(Consumer<String> done) { pendingAsk = done; }
     }
@@ -35,6 +36,10 @@ public class BridgeTest {
         assertEquals(List.of("7|tok-1"), handle("7|fcmToken", p));
         assertEquals(List.of("8|granted"), handle("8|alertsState", p));
         assertEquals(List.of("9|prompt"), handle("9|locationState", p));
+    }
+
+    @Test public void givenThePhonesLocationSwitchIsOffWhenThePageAsksThenItHearsOff() {
+        assertEquals(List.of("6|off"), handle("6|locationOn", new Phone()));
     }
 
     @Test public void givenAnUnknownCallWhenThePageAsksThenItHearsUnknownNotSilence() {

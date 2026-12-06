@@ -235,6 +235,18 @@ describe("in the Play app the page asks Android through the bridge (epic 1986 W3
     expect(await findPhone(true, "refused", 5000, shell(true))).toBe("refused");   // Android can still ask, so the same true line
     expect(read).not.toHaveBeenCalled();
   });
+  it("Given the Play app tells the phone's switch is off, when I tap, then nothing is read and I read for sure that it is off", async () => {
+    const { read, shell } = setup("granted", null);
+    const why = await findPhone(true, null, 5000, { ...shell(true), on: async () => "off" });
+    expect(why).toBe("switchOff");
+    expect(locLine(why as LocWhy, "search above")).toBe("Your phone's location is off. Turn it on, or search above.");
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("Given an older Play app that cannot tell the switch, when I tap, then the place is read as before", async () => {
+    const { read, shell } = setup("granted", null);
+    await findPhone(true, null, 5000, { ...shell(true), on: async () => "unknown" });
+    expect(read).toHaveBeenCalled();
+  });
   it("Given the Play app with location allowed but the phone's switch off, when I tap, then I read that the phone's location may be off", async () => {
     const { shell } = setup("granted", null);
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }) } });

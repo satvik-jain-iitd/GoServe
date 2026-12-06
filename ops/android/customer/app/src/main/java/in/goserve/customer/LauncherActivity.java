@@ -169,6 +169,14 @@ public class LauncherActivity extends Activity {
             return location.state();
         }
 
+        @Override public String locationOn() {
+            android.location.LocationManager lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm == null) return "unknown";
+            boolean on = Build.VERSION.SDK_INT >= 28 ? lm.isLocationEnabled()
+                : lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
+            return on ? "on" : "off";
+        }
+
         @Override public void askLocation(java.util.function.Consumer<String> done) {
             location.ask(done);
         }

@@ -16,6 +16,8 @@ final class Bridge {
         String fcmToken();
         String alertsState();
         String locationState();
+        /** Review of 1995: the phone's own location switch, "on" or "off", so the page says "off" for sure, not "may be off". */
+        String locationOn();
         /** W3: Android's location popup, or the app's settings after a kept "no"; done gets "granted" or "denied". */
         void askLocation(Consumer<String> done);
         /** W5: Android's alerts popup (13+), or the app's notification settings when it will not ask again; done gets "granted" or "denied". */
@@ -38,6 +40,7 @@ final class Bridge {
             case "fcmToken": reply.accept(phone.fcmToken()); break;
             case "alertsState": reply.accept(phone.alertsState()); break;
             case "locationState": reply.accept(phone.locationState()); break;
+            case "locationOn": reply.accept(phone.locationOn()); break;
             case "askLocation": phone.askLocation(reply); break;
             case "askAlerts": phone.askAlerts(reply); break;
             default: reply.accept("unknown");
