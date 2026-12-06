@@ -117,7 +117,8 @@ export const currentPlace = async (shell: Shell = shellNow(), settleMs = 1000): 
       await new Promise((r) => setTimeout(r, 100));
     }
   }
-  return readPlace();
+  // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
+  return readPlace().catch((e) => (e?.code === 3 ? readPlace() : Promise.reject(e)));
 };
 const readPlace = (): Promise<Phone> =>
   new Promise((resolve, reject) => {
@@ -126,14 +127,17 @@ const readPlace = (): Promise<Phone> =>
   });
 
 // Bug 1526: every failure was called "blocked". The browser's error code says which it is: 1 blocked for this app, 2 the phone's location is off or gives no fix, 3 too slow.
+// Story 1989: each cause has its own words and way out. 1 is blocked for GoServe (in the Play app also the shell's ask with no grant): allow it in settings, which
+// covers both the app's settings and a browser's site settings. 2 is the phone's switch off, or no location provider: the browser's code cannot tell these apart,
+// so the words say "may be off". 3 is no fix in time with location on, after a second read (currentPlace): try again.
 // "ask": the phone was never asked (no permission yet), so nothing failed. "still": blocked, tapped again and blocked again, so the second tap says something new.
 export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none";   // none (story 1530): an error with no code; the line claims no cause
 const WORDS: Record<LocWhy, [string, string]> = {
   ask: ["We can't see where you are right now", "Tap Use current location"],
-  denied: ["Location is off or blocked", "Turn on location in your phone settings"],
-  still: ["Still off or blocked", "Turn on location in your phone's settings"],
-  off: ["Your phone's location is off", "Turn it on"],
-  slow: ["Finding you is taking too long", "Try again"],
+  denied: ["Location is blocked for GoServe", "Allow location for GoServe in settings"],
+  still: ["Still blocked for GoServe", "Allow location for GoServe in settings"],
+  off: ["Your phone's location may be off", "Turn it on"],
+  slow: ["Your phone has not found you yet", "Try again"],
   none: ["We could not find where you are", "Try again"],
 };
 export const locWhy = (e: unknown, before?: LocWhy | null): LocWhy => {

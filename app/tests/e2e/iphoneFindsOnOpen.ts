@@ -58,7 +58,7 @@ export function iphoneFindsOnOpen() {
     await expect(header(page, /^Home\b/)).toBeVisible();
     await quiet(page);
     await toDeliverTo(page);
-    await expect(box(page)).toContainText("Location is off or blocked");
+    await expect(box(page)).toContainText("Location is blocked for GoServe");
     expect(await asked(page)).toBe(0);
   });
 
@@ -66,7 +66,7 @@ export function iphoneFindsOnOpen() {
     await open(context, page, { perm: "granted", pos: 2 }, false);
     await expect(header(page, /^Home\b/)).toBeVisible();
     await toDeliverTo(page);
-    await expect(box(page)).toContainText("Your phone's location is off");
+    await expect(box(page)).toContainText("Your phone's location may be off");
   });
 
   test("The phone is too slow: Deliver to shows no box by itself, and the box comes only after my tap", async ({ page, context }) => {
@@ -78,6 +78,6 @@ export function iphoneFindsOnOpen() {
     await expect(box(page)).toHaveCount(0);
     await setLoc(page, { perm: "granted", pos: 3 });
     await page.getByRole("button", { name: "Use current location" }).click();
-    await expect(box(page)).toContainText("Finding you is taking too long");
+    await expect(box(page)).toContainText("Your phone has not found you yet");
   });
 }

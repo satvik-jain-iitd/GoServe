@@ -41,17 +41,17 @@ for (const w of [360, 390]) {
       for (const cls of [".ui-going-title", ".ui-going-sub"]) { const m = await oneLine(page, cls); expect(m.h, `${name} ${cls}`).toBeLessThan(m.line * 1.5); }
     };
     await setLoc(page, { perm: "denied", pos: 1 }); await again.click();
-    await line("denied", "Location is off or blocked");
+    await line("denied", "Location is blocked for GoServe");
     await expect(card(page)).toContainText("Turn it on in settings, or search above.");
     expect((await oneLine(page, ".ui-going-sub")).over, "the short line is not cut").toBe(false);
     await again.click();
-    await line("still", "Still off or blocked");
+    await line("still", "Still blocked for GoServe");
     await expect(card(page)).toContainText("Turn it on in settings, or search above.");
     expect((await oneLine(page, ".ui-going-sub")).over, "the short line is not cut").toBe(false);
     await setLoc(page, { perm: "granted", pos: 2 }); await again.click();
-    await line("off", "Your phone's location is off");
+    await line("off", "Your phone's location may be off");
     await setLoc(page, { perm: "granted", pos: 3 }); await again.click();
-    await line("slow", "Finding you is taking too long");
+    await line("slow", "Your phone has not found you yet");
     await setLoc(page, { perm: "granted", pos: 99 as never }); await again.click();
     await line("none", "We could not find where you are");
     expect(new Set(Object.values(seen)).size, JSON.stringify(seen)).toBe(1);

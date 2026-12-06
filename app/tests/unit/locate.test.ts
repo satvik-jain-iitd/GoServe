@@ -125,11 +125,6 @@ describe("locWhy and its words (bug 1526)", () => {
   });
   it("only the blocked lines say blocked", () => {
     for (const why of ["ask", "off", "slow"] as const) expect(locLine(why, "search above")).not.toMatch(/blocked/i);
-    expect(locLine("denied", "search above")).toBe("Location is off or blocked. Turn on location in your phone settings, or search above.");
-    expect(locLine("off", "search for your address")).toBe("Your phone's location is off. Turn it on, or search for your address.");
-    expect(locLine("slow", "search above")).toBe("Finding you is taking too long. Try again, or search above.");
-    expect(locWords("still", "search above")).toEqual({ title: "Still off or blocked", sub: "Turn on location in your phone's settings, or search above." });   // the way out is the screen's own: no "pick a place" where there is no list
-    expect(locLine("still", "search for your address")).toBe("Still off or blocked. Turn on location in your phone's settings, or search for your address.");
     expect(locWords("ask", "search above")).toEqual({ title: "We can't see where you are right now", sub: "Tap Use current location, or search above." });
   });
 });
@@ -300,5 +295,38 @@ describe("one tap asks once (story 1988)", () => {
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }) }, permissions: { query: async () => ({ state }) } });
     const p = currentPlace({ inShell: true, open: () => {}, back: async () => { setTimeout(() => { state = "granted"; }, 50); } }, 1000);
     await expect(p).resolves.toMatchObject({ lat: 1, lng: 2 });
+  });
+});
+
+// Story 1989: each failure says its own true cause and its own way out, not "Your phone's location is off" for all of them.
+describe("each failure says its own true cause (story 1989)", () => {
+  it("Given location is blocked for GoServe, when I tap, then I read that it is blocked and how to allow it", () => {
+    expect(locLine(locWhy({ code: 1 }), "search above")).toBe("Location is blocked for GoServe. Allow location for GoServe in settings, or search above.");
+    expect(locLine(locWhy({ code: 1 }), "search above")).not.toMatch(/turn (it )?on/i);   // blocked is not the phone's switch
+  });
+  it("Given it is still blocked, when I tap again, then I read that it is still blocked", () => {
+    expect(locWords(locWhy({ code: 1 }, "denied"), "search above")).toEqual({ title: "Still blocked for GoServe", sub: "Allow location for GoServe in settings, or search above." });
+  });
+  it("Given the phone's location switch is off, when I tap, then I read that it may be off and to turn it on", () => {
+    expect(locLine(locWhy({ code: 2 }), "search for your address")).toBe("Your phone's location may be off. Turn it on, or search for your address.");
+  });
+  it("Given GPS is on but has no fix yet, when the first read runs out of time, then it reads once more and finds me", async () => {
+    const read = vi.fn().mockImplementationOnce((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 })).mockImplementationOnce((ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    await expect(currentPlace({ inShell: false, open: () => {}, back: async () => {} })).resolves.toMatchObject({ lat: 1, lng: 2 });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  it("Given GPS is on but still has no fix after the second read, when I tap, then I read that the phone has not found me yet and to try again", async () => {
+    const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    const e = await currentPlace({ inShell: false, open: () => {}, back: async () => {} }).catch((x) => x);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(locLine(locWhy(e), "search above")).toBe("Your phone has not found you yet. Try again, or search above.");
+  });
+  it("Given the phone's location is off, when the read fails, then it does not read again (only no fix yet tries twice)", async () => {
+    const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    await currentPlace({ inShell: false, open: () => {}, back: async () => {} }).catch(() => {});
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
