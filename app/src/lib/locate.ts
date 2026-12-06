@@ -85,13 +85,17 @@ const BACK_WAIT_MS = 60_000;
 const shellNow = (): Shell => ({
   inShell: typeof document !== "undefined" && inPlayApp(document.referrer, sessionStorage),
   open: (url) => { window.location.href = url; },
-  // the shell's ask hides the page; it is back when it is shown again (or after a minute, when the read below says what is true)
-  back: () => new Promise((done) => {
-    const t = setTimeout(done, BACK_WAIT_MS);
-    const on = () => { if (document.visibilityState === "visible") { clearTimeout(t); document.removeEventListener("visibilitychange", on); done(); } };
-    document.addEventListener("visibilitychange", on);
-  }),
+  back: () => shellBack(window, document, BACK_WAIT_MS),
 });
+/** The shell's ask is over when the page is shown again or gets focus back (the ask is see-through, so Chrome is only paused: measured, focus comes, visibilitychange does not). */
+export const shellBack = (win: EventTarget, doc: EventTarget & { visibilityState: string }, ms: number): Promise<void> =>
+  new Promise((done) => {
+    const end = () => { clearTimeout(t); win.removeEventListener("focus", end); doc.removeEventListener("visibilitychange", vis); done(); };
+    const vis = () => { if (doc.visibilityState === "visible") end(); };
+    const t = setTimeout(end, ms);   // or after a minute, when the read after it says what is true
+    win.addEventListener("focus", end);
+    doc.addEventListener("visibilitychange", vis);
+  });
 
 // The phone's place, once. Rejects when location is not allowed or not found.
 // Story 1548: the fix also says how rough it is (accuracy, metres) and how fast the phone moves (speed, metres a second); null when the phone does not say.

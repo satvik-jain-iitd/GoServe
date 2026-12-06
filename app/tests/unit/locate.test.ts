@@ -1,7 +1,7 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { addressFrom, boxWhy, currentPlace, findPhone, inPlayApp, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
+import { addressFrom, boxWhy, currentPlace, findPhone, inPlayApp, shellBack, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
 
 const NOMINATIM = { display_name: "B-12, Lajpat Nagar II, Lajpat Nagar, South Delhi, New Delhi, Delhi, 110024, India", address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110024", country: "India" } };
 
@@ -268,5 +268,19 @@ describe("the Play app is marked at boot (story 1988)", () => {
     const main = readFileSync("src/main.tsx", "utf8");
     expect(main).toMatch(/inPlayApp\(document\.referrer, sessionStorage\)/);
     expect(main.indexOf("inPlayApp(")).toBeLessThan(main.indexOf("createRoot("));
+  });
+});
+
+// Story 1988, measured on the Android 13 emulator: the shell's ask is see-through, so Chrome is paused, not hidden. The page gets blur then focus, never
+// visibilitychange, and the wait ran its full 60 s after Allow. The wait now also ends on focus.
+describe("the page knows the shell's ask is over (story 1988)", () => {
+  it("focus ends the wait at once", async () => {
+    const t = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    let done = false;
+    const p = shellBack(t, doc, 60_000).then(() => { done = true; });
+    t.dispatchEvent(new Event("focus"));
+    await p;
+    expect(done).toBe(true);
   });
 });
