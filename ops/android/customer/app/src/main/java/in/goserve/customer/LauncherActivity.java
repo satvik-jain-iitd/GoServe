@@ -185,6 +185,8 @@ public class LauncherActivity extends Activity {
         final String settingsAction;
         final PendingAsk pending = new PendingAsk();
         boolean inSettings;
+        boolean rationaleBefore;
+        long askedAt;
 
         Ask(String[] perms, int request, String prefs, String settingsAction) {
             this.perms = perms;
@@ -209,7 +211,11 @@ public class LauncherActivity extends Activity {
         void ask(java.util.function.Consumer<String> done) {
             if (!pending.add(done)) return;   // the popup is already open: this tap waits for its answer
             switch (LocationAsk.step(granted(), deniedBefore(), shouldShowRequestPermissionRationale(perms[perms.length - 1]))) {
-                case LocationAsk.ASK: requestPermissions(perms, request); return;
+                case LocationAsk.ASK:
+                    rationaleBefore = shouldShowRequestPermissionRationale(perms[perms.length - 1]);
+                    askedAt = android.os.SystemClock.elapsedRealtime();
+                    requestPermissions(perms, request);
+                    return;
                 case LocationAsk.SETTINGS: openSettings(); return;
                 default: end();
             }
@@ -230,8 +236,13 @@ public class LauncherActivity extends Activity {
         void answered(int[] results) {
             boolean any = false;
             for (int r : results) any |= r == PackageManager.PERMISSION_GRANTED;
-            getSharedPreferences(prefs, MODE_PRIVATE).edit()
-                    .putBoolean("denied", LocationAsk.deniedAfter(any, shouldShowRequestPermissionRationale(perms[perms.length - 1]), deniedBefore())).apply();
+            boolean rationaleNow = shouldShowRequestPermissionRationale(perms[perms.length - 1]);
+            if (LocationAsk.silentNo(any, rationaleBefore, rationaleNow, android.os.SystemClock.elapsedRealtime() - askedAt)) {
+                getSharedPreferences(prefs, MODE_PRIVATE).edit().putBoolean("denied", true).apply();
+                openSettings();   // Android showed nothing: the same tap goes to the settings, and the page hears the state on return
+                return;
+            }
+            getSharedPreferences(prefs, MODE_PRIVATE).edit().putBoolean("denied", LocationAsk.deniedAfter(any, rationaleNow, deniedBefore())).apply();
             end();
         }
 

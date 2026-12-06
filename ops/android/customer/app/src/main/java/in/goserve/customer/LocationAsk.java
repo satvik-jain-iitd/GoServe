@@ -33,4 +33,15 @@ final class LocationAsk {
     static String alertsBefore13(boolean enabled) {
         return enabled ? "granted" : "denied";
     }
+
+    /**
+     * Review of W5: Android can refuse with no popup at all, when its own record says "do not ask" and ours is empty (for example two noes in the old
+     * app, 1.0.9, which kept its own mark). Then the answer comes back at once and Android still says it will not explain. That is kept as a "no" and
+     * the same tap opens the settings. A person needs far longer than SILENT_MS to read a popup and answer it.
+     */
+    static final long SILENT_MS = 400;
+
+    static boolean silentNo(boolean anyGranted, boolean rationaleBefore, boolean rationaleAfter, long ms) {
+        return !anyGranted && !rationaleBefore && !rationaleAfter && ms < SILENT_MS;
+    }
 }
