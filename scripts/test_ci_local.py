@@ -23,6 +23,15 @@ class CiLocal(unittest.TestCase):
             self.assertTrue(why is None or why.strip(), key)
         self.assertTrue(all(ci_local.STEPS[k].startswith(ci_local.MAC) for k in ci_local.STEPS if k[1] == "db" and "Summary" not in k[2]))
 
+    def test_report_only_jobs_run_nightly_or_by_hand_not_on_every_push(self):
+        # Issue #1978 (owner, 6 Dec 2026): Boards and Regression are report-only and red on dev too, so nobody reads them on a push.
+        import yaml
+        ci = yaml.safe_load(open(os.path.join(ci_local.ROOT, ".github/workflows/ci.yml")))
+        self.assertEqual({"boards", "regression"} & ci["jobs"].keys(), set())
+        rep = yaml.safe_load(open(os.path.join(ci_local.ROOT, ".github/workflows/reports.yml")))
+        self.assertEqual(sorted(rep[True].keys()), ["schedule", "workflow_dispatch"])   # yaml reads the key `on` as True
+        self.assertEqual(sorted(rep["jobs"].keys()), ["boards", "regression"])
+
     def test_every_expression_in_a_run_step_is_known(self):
         ex = ci_local.expressions(("1", "t"))
         for wf, job, name, folder, text, env, cond in ci_local.steps():

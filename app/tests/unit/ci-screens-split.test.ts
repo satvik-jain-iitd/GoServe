@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const ci = readFileSync(new URL("../../../.github/workflows/ci.yml", import.meta.url), "utf8");
-const app = ci.slice(ci.indexOf("  app:"), ci.indexOf("\n  boards:") > 0 ? ci.indexOf("\n  boards:") : undefined);
+const app = ci.slice(ci.indexOf("  app:"), ci.indexOf("\n  browser:"));
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 // The text of one step: from its "- name:" line to the next step.
@@ -18,7 +18,7 @@ const step = (name: string) => {
   return app.slice(start, next > 0 ? next : undefined);
 };
 
-// Story 1641: the browser e2e tests are a job of their own (shards), after regression; the App job keeps the screen check.
+// Story 1641: the browser e2e tests are a job of their own (shards); the App job keeps the screen check.
 const browser = ci.slice(ci.indexOf("  browser:"), ci.indexOf("\n  guard:") > 0 ? ci.indexOf("\n  guard:") : undefined);
 
 describe("ci.yml, App job: the screen spec runs once", () => {

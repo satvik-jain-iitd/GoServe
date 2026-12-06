@@ -1,0 +1,83 @@
+name: Reports (Boards and Regression, report only)
+
+# Issue #1978 (owner, 6 Dec 2026): these two jobs ran on every push to a PR. Both are report-only and red on dev too, so nobody read them there.
+# They run once a night and by hand. Follow-ups to bring each list to green: #1981 (Boards), #1982 (Regression); then it may come back to ci.yml as a real gate.
+# A scheduled workflow runs from the default branch, so the nightly run starts only after a release carries this file to main.
+on:
+  schedule:
+    - cron: "0 21 * * *"   # 21:00 UTC = 02:30 in India, after the nightly four-role run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boards:
+    name: Boards (match the app to its approved boards, report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Match each screen to its board
+        # Report only: mismatches are a warning, so the check stays green for the merge script. It becomes a real gate once the first round of mismatches is fixed.
+        run: npm run test:boards || echo "::warning::board-match mismatches, see the board-match report artifact"
+
+      - name: Upload the board-match report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: board-match
+          path: app/test-results/board-match
+          if-no-files-found: ignore
+          retention-days: 14
+
+  regression:
+    name: Regression (every screen, case by case, report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the regression cases
+        # Report only: failures are a warning, so the check stays green for the merge script. It becomes a real gate once the first round is green (story #1178).
+        run: npm run test:regression || echo "::warning::regression cases failed, see the regression report artifact"
+
+      - name: Upload the regression report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: regression
+          path: app/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
