@@ -23,7 +23,6 @@ public class OrderNotificationHelper {
     public static final String CHANNEL_NAME = "Live Order Tracking";
     public static final String TWA_CHANNEL_ID = "twa_notification_channel";
     public static final String TWA_CHANNEL_NAME = "Order Alerts";
-    public static final String DEFAULT_HOST = "https://goserve-app.pages.dev/customer/";
     public static final String DEFAULT_SUPPORT_PHONE = "+919876543210";
     public static final int NOTIFICATION_ID = 4821;
     private static final String GROUP = "goserve_orders";
@@ -105,7 +104,7 @@ public class OrderNotificationHelper {
 
         Intent detailsIntent = new Intent(context, LauncherActivity.class);
         detailsIntent.setAction(Intent.ACTION_VIEW);
-        detailsIntent.setData(Uri.parse(DEFAULT_HOST + (orderId != null && !orderId.isEmpty() ? "?order_id=" + orderId : "")));
+        detailsIntent.setData(Uri.parse(context.getString(R.string.launchUrl) + (orderId != null && !orderId.isEmpty() ? "?order_id=" + orderId : "")));
         detailsIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent detailsPendingIntent = PendingIntent.getActivity(
                 context, notificationIdFor(orderId), detailsIntent,
@@ -144,7 +143,7 @@ public class OrderNotificationHelper {
         } else if (isDelivered) {
             Intent rate = new Intent(context, LauncherActivity.class);
             rate.setAction(Intent.ACTION_VIEW);
-            rate.setData(Uri.parse(DEFAULT_HOST + "?rate_order=" + (orderId != null ? orderId : "")));
+            rate.setData(Uri.parse(context.getString(R.string.launchUrl) + "?rate_order=" + (orderId != null ? orderId : "")));
             callWord = "Share feedback";
             callIntent = PendingIntent.getActivity(context, notificationIdFor(orderId) + 200000, rate,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

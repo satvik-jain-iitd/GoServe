@@ -41,20 +41,34 @@ for (const w of [360, 390]) {
       for (const cls of [".ui-going-title", ".ui-going-sub"]) { const m = await oneLine(page, cls); expect(m.h, `${name} ${cls}`).toBeLessThan(m.line * 1.5); }
     };
     await setLoc(page, { perm: "denied", pos: 1 }); await again.click();
-    await line("denied", "Location is off or blocked");
+    await line("denied", "Location is blocked for GoServe");
     await expect(card(page)).toContainText("Turn it on in settings, or search above.");
     expect((await oneLine(page, ".ui-going-sub")).over, "the short line is not cut").toBe(false);
     await again.click();
-    await line("still", "Still off or blocked");
+    await line("still", "Still blocked for GoServe");
     await expect(card(page)).toContainText("Turn it on in settings, or search above.");
     expect((await oneLine(page, ".ui-going-sub")).over, "the short line is not cut").toBe(false);
     await setLoc(page, { perm: "granted", pos: 2 }); await again.click();
-    await line("off", "Your phone's location is off");
+    await line("off", "Your phone's location may be off");
     await setLoc(page, { perm: "granted", pos: 3 }); await again.click();
-    await line("slow", "Finding you is taking too long");
+    await line("slow", "Your phone has not found you yet");
     await setLoc(page, { perm: "granted", pos: 99 as never }); await again.click();
     await line("none", "We could not find where you are");
     expect(new Set(Object.values(seen)).size, JSON.stringify(seen)).toBe(1);
     expect(seen.place).toBeLessThanOrEqual(80);
   });
 }
+
+// Story 1995: a tap on location when it fails always shows what to do, and "blocked" only when the site's permission says so.
+test("Given the page cannot tell a block from the phone's switch, when I tap Use current location twice, then the card says what to do and something new", async ({ page, context }) => {
+  await open(page, context, 390);
+  const again = page.getByRole("button", { name: "Use current location" });
+  await setLoc(page, { perm: null, pos: 1 }); await again.click();
+  await expect(card(page)).toContainText("Location is off or not allowed");
+  await expect(card(page)).toContainText("Turn it on in settings, or search above.");
+  await again.click();
+  await expect(card(page)).toContainText("Still no location for GoServe");
+  await setLoc(page, { perm: "granted", pos: 1 }); await again.click();
+  await expect(card(page)).toContainText("Your phone's location may be off");
+  await expect(card(page)).not.toContainText("blocked");
+});

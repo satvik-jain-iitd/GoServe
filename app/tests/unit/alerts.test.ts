@@ -1,6 +1,6 @@
 // Story #609: the Order alerts switch always works. Off unsubscribes this phone and remembers it; on subscribes again without a browser prompt.
 import { describe, expect, it, vi } from "vitest";
-import { alertsState, readOff, turnAlertsOff, writeOff } from "../../src/lib/alerts";
+import { alertsLine, alertsState, readOff, turnAlertsOff, writeOff } from "../../src/lib/alerts";
 
 describe("alertsState", () => {
   it("is ask before the phone has answered, none when the phone said no, on or off once it said yes", () => {
@@ -63,5 +63,17 @@ describe("turnAlertsOff", () => {
   it("never throws: an error anywhere is failed", async () => {
     const { d } = deps({ subscription: vi.fn(async () => { throw new Error("no worker"); }) });
     expect(await turnAlertsOff(d)).toBe("failed");
+  });
+});
+
+// Story 1995: the browser says "denied" both when the phone blocks alerts for the app and when Chrome blocks them for the site (Android says Allowed).
+// The page cannot tell which, so the line names no one place: it says blocked for GoServe and to allow it in settings.
+describe("the blocked line is true (story 1995)", () => {
+  it("Given Android allows alerts but Chrome blocks them, when I open You, then the line does not say the phone settings blocked them", () => {
+    expect(alertsLine("none")).toBe("Blocked for GoServe. Allow notifications for GoServe in settings, then come back.");
+    expect(alertsLine("none")).not.toMatch(/phone settings/i);
+  });
+  it("the other states keep their lines", () => {
+    expect([alertsLine("on"), alertsLine("off"), alertsLine("ask")]).toEqual(["On for this phone", "Off for this phone", ""]);
   });
 });

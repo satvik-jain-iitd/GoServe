@@ -4,6 +4,7 @@
 // project and the Apple key: the wrapper sets `window.GoServeNative = { platform, pushToken }`, `bridgeBuilt` below becomes true, VITE_PUSH_NATIVE=real is set in
 // .github/workflows/deploy-app.yml. The backend half is supabase/functions/_shared/fcm.ts and apns.ts. Both are listed under the FCM and Apple rows of
 // docs/product/founder-checklist.md ("code seam").
+import { askShell, inAppAgent } from "./shellBridge";
 import { getClient } from "./supabase";
 
 type Env = { VITE_PUSH_NATIVE?: string };
@@ -52,6 +53,47 @@ export async function registerNative(d: Native): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Story 1991: Order alerts off, and sign out, remove this phone's device row (the login is still on, so only the caller's own row goes).
+// True when the row is gone or this phone has no token. Never throws, and gives up after `wait` ms, so a sign out with no network still finishes.
+const forgetMine = async (token: string) => {
+  const { data, error } = await getClient().rpc("push_device_forget_mine_v2", { p_token: token });
+  return !error && (data as { ok?: boolean } | null)?.ok === true;
+};
+export async function forgetNative(w: object, forget: (token: string) => Promise<boolean> = forgetMine, wait = 2000): Promise<boolean> {
+  try {
+    const t = await wrapperToken(w);
+    if (!t) return true;
+    return await Promise.race([forget(t.token), new Promise<boolean>((r) => setTimeout(() => r(false), wait))]);
+  } catch {
+    return false;
+  }
+}
+
+// Story 1991 (review): in the Android app alerts off is only the device row; the WebView has no PushManager, so the web path must not run there.
+// "web" when this phone holds no device token (a browser): the caller turns off the web push as before.
+// Review of W5: app or browser is told by the user agent mark, not by the token; in the app with no token yet, off is just off (no row to remove).
+export async function alertsOffNative(w: object, forget: (token: string) => Promise<boolean> = forgetMine, inApp = typeof navigator !== "undefined" && inAppAgent(navigator.userAgent)): Promise<"off" | "failed" | "web"> {
+  if (!(await wrapperToken(w))) return inApp ? "off" : "web";
+  return (await forgetNative(w, forget)) ? "off" : "failed";
+}
+
+// Epic 1986, W5: the Play app's WebView has no Notification API. The page reads the app's state and asks through the bridge, only on a tap (no ask at launch, story 1990).
+type Ask = (call: string, ms?: number) => Promise<string | null>;
+export async function appAlertsPermission(ask: Ask = askShell): Promise<NotificationPermission> {
+  const s = await ask("alertsState");
+  return s === "granted" ? "granted" : s === "denied" ? "denied" : "default";   // no answer is not called blocked
+}
+export async function askAppAlerts(ask: Ask = askShell): Promise<"granted" | "denied"> {
+  return (await ask("askAlerts", 10 * 60_000)) === "granted" ? "granted" : "denied";   // the customer may sit on the popup or in the app's settings
+}
+/** The device token: from the first URL or this phone's store, else from the app itself (Firebase may answer after the page opened). */
+export async function appToken(w: object, ask: Ask = askShell): Promise<Native | null> {
+  const t = await wrapperToken(w);
+  if (t) return t;
+  const token = ((await ask("fcmToken")) ?? "").trim();
+  return token ? { platform: "android", token } : null;
 }
 
 // Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.

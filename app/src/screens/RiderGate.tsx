@@ -4,7 +4,7 @@ import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateState, type RiderRow } from "../lib/rider";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { SignIn } from "./SignIn";
-import { Skeleton, StaffLanding } from "../ui";
+import { StaffLanding, Waiting } from "../ui";
 import { GoogleWelcome } from "./OtpSheet";
 import { ScooterIcon } from "../ui/LineIcons";
 
@@ -56,7 +56,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   }, [online, uid, front]);
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
-  if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><div className="ui-pad"><Skeleton lines={3} /></div></>;
+  if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><Waiting /></>;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
     anonymous ? <GoogleWelcome kicker="Rider app · one delivery at a time" title="Sign in to ride" sub="Then: your next delivery shows here." art={<ScooterIcon />} error={error} /> : (
     <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right="Signed in" label="Not a rider" error={error}>

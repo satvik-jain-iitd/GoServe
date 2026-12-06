@@ -27,17 +27,18 @@ export type Saved = { pin: string; address: string; label: string; from: Place; 
 type Props = {
   center: Place; zoom?: number; kicker?: string; confirmLabel: string;
   follow?: boolean;   // story 1502: this open did not start from a place the person chose, so the map moves once to the phone's place when it comes (only when location is already allowed)
+  guessed?: boolean;   // story 1994: the start is only a guess (a kitchen's point, the city centre). Confirm is off until the person moves the map, or the phone's place comes
   onInvite?: (far: { at: Place; pin: string; address: string }) => Promise<string | null>;   // story #1128 (board C6d): a pin no kitchen reaches. The button reads Invite the founders here; it saves the ask and opens the founder note. Answers an error in words, or null; not used when editing
   kitchensNear?: () => Promise<{ lat: number | null; lng: number | null; synthetic?: boolean }[]>;   // story #1138 (board C6e): the GoServe kitchens drawn on the map; tests give their own
   edit?: { label: string; address: string };   // story #1051 (board C9): the saved row being changed; the details open filled with it
   kitchen?: { pins: string[] };   // story #1052 (board A12): a kitchen's place. No serviceability, no details step: Confirm hands the point back. "Inside <pin>" when the words are in one of its pin codes
   onPoint?: (p: { at: Place; words: Looked | null }) => void;
   recent?: boolean;   // story 1530: the place came from search, so Confirm makes a recent, not a saved address: the details ask no name
-  onBack: () => void; onSearch: (at: Place) => void; onSave: (a: Saved) => void;   // story 1530 (board LF14): one search. The bar opens the Deliver to search; `at` is where the pin is, so Back shows the map as it was
+  onBack: () => void; onSearch: (at: Place, guess: boolean) => void; onSave: (a: Saved) => void;   // story 1530 (board LF14): one search. The bar opens the Deliver to search; `at` is where the pin is, so Back shows the map as it was
   lookup?: (p: Place) => Promise<Looked | null>; serve?: (p: Place, pin: string | null) => Promise<Serve | null>;
 };
 
-export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, edit, kitchen, onInvite, kitchensNear = async () => await fetchKitchens(getClient()), onPoint, recent, onBack, onSearch, onSave, lookup = (p) => findAddress(p.lat, p.lng), serve = (p, pin) => (kitchen ? Promise.resolve(null) : serveAt(p, undefined, pin)) }: Props) {
+export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confirmLabel, edit, kitchen, onInvite, kitchensNear = async () => await fetchKitchens(getClient()), onPoint, recent, onBack, onSearch, onSave, lookup = (p) => findAddress(p.lat, p.lng), serve = (p, pin) => (kitchen ? Promise.resolve(null) : serveAt(p, undefined, pin)) }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const live = useRef<{ map: LMap; L: typeof import("leaflet"); dot: Marker | null } | null>(null);
   const [point, setPoint] = useState<Place>(center);
@@ -84,7 +85,8 @@ export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, 
   const [cramped, setCramped] = useState(false);
   const [moved, setMoved] = useState(() => { try { return localStorage.getItem("gs-pin-moved") === "1"; } catch { return false; } });
   const touched = useRef(false);   // story 1502: this person moved the map, or chose a place, on this open; the map is never pulled to the phone after that
-  const byHand = () => { touched.current = true; setMoved(true); try { localStorage.setItem("gs-pin-moved", "1"); } catch { /* blocked: it shows again next time */ } };
+  const [guess, setGuess] = useState(!!guessed);   // story 1994: the pin is still on the guessed start
+  const byHand = () => { touched.current = true; setGuess(false); setMoved(true); try { localStorage.setItem("gs-pin-moved", "1"); } catch { /* blocked: it shows again next time */ } };
   const settled = useRef<Place | null>(null);
   // Story 1500 (way B): a rest costs no address lookup. Only our own answer for the place is asked; a yes shows at once, a no or no answer stays neutral
   // (story 1393: the server decides by pin code, so a place-only no can be false). The address is looked up once, on Confirm (confirm below).
@@ -190,6 +192,7 @@ export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, 
           else m.dot.setLatLng([at.lat, at.lng]);
           if (follow && !touched.current && root.current?.dataset.step === "pin") {   // story 1502: once, and never after the person moved the map
             touched.current = true;
+            setGuess(false);   // story 1994: the phone's own place, not a guess
             const c = pinAt(m.map);
             if (metres(at.lat, at.lng, c.lat, c.lng) > 30) show(m.map, at, 17);   // already there (the start was the phone's place): no move, so no second lookup
           }
@@ -226,6 +229,7 @@ export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, 
       const p = await currentPlace();
       const m = live.current?.map;
       if (m) show(m, p, 17);
+      setGuess(false);
     } catch (e) {
       setNote(locLine(locWhy(e), "move the map to your place"));   // bug 1526: the true line for the cause, not "allow location" for all three
     }
@@ -283,10 +287,10 @@ export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, 
       <span className="ui-pinmap-pin" data-testid="map-pin" aria-hidden="true">
         <svg viewBox="177 354 60 80"><circle cx="207" cy="400" r="30" fill="var(--md-primary)" opacity="0.14" /><ellipse cx="207" cy="404" rx="7" ry="3" fill="var(--md-on-surface)" opacity="0.3" />
           <path d="M207 360 c-9 0 -15 7 -15 15 c0 11 15 29 15 29 s15 -18 15 -29 c0 -8 -6 -15 -15 -15z" fill="var(--md-primary)" /><circle cx="207" cy="375" r="5" fill="#ffffff" /></svg></span>
-      {!moved && !kitchen && !pick && <p role={cramped ? undefined : "status"} aria-hidden={cramped || undefined} className={cramped ? "ui-pinmap-hint cramped" : "ui-pinmap-hint"}>Move the map to set the pin</p>}   {/* story 1389, board PH1 */}
+      {(!moved || guess) && !kitchen && !pick && <p role={cramped ? undefined : "status"} aria-hidden={cramped || undefined} className={cramped ? "ui-pinmap-hint cramped" : "ui-pinmap-hint"}>Move the map to set the pin</p>}   {/* story 1389, board PH1 */}
       <div className="ui-pinmap-top">
         <button type="button" className="ui-pinmap-back" aria-label="Back" onClick={onBack}>{I(<path d="M19 12H5M11 18l-6-6 6-6" />)}</button>
-        {!pick && !kitchen && <button type="button" className="ui-pinmap-search" aria-label="Search an area or address" onClick={() => onSearch(point)}>{I(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 20)}<span>Search an area or address</span></button>}
+        {!pick && !kitchen && <button type="button" className="ui-pinmap-search" aria-label="Search an area or address" onClick={() => onSearch(point, guess)}>{I(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 20)}<span>Search an area or address</span></button>}
       </div>
       {!pick && <div ref={card} className="ui-pinmap-card">
         <button type="button" className="ui-pinmap-here" onClick={() => void toPhone()}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg><span>Current Location</span></button>
@@ -298,7 +302,7 @@ export function PinMapScreen({ center, zoom = 17, follow, kicker, confirmLabel, 
         {strips.map((s) => <span key={s.kind} role="status" className={`ui-pinmap-strip ${s.kind}`}>{s.text}</span>)}
         {noAnswer && !kitchen && <span role="status" className="ui-pinmap-strip warn">We could not check this place. Check your internet.</span>}   {/* story 1426, board PE1: yellow, not the red no */}
         {noAnswer && !kitchen ? <button type="button" className="ui-btn big" disabled={busy} aria-busy={busy} onClick={() => { settled.current = null; settle(point); }}>Try again</button> :
-        <button type="button" className="ui-btn big" disabled={busy || sending || finding} aria-busy={finding || undefined} onClick={() => void (far ? invite(far) : confirm())}>{finding ? "Finding the address…" : far ? "Invite the founders here" : confirmLabel}</button>}
+        <button type="button" className="ui-btn big" disabled={busy || sending || finding || guess} aria-busy={finding || undefined} onClick={() => void (far ? invite(far) : confirm())}>{finding ? "Finding the address…" : far ? "Invite the founders here" : confirmLabel}</button>}
         <span className="mono ui-pinmap-credit">{words?.from === "ola" && <><a href={OSM} target="_blank" rel="noopener noreferrer">Ola Maps</a> · </>}<a href={OSM} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>
       </div>}
       {pick && <DetailsSheet pick={pick} edit={edit} recent={recent && !edit} draft={draft.current} onDraft={(d) => { draft.current = d; }} onChange={() => setPick(null)} onSave={onSave} onHeight={(h) => { root.current?.style.setProperty("--sheet-h", `${h}px`); live.current?.map.invalidateSize({ pan: false }); const c = pick.at; live.current?.map.setView([c.lat, c.lng], live.current.map.getZoom(), { animate: false }); }} />}

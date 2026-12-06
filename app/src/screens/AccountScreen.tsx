@@ -1,5 +1,6 @@
 // "You" of the Ink v3 board 09 (story H10d, #193; story D2): the details this phone remembers, order alerts, Day and Night, another phone, forget me, feedback.
 import { useEffect, useRef, useState } from "react";
+import { alertsLine } from "../lib/alerts";
 import { useBackCloses } from "../lib/back";
 import { DEFAULT_THEME, readPin, pinTheme, type Theme } from "../lib/theme";
 import { buildLabel } from "../lib/updates";
@@ -72,7 +73,7 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
         </div>
         <div className="ui-you-card">
           <div className="ui-row ui-row-static">
-            <label htmlFor="alerts" className="ui-row-label"><span>Order alerts</span><span className="ui-row-sub">{alerts === "none" ? "Blocked in your phone settings. Settings › Notifications › GoServe, then come back." : alerts === "on" ? "On for this phone" : alerts === "off" ? "Off for this phone" : ""}</span></label>
+            <label htmlFor="alerts" className="ui-row-label"><span>Order alerts</span><span className="ui-row-sub">{alertsLine(alerts)}</span></label>
             <input id="alerts" className="ui-switch" type="checkbox" role="switch" checked={alerts === "on"} disabled={alerts === "none"} onChange={onAlerts} />
           </div>
           {alertsError && <p role="alert" className="ui-field-error">{alertsError}</p>}

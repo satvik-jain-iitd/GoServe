@@ -100,6 +100,23 @@ test("M3b no kitchen has a place: the old fixed point stays as the last step", a
   await expect.poll(() => metres(pinAt(net), DELHI), { timeout: 8000 }).toBeLessThan(50);
 });
 
+// Story 1994: seen 6 Dec, a customer in Kota got a Delhi kitchen. The kitchen's point and the city centre are only guesses, so the map never confirms them:
+// Confirm is off and the hint says what to do until the customer moves the map, and then it works.
+for (const kitchenAt of [KITCHEN, null]) {
+  test(`Given no phone place and no saved address, when the map opens at a guessed point (${kitchenAt ? "the kitchen" : "the city centre"}), then Confirm is off until I move the map`, async ({ page, context }) => {
+    await context.addInitScript(() => window.localStorage.setItem("gs-pin-moved", "1"));   // this phone moved a map before: only the guess brings the hint back
+    await start(page, context, { addresses: [], kitchenAt });
+    await addNew(page);
+    await page.waitForTimeout(1200);
+    const confirm = page.getByRole("button", { name: "Confirm & proceed" });
+    await expect(confirm).toBeDisabled();
+    await expect(page.getByText("Move the map to set the pin")).toBeVisible();
+    await drag(page, 120);
+    await expect(confirm).toBeEnabled({ timeout: 8000 });
+    await expect(page.getByText("Move the map to set the pin")).toHaveCount(0);
+  });
+}
+
 test("M4 The map screen does not ask for location by itself", async ({ page, context }) => {
   await latePhone(context, 100);   // the phone was never asked: the permission is still a question
   await start(page, context);

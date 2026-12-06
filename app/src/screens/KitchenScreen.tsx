@@ -4,7 +4,7 @@ import { cancelLine, cashByRider, cookingTickets, deliveredToday, hhmm, justCanc
 import { listRiders, type RiderListRow } from "../lib/admin";
 import { getClient } from "../lib/supabase";
 import { formatRupees } from "../lib/money";
-import { NoteBand, Sheet, Skeleton, Tabs } from "../ui";
+import { NoteBand, Sheet, Tabs, Waiting } from "../ui";
 import { useBackCloses } from "../lib/back";
 import { DishList } from "./KitchenTools";
 import { PickupCodeSheet } from "./PickupCodeSheet";
@@ -196,7 +196,7 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
         return <button type="button" className="ui-newbar" onClick={() => setTab("new")}><b>{fresh.length === 1 ? "1 new order" : `${fresh.length} new orders`}</b><span>Oldest {oldest} min · See</span></button>;
       })()}
       {error && !sheet && <p role="alert" className="ui-note error">{error}</p>}
-      {loading && orders.length === 0 && <div className="ui-pad"><Skeleton lines={3} /></div>}
+      {loading && orders.length === 0 && <Waiting />}
       {tab === "new" && (fresh.length === 0 && declined.length === 0 ? (
         <div className="ui-scroll ui-center"><div className="ui-empty"><h2>No new tickets</h2><p className="ui-meta">No new orders. Keep this page open.</p>{todayLine}</div></div>
       ) : (

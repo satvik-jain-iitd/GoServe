@@ -1,6 +1,6 @@
 // Story 1594: Sign out of this phone ends this phone's push subscription and removes its row before the local sign-out; a failure never blocks the sign-out. Shared cases: Chromium (sign-out-push.spec.ts) and WebKit (sign-out-push.webkit.spec.ts).
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { setup, stubPushOn } from "./helpers";
+import { placeAt, setup, stubPushOn } from "./helpers";
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 
@@ -15,7 +15,7 @@ async function signOut(page: Page, context: BrowserContext, opts: { failUnsubscr
     return route.fulfill({ status: 204, headers: CORS });
   });
   await page.goto("/customer/");
-  await page.evaluate(() => localStorage.setItem("gs-pin", "110016"));
+  await page.evaluate((p) => { localStorage.setItem("gs-pin", p.pin); localStorage.setItem("gs-place", JSON.stringify(p)); }, placeAt("110016"));   // story 1994: a postal code alone is dropped at load
   await page.reload();
   await page.getByRole("button", { name: /^You: / }).click();
   await page.getByRole("button", { name: "Sign out of this phone" }).click();

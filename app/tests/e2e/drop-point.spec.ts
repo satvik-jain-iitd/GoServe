@@ -40,15 +40,13 @@ test("S1 an order placed after the pin map carries the drop point", async ({ pag
   expect(orders[0].address.lng).toBeCloseTo(77.2432, 3);
 });
 
-test("S2 (story 1532) a typed address with no point cannot be ordered to: Place order waits for Confirm on the map", async ({ page, context }) => {
+test("S2 (story 1532, changed by story 1994) a typed address with no point cannot be ordered to: the old postal code is dropped and the phone asks where", async ({ page, context }) => {
   const orders = await start(context, page);
   await page.goto("/customer/");
-  await page.evaluate(() => { localStorage.setItem("gs-pin", "110016"); localStorage.setItem("gs-draft", JSON.stringify({ step: "menu", cart: {}, address: "Flat 4, Green Park", name: "", phone: "" })); localStorage.setItem("gs_alerts_asked", "1"); });   // what the typed form left before this story
+  await page.evaluate(() => { localStorage.removeItem("gs-place"); localStorage.setItem("gs-pin", "110016"); localStorage.setItem("gs-draft", JSON.stringify({ step: "menu", cart: {}, address: "Flat 4, Green Park", name: "", phone: "" })); localStorage.setItem("gs_alerts_asked", "1"); });   // what the typed form left before story 1532
   await page.reload();
-  await page.getByRole("button", { name: "Add Butter Chicken" }).click();
-  await page.getByRole("button", { name: /View bill/ }).click();
-  await page.getByLabel("Phone").fill("9876543210");
-  await expect(page.getByRole("button", { name: "Confirm on the map" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Place order/ })).toHaveCount(0);   // story 1574: the bar reads Confirm on the map, not Place order
+  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);   // the old postal code's kitchen is not shown
+  expect(await page.evaluate(() => localStorage.getItem("gs-pin"))).toBeNull();
   expect(orders).toHaveLength(0);
 });
