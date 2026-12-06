@@ -165,13 +165,31 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const gate = lock === "customer" && otpSetting !== undefined && otpLoginOn(otpSetting, import.meta.env, window.localStorage);
   // Story #1959: the mobile way shows only when a code can reach a number (a real sender, or the fixed test code). Asked once when the switch is on; a slow answer never holds the screen.
   const [mobileReady, setMobileReady] = useState<boolean | null | undefined>(undefined);
+  // Epic #1953 (emulator on dev, 6 Dec 2026): a failure inside the first wait is asked once more. Once the welcome shows, a late answer waits for the page to
+  // come back to the front, and the page asks again while it is hidden, so no button moves while the person looks (rule 23). Gap: a cold start over 4 s.
   useEffect(() => {
-    if (!gate || mobileReady !== undefined) return;
-    let alive = true;
-    const giveUp = setTimeout(() => { if (alive) setMobileReady((cur) => (cur === undefined ? null : cur)); }, 4000);
-    void readMobileReady().then((r) => { if (alive) setMobileReady(r); });
-    return () => { alive = false; clearTimeout(giveUp); };
-  }, [gate, mobileReady]);
+    if (!gate) return;
+    let done = false, open = false, tries = 0;
+    let late: boolean | null = null;
+    const finish = (r: boolean) => { done = true; clearTimeout(giveUp); document.removeEventListener("visibilitychange", onShow); setMobileReady(r); };
+    const ask = () => {
+      tries++;
+      void readMobileReady().then((r) => {
+        if (done) return;
+        if (r === null) { if (!open && tries < 2) ask(); return; }
+        if (open) late = r; else finish(r);
+      });
+    };
+    const onShow = () => {
+      if (done) return;
+      if (document.visibilityState === "hidden") ask();
+      else if (late !== null) finish(late);
+    };
+    const giveUp = setTimeout(() => { open = true; setMobileReady((cur) => (cur === undefined ? null : cur)); }, 4000);
+    document.addEventListener("visibilitychange", onShow);
+    ask();
+    return () => { done = true; clearTimeout(giveUp); document.removeEventListener("visibilitychange", onShow); };
+  }, [gate]);
   const [verified, setVerified] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);   // story #667: null = not asked yet; the first screen waits so a returning customer never sees it flash
   const [email, setEmail] = useState<string | null>(null);
