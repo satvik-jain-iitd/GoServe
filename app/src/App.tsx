@@ -63,7 +63,7 @@ import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } fr
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { alertsOffNative, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
@@ -398,7 +398,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (reminder === "ask" || reminder === "none") return allowReminder();
     setAlertsError(null);
     if (reminder === "on") {
-      if (!(await forgetNative(window))) return setAlertsError("Could not turn off alerts. Try again.");   // story 1991: the Android app's device row goes first
+      const app = await alertsOffNative(window);   // story 1991: in the Android app only its device row goes; it has no web push
+      if (app === "failed") return setAlertsError("Could not turn off alerts. Try again.");
+      if (app === "off") { writeOff(window.localStorage, true); return setReminder("off"); }
       const r = await turnAlertsOff({
         subscription: async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) as { endpoint: string; unsubscribe: () => Promise<boolean> } | null,
         remove: async (endpoint) => (await getClient().from("push_subscriptions").delete().eq("endpoint", endpoint)).error?.message ?? null,

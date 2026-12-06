@@ -118,12 +118,13 @@ export const currentPlace = async (shell: Shell = shellNow(), settleMs = 1000): 
     }
   }
   // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
-  return readPlace().catch((e) => (e?.code === 3 ? readPlace() : Promise.reject(e)));
+  // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
+  return readPlace().catch((e) => (e?.code === 3 ? readPlace(5_000) : Promise.reject(e)));
 };
-const readPlace = (): Promise<Phone> =>
+const readPlace = (timeout = 10_000): Promise<Phone> =>
   new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new Error("no_geolocation"));
-    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: num(p.coords.accuracy), speed: num(p.coords.speed) }), reject, { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 });
+    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: num(p.coords.accuracy), speed: num(p.coords.speed) }), reject, { enableHighAccuracy: false, timeout, maximumAge: 60_000 });
   });
 
 // Bug 1526: every failure was called "blocked". The browser's error code says which it is: 1 blocked for this app, 2 the phone's location is off or gives no fix, 3 too slow.

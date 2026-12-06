@@ -70,6 +70,13 @@ export async function forgetNative(w: object, forget: (token: string) => Promise
   }
 }
 
+// Story 1991 (review): in the Android app alerts off is only the device row; the WebView has no PushManager, so the web path must not run there.
+// "web" when this phone holds no device token (a browser): the caller turns off the web push as before.
+export async function alertsOffNative(w: object, forget: (token: string) => Promise<boolean> = forgetMine): Promise<"off" | "failed" | "web"> {
+  if (!(await wrapperToken(w))) return "web";
+  return (await forgetNative(w, forget)) ? "off" : "failed";
+}
+
 // Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.
 export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = registerNative, web: () => Promise<unknown>): Promise<void> {
   const t = await wrapperToken(w);

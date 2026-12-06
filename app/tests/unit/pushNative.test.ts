@@ -1,6 +1,6 @@
 // Story #554: the native push seam. The row and the web push are tested in tests/e2e/alerts.spec.ts.
 import { describe, expect, it } from "vitest";
-import { forgetNative, placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
+import { alertsOffNative, forgetNative, placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
 
 describe("the native push seam", () => {
   it("a browser has no wrapper, so there is no token", async () => {
@@ -62,5 +62,20 @@ describe("story 1991: forget this phone's device row", () => {
     await forgetNative(app, () => new Promise<boolean>(() => {}), 20).then((ok) => steps.push(`forget:${ok}`));   // a call that never answers is given up
     steps.push("signed out");
     expect(steps).toEqual(["forget:false", "signed out"]);
+  });
+});
+
+describe("alerts off in the Android app (story 1991, review)", () => {
+  const app = { localStorage: { getItem: (k: string) => (k === "goserve_fcm_token" ? "tok-c" : null), setItem: () => {} } };
+  it("Given the app, when the row is forgotten, then alerts are off and the web push path is not needed", async () => {
+    expect(await alertsOffNative(app, async () => true)).toBe("off");
+  });
+  it("Given the app, when the row cannot be forgotten, then it fails and the switch stays on", async () => {
+    expect(await alertsOffNative(app, async () => false)).toBe("failed");
+  });
+  it("Given a browser with no device token, when alerts go off, then the web push path takes over", async () => {
+    let called = false;
+    expect(await alertsOffNative({}, async () => { called = true; return true; })).toBe("web");
+    expect(called).toBe(false);
   });
 });

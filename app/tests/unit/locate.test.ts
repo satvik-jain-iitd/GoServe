@@ -315,6 +315,7 @@ describe("each failure says its own true cause (story 1989)", () => {
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
     await expect(currentPlace({ inShell: false, open: () => {}, back: async () => {} })).resolves.toMatchObject({ lat: 1, lng: 2 });
     expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.calls[1][2]).toMatchObject({ timeout: 5000 });   // review: the second read is short, so a tap waits 15 s at most, not 20 s
   });
   it("Given GPS is on but still has no fix after the second read, when I tap, then I read that the phone has not found me yet and to try again", async () => {
     const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 }));
