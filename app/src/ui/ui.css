@@ -238,7 +238,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-greet-line { margin: 0; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); font-weight: 400; color: var(--gs-text-muted); }
 .ui-greet .ui-greet-line { color: var(--gs-text-muted); }
 .ui-photo-btn { display: block; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.ui-tile-skel { display: grid; grid-template-columns: 76px 1fr; gap: var(--gs-space-3); align-items: center; padding: var(--gs-space-3) 0; border-bottom: 1px solid var(--md-outline-variant); }
 .ui-closed { display: grid; grid-template-columns: auto 1fr; gap: var(--gs-space-3); align-items: center; margin: var(--gs-space-3) var(--gs-gutter) 0; padding: var(--gs-space-2) var(--gs-space-3); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); }
 .ui-closed p { margin: 0; }
 .ui-closed-main { font-size: var(--gs-text-sm); font-weight: 600; }
@@ -1289,3 +1288,11 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 @media (max-height: 700px) { .ui-ways { gap: 8px; } }
 @media (max-height: 560px) { .ui-ways .ghost:first-child:nth-last-child(2) { display: none; } }   /* frame rule: on a very short screen the step keeps only its main button; Back still goes back */
 .ui-ways .ui-btn:not(.ghost) { border: 1px solid transparent; }   /* the filled button has the outline buttons' 1 px edge, so all marks start on one line */
+
+/* Story 1999: the whole-screen wait (frame A): pin still in the centre, the dark part of the ring turns once a second; reduce motion fades instead. */
+.ui-wait { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: var(--gs-cream); }
+.ui-wait-ring { position: absolute; }
+.ui-wait-arc { transform-origin: 66px 66px; animation: ui-turn 1s linear infinite; }
+@keyframes ui-turn { from { transform: rotate(-60deg); } to { transform: rotate(300deg); } }
+@keyframes ui-fade { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ui-wait-arc { animation: ui-fade 2s ease-in-out infinite; transform: rotate(-60deg); } }

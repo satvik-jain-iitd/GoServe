@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Story 1999: the window behind the page at a cold open: the cream page with the waiting mark in the centre, so there is no white flash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/backgroundColor" />
+    <item android:drawable="@drawable/shell_wait_mark" android:gravity="center" />
+</layer-list>

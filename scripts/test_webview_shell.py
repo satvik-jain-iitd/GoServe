@@ -64,6 +64,13 @@ class WebViewShell(unittest.TestCase):
     def test_a_killed_page_renderer_does_not_close_the_app(self):
         self.assertIn("onRenderProcessGone", self.text)
 
+    def test_a_cold_open_shows_the_waiting_mark_not_a_white_flash(self):
+        # Story 1999: the window behind the page is the cream page with the pin and its ring; the WebView is see-through until the page paints.
+        theme = open(os.path.join(SRC, "res", "values", "shell_theme.xml")).read()
+        self.assertIn("@drawable/shell_wait", theme)
+        self.assertIn("shell_wait_mark", open(os.path.join(SRC, "res", "drawable", "shell_wait.xml")).read())
+        self.assertIn("setBackgroundColor(android.graphics.Color.TRANSPARENT)", self.text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,7 +58,7 @@ import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { OtpSheet } from "./screens/OtpSheet";
 import { readMobileReady } from "./lib/otp";
-import { Skeleton, Sheet } from "./ui";
+import { Sheet, Waiting } from "./ui";
 import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
@@ -1255,7 +1255,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
   );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
-  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <div className="ui-pad"><Skeleton lines={3} /></div> : wall && signedIn === false ? (
+  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <Waiting /> : wall && signedIn === false ? (
     <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
@@ -1269,7 +1269,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
       finding={{ leaving: !needArea, onLeft: () => setSettingUp(false) }} />
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
-    <div className="ui-pad"><Skeleton lines={3} /></div>
+    <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (

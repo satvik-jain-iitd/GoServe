@@ -164,6 +164,22 @@ export function Empty({ title, hint, children }: { title: string; hint?: string;
   );
 }
 
+// Story 1999: the one waiting screen for a whole screen that has nothing to show yet (the owner's frame A, 6 Dec 2026): the pin in the centre and a thin
+// line going round it, on the cream page, nothing else. A part of a screen that loads keeps the Skeleton below (owner's cut, same day).
+export function Waiting() {
+  return (
+    <div className="ui-wait" role="status" aria-label="Loading">
+      <svg className="ui-wait-ring" width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+        <circle cx="66" cy="66" r="64" fill="none" stroke="var(--gs-sage)" strokeWidth="4" />
+        <circle className="ui-wait-arc" cx="66" cy="66" r="64" fill="none" stroke="var(--gs-deep-green)" strokeWidth="4" strokeLinecap="round" strokeDasharray="113 402" />
+      </svg>
+      <svg className="ui-wait-pin" width="44" height="56" viewBox="0 0 72 92" aria-hidden="true">
+        <path fill="var(--gs-deep-green)" fillRule="evenodd" d="M36 91C22 64 4 54 4 34a32 32 0 1 1 64 0c0 20-18 30-32 57ZM36 20a14 14 0 1 0 0 28a14 14 0 1 0 0-28Z" />
+      </svg>
+    </div>
+  );
+}
+
 export function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
     <div className="ui-skel" aria-busy="true" aria-label="Loading">

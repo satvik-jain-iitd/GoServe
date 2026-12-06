@@ -61,6 +61,7 @@ public class LauncherActivity extends Activity {
 
     private void makeWeb() {
         web = new WebView(this);
+        web.setBackgroundColor(android.graphics.Color.TRANSPARENT);   // story 1999: the window's waiting mark shows through until the page paints
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);                              // the session lives in localStorage, as on the web
