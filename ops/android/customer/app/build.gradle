@@ -217,6 +217,14 @@ task generateShorcutsFile {
 
 preBuild.dependsOn(generateShorcutsFile)
 
+// Epic 1986, W8: the "No internet" page (assets/offline.html) uses the web app's own three fonts, copied at build time so there is one copy in git.
+task offlineFonts(type: Copy) {
+    from('../../../../app/public/fonts') { include 'bricolage-grotesque-latin-1.woff2', 'dm-mono-latin-2.woff2', 'anek-latin-latin-0.woff2' }
+    into "$buildDir/offline-assets/fonts"
+}
+preBuild.dependsOn(offlineFonts)
+android.sourceSets.main.assets.srcDirs += "$buildDir/offline-assets"
+
 repositories {
     
 }

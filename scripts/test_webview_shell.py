@@ -50,6 +50,20 @@ class WebViewShell(unittest.TestCase):
         man = open(os.path.join(SRC, "AndroidManifest.xml")).read()
         self.assertIn('android:allowBackup="false"', man)
 
+    def test_no_internet_shows_the_approved_frame_a_with_one_try_again(self):
+        # Epic 1986, W8: the owner picked frame A ("No internet", 6 Dec 2026). It is a page inside the app, shown when our page cannot load.
+        html = open(os.path.join(SRC, "assets", "offline.html")).read()
+        for words in ("No internet", "Turn on Wi-Fi or mobile data, then try again.", "Hot meals from our kitchen for you in 20 mins"):
+            self.assertIn(words, html)
+        self.assertEqual(html.count("<button"), 1)
+        self.assertIn(">Try again</button>", html)
+        self.assertNotIn("by ourselves", html)   # frame C's promise was not picked
+        self.assertIn("onReceivedError", self.text)
+        self.assertIn("file:///android_asset/offline.html", self.text)
+
+    def test_a_killed_page_renderer_does_not_close_the_app(self):
+        self.assertIn("onRenderProcessGone", self.text)
+
 
 if __name__ == "__main__":
     unittest.main()

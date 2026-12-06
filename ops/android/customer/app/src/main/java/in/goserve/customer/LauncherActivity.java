@@ -38,6 +38,28 @@ public class LauncherActivity extends Activity {
         });
 
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);   // debug builds only (the rig)
+        makeWeb();
+        if (saved != null) web.restoreState(saved);
+        else web.loadUrl(startUrl(getIntent()));
+    }
+
+    // W8: when our page cannot load (no network), the app shows the owner's frame A from its own files; Try again loads the same page again.
+    private static final String OFFLINE = "file:///android_asset/offline.html";
+    private String failedUrl;
+    private boolean offline;
+
+    private void showOffline(String url) {
+        failedUrl = url;
+        offline = true;
+        web.loadUrl(OFFLINE);
+    }
+
+    private void tryAgain() {
+        offline = false;
+        web.loadUrl(failedUrl != null ? failedUrl : startUrl(getIntent()));   // an alert's order link is kept
+    }
+
+    private void makeWeb() {
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -55,8 +77,26 @@ public class LauncherActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if (url.startsWith("goserve-retry:")) { tryAgain(); return true; }
                 if (ShellRules.inside(url, host())) return false;
                 openOutside(url);
+                return true;
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                String url = request.getUrl().toString();
+                if (request.isForMainFrame() && ShellRules.inside(url, host())) showOffline(url);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                // Android killed the page's process (a low phone): a new WebView loads the page again instead of the app closing.
+                String url = offline ? failedUrl : view.getUrl();
+                ((android.view.ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                makeWeb();
+                web.loadUrl(url != null && ShellRules.inside(url, host()) ? url : startUrl(getIntent()));
                 return true;
             }
 
@@ -74,8 +114,6 @@ public class LauncherActivity extends Activity {
             }
         });
         setContentView(web);
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(startUrl(getIntent()));
     }
 
     /** An alert tap while the app is open brings its order link here. */
@@ -83,12 +121,12 @@ public class LauncherActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri link = intent.getData();
-        if (link != null && ShellRules.inside(link.toString(), host())) web.loadUrl(link.toString());
+        if (link != null && ShellRules.inside(link.toString(), host())) { offline = false; web.loadUrl(link.toString()); }
     }
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (!offline && web.canGoBack()) web.goBack();   // on "No internet" Back leaves the app
         else super.onBackPressed();
     }
 
