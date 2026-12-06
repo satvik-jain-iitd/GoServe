@@ -11,6 +11,8 @@ import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -56,6 +58,11 @@ public class LauncherActivity extends Activity {
                 openOutside(url);
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (ShellRules.inside(url, host())) givePort(view);
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -89,6 +96,34 @@ public class LauncherActivity extends Activity {
         super.onSaveInstanceState(out);
         web.saveState(out);
     }
+
+    /** W4: one message port per page load, posted with our https origin as the target, so only our own page can ask (Bridge). */
+    private void givePort(WebView view) {
+        WebMessagePort[] ports = view.createWebMessageChannel();
+        ports[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override
+            public void onMessage(WebMessagePort port, WebMessage message) {
+                String reply = Bridge.answer(message.getData(), phone);
+                if (reply != null) port.postMessage(new WebMessage(reply));
+            }
+        });
+        view.postWebMessage(new WebMessage(Bridge.HELLO, new WebMessagePort[]{ports[1]}), Uri.parse(Bridge.origin(host())));
+    }
+
+    private final Bridge.Native phone = new Bridge.Native() {
+        @Override public String fcmToken() {
+            return getSharedPreferences("goserve_fcm", MODE_PRIVATE).getString("token", null);
+        }
+
+        @Override public String alertsState() {   // W5 tells a real "no" apart from "not asked yet"
+            if (Build.VERSION.SDK_INT < 33) return ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled() ? "granted" : "denied";
+            return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "granted" : "prompt";
+        }
+
+        @Override public String locationState() {   // W3 adds "denied" from the LocationAsk rules
+            return checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ? "granted" : "prompt";
+        }
+    };
 
     private String startUrl(Intent intent) {
         Uri link = intent.getData();
