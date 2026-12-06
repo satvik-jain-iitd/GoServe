@@ -3,11 +3,20 @@
 type Port = { onmessage: ((e: { data: unknown }) => void) | null; postMessage: (m: string) => void };
 type Win = { addEventListener: (type: "message", fn: (e: { data: unknown; ports?: readonly unknown[] }) => void) => void };
 
-export function makeBridge(win: Win) {
+/** The Play app adds "GoServeApp/<version>" to the WebView's user agent. */
+export function inAppAgent(ua: string): boolean {
+  return /\bGoServeApp\//.test(ua);
+}
+
+// In the app the port comes only when the whole page has loaded (onPageFinished), which on a slow network can take long; an ask waits up to
+// PORT_MS for it and only then starts its own clock. ponytail: a fixed cap, so a page whose load never finishes still answers in the end.
+const PORT_MS = 30_000;
+
+export function makeBridge(win: Win, inApp = false) {
   let port: Port | null = null;
   let next = 0;
   const waiting = new Map<string, (v: string) => void>();
-  const queued: string[] = [];
+  const queued: (() => void)[] = [];
 
   win.addEventListener("message", (e) => {
     if (e.data !== "goserve-bridge" || !e.ports?.[0]) return;
@@ -17,17 +26,25 @@ export function makeBridge(win: Win) {
       const bar = s.indexOf("|");
       waiting.get(s.slice(0, bar))?.(s.slice(bar + 1));
     };
-    queued.splice(0).forEach((q) => port!.postMessage(q));
+    queued.splice(0).forEach((send) => send());
   });
 
   return (call: string, ms = 1500): Promise<string | null> =>
     new Promise((done) => {
       const id = String(++next);
+      let timer: ReturnType<typeof setTimeout>;
       const end = (v: string | null) => { waiting.delete(id); clearTimeout(timer); done(v); };
-      const timer = setTimeout(() => end(null), ms);
+      const send = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => end(null), ms);   // the clock for the answer starts once the port is there
+        port!.postMessage(`${id}|${call}`);
+      };
       waiting.set(id, end);
-      if (port) port.postMessage(`${id}|${call}`);
-      else queued.push(`${id}|${call}`);
+      if (port) send();
+      else {
+        timer = setTimeout(() => end(null), inApp ? PORT_MS : ms);
+        queued.push(() => waiting.has(id) && send());
+      }
     });
 }
 
@@ -35,7 +52,7 @@ let shared: ReturnType<typeof makeBridge> | null = null;
 
 /** Called once at boot (main.tsx), before the app posts its port at the end of the page load, so the port is never missed. */
 export function listenShell() {
-  shared ??= makeBridge(window);
+  shared ??= makeBridge(window, inAppAgent(navigator.userAgent));
 }
 
 export function askShell(call: string, ms?: number): Promise<string | null> {

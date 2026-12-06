@@ -1,6 +1,6 @@
 // Epic 1986, W4 (ADR-029): the page asks the Play app small questions through the one port the app posts to our origin.
-import { describe, expect, it } from "vitest";
-import { makeBridge } from "../../src/lib/shellBridge";
+import { describe, expect, it, vi } from "vitest";
+import { inAppAgent, makeBridge } from "../../src/lib/shellBridge";
 
 type Msg = { data: unknown; ports?: unknown[] };
 
@@ -60,5 +60,25 @@ describe("shell bridge (story 1986, W4)", () => {
     const ask = makeBridge(w.win);
     w.send({ data: "goserve-bridge", ports: [fakePort({ alertsState: "prompt", locationState: "granted" })] });
     await expect(Promise.all([ask("alertsState"), ask("locationState")])).resolves.toEqual(["prompt", "granted"]);
+  });
+
+  it("Given the Play app on a slow network, when the port comes 5 s after the ask, then the ask still gets the app's answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const w = fakeWindow();
+      const ask = makeBridge(w.win, true);
+      const answer = ask("locationState");
+      await vi.advanceTimersByTimeAsync(5000);
+      w.send({ data: "goserve-bridge", ports: [fakePort({ locationState: "granted" })] });
+      await vi.advanceTimersByTimeAsync(10);
+      await expect(answer).resolves.toBe("granted");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Given the user agent, when it carries the app's mark, then the page knows it is in the Play app", () => {
+    expect(inAppAgent("Mozilla/5.0 (Linux; Android 14) Chrome/113 Mobile Safari/537.36 GoServeApp/1.0.9")).toBe(true);
+    expect(inAppAgent("Mozilla/5.0 (Linux; Android 14) Chrome/113 Mobile Safari/537.36")).toBe(false);
   });
 });
