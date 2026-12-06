@@ -10,7 +10,10 @@ cd "$(dirname "$0")/../app"
 export SCREENS_OUT="${SCREENS_OUT:-$PWD/screens-out}"
 mkdir -p "$SCREENS_OUT"
 case "${1:-}" in
-  --check)  npx playwright test tests/e2e/screens.spec.ts --project=chromium ;;
+  --check)
+    # Issue #1975: the accepted pictures are made on Linux; another system draws text a few pixels apart, so a compare there is red on every screen
+    if [ "$(uname -s)" != Linux ]; then echo "screens --check: not compared on $(uname -s); the accepted pictures are made on Linux, CI's App job is the judge"; exit 0; fi
+    npx playwright test tests/e2e/screens.spec.ts --project=chromium ;;
   --update) npx playwright test tests/e2e/screens.spec.ts --project=chromium --update-snapshots ;;
   "")       SCREENS_RENDER_ONLY=1 npx playwright test tests/e2e/screens.spec.ts --project=chromium ;;
   *)        echo "usage: scripts/screens.sh [--check|--update]" >&2; exit 2 ;;

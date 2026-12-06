@@ -34,7 +34,7 @@ test("T3 Settings lists ten rows in order with state lines; a row opens, Back an
   for (let i = 0; i < ROWS.length; i++) await expect(rows.nth(i).locator("b")).toHaveText(ROWS[i]);
   await expect(rows.nth(0)).toContainText("Cash and UPI at the door are on");
   await expect(rows.nth(1)).toContainText("Early friend offer is off");
-  await expect(rows.nth(4)).toContainText("Phone code login is off");
+  await expect(rows.nth(4)).toContainText("Phone code off · email code off");
   await rows.nth(0).click();
   await expect(page.getByRole("heading", { name: "Payment methods" })).toHaveCount(1);   // the screen head names it; the group title is hidden
   await page.getByRole("button", { name: "Back to settings" }).click();

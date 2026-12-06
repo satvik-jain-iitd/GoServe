@@ -19,3 +19,16 @@ for (const [app, path] of [["kitchen", "/kitchen/"], ["rider", "/rider/"], ["adm
     expect(look.height, "a big tap target").toBeGreaterThanOrEqual(56);
   });
 }
+
+// Epic #1953 (S14), owner, 6 Dec 2026: the mobile and email ways are for the customer app only. Staff sign in with Google, whatever the switches say.
+for (const [app, path] of [["kitchen", "/kitchen/"], ["rider", "/rider/"], ["admin", "/admin/"]] as const) {
+  test(`S14 the ${app} sign-in shows only Google, also with the mobile and email switches on`, async ({ page, context }) => {
+    const net = await setup(context, page, [], { guest: true });
+    net.state.rider = null;
+    net.state.otpLogin = true; net.state.emailLogin = true; net.state.otpReady = true;
+    await page.goto(path);
+    await expect(page.getByTestId("google-signin")).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(1);
+    await expect(page.getByText(/mobile|email|password|code/i)).toHaveCount(0);
+  });
+}

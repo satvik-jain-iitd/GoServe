@@ -13,6 +13,7 @@ async function firstOpen(context: BrowserContext, page: Page, verify: { status: 
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     const which = req.url().split("/").pop();
+    if (which === "ready") return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: true, ready: true }) });   // story 1959
     const body = JSON.parse(req.postData() ?? "{}");
     const answer = which === "send" ? { status: 200, body: { ok: true, expires_in_s: 600 } } : verify;
     (which === "send" ? calls.sends : calls.verifies).push(body);
@@ -22,14 +23,15 @@ async function firstOpen(context: BrowserContext, page: Page, verify: { status: 
 }
 const title = (page: Page) => page.getByRole("heading", { name: "Where do we reach you?" });
 
-test("S1 first open shows the number screen with Google under it, and no menu", async ({ page, context }) => {
+test("S1 first open shows the ways (Google, then mobile filled); one tap opens the number screen, and no menu (epic 1953)", async ({ page, context }) => {
   await firstOpen(context, page);
   await page.goto("/customer/");
+  await expect(page.getByTestId("google-signin")).toBeVisible();
+  await page.getByRole("button", { name: "Continue with mobile" }).click();
   await expect(title(page)).toBeVisible();
   await expect(page.getByLabel("Mobile", { exact: true })).toBeVisible();
   await expect(page.getByText("Your mobile number, then a 6 digit code. The rider calls this number.")).toHaveCount(0);   // story #1044
   await expect(page.getByRole("button", { name: "Send code" })).toBeDisabled();
-  await expect(page.getByTestId("google-signin")).toBeVisible();
   await expect(page.getByText("Butter Chicken")).toHaveCount(0);   // no menu before the number or Google
   await expect(page.getByRole("button", { name: "I'll check the app myself" })).toHaveCount(0);
 });
@@ -37,6 +39,7 @@ test("S1 first open shows the number screen with Google under it, and no menu", 
 test("S2 a number then the code 123456 opens the app", async ({ page, context }) => {
   const { calls } = await firstOpen(context, page);
   await page.goto("/customer/");
+  await page.getByRole("button", { name: "Continue with mobile" }).click();
   await page.getByLabel("Mobile", { exact: true }).fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByRole("heading", { name: "Enter the 6 digit code" })).toBeVisible();
@@ -52,6 +55,7 @@ test("S2 a number then the code 123456 opens the app", async ({ page, context })
 test("S3 a wrong code shows the line and stays on the code screen, with no menu", async ({ page, context }) => {
   await firstOpen(context, page, { status: 422, body: { ok: false, error: "wrong_code", message: "That code is not right." } });
   await page.goto("/customer/");
+  await page.getByRole("button", { name: "Continue with mobile" }).click();
   await page.getByLabel("Mobile", { exact: true }).fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel("Digit 1")).toBeEnabled();

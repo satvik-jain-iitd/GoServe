@@ -1,6 +1,6 @@
 // The kitchen app's door on the Ink v3 boards K1 and K2 (story H11, #194; story H3): only a kitchen's staff see its tickets. The gate also holds the open switch.
 import { useEffect, useState, type ReactNode } from "react";
-import { claimInvites } from "../lib/admin";
+import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { hhmmOf } from "../lib/kitchen";
 import { myKitchen } from "../lib/session";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
@@ -19,12 +19,15 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
   const [email, setEmail] = useState<string | null>(null);   // story 849: the Google account shown on the Today tab
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const [hasPassword, setHasPassword] = useState(false);   // epic 1953: the claim was refused because the account has a password
   useEffect(() => {
     ensureSession().then(async (id) => {
       let guest = true;
       try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); setEmail(data.user?.email ?? null); } catch { /* unknown: treat as not signed in */ }
       let k = await myKitchen(getClient(), id);
-      if (!k && !guest && (await claimInvites(getClient())) > 0) k = await myKitchen(getClient(), id);   // story 875: an invite the sign-up trigger missed
+      const claimed = !k && !guest ? await claimInvites(getClient()) : 0;
+      setHasPassword(claimed === -1);
+      if (claimed > 0) k = await myKitchen(getClient(), id);   // story 875: an invite the sign-up trigger missed
       if (k) {
         const { data, error } = await getClient().from("kitchens").select("name, open, opens_at, closes_at, lat, lng").eq("id", k).limit(1);
         const r = data?.[0] as Partial<Row> | undefined;
@@ -40,7 +43,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
     <StaffLanding kicker="Kitchen app · tickets in, food out" app="Kitchen" right="Signed in" label="Not kitchen staff" error={error}>
             <>
               <h2 className="ui-slip-title">Not kitchen staff yet</h2>
-              <p role="status">This account is not kitchen staff. Ask the admin to add it to your kitchen, then open this page again.</p>
+              <p role="status">{hasPassword ? HAS_PASSWORD : <>This account is not kitchen staff. Ask the admin to add it to your kitchen, then open this page again.</>}</p>
               <button type="button" className="ui-btn big" onClick={() => window.location.reload()}>Check again</button>
               <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
             </>

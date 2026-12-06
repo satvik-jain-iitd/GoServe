@@ -8,7 +8,7 @@ import { readFeeSetting } from "../lib/feeSetting";
 import { readSwapSetting } from "../lib/swapSetting";
 import { readIncentive } from "../lib/incentive";
 import { readPastDaysAdmin } from "../lib/pastDays";
-import { readOtpSwitchAdmin } from "../lib/otpSwitch";
+import { readEmailSwitchAdmin, readOtpSwitchAdmin } from "../lib/otpSwitch";
 import { readHandoverSwitches } from "../lib/handoverSwitch";
 import { readSupportPhoneAdmin } from "../lib/supportPhone";
 import { AdminDecisions } from "./AdminDecisions";
@@ -39,7 +39,7 @@ export function AdminSettings({ onOpen, me }: { onOpen: (v: SettingsView) => voi
     readEarlyFriend(c).then((e) => put("offers", e.on ? `Early friend offer is on, ${formatRupees(e.amount_paise)} off` : "Early friend offer is off"), ignore);
     Promise.all([readFeeSetting(c), readSwapSetting(c)]).then(([f, s]) => put("fees", `Delivery fee ${formatRupees(f.amount_paise)} · swap discount ${s.pct}%`), ignore);
     Promise.all([readPastDaysAdmin(c), readIncentive(c)]).then(([d, i]) => put("rider", `${d.days} past days · incentive ${i.on ? formatRupees(i.amount_paise) : "off"}`), ignore);
-    readOtpSwitchAdmin(c).then((o) => put("login", `Phone code login is ${o.on ? "on" : "off"}`), ignore);
+    Promise.all([readOtpSwitchAdmin(c), readEmailSwitchAdmin(c)]).then(([o, e]) => put("login", `Phone code ${o.on ? "on" : "off"} · email code ${e.on ? "on" : "off"}`), ignore);
     readHandoverSwitches(c).then((h) => put("handover", `Kitchen ${h.kitchen.on ? "on" : "off"} · customer ${h.customer.on ? "on" : "off"}`), ignore);
     readSupportPhoneAdmin(c).then((s) => put("support", s.phone ? "Support phone is set" : "Support phone is not set"), ignore);
   }, []);

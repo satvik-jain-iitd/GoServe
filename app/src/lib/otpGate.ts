@@ -24,3 +24,11 @@ export const otpLoginOn = (setting: boolean | null, env: Env, storage?: Pick<Sto
   return env.VITE_OTP_GATE === "1";
 };
 
+
+// Story #1961: the email sign-in switch (settings row email_login_on). No build value and no test override: a phone that never read the row shows no email way.
+export const EMAIL_LAST_KEY = "gs-email-last";
+export const rememberEmailSetting = (on: boolean, storage: Pick<Storage, "setItem"> = window.localStorage): void => { try { storage.setItem(EMAIL_LAST_KEY, on ? "1" : "0"); } catch { /* blocked storage: no memory */ } };
+export const emailLoginOn = (setting: boolean | null, storage?: Pick<Storage, "getItem">): boolean => {
+  if (setting !== null) return setting;
+  try { return storage?.getItem(EMAIL_LAST_KEY) === "1"; } catch { return false; }
+};

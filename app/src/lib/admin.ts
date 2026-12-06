@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   reason_required: "Give a reason for the cancel.",
   cannot_cancel: "This order can no longer be cancelled.",
   already_staff: "This person already works for another kitchen. Remove them there first.",
+  staff_needs_google: "This email has a GoServe password. Staff sign in with Google only. Ask them for another Google email.",   // epic 1953: staff rights come only from Google
   kitchens_pin_required: "Give the kitchen at least one pin code.",
   kitchens_phone_format: "The phone must be ten digits and start with 6, 7, 8 or 9.",
   kitchens_hours_differ: "The opening time and the closing time must be different.",
@@ -100,6 +101,8 @@ export async function listInvites(c: Client): Promise<Invite[]> {
 export const cancelInvite = async (c: Client, id: string) => adminMessage((await c.rpc("admin_cancel_invite", { p_id: id })).error);
 /** The link an invited person opens: the kitchen app for a cook, the rider app for a rider, the admin app for an admin (story #968). */
 export const inviteLink = (kind: "kitchen" | "rider" | "admin", origin: string): string => `${origin.replace(/\/$/, "")}/${kind}/`;
+/** Epic 1953 (S14): the claim answers -1 when an invite or the owner email waits but the account also has a password; staff sign in with Google only. */
+export const HAS_PASSWORD = "This account also has a GoServe password. Staff sign in with Google only. Ask the owner.";
 /** The gate's safety check (story 875): how many waiting invites this signed-in account just claimed. Any failure is 0 and the gate carries on. */
 export async function claimInvites(c: Client): Promise<number> {
   try {
