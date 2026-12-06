@@ -69,6 +69,6 @@ describe("an order starts only at the Bill's button", () => {
   });
   it("the phone-code sheet shows only as the welcome wall, never at checkout", () => {
     expect(app.match(/<OtpSheet\b/g)).toHaveLength(1);
-    expect(app).toMatch(/<OtpSheet welcome\b/);
+    expect(app).toMatch(/<OtpSheet phone=\{phone\} ways=/);   // epic #1953: the welcome is its one caller; it takes the ways that are ready
   });
 });

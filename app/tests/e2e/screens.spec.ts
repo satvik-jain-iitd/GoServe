@@ -16,7 +16,7 @@ for (const s of screens) {
     await page.setViewportSize({ width: s.width, height: s.height });
     await STEPS[s.step](context, page, s.path);
     await page.evaluate(() => document.fonts.ready);
-    if (process.env.SCREENS_OUT) await page.screenshot({ path: `${process.env.SCREENS_OUT}/${s.name}.png` });
+    if (process.env.SCREENS_OUT) await page.screenshot({ path: `${process.env.SCREENS_OUT}/${s.name}.png`, animations: "disabled" });   // epic 1953: the render the reviewer reads is taken as the compare takes it; a moving thali was caught before its plate came in
     if (process.env.SCREENS_RENDER_ONLY) return;
     await expect(page).toHaveScreenshot(`${s.name}.png`);
   });

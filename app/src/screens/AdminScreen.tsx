@@ -1,6 +1,6 @@
 // The founder's app on the Ink v3 boards A1 to A4 and A8 (story H12, #195; story A2): the gate, Orders, City (the kitchen, staff and menu tools until the A5 to A7 layer), Numbers, Simulator (H7, #190).
 import { useCallback, useEffect, useState } from "react";
-import { cityCount, claimInvites, isAdmin, listInvites, listKitchens, listPeople, listRiders, type Invite, type KitchenRow, type Person, type RiderListRow } from "../lib/admin";
+import { cityCount, claimInvites, HAS_PASSWORD, isAdmin, listInvites, listKitchens, listPeople, listRiders, type Invite, type KitchenRow, type Person, type RiderListRow } from "../lib/admin";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { AdminCity } from "./AdminCity";
 import { AdminNumbers } from "./AdminNumbers";
@@ -16,6 +16,7 @@ type CityView = { kind: "list" } | { kind: "kitchen"; id: string } | { kind: "ad
 
 export function AdminScreen() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [hasPassword, setHasPassword] = useState(false);   // epic 1953: the claim was refused because the account has a password
   const [anonymous, setAnonymous] = useState(true);
   const [tab, setTab] = useState<Tab>("orders");
   const [cityView, setCityView] = useState<CityView>({ kind: "list" });
@@ -42,7 +43,7 @@ export function AdminScreen() {
         const email = data.user?.email ?? null;
         setMe({ first: (full.split(/\s+/)[0] || (email ?? "").split("@")[0] || "you"), email });
       } catch { /* unknown: treat as not signed in */ }
-      await claimInvites(c);   // story #968: an admin invite waiting for this email is claimed before the check
+      setHasPassword((await claimInvites(c)) === -1);   // story #968: an admin invite waiting for this email is claimed before the check
       const ok = await isAdmin(c);
       setAllowed(ok);
       if (!ok) return;
@@ -68,7 +69,7 @@ export function AdminScreen() {
           ) : (
             <>
               <h2 className="ui-slip-title">Not an admin account</h2>
-              <p role="status">This Google account is not on the admin list. Sign in with the admin account, or ask an admin to add this one.</p>
+              <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the admin list. Sign in with the admin account, or ask an admin to add this one.</>}</p>
               <button type="button" className="ui-btn big" onClick={async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); }}>Sign out</button>
             </>
           )}

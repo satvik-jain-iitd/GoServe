@@ -4,7 +4,7 @@ import { dayNumbers, sumNumbers, type DayNumbers, type KitchenRow } from "../lib
 import { formatRupees } from "../lib/money";
 import { Skeleton } from "../ui";
 import { getClient } from "../lib/supabase";
-import { readOtpSwitchAdmin, saveOtpSwitch } from "../lib/otpSwitch";
+import { readEmailSwitchAdmin, readOtpSwitchAdmin, saveEmailSwitch, saveOtpSwitch } from "../lib/otpSwitch";
 import { readHandoverSwitches, saveHandoverSwitch, type HandoverWhich } from "../lib/handoverSwitch";
 import { qrAddress, readPayMethodsAdmin, readQrAdmin, setPayMethod, uploadQr, type PayMethodsAdmin, type QrAdmin } from "../lib/payMethods";
 import type { DoorMethod } from "../lib/doorMethods";
@@ -261,23 +261,31 @@ export function SupportSettings() {
 }
 
 // Story 829: the phone code login switch. Off until an SMS provider is live; flipping it reaches an open customer app in seconds.
+// Story #1961: the email sign-in switch sits under it, the same shape. Each row says in one line what it does.
+const LOGIN_ROWS = [
+  { id: "otp-login", title: "Phone code login", sub: "Sign in with a code to the mobile number. Needs an SMS sender or the test code.", read: readOtpSwitchAdmin, save: saveOtpSwitch },
+  { id: "email-login", title: "Email code login", sub: "Sign in with a code sent by email. Needs a mail sender first.", read: readEmailSwitchAdmin, save: saveEmailSwitch },
+] as const;
 export function PhoneCodeSetting() {
-  const [on, setOn] = useState<boolean | null>(null);
+  const [on, setOn] = useState<(boolean | null)[]>([null, null]);
   const [line, setLine] = useState<string | null>(null);
-  useEffect(() => { readOtpSwitchAdmin(getClient()).then((s) => setOn(s.on), () => setLine("Could not load the setting. Try again.")); }, []);
-  async function flip(next: boolean) {
-    setOn(next);
-    const failed = await saveOtpSwitch(getClient(), next);
+  const put = (i: number, v: boolean | null) => setOn((o) => o.map((x, j) => (j === i ? v : x)));
+  useEffect(() => { LOGIN_ROWS.forEach((r, i) => { r.read(getClient()).then((s) => put(i, s.on), () => setLine("Could not load the setting. Try again.")); }); }, []);
+  async function flip(i: number, next: boolean) {
+    put(i, next);
+    const failed = await LOGIN_ROWS[i].save(getClient(), next);
     setLine(failed);
-    if (failed) setOn(!next);
+    if (failed) put(i, !next);
   }
   return (
     <section className="ui-group" aria-label="Login">
       <h2>Login</h2>
-      <div className="ui-row ui-row-static">
-        <label htmlFor="otp-login" className="ui-row-label"><b>Phone code login</b><span className="ui-row-sub">Needs an SMS provider. Off until one is live.</span></label>
-        <input id="otp-login" className="ui-switch" type="checkbox" role="switch" checked={on === true} disabled={on === null} onChange={(e) => void flip(e.target.checked)} />
-      </div>
+      {LOGIN_ROWS.map((r, i) => (
+        <div key={r.id} className="ui-row ui-row-static">
+          <label htmlFor={r.id} className="ui-row-label"><b>{r.title}</b><span className="ui-row-sub">{r.sub}</span></label>
+          <input id={r.id} className="ui-switch" type="checkbox" role="switch" checked={on[i] === true} disabled={on[i] === null} onChange={(e) => void flip(i, e.target.checked)} />
+        </div>
+      ))}
       {line && <p role="alert" className="ui-note error">{line}</p>}
     </section>
   );

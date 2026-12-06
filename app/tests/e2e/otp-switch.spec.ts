@@ -12,6 +12,7 @@ async function open(context: BrowserContext, page: Page, otp: boolean | null | "
 const noPhoneParts = async (page: Page) => {
   await expect(page.getByLabel("Mobile", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send code" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue with mobile" })).toHaveCount(0);   // epic #1953
   await expect(page.getByText("Sign in with this number")).toHaveCount(0);
   await expect(page.getByText("Use another number")).toHaveCount(0);
   await expect(page.locator(".otp-boxes")).toHaveCount(0);
@@ -32,10 +33,9 @@ test("S1 with the switch off the welcome screen is Continue with Google only, an
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
 });
 
-test("S2 with the switch on the welcome screen is today's screen", async ({ page, context }) => {
+test("S2 with the switch on the welcome shows Continue with mobile (filled, last) and Google above it as outline (epic 1953)", async ({ page, context }) => {
   await open(context, page, true);
-  await expect(page.getByRole("heading", { name: "Where do we reach you?" })).toBeVisible();
-  await expect(page.getByLabel("Mobile", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible();
   await expect(page.getByTestId("google-signin")).toHaveClass(/\bghost\b/);
 });
 
@@ -54,7 +54,7 @@ test("S4 a flip while the app is open changes the screen without a reload, insid
   const net = await open(context, page, false);
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
   net.state.otpLogin = true;
-  await expect(page.getByRole("heading", { name: "Where do we reach you?" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible({ timeout: 10_000 });
   net.state.otpLogin = false;
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible({ timeout: 10_000 });
 });

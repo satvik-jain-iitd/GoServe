@@ -31,11 +31,11 @@ class Settings(unittest.TestCase):
             self.assertIn("permission denied", str(run(who, "update settings set value = '50'::jsonb")), who)
             self.assertIn("permission denied", str(run(who, "insert into settings (name, value) values ('x', '1'::jsonb)")), who)
 
-    # Story 829: one row is public (the phone code switch), so a customer's app can read it and hear a flip. Nothing else is.
+    # Story 829: one row is public (the phone code switch), so a customer's app can read it and hear a flip. Story #1961 adds the email switch. Nothing else is.
     def test_a_customer_reads_the_phone_code_switch_and_nothing_else(self):
         for who in ("set local role anon", "set local role authenticated"):
             r = run(who, "create temp table seen as select name from settings", "reset role", "select name from seen order by name")
-            self.assertEqual([x["name"] for x in r], ["otp_login_on"], (who, r))
+            self.assertEqual([x["name"] for x in r], ["email_login_on", "otp_login_on"], (who, r))
 
     def test_the_phone_code_switch_starts_off_and_holds_only_a_boolean(self):
         r = run("select value from settings where name = 'otp_login_on'")
