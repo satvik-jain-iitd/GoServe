@@ -1,6 +1,6 @@
 // The first question of the customer app (story B2, rebuilt in story #668, boards A1 to A3): where does the food go? The customer's own address, never the kitchen's.
 // Ask (use my location, or search). Story 1049 (boards A1, A1p): Use my location opens the full-screen pin map at the phone (the same screen as C6); the phone not giving
-// its place says why in a true line (bug 1526, board LF-ASK-B): then asking again is the outline button and search is the filled one. The kitchen is matched behind the scenes
+// its place says why in a true line (bug 1526, board LF-ASK-B). Story 1998: the buttons never swap; the filled one then says Try again. The kitchen is matched behind the scenes
 // from the pin code and, when allowed, the place.
 // Story 1528: no box to type an address and a postal code here; a place always comes with a point from the map. When the kitchen of a place could not be read (no internet),
 // the same box says so and the filled button is "Try again".
@@ -20,7 +20,7 @@ const WARN = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 export function AreaScreen({ busy, error, onRetry, onMap, onSearch, finding }: Props) {
   const [locating, setLocating] = useState(false);
   const [why, setWhy] = useState<LocWhy | null>(null);   // bug 1526: why the phone did not give its place
-  const line = error ?? (why && locLine(why, "search for your address"));
+  const line = error ?? (why && !locating && locLine(why, "search for your address"));   // story 1998: while it reads again the old line goes, so "Try again" never sits beside a busy button
   const leaving = !!finding?.leaving;
   const riding = useRef<HTMLSpanElement>(null);
   const ask = useAfterMotion(riding) ? "ui-arrive" : "ui-await";   // story 1524: the two buttons show when the rider has stopped; their space is kept
@@ -66,12 +66,10 @@ export function AreaScreen({ busy, error, onRetry, onMap, onSearch, finding }: P
               <span aria-hidden="true" className="ui-pinbadge ui-hero-abs"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg></span>
               {!line && lane("in", riding)}
               {line && <p role={error ? "alert" : "status"} className="ui-loc-note">{error ? WARN : OFF}<span>{line}</span></p>}   {/* board LF-ASK-B: the rider is left out, so no two boxes meet */}
-              {error ? <button type="button" className="ui-btn ghost big" onClick={onSearch}>Search for my address</button>
-                : why ? <button type="button" className="ui-btn ghost big" disabled={locating} onClick={useLocation}>{locating ? "Finding you…" : "Try location again"}</button>
-                : <button type="button" className={`ui-btn ghost big ui-push ${ask}`} onClick={onSearch}>Search for my address</button>}
-              {error ? <button type="button" className="ui-btn big" disabled={busy} onClick={onRetry}>Try again</button>
-                : why ? <button type="button" className="ui-btn big" onClick={onSearch}>Search for my address</button>
-                : <button type="button" className={`ui-btn big ${ask}`} disabled={locating} onClick={useLocation}>{locating ? "Finding you…" : "Use my current location"}</button>}
+              {/* story 1998, rule 23: the two buttons keep their order and their box in every state; only the box above them (the rider or the line) changes */}
+              <button type="button" className={`ui-btn ghost big ${line ? "" : "ui-push"} ${ask}`} onClick={onSearch}>Search for my address</button>
+              {error ? <button type="button" className={`ui-btn big ${ask}`} disabled={busy} onClick={onRetry}>Try again</button>
+                : <button type="button" className={`ui-btn big ${ask}`} disabled={locating} onClick={useLocation}>{locating ? "Finding you…" : why ? "Try again" : "Use my current location"}</button>}
             </>
           )}
         </div>

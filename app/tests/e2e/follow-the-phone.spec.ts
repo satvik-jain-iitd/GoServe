@@ -190,7 +190,7 @@ for (const width of [360, 412]) {
     await page.goto("/customer/");
     await page.getByRole("button", { name: "Use my current location" }).click();
     const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
-    const again = page.getByRole("button", { name: "Try location again" });
+    const again = page.getByRole("button", { name: "Try again", exact: true });
     const search = page.getByRole("button", { name: "Search for my address" });
     const seen: Record<string, string> = {};
     const measure = async (name: string, words: string) => {
@@ -217,7 +217,7 @@ test("Location is blocked on the first open: I see a true line, and no button do
   await page.getByRole("button", { name: "Use my current location" }).click();
   const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
   await expect(line).toContainText("Location is blocked for GoServe");
-  await page.getByRole("button", { name: "Try location again" }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(line).toHaveText("Still blocked for GoServe. Allow location for GoServe in settings, or search for your address.");   // the second tap says something new
   expect(await asked(page)).toBe(2);
   await page.getByRole("button", { name: "Search for my address" }).click();
