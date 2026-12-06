@@ -161,3 +161,16 @@ describe("the Google button in the Play app (epic 1986, W6)", () => {
     expect(src).toMatch(/inAppAgent\(navigator\.userAgent\)\s*\?\s*await googleInApp\(getClient\(\), mode, \(\) => askShell\("googleSignIn"/);
   });
 });
+
+describe("a Google sign-in that did not finish says why, with the way out (epic 1986, W6; rule 20)", () => {
+  const line = (got: string) => googleInApp({ auth: {} }, "link", async () => got, vi.fn());
+  it("Given a phone with no Google account, when I tap, then I read that, and to sign in with my phone number", async () => {
+    await expect(line("noaccount")).resolves.toBe("There is no Google account on this phone. Continue with your mobile number instead.");
+  });
+  it("Given a phone with no Google Play services, when I tap, then I read that Google sign-in does not work here, and the phone number way", async () => {
+    await expect(line("noservices")).resolves.toBe("Google sign-in does not work on this phone. Continue with your mobile number instead.");
+  });
+  it("Given any other failure, when I tap, then I read to try again", async () => {
+    await expect(line("failed")).resolves.toBe("Could not sign in with Google. Try again.");
+  });
+});

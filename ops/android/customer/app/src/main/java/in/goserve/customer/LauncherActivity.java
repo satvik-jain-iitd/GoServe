@@ -177,6 +177,10 @@ public class LauncherActivity extends Activity {
             return on ? "on" : "off";
         }
 
+        @Override public void googleSignIn(java.util.function.Consumer<String> done) {
+            signInWithGoogle(done);
+        }
+
         @Override public void askLocation(java.util.function.Consumer<String> done) {
             location.ask(done);
         }
@@ -190,6 +194,30 @@ public class LauncherActivity extends Activity {
             alerts.ask(done);
         }
     };
+
+    // W6 (ADR-029): Google refuses its sign-in page inside a WebView, so Android's own account sheet (Credential Manager) gives an ID token for our web
+    // client (the audience the auth server checks). A new nonce every ask; Google signs its hash, the page hands the raw one to the auth server.
+    private void signInWithGoogle(java.util.function.Consumer<String> done) {
+        String raw = GoogleAnswer.nonce();
+        com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption option =
+            new com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(getString(R.string.googleWebClientId)).setNonce(GoogleAnswer.sha256Hex(raw)).build();
+        androidx.credentials.GetCredentialRequest request = new androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(option).build();
+        androidx.credentials.CredentialManager.create(this).getCredentialAsync(this, request, new android.os.CancellationSignal(), this::runOnUiThread,
+            new androidx.credentials.CredentialManagerCallback<androidx.credentials.GetCredentialResponse, androidx.credentials.exceptions.GetCredentialException>() {
+                @Override public void onResult(androidx.credentials.GetCredentialResponse response) {
+                    androidx.credentials.Credential c = response.getCredential();
+                    if (c instanceof androidx.credentials.CustomCredential && com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                        done.accept(com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.getData()).getIdToken() + " " + raw);
+                    } else {
+                        done.accept("failed");
+                    }
+                }
+
+                @Override public void onError(androidx.credentials.exceptions.GetCredentialException e) {
+                    done.accept(GoogleAnswer.cause(e));
+                }
+            });
+    }
 
     // W3 and W5 (story 1988 rules, LocationAsk): our activity is in front, so Android's popup always shows. One ask at a time (PendingAsk); the answer goes
     // back to every waiting page ask through the bridge. A real "no" is kept; when Android will not ask again, the tap opens the app's settings instead.

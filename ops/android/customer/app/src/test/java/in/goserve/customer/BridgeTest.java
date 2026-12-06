@@ -19,6 +19,7 @@ public class BridgeTest {
         @Override public String locationOn() { return "off"; }
         @Override public void askLocation(Consumer<String> done) { pendingAsk = done; }
         @Override public void askAlerts(Consumer<String> done) { pendingAsk = done; }
+        @Override public void googleSignIn(Consumer<String> done) { pendingAsk = done; }
     }
 
     private static List<String> handle(String msg, Bridge.Native phone) {
@@ -72,5 +73,14 @@ public class BridgeTest {
         assertEquals(List.of(), sent);
         p.pendingAsk.accept("denied");
         assertEquals(List.of("5|denied"), sent);
+    }
+
+    @Test public void givenATapOnContinueWithGoogleWhenAndroidsSheetAnswersLaterThenThePageHearsTheTokenAndNonceWithItsId() {
+        Phone p = new Phone();
+        List<String> sent = new ArrayList<>();
+        Bridge.handle("9|googleSignIn", p, sent::add);
+        assertEquals(List.of(), sent);
+        p.pendingAsk.accept("tok raw");
+        assertEquals(List.of("9|tok raw"), sent);
     }
 }

@@ -22,6 +22,8 @@ final class Bridge {
         void askLocation(Consumer<String> done);
         /** W5: Android's alerts popup (13+), or the app's notification settings when it will not ask again; done gets "granted" or "denied". */
         void askAlerts(Consumer<String> done);
+        /** W6: Android's own Google account sheet; done gets "idToken rawNonce" or a cause word (GoogleAnswer). */
+        void googleSignIn(Consumer<String> done);
     }
 
     static String origin(String host) {
@@ -43,6 +45,7 @@ final class Bridge {
             case "locationOn": reply.accept(phone.locationOn()); break;
             case "askLocation": phone.askLocation(reply); break;
             case "askAlerts": phone.askAlerts(reply); break;
+            case "googleSignIn": phone.googleSignIn(reply); break;
             default: reply.accept("unknown");
         }
     }
