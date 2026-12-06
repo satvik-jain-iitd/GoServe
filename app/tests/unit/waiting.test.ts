@@ -32,7 +32,7 @@ describe("the waiting screen (story 1999)", () => {
     "screens/RiderGate.tsx", "screens/AdminNumbers.tsx"];
   it("Given a whole screen waits, when the app renders it, then no full-screen skeleton is used there", () => {
     for (const f of WHOLE) {
-      expect(src(f), f).toMatch(/<Waiting \/>/);
+      expect(src(f), f).toMatch(/<Waiting( of="[a-z]+")? \/>/);
       expect(src(f), f).not.toMatch(/<div className="ui-pad"><Skeleton/);
     }
     expect(src("screens/MenuScreen.tsx")).not.toMatch(/ui-tile-skel/);

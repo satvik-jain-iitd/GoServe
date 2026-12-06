@@ -166,9 +166,9 @@ export function Empty({ title, hint, children }: { title: string; hint?: string;
 
 // Story 1999: the one waiting screen for a whole screen that has nothing to show yet (the owner's frame A, 6 Dec 2026): the pin in the centre and a thin
 // line going round it, on the cream page, nothing else. A part of a screen that loads keeps the Skeleton below (owner's cut, same day).
-export function Waiting() {
+export function Waiting({ of }: { of?: string }) {   // of: which wait it is, so a test can tell the menu's wait from the app's start
   return (
-    <div className="ui-wait" role="status" aria-label="Loading">
+    <div className="ui-wait" role="status" aria-label="Loading" data-of={of}>
       <svg className="ui-wait-ring" width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
         <circle cx="66" cy="66" r="64" fill="none" stroke="var(--gs-sage)" strokeWidth="4" />
         <circle className="ui-wait-arc" cx="66" cy="66" r="64" fill="none" stroke="var(--gs-deep-green)" strokeWidth="4" strokeLinecap="round" strokeDasharray="113 402" />

@@ -72,10 +72,11 @@ export function iphoneFindsOnOpen() {
   test("The phone is too slow: Deliver to shows no box by itself, and the box comes only after my tap", async ({ page, context }) => {
     await open(context, page, { perm: "granted", pos: 3 }, false);
     await expect(header(page, /^Home\b/)).toBeVisible();
-    await expect.poll(() => asked(page)).toBe(1);
+    await expect.poll(() => asked(page)).toBe(2);   // story 1989: a read that times out gets one short second read, and no more
     await toDeliverTo(page);
     await quiet(page, 300);
     await expect(box(page)).toHaveCount(0);
+    expect(await asked(page)).toBe(2);
     await setLoc(page, { perm: "granted", pos: 3 });
     await page.getByRole("button", { name: "Use current location" }).click();
     await expect(box(page)).toContainText("Your phone has not found you yet");

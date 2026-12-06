@@ -203,7 +203,7 @@ function Photo({ src, cls, alt = "", lazy, box, gate }: { src: string | null; cl
 }
 
 function Loading() {
-  return <Waiting />;   // story 1999: the menu with nothing to show yet is a whole-screen wait
+  return <Waiting of="menu" />;   // story 1999: the menu with nothing to show yet is a whole-screen wait
 }
 
 function Hero({ veg, nonveg, closed, qty, onAdd, onChange }: { veg?: Dish; nonveg?: Dish; closed: boolean; qty: Record<string, number>; onAdd: (id: string) => void; onChange: (id: string, delta: number) => void }) {

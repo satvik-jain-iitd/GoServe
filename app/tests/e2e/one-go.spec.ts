@@ -20,7 +20,7 @@ const watch = (page: Page) => page.addInitScript(() => {   // what the customer 
   new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) if (!e.hadRecentInput && w.__rows !== null) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: false });
   new MutationObserver(() => {
     if (w.__rows === null && document.querySelectorAll(".ui-tile").length > 0) w.__rows = { at: performance.now(), done: [...document.querySelectorAll<HTMLImageElement>(".ui-tile img")].filter((i) => i.complete && i.naturalWidth > 0).length, imgs: document.querySelectorAll(".ui-tile img").length, ph: document.querySelectorAll(".ui-tile .ui-ph").length, n: document.querySelectorAll(".ui-tile").length };
-    if (document.querySelector(".ui-wait, .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel")) w.__skel = true;   // story 1999: the whole-screen wait is the loading state now
+    if (document.querySelector(".ui-wait[data-of='menu'], .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel")) w.__skel = true;   // story 1999: the menu's whole-screen wait is its loading state now (the app's start wait, before the menu, was never counted here)
   }).observe(document, { childList: true, subtree: true });
 });
 
