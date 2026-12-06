@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
@@ -114,64 +115,107 @@ public class LauncherActivity extends Activity {
             return getSharedPreferences("goserve_fcm", MODE_PRIVATE).getString("token", null);
         }
 
-        @Override public String alertsState() {   // W5 tells a real "no" apart from "not asked yet"
-            if (Build.VERSION.SDK_INT < 33) return ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled() ? "granted" : "denied";
-            return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "granted" : "prompt";
+        @Override public String alertsState() {
+            if (Build.VERSION.SDK_INT < 33) return LocationAsk.alertsBefore13(((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled());
+            return alerts.state();
         }
 
         @Override public String locationState() {
-            boolean granted = locationGranted();
-            if (granted) locPrefs().edit().putBoolean("denied", false).apply();   // allowed in Settings since: the kept "no" is over
-            return LocationAsk.state(granted, locPrefs().getBoolean("denied", false));
+            return location.state();
         }
 
         @Override public void askLocation(java.util.function.Consumer<String> done) {
-            if (locDone != null) locDone.accept("denied");   // an older ask still open (a second tap): it ends without a grant
-            locDone = done;
-            switch (LocationAsk.step(locationGranted(), locPrefs().getBoolean("denied", false), shouldShowRequestPermissionRationale(LOC[1]))) {
-                case LocationAsk.ASK: requestPermissions(LOC, LOC_REQUEST); return;
-                case LocationAsk.SETTINGS:
-                    inLocSettings = true;
-                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
-                    return;
-                default: endLocAsk();
+            location.ask(done);
+        }
+
+        @Override public void askAlerts(java.util.function.Consumer<String> done) {
+            if (Build.VERSION.SDK_INT < 33) {   // no popup before 13: the app's notification settings are the one way to turn them on
+                if (alertsState().equals("granted")) { done.accept("granted"); return; }
+                alerts.settings(done);
+                return;
             }
+            alerts.ask(done);
         }
     };
 
-    // W3 (story 1988 rules): our activity is in front, so Android's popup always shows. The answer goes back to the page's ask through the bridge.
-    private static final String[] LOC = {android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION};
-    private static final int LOC_REQUEST = 1988;
-    private java.util.function.Consumer<String> locDone;
-    private boolean inLocSettings;
+    // W3 and W5 (story 1988 rules, LocationAsk): our activity is in front, so Android's popup always shows. One ask at a time (PendingAsk); the answer goes
+    // back to every waiting page ask through the bridge. A real "no" is kept; when Android will not ask again, the tap opens the app's settings instead.
+    private final class Ask {
+        final String[] perms;
+        final int request;
+        final String prefs;
+        final String settingsAction;
+        final PendingAsk pending = new PendingAsk();
+        boolean inSettings;
 
-    private boolean locationGranted() {
-        return checkSelfPermission(LOC[1]) == PackageManager.PERMISSION_GRANTED;
+        Ask(String[] perms, int request, String prefs, String settingsAction) {
+            this.perms = perms;
+            this.request = request;
+            this.prefs = prefs;
+            this.settingsAction = settingsAction;
+        }
+
+        boolean granted() {
+            return checkSelfPermission(perms[perms.length - 1]) == PackageManager.PERMISSION_GRANTED;   // location: coarse (Approximate) counts
+        }
+
+        boolean deniedBefore() {
+            if (granted()) getSharedPreferences(prefs, MODE_PRIVATE).edit().putBoolean("denied", false).apply();   // allowed in Settings since: the kept "no" is over
+            return getSharedPreferences(prefs, MODE_PRIVATE).getBoolean("denied", false);
+        }
+
+        String state() {
+            return LocationAsk.state(granted(), deniedBefore(), shouldShowRequestPermissionRationale(perms[perms.length - 1]));
+        }
+
+        void ask(java.util.function.Consumer<String> done) {
+            if (!pending.add(done)) return;   // the popup is already open: this tap waits for its answer
+            switch (LocationAsk.step(granted(), deniedBefore(), shouldShowRequestPermissionRationale(perms[perms.length - 1]))) {
+                case LocationAsk.ASK: requestPermissions(perms, request); return;
+                case LocationAsk.SETTINGS: openSettings(); return;
+                default: end();
+            }
+        }
+
+        void settings(java.util.function.Consumer<String> done) {
+            if (pending.add(done)) openSettings();
+        }
+
+        void openSettings() {
+            inSettings = true;
+            Intent i = Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(settingsAction) && Build.VERSION.SDK_INT >= 26
+                    ? new Intent(settingsAction).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    : new Intent(settingsAction, Uri.fromParts("package", getPackageName(), null));
+            try { startActivity(i); } catch (RuntimeException e) { inSettings = false; end(); }
+        }
+
+        void answered(int[] results) {
+            boolean any = false;
+            for (int r : results) any |= r == PackageManager.PERMISSION_GRANTED;
+            getSharedPreferences(prefs, MODE_PRIVATE).edit()
+                    .putBoolean("denied", LocationAsk.deniedAfter(any, shouldShowRequestPermissionRationale(perms[perms.length - 1]), deniedBefore())).apply();
+            end();
+        }
+
+        void end() {
+            pending.finish(granted() ? "granted" : "denied");
+        }
     }
 
-    private SharedPreferences locPrefs() {
-        return getSharedPreferences("goserve_loc", MODE_PRIVATE);
-    }
-
-    private void endLocAsk() {
-        java.util.function.Consumer<String> done = locDone;
-        locDone = null;
-        if (done != null) done.accept(phone.locationState().equals("granted") ? "granted" : "denied");
-    }
+    private final Ask location = new Ask(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION},
+            1988, "goserve_loc", Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    private final Ask alerts = new Ask(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1990, "goserve_alerts", Settings.ACTION_APP_NOTIFICATION_SETTINGS);
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        if (code != LOC_REQUEST) return;
-        boolean any = false;
-        for (int r : results) any |= r == PackageManager.PERMISSION_GRANTED;
-        locPrefs().edit().putBoolean("denied", LocationAsk.deniedAfter(any, shouldShowRequestPermissionRationale(LOC[1]), locPrefs().getBoolean("denied", false))).apply();
-        endLocAsk();
+        if (code == location.request) location.answered(results);
+        else if (code == alerts.request) alerts.answered(results);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (inLocSettings) { inLocSettings = false; endLocAsk(); }   // back from the app's settings page: the page hears what is true now
+        for (Ask a : new Ask[]{location, alerts}) if (a.inSettings) { a.inSettings = false; a.end(); }   // back from settings: the page hears what is true now
     }
 
     private String startUrl(Intent intent) {

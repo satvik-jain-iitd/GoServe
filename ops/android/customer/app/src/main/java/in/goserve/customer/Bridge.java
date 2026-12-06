@@ -18,6 +18,8 @@ final class Bridge {
         String locationState();
         /** W3: Android's location popup, or the app's settings after a kept "no"; done gets "granted" or "denied". */
         void askLocation(Consumer<String> done);
+        /** W5: Android's alerts popup (13+), or the app's notification settings when it will not ask again; done gets "granted" or "denied". */
+        void askAlerts(Consumer<String> done);
     }
 
     static String origin(String host) {
@@ -37,6 +39,7 @@ final class Bridge {
             case "alertsState": reply.accept(phone.alertsState()); break;
             case "locationState": reply.accept(phone.locationState()); break;
             case "askLocation": phone.askLocation(reply); break;
+            case "askAlerts": phone.askAlerts(reply); break;
             default: reply.accept("unknown");
         }
     }

@@ -63,7 +63,8 @@ import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } fr
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { alertsOffNative, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { inAppAgent } from "./lib/shellBridge";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
@@ -274,7 +275,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
   }, [live.loading]);
-  const [reminder, setReminder] = useState<Alerts>(() => alertsState(typeof Notification === "undefined" ? undefined : Notification.permission, readOff(window.localStorage)));   // story #609: on, off (by the customer), ask, or none (blocked)
+  const inApp = inAppAgent(navigator.userAgent);   // epic 1986: the Play app's WebView has no Notification API; it answers through the bridge
+  const [reminder, setReminder] = useState<Alerts>(() => alertsState(inApp ? "default" : typeof Notification === "undefined" ? undefined : Notification.permission, readOff(window.localStorage)));   // story #609: on, off (by the customer), ask, or none (blocked)
+  // Epic 1986, W5 and story 1992: in the Play app the switch follows the app's real state, read at start and again each time the page is shown (back from Settings).
+  useEffect(() => {
+    if (!inApp) return;
+    const read = () => { if (document.visibilityState === "visible") void appAlertsPermission().then((p) => setReminder(alertsState(p, readOff(window.localStorage)))); };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [inApp]);
   // The tracker goes back to the menu when the order it showed has left the list (the other device reset the demo).
   const trackedSeen = useRef(false);
   useEffect(() => {
@@ -321,14 +331,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     let ok = false;
     setAlertsError(null);
     writeOff(window.localStorage, false);
-    const native = await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
-    if (native) {
+    const native = inApp ? await appToken(window) : await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
+    if (native || inApp) {
       // Review of the train (story 1846): the phone must allow notifications first. In the app this raises the Android popup, or says no at once when it is blocked.
       // Only then is the device token registered and the web push dropped; otherwise the row says Off, nothing is registered and the web subscription stays.
-      const p: NotificationPermission = typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+      // Epic 1986, W5: in the Play app the tap asks Android through the bridge (the only ask; none at launch, story 1990).
+      const p: NotificationPermission = inApp ? await askAppAlerts() : typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
       track("push_subscribe", `native_${p}`, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (p !== "granted") { setReminder("none"); return false; }
-      if (!(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+      const device = native ?? (await appToken(window));   // Firebase may hand the token over a moment after the yes
+      if (!device || !(await registerNative(device))) return void setAlertsError(ALERTS_FAILED);
       navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
       setReminder("on");
       return true;
@@ -409,9 +421,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       return r === "off" ? setReminder("off") : setAlertsError("Could not turn off alerts. Try again.");
     }
     writeOff(window.localStorage, false);
-    const native = await wrapperToken(window);   // story 1991: on again in the Android app saves its device row, not a web push
-    if (native) {
-      if (!(await registerNative(native))) { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
+    const native = inApp ? await appToken(window) : await wrapperToken(window);   // story 1991: on again in the Android app saves its device row, not a web push
+    if (native || inApp) {
+      if (!native || !(await registerNative(native))) { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
       return setReminder("on");
     }
     const r = await pushWith(async () => "granted");
@@ -428,10 +440,15 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   });
   // Story #613: alerts already allowed on this phone: at app start and after every sign in or sign out the subscription moves to the current session, so the push is queued for its orders. Never asks.
   useEffect(() => {
-    if (lock !== "customer" || typeof Notification === "undefined") return;
+    if (lock !== "customer" || (typeof Notification === "undefined" && !inApp)) return;
     return watchSession(
       (cb) => { const { data } = getClient().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); },
-      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void resaveAlerts(window, registerNative, () => pushWith(async () => "granted")); },
+      () => {
+        if (readOff(window.localStorage)) return;
+        // Epic 1986, W5: in the Play app the re-save is only the device row, read from the app; the WebView has no web push.
+        if (inApp) return void appAlertsPermission().then(async (p) => { const t = p === "granted" ? await appToken(window) : null; if (t) await registerNative(t); });
+        if (Notification.permission === "granted") void resaveAlerts(window, registerNative, () => pushWith(async () => "granted"));
+      },
     );
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

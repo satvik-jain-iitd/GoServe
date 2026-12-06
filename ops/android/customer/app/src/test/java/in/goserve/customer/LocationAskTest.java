@@ -24,9 +24,10 @@ public class LocationAskTest {
     }
 
     @Test public void givenNoTapThePageReadsTheTrueStateFromTheApp() {
-        assertEquals("granted", LocationAsk.state(true, true));
-        assertEquals("denied", LocationAsk.state(false, true));
-        assertEquals("prompt", LocationAsk.state(false, false));
+        assertEquals("granted", LocationAsk.state(true, true, false));
+        assertEquals("denied", LocationAsk.state(false, true, false));    // only when Settings is the way
+        assertEquals("prompt", LocationAsk.state(false, true, true));     // one real no, but Android can still ask: a tap shows the popup
+        assertEquals("prompt", LocationAsk.state(false, false, true));
     }
 
     @Test public void aPopupClosedWithNoAnswerIsNotKeptAsANo() {
@@ -37,5 +38,10 @@ public class LocationAskTest {
         assertEquals(true, LocationAsk.deniedAfter(false, true, false));
         assertEquals(true, LocationAsk.deniedAfter(false, false, true));
         assertEquals(false, LocationAsk.deniedAfter(true, false, true));
+    }
+
+    @Test public void givenAndroid12OrOlderTheAlertsNeedNoAskAndFollowTheAppsSwitch() {
+        assertEquals("granted", LocationAsk.alertsBefore13(true));
+        assertEquals("denied", LocationAsk.alertsBefore13(false));
     }
 }

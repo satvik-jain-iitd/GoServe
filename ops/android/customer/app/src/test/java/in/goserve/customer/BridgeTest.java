@@ -17,6 +17,7 @@ public class BridgeTest {
         @Override public String alertsState() { return "granted"; }
         @Override public String locationState() { return "prompt"; }
         @Override public void askLocation(Consumer<String> done) { pendingAsk = done; }
+        @Override public void askAlerts(Consumer<String> done) { pendingAsk = done; }
     }
 
     private static List<String> handle(String msg, Bridge.Native phone) {
@@ -57,5 +58,14 @@ public class BridgeTest {
         assertEquals(List.of(), sent);   // the popup is open; nothing yet
         p.pendingAsk.accept("granted");
         assertEquals(List.of("4|granted"), sent);
+    }
+
+    @Test public void givenATapOnTheAlertsStepWhenAndroidAnswersLaterThenThePageHearsItWithItsId() {
+        Phone p = new Phone();
+        List<String> sent = new ArrayList<>();
+        Bridge.handle("5|askAlerts", p, sent::add);
+        assertEquals(List.of(), sent);
+        p.pendingAsk.accept("denied");
+        assertEquals(List.of("5|denied"), sent);
     }
 }

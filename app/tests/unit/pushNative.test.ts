@@ -1,6 +1,6 @@
 // Story #554: the native push seam. The row and the web push are tested in tests/e2e/alerts.spec.ts.
 import { describe, expect, it } from "vitest";
-import { alertsOffNative, forgetNative, placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
+import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, forgetNative, placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
 
 describe("the native push seam", () => {
   it("a browser has no wrapper, so there is no token", async () => {
@@ -76,6 +76,38 @@ describe("alerts off in the Android app (story 1991, review)", () => {
   it("Given a browser with no device token, when alerts go off, then the web push path takes over", async () => {
     let called = false;
     expect(await alertsOffNative({}, async () => { called = true; return true; })).toBe("web");
+    expect(called).toBe(false);
+  });
+});
+
+// Epic 1986, W5: the Play app's WebView has no Notification API, so the page reads and asks for alerts through the bridge; it never asks at launch.
+describe("alerts in the Play app go through the bridge (epic 1986 W5)", () => {
+  const bridge = (answers: Record<string, string | null>) => { const asked: string[] = []; return { asked, ask: async (call: string) => { asked.push(call); return answers[call] ?? null; } }; };
+
+  it("Given the Play app, when the page reads the alerts state, then the app's granted, denied or prompt becomes the page's permission", async () => {
+    expect(await appAlertsPermission(bridge({ alertsState: "granted" }).ask)).toBe("granted");
+    expect(await appAlertsPermission(bridge({ alertsState: "denied" }).ask)).toBe("denied");
+    expect(await appAlertsPermission(bridge({ alertsState: "prompt" }).ask)).toBe("default");
+    expect(await appAlertsPermission(bridge({}).ask)).toBe("default");   // no answer: nothing is said blocked
+  });
+  it("Given the alerts step, when I tap Allow, then the app asks Android once and the page hears yes or no", async () => {
+    const yes = bridge({ askAlerts: "granted" });
+    expect(await askAppAlerts(yes.ask)).toBe("granted");
+    expect(yes.asked).toEqual(["askAlerts"]);
+    expect(await askAppAlerts(bridge({ askAlerts: "denied" }).ask)).toBe("denied");
+    expect(await askAppAlerts(bridge({}).ask)).toBe("denied");
+  });
+  it("Given no token in the first URL, when the page needs the device token, then it asks the app for it", async () => {
+    expect(await appToken({}, bridge({ fcmToken: "tok-b" }).ask)).toEqual({ platform: "android", token: "tok-b" });
+    expect(await appToken({}, bridge({ fcmToken: "" }).ask)).toBeNull();
+    const kept = { localStorage: { getItem: (k: string) => (k === "goserve_fcm_token" ? "tok-c" : null), setItem: () => {} } };
+    const b = bridge({ fcmToken: "tok-b" });
+    expect(await appToken(kept, b.ask)).toEqual({ platform: "android", token: "tok-c" });
+    expect(b.asked).toEqual([]);
+  });
+  it("Given the Play app with no device token yet, when alerts go off, then off is just off and the web path never runs", async () => {
+    let called = false;
+    expect(await alertsOffNative({}, async () => { called = true; return true; }, true)).toBe("off");
     expect(called).toBe(false);
   });
 });
