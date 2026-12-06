@@ -26,7 +26,7 @@ test("The phone's location is off: I tap Try location again, I do not see the wo
   expect(await asked(page)).toBe(1);   // the one find the app makes by itself
   const main = (p: Page) => sheet(p).getByRole("button", { name: "Try location again" });   // story 1530: after a find that failed the retry is the outline button; search is the filled one
   await main(page).click();
-  await expect(sheet(page).getByRole("status")).toHaveText("Your phone's location is off. Pick a place.");
+  await expect(sheet(page).getByRole("status")).toHaveText("Your phone's location may be off. Pick a place.");
   await expect(sheet(page)).not.toContainText(/blocked/i);
   expect(await asked(page)).toBe(2);
   await main(page).click();
@@ -36,10 +36,10 @@ test("The phone's location is off: I tap Try location again, I do not see the wo
 
 test("Location is blocked for the app: no button on the sheet does nothing when tapped", async ({ page, context }) => {
   await open(page, context, { perm: "denied", pos: 1 });
-  await expect(sheet(page).getByRole("status")).toHaveText("Location is off or blocked. Pick a place.");
+  await expect(sheet(page).getByRole("status")).toHaveText("Location is blocked for GoServe. Pick a place.");
   await expect(main(page)).toHaveCount(0);   // asking a blocked phone is not the main way
   await sheet(page).getByRole("button", { name: "Try location again" }).click();
-  await expect(sheet(page).getByRole("status")).toContainText("Still off or blocked. Turn on location in your phone's settings, or pick a place.");   // the tap says something new
+  await expect(sheet(page).getByRole("status")).toContainText("Still blocked for GoServe. Allow location for GoServe in settings, or pick a place.");   // the tap says something new
   await sheet(page).getByRole("button", { name: /Work/ }).click();   // a saved address picks it
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Work\b/ }).first()).toBeVisible();
@@ -73,7 +73,7 @@ test("A tap always shows something: the button says Finding you… until the pho
 
 test("Finding the phone takes too long: the line says so, and never says blocked", async ({ page, context }) => {
   await open(page, context, { perm: "granted", pos: 3 });
-  await expect(sheet(page).getByRole("status")).toHaveText("Finding you is taking too long. Pick a place.");
+  await expect(sheet(page).getByRole("status")).toHaveText("Your phone has not found you yet. Pick a place.");
   await expect(sheet(page).getByRole("button", { name: "Try location again" })).toBeEnabled();   // story 1530: the retry is the outline button after a find that failed
 });
 
@@ -108,7 +108,7 @@ test("Deliver to, Use current location: the card says Finding you…, then the b
   await toDeliverTo(page);   // story 1547: Home is the place on this phone now, so no sheet opens; the place at the top opens Deliver to
   await setLoc(page, { perm: "granted", pos: 2 });
   await page.getByRole("button", { name: "Use current location" }).click();
-  await expect(box).toContainText("Your phone's location is off");
+  await expect(box).toContainText("Your phone's location may be off");
   await expect(page.getByRole("region", { name: "Pin map" })).toHaveCount(0);
   await setLoc(page, { perm: "granted", pos: AT_HOME });
   await page.getByRole("button", { name: "Use current location" }).click();
@@ -121,7 +121,7 @@ test("The pin map, Current Location: the line is true for the cause", async ({ p
   await page.getByRole("button", { name: "Add new address" }).click();
   await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
   await page.getByRole("button", { name: /Current location/i }).click();
-  await expect(page.getByText("Finding you is taking too long. Try again, or move the map to your place.")).toBeVisible();
+  await expect(page.getByText("Your phone has not found you yet. Try again, or move the map to your place.")).toBeVisible();
   await expect(page.getByText(/Allow location/)).toHaveCount(0);
 });
 
@@ -142,14 +142,14 @@ for (const [width, height] of [[360, 640], [390, 844]] as const) {
     await open(page, context, { perm: "prompt", pos: "never" });
     await measure("never asked", "We can't see where you are right now");
     await setLoc(page, { perm: "granted", pos: 2 }); await main(page).click();
-    await measure("the phone's location is off", "Your phone's location is off");
+    await measure("the phone's location is off", "Your phone's location may be off");
     const again = sheet(page).getByRole("button", { name: "Try location again" });
     await setLoc(page, { perm: "granted", pos: 3 }); await again.click();
-    await measure("too slow", "Finding you is taking too long");
+    await measure("too slow", "Your phone has not found you yet");
     await setLoc(page, { perm: "denied", pos: 1 }); await again.click();
-    await measure("refused", "Location is off or blocked");
+    await measure("refused", "Location is blocked for GoServe");
     await again.click();
-    await measure("refused again", "Still off or blocked");
+    await measure("refused again", "Still blocked for GoServe");
     expect(new Set(Object.values(sizes)).size, JSON.stringify(sizes)).toBe(1);
   });
 }

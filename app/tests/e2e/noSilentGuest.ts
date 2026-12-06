@@ -2,7 +2,7 @@
 // Story 1586: a customer who signed in is never turned into a guest without notice. When the stored login is gone or refused (app open, Place order, a 401, a Sign out in another tab)
 // the customer app shows the sign-in wall, sends no order, and keeps the bag. Each case starts as a signed-in customer on the Bill with the device keys saying a real owner holds the phone.
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { setup, phoneAt, SESSION } from "./helpers";
+import { setup, phoneAt, placeAt, SESSION } from "./helpers";
 
 const HOME = { id: "h1", label: "Home", address: "C-4, Green Park Extension, New Delhi", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: new Date().toISOString() };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -140,7 +140,7 @@ export function noSilentGuest() {
     });
     const net = await setup(context, page, [], { pin: null });
     await page.goto("/customer/");
-    await page.evaluate((id) => { localStorage.setItem("gs-device-user", id); localStorage.removeItem("gs-device-guest"); localStorage.setItem("gs-pin", "110016"); sessionStorage.removeItem("__sg"); }, SESSION);
+    await page.evaluate(([id, p]) => { localStorage.setItem("gs-device-user", id); localStorage.removeItem("gs-device-guest"); localStorage.setItem("gs-pin", p.pin); localStorage.setItem("gs-place", JSON.stringify(p)); sessionStorage.removeItem("__sg"); }, [SESSION, placeAt("110016")] as const);   // story 1994: a postal code alone is dropped at load
     await page.reload();
     const first = await page.evaluate(() => (window as any).__doc as string);
     await page.getByRole("button", { name: /^You: / }).click();

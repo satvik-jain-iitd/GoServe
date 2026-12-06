@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { linkGoogle, rememberReturn, signedInName, takeReturn } from "../../src/lib/auth";
+import { googleInApp, linkGoogle, rememberReturn, signedInName, takeReturn } from "../../src/lib/auth";
 
 describe("linkGoogle", () => {
   it("links a Google identity to the current user and comes back to the same page", async () => {
@@ -121,5 +121,77 @@ describe("where Google comes back to (story #801)", () => {
     for (const p of ["screens/OtpSheet.tsx", "screens/KitchenGate.tsx", "screens/RiderGate.tsx", "screens/AdminScreen.tsx", "App.tsx"]) {
       expect(src(p), p).not.toMatch(/returnTo="account"/);
     }
+  });
+});
+
+// Epic 1986, W6: in the Play app Google refuses its page inside a WebView, so Android's own account sheet gives an ID token through the bridge.
+describe("Google sign-in in the Play app (epic 1986, W6)", () => {
+  const ok = { data: {}, error: null };
+  it("Given a guest in the app, when I pick my Google account, then the token is linked to my guest user and the app opens again signed in", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue(ok), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity } }, "link", async () => "tok.en nonce1", reload)).resolves.toBeNull();
+    expect(linkIdentity).toHaveBeenCalledWith({ provider: "google", token: "tok.en", nonce: "nonce1" });
+    expect(reload).toHaveBeenCalled();
+  });
+  it("Given my Google account is already another user, when I pick it, then this phone signs in to that user (story 635)", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue({ data: {}, error: { code: "identity_already_exists", message: "Identity is already linked to another user" } });
+    const signInWithIdToken = vi.fn().mockResolvedValue(ok), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity, signInWithIdToken } }, "link", async () => "t n", reload)).resolves.toBeNull();
+    expect(signInWithIdToken).toHaveBeenCalledWith({ provider: "google", token: "t", nonce: "n" });
+    expect(reload).toHaveBeenCalled();
+  });
+  it("Given the account sheet, when I close it, then nothing changes and no error shows", async () => {
+    const reload = vi.fn();
+    await expect(googleInApp({ auth: {} }, "link", async () => "cancelled", reload)).resolves.toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("Given no token comes back (an older app, a failed sheet), when I tap, then I read our own line", async () => {
+    for (const got of [null, "", "unknown", "only-one-part"]) await expect(googleInApp({ auth: {} }, "link", async () => got, vi.fn())).resolves.toBe("Could not sign in with Google. Try again.");
+  });
+  it("Given the auth server refuses the token, when I tap, then I read our own line, never its words", async () => {
+    const linkIdentity = vi.fn().mockResolvedValue({ data: {}, error: { code: "bad_jwt", message: "invalid nonce" } }), reload = vi.fn();
+    await expect(googleInApp({ auth: { linkIdentity } }, "link", async () => "t n", reload)).resolves.toBe("Could not sign in with Google. Try again.");
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Google button in the Play app (epic 1986, W6)", () => {
+  it("Given the Play app, when I tap Continue with Google, then Android's account sheet is asked through the bridge, not Google's web page", () => {
+    const src = readFileSync(resolve(__dirname, "../../src/screens/SignIn.tsx"), "utf8");
+    expect(src).toMatch(/inAppAgent\(navigator\.userAgent\)\s*\?\s*await googleInApp\(getClient\(\), mode, \(\) => askShell\("googleSignIn"/);
+  });
+});
+
+describe("a Google sign-in that did not finish says why, with the way out (epic 1986, W6; rule 20)", () => {
+  const line = (got: string) => googleInApp({ auth: {} }, "link", async () => got, vi.fn(), true);
+  it("Given a phone with no Google account, when I tap, then I read that, and to sign in with my phone number", async () => {
+    await expect(line("noaccount")).resolves.toBe("There is no Google account on this phone. Continue with your mobile number instead.");
+  });
+  it("Given a phone with no Google Play services, when I tap, then I read that Google sign-in does not work here, and the phone number way", async () => {
+    await expect(line("noservices")).resolves.toBe("Google sign-in does not work on this phone. Continue with your mobile number instead.");
+  });
+  it("Given any other failure, when I tap, then I read to try again", async () => {
+    await expect(line("failed")).resolves.toBe("Could not sign in with Google. Try again.");
+  });
+});
+
+describe("Google sign-in in the app: one ask, and the way out only where it is (review of W6)", () => {
+  it("Given a screen with no mobile button, when Google cannot work, then the line ends at the fact", async () => {
+    await expect(googleInApp({ auth: {} }, "link", async () => "noaccount", vi.fn())).resolves.toBe("There is no Google account on this phone.");
+    await expect(googleInApp({ auth: {} }, "link", async () => "noservices", vi.fn())).resolves.toBe("Google sign-in does not work on this phone.");
+  });
+  it("Given the sheet is open, when I tap again, then no second ask starts and both taps hear the one answer", async () => {
+    let answer: (v: string) => void = () => {};
+    const ask = vi.fn(() => new Promise<string>((r) => { answer = r; }));
+    const a = googleInApp({ auth: {} }, "link", ask, vi.fn()), b = googleInApp({ auth: {} }, "link", ask, vi.fn());
+    answer("cancelled");
+    expect(await Promise.all([a, b])).toEqual([null, null]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+  it("Given the sign-in sheet in the app, the mobile way out is offered only where the mobile button is listed beside it", () => {
+    const sheet = readFileSync(resolve(__dirname, "../../src/screens/OtpSheet.tsx"), "utf8"), account = readFileSync(resolve(__dirname, "../../src/screens/AccountScreen.tsx"), "utf8");
+    expect(sheet.match(/<SignIn [^>]*orMobile/g)).toHaveLength(1);
+    expect(sheet).toMatch(/<SignIn key=\{k\} [^>]*orMobile=\{listed\.includes\("mobile"\)\}/);   // the Google-only welcome has no mobile way
+    expect(account).not.toMatch(/orMobile/);
   });
 });

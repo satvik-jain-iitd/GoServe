@@ -2,8 +2,7 @@
 // Before it the point lived only in memory and was dropped when the words changed, so an order could leave with no point.
 // confirmed: the customer set this point (a saved address with its pin, or "Confirm & proceed" on the pin map). A raw phone fix has a point and is not confirmed.
 // id: the saved address row this place is, or null (a place whose save failed, or a place that is not saved).
-import { forgetArea, isPin, loadPin, savePin } from "./area";
-import { loadDraft } from "./draft";
+import { forgetArea, isPin, savePin } from "./area";
 
 export type StoredPlace = { address: string; pin: string; lat: number | null; lng: number | null; house: string; landmark: string; confirmed: boolean; id: string | null };
 
@@ -17,9 +16,10 @@ export function loadPlace(store: Storage = window.localStorage): StoredPlace | n
       const has = Number.isFinite(raw.lat) && Number.isFinite(raw.lng);
       return { address: text(raw.address), pin: raw.pin, lat: has ? raw.lat : null, lng: has ? raw.lng : null, house: text(raw.house), landmark: text(raw.landmark), confirmed: has && raw.confirmed === true, id: text(raw.id) || null };
     }
-  } catch { /* storage blocked or damaged: the older keys below, else no place */ }
-  const pin = loadPin(store);   // a phone that last ran a build before this story: the postal code and the typed words, no point. It must be confirmed on the map before an order.
-  return pin ? { address: loadDraft(store).address, pin, lat: null, lng: null, house: "", landmark: "", confirmed: false, id: null } : null;
+  } catch { /* storage blocked or damaged: no place */ }
+  // Story 1994: an older build kept only the postal code (gs-pin), for ever, with no point. It may be another city's, so it is dropped with its kitchen.
+  forgetArea(store);
+  return null;
 }
 
 // The postal code is also kept under its own key: the remembered kitchen (lib/area.ts, loadArea) is checked against it.

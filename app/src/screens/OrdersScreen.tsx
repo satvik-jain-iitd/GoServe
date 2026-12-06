@@ -4,7 +4,7 @@ import { useState } from "react";
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { cancelKind, statusLabel, type Order } from "../lib/kitchen";
-import { Skeleton, TabBar } from "../ui";
+import { TabBar, Waiting } from "../ui";
 
 const when = (iso: string, now = new Date()) => {
   const d = new Date(iso);
@@ -37,7 +37,7 @@ export function OrdersScreen({ orders, loading, kitchenName, kitchenId, kitchenN
         <h1>History</h1>
       </header>
       <div className={empty ? "ui-scroll ui-center" : "ui-scroll ui-orders"}>
-        {loading && orders.length === 0 && <div className="ui-pad"><Skeleton lines={3} /></div>}
+        {loading && orders.length === 0 && <Waiting />}
         {empty && (
           <div className="ui-empty">
             <h2>No orders yet</h2>

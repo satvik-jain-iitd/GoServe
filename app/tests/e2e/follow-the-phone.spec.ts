@@ -106,7 +106,7 @@ test("I delete my last address: I stay on Deliver to, and I do not see Where doe
   await expect(page.getByRole("heading", { name: "Serving at", exact: true, level: 1 })).toBeVisible();
   await expect(firstScreen(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);   // no place, so no menu to go back to
-  await expect(box(page)).toContainText("Location is off or blocked");
+  await expect(box(page)).toContainText("Location is blocked for GoServe");
   expect(net.calls.customerWrites.some((w) => typeof w.body.place_confirmed_at === "string")).toBe(true);   // the mark was set while Home was there
   net.state.customer = { name: "", phone: "", address: "", place_confirmed_at: "2026-11-01T10:00:00Z" };   // so the server holds it
   await page.reload();   // the next open: still not the first-open screen
@@ -190,7 +190,7 @@ for (const width of [360, 412]) {
     await page.goto("/customer/");
     await page.getByRole("button", { name: "Use my current location" }).click();
     const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
-    const again = page.getByRole("button", { name: "Try location again" });
+    const again = page.getByRole("button", { name: "Try again", exact: true });
     const search = page.getByRole("button", { name: "Search for my address" });
     const seen: Record<string, string> = {};
     const measure = async (name: string, words: string) => {
@@ -198,13 +198,13 @@ for (const width of [360, 412]) {
       const [l, a, s] = [await line.boundingBox(), await again.boundingBox(), await search.boundingBox()].map((b) => `${Math.round(b!.width)}x${Math.round(b!.height)} at ${Math.round(b!.y)}`);
       seen[name] = `line ${l}, again ${a}, search ${s}`;
     };
-    await measure("the phone's location is off", "Your phone's location is off");
+    await measure("the phone's location is off", "Your phone's location may be off");
     await setLoc(page, { perm: "granted", pos: 3 }); await again.click();
-    await measure("too slow", "Finding you is taking too long");
+    await measure("too slow", "Your phone has not found you yet");
     await setLoc(page, { perm: "denied", pos: 1 }); await again.click();
-    await measure("refused", "Location is off or blocked");
+    await measure("refused", "Location is blocked for GoServe");
     await again.click();
-    await measure("refused again", "Still off or blocked");
+    await measure("refused again", "Still blocked for GoServe");
     expect(new Set(Object.values(seen)).size, JSON.stringify(seen, null, 1)).toBe(1);
   });
 }
@@ -216,9 +216,9 @@ test("Location is blocked on the first open: I see a true line, and no button do
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Use my current location" }).click();
   const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
-  await expect(line).toContainText("Location is off or blocked");
-  await page.getByRole("button", { name: "Try location again" }).click();
-  await expect(line).toHaveText("Still off or blocked. Turn on location in your phone's settings, or search for your address.");   // the second tap says something new
+  await expect(line).toContainText("Location is blocked for GoServe");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(line).toHaveText("Still blocked for GoServe. Allow location for GoServe in settings, or search for your address.");   // the second tap says something new
   expect(await asked(page)).toBe(2);
   await page.getByRole("button", { name: "Search for my address" }).click();
   await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeFocused();   // story 1530: the one search
@@ -272,7 +272,7 @@ test("Nothing moves: when the location is found or not found, only the Deliverin
   const found = await rects();
   await setLoc(page, { perm: "granted", pos: 3 });   // the phone does not answer in time on the next tap
   await page.getByRole("button", { name: "Use current location" }).click();
-  await expect(box(page)).toContainText("Finding you is taking too long");
+  await expect(box(page)).toContainText("Your phone has not found you yet");
   expect(await rects()).toEqual(found);   // the box has the same place and size too; only its words differ
 });
 

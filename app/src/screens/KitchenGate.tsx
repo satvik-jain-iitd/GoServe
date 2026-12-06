@@ -5,7 +5,7 @@ import { hhmmOf } from "../lib/kitchen";
 import { myKitchen } from "../lib/session";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { SignIn } from "./SignIn";
-import { Skeleton, StaffLanding } from "../ui";
+import { StaffLanding, Waiting } from "../ui";
 import { GoogleWelcome } from "./OtpSheet";
 import { KadhaiIcon } from "../ui/LineIcons";
 
@@ -37,7 +37,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
     }, () => setKitchenId(null)).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
   }, [tries]);
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
-  if (kitchenId === undefined) return <><header className="ui-head"><h1>Your kitchen</h1><span className="meta">Loading…</span></header><div className="ui-pad"><Skeleton lines={3} /></div></>;
+  if (kitchenId === undefined) return <><header className="ui-head"><h1>Your kitchen</h1><span className="meta">Loading…</span></header><Waiting /></>;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
     anonymous ? <GoogleWelcome kicker="Kitchen app · tickets in, food out" title="Sign in to cook" sub="Then: new orders ring on this phone." art={<KadhaiIcon />} error={error} /> : (
     <StaffLanding kicker="Kitchen app · tickets in, food out" app="Kitchen" right="Signed in" label="Not kitchen staff" error={error}>

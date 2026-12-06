@@ -23,7 +23,7 @@ plugins {
 
 def twaManifest = [
     applicationId: 'in.goserve.customer',
-    hostName: 'goserve-app.pages.dev', // The domain being opened in the TWA.
+    hostName: project.findProperty('gsHost') ?: 'goserve-app.pages.dev', // The domain opened in the TWA. Story #1997: -PgsHost=goserve-app-dev.vercel.app for the debug rig.
     launchUrl: '/customer/', // The start path for the TWA. Must be relative to the domain.
     name: 'GoServe', // The application name.
     launcherName: 'GoServe', // The name shown on the Android Launcher.
@@ -78,12 +78,12 @@ android {
             // The URL the Web Manifest for the Progressive Web App that the TWA points to. This
             // is used by Chrome OS and Meta Quest to open the Web version of the PWA instead of
             // the TWA, as it will probably give a better user experience for non-mobile devices.
-            resValue "string", "webManifestUrl", 'https://goserve-app.pages.dev/manifests/customer.webmanifest'
+            resValue "string", "webManifestUrl", "https://${twaManifest.hostName}/manifests/customer.webmanifest"
         
 
         
             // This is used by Meta Quest.
-            resValue "string", "fullScopeUrl", 'https://goserve-app.pages.dev/customer/'
+            resValue "string", "fullScopeUrl", "https://${twaManifest.hostName}${twaManifest.launchUrl}"
         
 
         
@@ -128,6 +128,8 @@ android {
 
         // Defines a provider authority for the Splash Screen
         resValue "string", "providerAuthority", twaManifest.applicationId + '.fileprovider'
+        // W6: the web client of project goserve-512412; the ID token is made for it, because the auth server checks that audience. Not a secret.
+        resValue "string", "googleWebClientId", (project.findProperty("gsGoogleWebClient") ?: "838054932946-b496ift19hcbkgab2mdib825h623mmme.apps.googleusercontent.com").toString()
 
         // The enableNotification resource is used to enable or disable the
         // TrustedWebActivityService, by changing the android:enabled and android:exported
@@ -217,20 +219,30 @@ task generateShorcutsFile {
 
 preBuild.dependsOn(generateShorcutsFile)
 
+// Epic 1986, W8: the "No internet" page (assets/offline.html) uses the web app's own three fonts, copied at build time so there is one copy in git.
+task offlineFonts(type: Copy) {
+    from('../../../../app/public/fonts') { include 'bricolage-grotesque-latin-1.woff2', 'dm-mono-latin-2.woff2', 'anek-latin-latin-0.woff2' }
+    into "$buildDir/offline-assets/fonts"
+}
+preBuild.dependsOn(offlineFonts)
+android.sourceSets.main.assets.srcDirs += "$buildDir/offline-assets"
+
 repositories {
     
 }
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    
-        implementation 'com.google.androidbrowserhelper:locationdelegation:1.1.2'
-    
-        implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
 
     // Firebase FCM - Native Push Notifications (Chrome branding hatane ke liye)
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'
+    // Epic 1986, W6: Android's own Google account sheet (Credential Manager) gives the ID token the page links (owner's yes for this download, 6 Dec 2026).
+    // The Chrome-shell helper libraries went in the same step; nothing used them since W1.
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+
     testImplementation 'junit:junit:4.13.2'   // story 1901: ./gradlew testDebugUnitTest
     
 }

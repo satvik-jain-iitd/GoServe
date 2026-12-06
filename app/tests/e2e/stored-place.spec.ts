@@ -140,18 +140,16 @@ test("A failed save keeps the point: the address could not be saved, the order s
   expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("gs-place") ?? "null")?.confirmed)).toBe(true);
 });
 
-test("No Home row with no point: an old typed place makes no saved row, and it must be confirmed on the map", async ({ page, context }) => {
+// Story 1994 (this replaced "an old typed place must be confirmed on the map"): the old postal code may be another city's, so it is dropped at load.
+test("No Home row with no point: an old typed place makes no saved row, and the phone asks where again", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });
-  await context.addInitScript(() => {   // what a build before this story left: the postal code and the typed words, no point
+  await context.addInitScript(() => {   // what a build before story 1532 left: the postal code and the typed words, no point
     window.localStorage.setItem("gs-pin", "110016");
     window.localStorage.setItem("gs-draft", JSON.stringify({ step: "menu", cart: {}, address: "Flat 4, Green Park", name: "", phone: "" }));
   });
   await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   expect(net.calls.addressWrites.filter((w) => w.method === "POST")).toHaveLength(0);
-  await toBill(page);
-  await expect(page.getByRole("group", { name: "Serving at" })).toContainText("Flat 4, Green Park");
-  await expect(page.getByRole("button", { name: "Confirm on the map" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Place order/ })).toHaveCount(0);
 });

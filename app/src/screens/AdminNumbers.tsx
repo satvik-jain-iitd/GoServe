@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dayNumbers, sumNumbers, type DayNumbers, type KitchenRow } from "../lib/admin";
 import { formatRupees } from "../lib/money";
-import { Skeleton } from "../ui";
+import { Waiting } from "../ui";
 import { getClient } from "../lib/supabase";
 import { readEmailSwitchAdmin, readOtpSwitchAdmin, saveEmailSwitch, saveOtpSwitch } from "../lib/otpSwitch";
 import { readHandoverSwitches, saveHandoverSwitch, type HandoverWhich } from "../lib/handoverSwitch";
@@ -325,7 +325,7 @@ export function AdminNumbers({ live, kitchens, admin }: { live?: number; kitchen
   const [error, setError] = useState(false);
   useEffect(() => { dayNumbers(getClient()).then(setRows, () => setError(true)); }, []);
   if (error) return <p role="alert" className="ui-note error">Could not load the numbers. Try again.</p>;
-  if (!rows) return <div className="ui-pad"><Skeleton lines={3} /></div>;
+  if (!rows) return <Waiting />;
   const t = sumNumbers(rows);
   const open = kitchens ? kitchens.filter((k) => k.open && k.active).length : null;
   return (

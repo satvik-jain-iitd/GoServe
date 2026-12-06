@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Story 1999: the waiting mark (frame A) the app shows while the page loads at a cold open: the ring and the pin, still. The page's own waiting
+     screen then takes over at the same place, turning. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="132dp" android:height="132dp" android:viewportWidth="132" android:viewportHeight="132">
+    <path android:pathData="M66,2a64,64 0,1 1,0 128a64,64 0,1 1,0 -128z" android:strokeColor="@color/goserve_sage" android:strokeWidth="4" android:fillColor="#00000000" />
+    <group android:rotation="-60" android:pivotX="66" android:pivotY="66">
+        <path android:pathData="M66,2a64,64 0,1 1,0 128a64,64 0,1 1,0 -128z" android:strokeColor="@color/goserve_deep_green" android:strokeWidth="4"
+            android:strokeLineCap="round" android:trimPathEnd="0.28" android:fillColor="#00000000" />
+    </group>
+    <group android:translateX="44" android:translateY="38" android:scaleX="0.6111" android:scaleY="0.6111">
+        <path android:fillType="evenOdd" android:fillColor="@color/goserve_deep_green"
+            android:pathData="M36,91C22,64 4,54 4,34a32,32 0,1 1,64 0c0,20 -18,30 -32,57ZM36,20a14,14 0,1 0,0 28a14,14 0,1 0,0 -28Z" />
+    </group>
+</vector>

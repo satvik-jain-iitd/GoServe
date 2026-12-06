@@ -58,12 +58,13 @@ import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { OtpSheet } from "./screens/OtpSheet";
 import { readMobileReady } from "./lib/otp";
-import { Skeleton, Sheet } from "./ui";
+import { Sheet, Waiting } from "./ui";
 import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { inAppAgent } from "./lib/shellBridge";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
@@ -274,7 +275,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
   }, [live.loading]);
-  const [reminder, setReminder] = useState<Alerts>(() => alertsState(typeof Notification === "undefined" ? undefined : Notification.permission, readOff(window.localStorage)));   // story #609: on, off (by the customer), ask, or none (blocked)
+  const inApp = inAppAgent(navigator.userAgent);   // epic 1986: the Play app's WebView has no Notification API; it answers through the bridge
+  const [reminder, setReminder] = useState<Alerts>(() => alertsState(inApp ? "default" : typeof Notification === "undefined" ? undefined : Notification.permission, readOff(window.localStorage)));   // story #609: on, off (by the customer), ask, or none (blocked)
+  // Epic 1986, W5 and story 1992: in the Play app the switch follows the app's real state, read at start and again each time the page is shown (back from Settings).
+  useEffect(() => {
+    if (!inApp) return;
+    const read = () => { if (document.visibilityState === "visible") void appAlertsPermission().then((p) => setReminder(alertsState(p, readOff(window.localStorage)))); };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [inApp]);
   // The tracker goes back to the menu when the order it showed has left the list (the other device reset the demo).
   const trackedSeen = useRef(false);
   useEffect(() => {
@@ -321,14 +331,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     let ok = false;
     setAlertsError(null);
     writeOff(window.localStorage, false);
-    const native = await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
-    if (native) {
+    const native = inApp ? await appToken(window) : await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
+    if (native || inApp) {
       // Review of the train (story 1846): the phone must allow notifications first. In the app this raises the Android popup, or says no at once when it is blocked.
       // Only then is the device token registered and the web push dropped; otherwise the row says Off, nothing is registered and the web subscription stays.
-      const p: NotificationPermission = typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+      // Epic 1986, W5: in the Play app the tap asks Android through the bridge (the only ask; none at launch, story 1990).
+      const p: NotificationPermission = inApp ? await askAppAlerts() : typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
       track("push_subscribe", `native_${p}`, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (p !== "granted") { setReminder("none"); return false; }
-      if (!(await registerNative(native))) return void setAlertsError(ALERTS_FAILED);
+      const device = native ?? (await appToken(window));   // Firebase may hand the token over a moment after the yes
+      if (!device || !(await registerNative(device))) return void setAlertsError(ALERTS_FAILED);
       navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
       setReminder("on");
       return true;
@@ -398,6 +410,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (reminder === "ask" || reminder === "none") return allowReminder();
     setAlertsError(null);
     if (reminder === "on") {
+      const app = await alertsOffNative(window);   // story 1991: in the Android app only its device row goes; it has no web push
+      if (app === "failed") return setAlertsError("Could not turn off alerts. Try again.");
+      if (app === "off") { writeOff(window.localStorage, true); return setReminder("off"); }
       const r = await turnAlertsOff({
         subscription: async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) as { endpoint: string; unsubscribe: () => Promise<boolean> } | null,
         remove: async (endpoint) => (await getClient().from("push_subscriptions").delete().eq("endpoint", endpoint)).error?.message ?? null,
@@ -406,6 +421,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       return r === "off" ? setReminder("off") : setAlertsError("Could not turn off alerts. Try again.");
     }
     writeOff(window.localStorage, false);
+    const native = inApp ? await appToken(window) : await wrapperToken(window);   // story 1991: on again in the Android app saves its device row, not a web push
+    if (native || inApp) {
+      if (!native || !(await registerNative(native))) { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
+      return setReminder("on");
+    }
     const r = await pushWith(async () => "granted");
     if (r === "failed") { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
     setReminder("on");
@@ -420,10 +440,15 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   });
   // Story #613: alerts already allowed on this phone: at app start and after every sign in or sign out the subscription moves to the current session, so the push is queued for its orders. Never asks.
   useEffect(() => {
-    if (lock !== "customer" || typeof Notification === "undefined") return;
+    if (lock !== "customer" || (typeof Notification === "undefined" && !inApp)) return;
     return watchSession(
       (cb) => { const { data } = getClient().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); },
-      () => { if (Notification.permission === "granted" && !readOff(window.localStorage)) void resaveAlerts(window, registerNative, () => pushWith(async () => "granted")); },
+      () => {
+        if (readOff(window.localStorage)) return;
+        // Epic 1986, W5: in the Play app the re-save is only the device row, read from the app; the WebView has no web push.
+        if (inApp) return void appAlertsPermission().then(async (p) => { const t = p === "granted" ? await appToken(window) : null; if (t) await registerNative(t); });
+        if (Notification.permission === "granted") void resaveAlerts(window, registerNative, () => pushWith(async () => "granted"));
+      },
     );
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -508,7 +533,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // A placed order is never moved (the step is "placed" or "orders"), and an order being sent is let finish first.
   const [closedNote, setClosedNote] = useState<string | null>(null);
   const wasOpen = useRef(false);
-  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
+  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; guess?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
   const [settingUp, setSettingUp] = useState(false);   // story 1384 (board A1e): the first Save address; the location slip waits with the rider until the kitchen is found
   useEffect(() => { if (areaError || area?.kind === "none") setSettingUp(false); }, [areaError, area]);   // a failed read or no kitchen here ends it, so a later change of place never shows it again
   useEffect(() => {
@@ -528,12 +553,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     window.addEventListener("pointerdown", off, { capture: true });
     return () => window.removeEventListener("pointerdown", off, { capture: true });
   }, [closedNote]);
-  const mapStart = (): Place => {   // where the map opens when nothing says otherwise: the phone, else the picked address, else the kitchen whose menu shows (story 1502), else the city centre
+  // Where the map opens when nothing says otherwise: the phone, else the picked address, else the kitchen whose menu shows (story 1502), else the city centre.
+  // Story 1994: the last two are guesses (a Kota customer confirmed a Delhi kitchen's point), so the map does not confirm them until the customer moves it.
+  const mapStart = (): { center: Place; guess: boolean } => {
     const row = (saved ?? []).find((r) => r.id === selectedId);
     const k = area?.kind === "ok" ? area.kitchen : null;
-    return here ?? (row && row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE);
+    if (here) return { center: here, guess: false };
+    if (row && row.lat !== null && row.lng !== null) return { center: { lat: row.lat, lng: row.lng }, guess: false };
+    return { center: k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE, guess: true };
   };
-  const openAtStart = (edit?: SavedAddress) => setPinMap({ center: mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
+  const openAtStart = (edit?: SavedAddress) => setPinMap({ ...mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
   const confirmOnMap = () => {   // story 1532: the Bill's "Confirm on the map". An old saved row with no pin gets its pin; any other place opens the map at its point
     const row = (saved ?? []).find((r) => r.id === selectedId);
     if (row) openAtStart(row); else if (from) setPinMap({ center: from }); else openAtStart();
@@ -936,6 +965,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
   // Story 1594: this phone's push row and browser subscription end before the sign-out (the row delete needs the login). A failure here never blocks the sign-out (story 1583); no service worker is waited for more than 2 seconds.
   async function endPush() {
+    await forgetNative(window);   // story 1991: the Android app's device row too; best effort, never throws
     try {
       const ready = await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
       const sub = await ready?.pushManager.getSubscription();
@@ -1222,18 +1252,18 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <DeliverToScreen focusSearch={focusSearch} forMap={pinMap?.center} list={saved ?? []} selectedId={selectedId} here={here} near={near} search={(q, at) => placeSearch(q, at && at.lat === CITY_CENTRE.lat && at.lng === CITY_CENTRE.lng ? undefined : at)}   // story 1573: the fixed city centre is where the map opens, never where the search looks
       recents={recents} recentId={recentAt(recents, where)} onRecent={pickRecent}
       // Story 1530: a pick from search opens the map at the place's own point. Under a map that was not opened from search (Add new address, an edit) the pick only moves the pin.
-      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
+      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
       onBack={pinMap ? () => setFocusSearch(false) : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
       onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { setFocusSearch(false); setPinMap(null); pickRow(r); } }}
       onUseLocation={() => { void find(true).then((at) => { if (at) { setFocusSearch(false); setPinMap({ center: at }); } }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
   );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
-  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <div className="ui-pad"><Skeleton lines={3} /></div> : wall && signedIn === false ? (
+  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <Waiting /> : wall && signedIn === false ? (
     <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
-    <PinMapScreen center={pinMap.center} follow={pinMap.follow} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at) => { setPinMap({ ...pinMap, center: at, follow: false }); setFocusSearch(true); }}
+    <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}
       onSave={(a) => { const e = pinMap.edit, r = pinMap.recent; setPinMap(null); if (!e && needArea) setSettingUp(true); if (e) void saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else void saveNew(a); }} />
   ) : pinMap ? deliverTo : farPick ? (
@@ -1243,7 +1273,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
       finding={{ leaving: !needArea, onLeft: () => setSettingUp(false) }} />
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
-    <div className="ui-pad"><Skeleton lines={3} /></div>
+    <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
@@ -1251,7 +1281,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => setMenuTry((n) => n + 1)}   // story 1528: no typed place; a kitchen that could not be read is read again
-      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ center: mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
+      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
   ) : (
     <>
         {step === "menu" && (

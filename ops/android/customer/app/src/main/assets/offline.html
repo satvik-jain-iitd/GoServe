@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>No internet</title>
+<!-- Epic 1986, W8: ported from the owner's pick, frame A of the "No internet" frames (6 Dec 2026). Shown by the app when our page cannot load. -->
+<style>
+@font-face{font-family:D;src:url("fonts/bricolage-grotesque-latin-1.woff2");font-weight:200 800}
+@font-face{font-family:M;src:url("fonts/dm-mono-latin-2.woff2")}
+@font-face{font-family:B;src:url("fonts/anek-latin-latin-0.woff2");font-weight:100 800}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#E4E6D9;font-family:B,Roboto,sans-serif;color:#263528}
+.phone{min-height:100%;height:100%;background:#E4E6D9;display:flex;flex-direction:column;overflow:hidden}
+.brand{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:64px}.wm{font:800 62px D;letter-spacing:-.02em;color:#263528;line-height:1}
+.tag{font:13px M;text-align:center;margin:14px 0 22px;color:#263528}
+.paper{position:relative;background:#fff;margin:8px 16px 0;flex:1;display:flex;flex-direction:column;padding:26px 0 0}
+.torn{position:absolute;left:0;right:0;top:-8px;width:100%;height:8px;display:block}
+h2{font:800 24px D;margin:0;text-align:center;letter-spacing:-.01em}p{font-size:15px;line-height:1.4;text-align:center;margin:8px 28px 0;color:#46524A}
+.hero{display:flex;flex-direction:column;align-items:center;margin-top:120px}.circle{width:96px;height:96px;border-radius:50%;background:#C8D888;display:flex;align-items:center;justify-content:center}
+.grow{flex:1}.bar{border-top:1px solid #BFCFB4;padding:16px 16px 24px}
+button{width:100%;height:52px;border-radius:6px;font:600 17px B;border:0}.fill{background:#45654E;color:#fff}button:disabled{opacity:.7}
+</style>
+<div class="phone"><div class="brand"><span class="wm">GoServe</span><svg width="34" height="44" viewBox="0 0 72 92" aria-hidden="true"><path fill="#45654E" fill-rule="evenodd" d="M36 91C22 64 4 54 4 34a32 32 0 1 1 64 0c0 20-18 30-32 57ZM36 20a14 14 0 1 0 0 28a14 14 0 1 0 0-28Z"/></svg></div><div class="tag">Hot meals from our kitchen for you in 20 mins</div><div class="paper"><svg class="torn" viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true"><polygon fill="#fff" points="0,8 0,8 4,0 8,8 12,0 16,8 20,0 24,8 28,0 32,8 36,0 40,8 44,0 48,8 52,0 56,8 60,0 64,8 68,0 72,8 76,0 80,8 84,0 88,8 92,0 96,8 100,0 104,8 108,0 112,8 116,0 120,8 124,0 128,8 132,0 136,8 140,0 144,8 148,0 152,8 156,0 160,8 164,0 168,8 172,0 176,8 180,0 184,8 188,0 192,8 196,0 200,8 200,8"/></svg><h2>No internet</h2><p>Turn on Wi-Fi or mobile data, then try again.</p><div class="hero"><div class="circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#263528" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="#263528"/><path d="M3 3l18 18" stroke="#B3261E"/></svg></div></div><div class="grow"></div><div class="bar"><button class="fill" id="again">Try again</button></div></div></div>
+<script>
+// The app loads the page again on goserve-retry: (LauncherActivity). While it tries, the button says so and waits; nothing on the screen moves.
+var b = document.getElementById("again");
+b.onclick = function () {
+  b.disabled = true; b.textContent = "Trying...";
+  setTimeout(function () { b.disabled = false; b.textContent = "Try again"; }, 15000);
+  location.href = "goserve-retry:";
+};
+</script>
+</html>

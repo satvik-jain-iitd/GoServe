@@ -5,7 +5,7 @@ import { formatRupees } from "../lib/money";
 import { cashInHand, DOOR_ASK_M, DOOR_NEAR_M, firstName, handedOver, hoursOf, type KitchenCard, type RiderGateState } from "../lib/rider";
 import { distanceText, metres } from "../lib/riderMap";
 import type { DoorMethod } from "../lib/doorMethods";
-import { Sheet, Skeleton, Tabs } from "../ui";
+import { Sheet, Skeleton, Tabs, Waiting } from "../ui";
 import { incentiveFor, type Rates } from "../lib/incentive";
 import { dayName, dayShort, olderDue, pastDays as listPastDays } from "../lib/pastDays";
 import { useBackCloses } from "../lib/back";
@@ -170,7 +170,7 @@ export function RiderScreen({ onCodeDelivered, orders, loading, error, busyId, a
   useBackCloses(onPay, payBack);   // story 1747: the phone's Back does what the header arrow does
 
   const jobView = () => {
-    if (loading && orders.length === 0) return <div className="ui-pad"><Skeleton lines={3} /></div>;
+    if (loading && orders.length === 0) return <Waiting />;
     if (collecting && onPay) {   // R7 Collect payment: the rider says how it was paid, and that marks the order delivered
       const deliver = changing ? undefined : riderActions(collecting.status).find((a) => a.kind === "status" && a.to === "delivered");
       const amount = formatRupees(collecting.total_paise);

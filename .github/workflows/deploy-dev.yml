@@ -74,6 +74,8 @@ jobs:
         run: |
           mkdir -p .vercel/output
           cp -r app/dist .vercel/output/static
+          # Story #1997: the dev site also trusts the shell's debug key, so the emulator app is a true TWA here. The prod file is not changed.
+          cp app/assetlinks.dev.json .vercel/output/static/.well-known/assetlinks.json
           # Files first, then every other path (for example /health) gets the app: a single-page app, as on Cloudflare Pages.
           echo '{"version":3,"routes":[{"handle":"filesystem"},{"src":"/(.*)","dest":"/index.html"}]}' > .vercel/output/config.json
 
