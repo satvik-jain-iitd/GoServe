@@ -809,3 +809,33 @@ short. Say what happened and what to do next time.
    - Fix: 6c4073eb. `StaffLanding` carries `ui-staff`; its first button or Google stack takes `margin-top: auto`, so the sign-in and the "not staff" gates of all three apps end at the bottom. Test B1 and B2 in `staff-signin-bottom.spec.ts`. UI_MISTAKES row 25.
    - Applies when: a set of sister screens (staff apps, sign-in steps) share a role and one of them gets a new layout.
    - Does not apply to: screens that are meant to differ by an approved board.
+34. **"Local green" was a hand-picked list, not the CI's list** (6 Dec 2026, GoServe, PR #1973, goserve-dev; found by CI and goserve-qa).
+   - Situation, exactly: before push one, dev ran unit, tsc, chosen e2e specs, three DB test files on dev and `deno test supabase/functions/otp`. CI run 47611283547 then failed on four jobs: the Deno type check over every function (the otp `fixture.ts` still had the old `Deps`), Guard (`test_prod_backend_v2` counted 129 where six migrations made 135), DB (8 tests of `test_staff` and `test_owner_admin`) and the team-block check of the PR body. A second round failed on the tagline at 375 px.
+   - Root cause: the local run was chosen by hand from what the change seemed to touch, not read from `ci.yml` and `backend.yml`. A migration that changes `is_admin()` touches every test that makes a staff user.
+   - Fix: commits 2508e268, d6fa3adf, 34960398; and a script that runs every CI job's own command and prints each exit code (dev scratchpad `ci-local.sh`). Process issue #1975 makes it one local command.
+   - Applies when: any push to a PR; the list of commands comes from the workflow files.
+   - Does not apply to: a docs-only PR into `documents`, whose CI is the team-block and markdown checks.
+35. **A fixture without the new rule's shape is a fixture bug, not a reason to weaken the rule** (6 Dec 2026, GoServe, #1953, goserve-dev).
+   - Situation, exactly: migration 20261206130000 gives staff rights only to an account with a Google identity and no password. `test_staff` made its kitchen person with `insert into auth.users (id)` only (no email, no identity), and the CI replay fixture made the owner with no identity, so `staff_add_v2` answered `staff_needs_google` and `is_admin()` was false.
+   - Root cause: the fixtures copied an older shape of a staff account. The owner on dev has `google` and `phone` identities and no password.
+   - Fix: 34960398 gives both fixtures a Google identity. Proof: the old fixture failed 6 of 9 on dev, as in CI; a CI-shaped owner on dev (rolled back) had `is_admin()` false before the identity insert and true after. No assertion changed.
+   - Applies when: a security rule changes what a real account must have, and old tests fail.
+   - Does not apply to: a test that fails because the rule broke real behaviour; that needs a new migration.
+36. **Linux Chromium rounds each letter's width to a whole pixel; a Mac does not** (6 Dec 2026, GoServe, #1953 S11, goserve-dev).
+   - Situation, exactly: the welcome tagline (45 letters, DM Mono, 0.6 em a letter) was sized by a factor of the screen width. On a Mac it fit at 360 and 375 px; in CI it wrapped. A first fix (61a7dcc1, a smaller factor) was explained as "Linux is 1% wider" and still wrapped at 375 px.
+   - Root cause: at 11.19 px a letter of 6.71 px is drawn 7 px wide on Linux, so 45 letters needed 335.1 px in a 335 px box. The model 45 x (round(0.6s) + 0.04s) matched all seven CI results; the "1% wider" guess did not (at 390 px Linux is narrower).
+   - Fix: 4e5deebe. Below 390 px each letter is a whole pixel (7 px from 355 px, 6 px below), with no letter spacing, so both engines measure the same line. The spec checks the whole-pixel width on the Mac.
+   - Applies when: a one-line text is sized by a fraction and must fit exactly; monospace makes it measurable.
+   - Does not apply to: text that may wrap; screens of 390 px and up, which keep 12 px.
+37. **A render for the reviewer must freeze motion as the compare does** (6 Dec 2026, GoServe, #1953, goserve-dev; found by goserve-qa).
+   - Situation, exactly: the six Linux pictures for push two came from `screens-out`, written by a plain `page.screenshot`. Both welcome pictures showed an empty slip where the thali goes; the compare's own `*-actual.png` had the thali.
+   - Root cause: `toHaveScreenshot` runs with `animations: "disabled"` (playwright.config.ts); the render did not. The thali is a 6 s loop whose plate is invisible for its first 2.5%.
+   - Fix: 540564d3, the render passes `animations: "disabled"` too. On the Mac 9 of 10 renders were blank before, 0 of 10 after. Baselines are copied from the compare actuals (82bbe8f7).
+   - Applies when: a picture is read by a person and compared by a test; both must be taken the same way.
+   - Does not apply to: a test about the motion itself.
+38. **Pushes and skips need the owner in this tab, not a relay** (6 Dec 2026, GoServe, PR #1973, goserve-dev).
+   - Situation, exactly: with the owner's yes relayed by qa ("Is PR par hara hone tak fix push karne do", "Is PR ke baaki pushes par bhi sirf file-ginti wali jaanch chhodo"), `SKIP=check-local-push git push` was refused twice by the Claude Code auto-mode check, also after the owner's "haan" in dev's tab. The owner then ran each push himself with `!`. Once he pushed (540564d3) before the local CI list had ended.
+   - Root cause: a push that skips a hook needs the owner's own act in the tab that pushes; a relayed yes does not pass the check, and asking for a push before the list ends invites it early.
+   - Fix: give the owner the exact command only after the list is green, in one line, with no earlier "you will need to run".
+   - Applies when: a push skips any hook check.
+   - Does not apply to: a plain push with every hook check green.
