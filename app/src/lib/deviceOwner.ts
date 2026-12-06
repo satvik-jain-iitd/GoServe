@@ -36,6 +36,13 @@ export function claimDevice(s: Store = window.localStorage, live = false): boole
   } catch { return false; /* blocked storage: the old behaviour */ }
 }
 
+/** Story 1996: a Sign out on purpose (not a lost login, story 1586) ends this person's hold on the phone. Their area, draft and alerts ask go, so the next
+ *  person on a shared phone starts clean. The phone's own settings (theme, the alert token) stay. The owner mark stays too: another open tab reads it
+ *  to show the sign-in wall instead of a guest (story 1586). */
+export function leaveDevice(s?: Store): void {
+  try { const st = s ?? window.localStorage; for (const k of PERSONAL) st.removeItem(k); } catch { /* blocked storage: nothing to clear */ }
+}
+
 function storageKeys(s: Store): string[] {
   const out: string[] = [];
   for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k) out.push(k); }

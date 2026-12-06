@@ -1,7 +1,7 @@
 // The Supabase side of the phone: an anonymous session (its id is the session id, ADR-010) and the menu read.
 // The client is made on first use, so a missing key shows a message instead of a blank page.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { wasSignedIn } from "./deviceOwner";
+import { leaveDevice, wasSignedIn } from "./deviceOwner";
 import type { Dish } from "./menu";
 
 let client: SupabaseClient | null = null;
@@ -18,7 +18,8 @@ export const getClient = (): SupabaseClient => {
 let leaving = false;
 export const markLeaving = () => { leaving = true; };
 export const isLeaving = () => leaving;
-export const signOutHere = (c: SupabaseClient = getClient()) => { markLeaving(); return c.auth.signOut({ scope: "local" }); };
+// Story 1996: it also drops the person's details kept on this phone (leaveDevice), so the next person does not see them.
+export const signOutHere = (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0]) => { markLeaving(); leaveDevice(s); return c.auth.signOut({ scope: "local" }); };
 
 // Retries are off and the wait is short: with a bad network the saved menu should show in seconds, not after the library's retries.
 const MENU_TIMEOUT_MS = 4000;

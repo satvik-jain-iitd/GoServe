@@ -44,6 +44,12 @@ class WebViewShell(unittest.TestCase):
         for perm in ("INTERNET", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"):
             self.assertIn(f'android.permission.{perm}"', man)
 
+    def test_a_reinstall_does_not_bring_back_the_last_login(self):
+        # Story 1996: given a phone that had the app, when it is reinstalled, then Android's backup does not restore the WebView's storage (the login,
+        # the draft). Nothing in the app needs the backup: the login and the addresses live on the server.
+        man = open(os.path.join(SRC, "AndroidManifest.xml")).read()
+        self.assertIn('android:allowBackup="false"', man)
+
 
 if __name__ == "__main__":
     unittest.main()
