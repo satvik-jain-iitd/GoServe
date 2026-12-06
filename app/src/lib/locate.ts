@@ -103,12 +103,38 @@ export const locLine = (why: LocWhy, out: string): string => { const w = locWord
 // Item 14 (owner, 1 Dec 2026): by itself the app reads the phone's place only when permissions.query says "granted" right now. The old mark gs-loc-ok (story 1610, for
 // Safari on iPhone, which says "prompt" after a grant) came from Chrome, not from the Android app's own permission, and let Android's popup show with no tap. It is gone.
 // iPhone is untested after this change: Safari may now show "ask" on every open until a tap.
-export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000): Promise<Phone | LocWhy> {
+// Story 1988: Android 14 blocks the popup that Chrome's location bridge opens for the Play app from the background. So in the Play app a tap with no grant opens
+// the shell's own ask (LocationAsk.java), which asks in the foreground (or opens the app's settings when Android will not ask again) and closes; the page reads the
+// place when it is shown again. Chrome opens an intent link only for that package, so a browser tab is never sent anywhere.
+const SHELL_ASK = "intent://location#Intent;scheme=goserve;package=in.goserve.customer;end";
+type Store = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+/** The Play app opens the first page with its own referrer; the mark keeps it for reloads in the same tab. */
+export const inPlayApp = (ref: string, store: Store): boolean => {
+  if (ref.startsWith("android-app://in.goserve.customer")) store.setItem("gs-play", "1");
+  return store.getItem("gs-play") === "1";
+};
+type Shell = { inShell: boolean; open: (url: string) => void; back: () => Promise<void> };
+const BACK_WAIT_MS = 60_000;
+const shellNow = (): Shell => ({
+  inShell: typeof document !== "undefined" && inPlayApp(document.referrer, sessionStorage),
+  open: (url) => { window.location.href = url; },
+  // the shell's ask hides the page; it is back when it is shown again (or after a minute, when the read below says what is true)
+  back: () => new Promise((done) => {
+    const t = setTimeout(done, BACK_WAIT_MS);
+    const on = () => { if (document.visibilityState === "visible") { clearTimeout(t); document.removeEventListener("visibilitychange", on); done(); } };
+    document.addEventListener("visibilitychange", on);
+  }),
+});
+
+export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000, shell: Shell = shellNow()): Promise<Phone | LocWhy> {
+  let state: string | undefined;
+  try { state = (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { /* never asked */ }
   if (!tap) {
-    let state: string | undefined;
-    try { state = (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { /* never asked */ }
     if (state === "denied") return "denied";
     if (state !== "granted") return "ask";
+  } else if (shell.inShell && state !== "granted") {
+    shell.open(SHELL_ASK);
+    await shell.back();
   }
   try {
     const at = await (tap ? currentPlace() : Promise.race([currentPlace(), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));

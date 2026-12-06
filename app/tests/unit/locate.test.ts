@@ -1,6 +1,6 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
 import { describe, expect, it, vi } from "vitest";
-import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
+import { addressFrom, boxWhy, currentPlace, findPhone, inPlayApp, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
 
 const NOMINATIM = { display_name: "B-12, Lajpat Nagar II, Lajpat Nagar, South Delhi, New Delhi, Delhi, 110024, India", address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110024", country: "India" } };
 
@@ -206,5 +206,46 @@ describe("findPhone with no tap (item 14)", () => {
     expect([boxWhy("slow", true), boxWhy("none", true)]).toEqual(["slow", "none"]);
     expect([boxWhy("denied", false), boxWhy("still", false), boxWhy("off", false)]).toEqual(["denied", "still", "off"]);
     expect(boxWhy(null, true)).toBeNull();
+  });
+});
+
+// Story 1988: in the Play app Android 14 blocks the location popup that Chrome's bridge opens from the background. A tap opens the shell's own ask
+// (goserve://location), the shell asks in the foreground and closes, and the page reads the place when it is shown again.
+describe("the Play app's own ask on a tap (story 1988)", () => {
+  const HERE = { coords: { latitude: 28.5, longitude: 77.2, accuracy: 20, speed: null } };
+  const setup = (perm: string) => {
+    const read = vi.fn((ok: (p: unknown) => void) => ok(HERE));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read }, permissions: { query: async () => ({ state: perm }) } });
+    const open = vi.fn();
+    return { read, shell: (inShell: boolean) => ({ inShell, open, back: async () => {} }), open };
+  };
+
+  it("Given a fresh install in the Play app, when I tap, then the shell's ask opens and the place is read after it", async () => {
+    const { read, shell, open } = setup("prompt");
+    expect(await findPhone(true, null, 5000, shell(true))).toMatchObject({ lat: 28.5, lng: 77.2 });
+    expect(open).toHaveBeenCalledWith("intent://location#Intent;scheme=goserve;package=in.goserve.customer;end");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+  it("Given I said no before, a second tap opens the shell's ask again (the shell picks the popup or the settings page)", async () => {
+    const { shell, open } = setup("denied");
+    await findPhone(true, "denied", 5000, shell(true));
+    expect(open).toHaveBeenCalledWith("intent://location#Intent;scheme=goserve;package=in.goserve.customer;end");
+  });
+  it("Given location is allowed, a tap reads the place with no ask", async () => {
+    const { shell, open } = setup("granted");
+    await findPhone(true, null, 5000, shell(true));
+    expect(open).not.toHaveBeenCalled();
+  });
+  it("Given a browser, not the Play app, nothing opens", async () => {
+    const { shell, open } = setup("prompt");
+    await findPhone(true, null, 5000, shell(false));
+    expect(open).not.toHaveBeenCalled();
+  });
+  it("the Play app is known by the referrer of the first page, kept for the tab", () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    expect(inPlayApp("android-app://in.goserve.customer/", store)).toBe(true);
+    expect(inPlayApp("", store)).toBe(true);   // a reload in the same tab
+    expect(inPlayApp("https://www.google.com/", { getItem: () => null, setItem: () => {} })).toBe(false);
   });
 });
