@@ -217,7 +217,7 @@ describe("the Play app's own ask on a tap (story 1988)", () => {
   const setup = (perm: string) => {
     const read = vi.fn((ok: (p: unknown) => void) => ok(HERE));
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read }, permissions: { query: async () => ({ state: perm }) } });
-    const open = vi.fn();
+    const open = vi.fn(() => { perm = "granted"; });   // the customer allows in the shell's popup
     return { read, shell: (inShell: boolean) => ({ inShell, open, back: async () => {} }), open };
   };
 
@@ -255,8 +255,9 @@ describe("the Play app's own ask on a tap (story 1988)", () => {
 describe("every tap path asks the shell first (story 1988)", () => {
   it("currentPlace in the Play app with no grant opens the shell's ask before the read", async () => {
     const order: string[] = [];
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => { order.push("read"); ok({ coords: { latitude: 1, longitude: 2 } }); } }, permissions: { query: async () => ({ state: "prompt" }) } });
-    await currentPlace({ inShell: true, open: () => order.push("open"), back: async () => { order.push("back"); } });
+    let state = "prompt";
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => { order.push("read"); ok({ coords: { latitude: 1, longitude: 2 } }); } }, permissions: { query: async () => ({ state }) } });
+    await currentPlace({ inShell: true, open: () => { order.push("open"); state = "granted"; }, back: async () => { order.push("back"); } });
     expect(order).toEqual(["open", "back", "read"]);
   });
 });
@@ -282,5 +283,22 @@ describe("the page knows the shell's ask is over (story 1988)", () => {
     t.dispatchEvent(new Event("focus"));
     await p;
     expect(done).toBe(true);
+  });
+});
+
+// Story 1988, measured on the Android 14 emulator: after the shell's popup was closed with no grant, the page's read went to Chrome's own bridge, which opened
+// Android's popup a second time (BAL_ALLOW_GRACE_PERIOD). One tap asks once: with no grant after the shell's ask, the page does not read, and says so.
+describe("one tap asks once (story 1988)", () => {
+  it("no grant after the shell's ask: no read, a 'no' comes back", async () => {
+    const read = vi.fn();
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read }, permissions: { query: async () => ({ state: "prompt" }) } });
+    await expect(currentPlace({ inShell: true, open: () => {}, back: async () => {} }, 0)).rejects.toMatchObject({ code: 1 });
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("a grant that Chrome learns a moment after focus is still read", async () => {
+    let state = "prompt";
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }) }, permissions: { query: async () => ({ state }) } });
+    const p = currentPlace({ inShell: true, open: () => {}, back: async () => { setTimeout(() => { state = "granted"; }, 50); } }, 1000);
+    await expect(p).resolves.toMatchObject({ lat: 1, lng: 2 });
   });
 });

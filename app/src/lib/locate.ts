@@ -105,10 +105,17 @@ const geoState = async (): Promise<string | undefined> => {
   try { return (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { return undefined; }   // never asked
 };
 /** A tap's read of the phone: every screen's "Use my current location" comes here (story 1988: in the Play app the shell asks first). */
-export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
+export const currentPlace = async (shell: Shell = shellNow(), settleMs = 1000): Promise<Phone> => {
   if (shell.inShell && (await geoState()) !== "granted") {
     shell.open(SHELL_ASK);
     await shell.back();
+    // One tap asks once: with no grant now, a read would make Chrome's own bridge open Android's popup a second time (measured on Android 14). Chrome may learn
+    // of a grant a moment after the page gets focus back, so it is looked at for up to settleMs.
+    const until = Date.now() + settleMs;
+    while ((await geoState()) !== "granted") {
+      if (Date.now() >= until) throw { code: 1 };
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
   return readPlace();
 };
