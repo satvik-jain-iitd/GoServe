@@ -533,7 +533,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // A placed order is never moved (the step is "placed" or "orders"), and an order being sent is let finish first.
   const [closedNote, setClosedNote] = useState<string | null>(null);
   const wasOpen = useRef(false);
-  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
+  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; guess?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
   const [settingUp, setSettingUp] = useState(false);   // story 1384 (board A1e): the first Save address; the location slip waits with the rider until the kitchen is found
   useEffect(() => { if (areaError || area?.kind === "none") setSettingUp(false); }, [areaError, area]);   // a failed read or no kitchen here ends it, so a later change of place never shows it again
   useEffect(() => {
@@ -553,12 +553,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     window.addEventListener("pointerdown", off, { capture: true });
     return () => window.removeEventListener("pointerdown", off, { capture: true });
   }, [closedNote]);
-  const mapStart = (): Place => {   // where the map opens when nothing says otherwise: the phone, else the picked address, else the kitchen whose menu shows (story 1502), else the city centre
+  // Where the map opens when nothing says otherwise: the phone, else the picked address, else the kitchen whose menu shows (story 1502), else the city centre.
+  // Story 1994: the last two are guesses (a Kota customer confirmed a Delhi kitchen's point), so the map does not confirm them until the customer moves it.
+  const mapStart = (): { center: Place; guess: boolean } => {
     const row = (saved ?? []).find((r) => r.id === selectedId);
     const k = area?.kind === "ok" ? area.kitchen : null;
-    return here ?? (row && row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE);
+    if (here) return { center: here, guess: false };
+    if (row && row.lat !== null && row.lng !== null) return { center: { lat: row.lat, lng: row.lng }, guess: false };
+    return { center: k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE, guess: true };
   };
-  const openAtStart = (edit?: SavedAddress) => setPinMap({ center: mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
+  const openAtStart = (edit?: SavedAddress) => setPinMap({ ...mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
   const confirmOnMap = () => {   // story 1532: the Bill's "Confirm on the map". An old saved row with no pin gets its pin; any other place opens the map at its point
     const row = (saved ?? []).find((r) => r.id === selectedId);
     if (row) openAtStart(row); else if (from) setPinMap({ center: from }); else openAtStart();
@@ -1248,7 +1252,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <DeliverToScreen focusSearch={focusSearch} forMap={pinMap?.center} list={saved ?? []} selectedId={selectedId} here={here} near={near} search={(q, at) => placeSearch(q, at && at.lat === CITY_CENTRE.lat && at.lng === CITY_CENTRE.lng ? undefined : at)}   // story 1573: the fixed city centre is where the map opens, never where the search looks
       recents={recents} recentId={recentAt(recents, where)} onRecent={pickRecent}
       // Story 1530: a pick from search opens the map at the place's own point. Under a map that was not opened from search (Add new address, an edit) the pick only moves the pin.
-      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
+      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
       onBack={pinMap ? () => setFocusSearch(false) : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
       onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { setFocusSearch(false); setPinMap(null); pickRow(r); } }}
       onUseLocation={() => { void find(true).then((at) => { if (at) { setFocusSearch(false); setPinMap({ center: at }); } }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
@@ -1259,7 +1263,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
-    <PinMapScreen center={pinMap.center} follow={pinMap.follow} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at) => { setPinMap({ ...pinMap, center: at, follow: false }); setFocusSearch(true); }}
+    <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}
       onSave={(a) => { const e = pinMap.edit, r = pinMap.recent; setPinMap(null); if (!e && needArea) setSettingUp(true); if (e) void saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else void saveNew(a); }} />
   ) : pinMap ? deliverTo : farPick ? (
@@ -1277,7 +1281,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => setMenuTry((n) => n + 1)}   // story 1528: no typed place; a kitchen that could not be read is read again
-      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ center: mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
+      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
   ) : (
     <>
         {step === "menu" && (

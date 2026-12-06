@@ -39,6 +39,9 @@ test("S5 a known pin code goes straight to the menu, and the address line opens 
   await expect(page.getByRole("heading", { name: "Serving at", exact: true, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Add new address" }).click();
   await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();   // story #1037: the map is the door; its Confirm opens the form
+  await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeDisabled();   // story 1994: the map opens at a guess (no phone place, no saved row), so the customer moves it first
+  const b = (await page.locator(".ui-pinmap-map").boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 80, b.y + 100, { steps: 6 }); await page.mouse.up();
   await page.getByRole("button", { name: "Confirm & proceed" }).click();
   await expect(page.getByRole("dialog", { name: "Address details" })).toBeVisible();   // story #1038: the details step
 });
