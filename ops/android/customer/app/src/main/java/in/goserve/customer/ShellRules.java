@@ -11,7 +11,20 @@ final class ShellRules {
         if (url == null || url.isEmpty()) return false;
         try {
             URI u = new URI(url);
-            return "https".equals(u.getScheme()) && host.equalsIgnoreCase(u.getHost());
+            return "https".equals(u.getScheme()) && host.equalsIgnoreCase(u.getHost()) && u.getPort() == -1 && u.getUserInfo() == null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static final java.util.Set<String> OUTSIDE = new java.util.HashSet<>(java.util.Arrays.asList("https", "http", "tel", "mailto", "upi", "geo", "intent"));
+
+    /** A link that leaves the app opens in another app only with a known scheme; file:, content:, javascript:, data: and the rest are dropped (they can crash or leak). */
+    static boolean opensOutside(String url) {
+        if (url == null) return false;
+        try {
+            String scheme = new URI(url).getScheme();
+            return scheme != null && OUTSIDE.contains(scheme.toLowerCase(java.util.Locale.ROOT));
         } catch (Exception e) {
             return false;
         }

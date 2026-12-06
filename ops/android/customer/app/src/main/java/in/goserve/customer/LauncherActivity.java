@@ -134,13 +134,15 @@ public class LauncherActivity extends Activity {
     }
 
     private void openOutside(String url) {
+        if (!ShellRules.opensOutside(url)) return;   // file:, content:, javascript:, data: and others are dropped
         try {
             Intent out = url.startsWith("intent:") ? Intent.parseUri(url, Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             out.addCategory(Intent.CATEGORY_BROWSABLE);
             out.setComponent(null);
+            out.setSelector(null);   // a selector could aim the intent at a part the outer intent does not show
             startActivity(out);
-        } catch (ActivityNotFoundException | java.net.URISyntaxException e) {
-            // no app on the phone opens it: the page stays as it is
+        } catch (RuntimeException | java.net.URISyntaxException e) {
+            // no app opens it, or Android refuses it (FileUriExposedException, SecurityException): the page stays as it is
         }
     }
 

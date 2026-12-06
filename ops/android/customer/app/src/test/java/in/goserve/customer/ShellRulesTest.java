@@ -17,10 +17,23 @@ public class ShellRulesTest {
                 "http://goserve-app.pages.dev/customer/",                 // not https
                 "https://goserve-app.pages.dev.evil.example/customer/",  // a look-alike host
                 "https://evil.example/?next=https://goserve-app.pages.dev",
+                "https://goserve-app.pages.dev@evil.example/",             // user info in front of another host
+                "https://goserve-app.pages.dev:8443/customer/",            // a port we do not serve
                 "https://www.openstreetmap.org/copyright",
                 "tel:+919000000000", "upi://pay?pa=x@y", "geo:28.4,77.0", "intent://x#Intent;end",
                 "file:///sdcard/x.html", "javascript:alert(1)", "", null}) {
             assertEquals(String.valueOf(url), false, ShellRules.inside(url, HOST));
+        }
+    }
+
+    @Test public void givenALinkThatLeavesTheAppWhenItIsTappedThenOnlyKnownSchemesOpenOutside() {
+        for (String url : new String[]{"https://www.google.com/maps?q=1", "http://example.com", "tel:+919000000000", "mailto:a@b.in",
+                "upi://pay?pa=x@y", "geo:28.4,77.0", "intent://location#Intent;scheme=goserve;end"}) {
+            assertEquals(url, true, ShellRules.opensOutside(url));
+        }
+        for (String url : new String[]{"file:///sdcard/x.html", "content://x/y", "javascript:alert(1)", "data:text/html,hi", "market://details?id=x",
+                "ftp://x", "", null, "not a url"}) {
+            assertEquals(String.valueOf(url), false, ShellRules.opensOutside(url));
         }
     }
 }
