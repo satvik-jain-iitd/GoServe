@@ -514,6 +514,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-welcome h1 { margin: 0; }
 .ui-welcome .ui-lockup { display: block; width: 100%; height: auto; }
 .ui-welcome-kicker { margin: 0; font-family: var(--gs-font-mono); font-size: clamp(10px, calc((100vw - 2 * var(--gs-gutter)) * 0.0344), var(--gs-mono-sm)); letter-spacing: 0.04em; color: var(--gs-text-muted); }   /* story 1964: 12 px where the line fits (390 px and up, nothing moves); smaller only where "mins" would drop to a second line */
+@media (max-width: 389px) { .ui-welcome-kicker { font-size: clamp(10px, calc((100vw - 2 * var(--gs-gutter)) * 0.0334), var(--gs-mono-sm)); } }   /* story 1964 (CI, 6 Dec 2026): 0.0344 left 3 px at 360 and 375 on a Mac; Linux Chromium sets the same line about 1% wider and "mins" dropped. 0.0334 leaves about 4%. 390 px and up keep 12 px */
 .ui-welcome .ui-slip { margin-top: 40px; flex: 1; }
 .ui-welcome .ui-slip-body { gap: var(--gs-space-4); }
 .ui-welcome-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
