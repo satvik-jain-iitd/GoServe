@@ -29,4 +29,12 @@ final class ShellRules {
             return false;
         }
     }
+
+    /**
+     * Review of W8: "No internet" shows only for a network failure of the page (WebViewClient codes: host lookup, connect, timeout, IO). A cancelled
+     * load (a fast second navigation, an alert tap during a load) reports another code and must not flash it.
+     */
+    static boolean noNetwork(int code) {
+        return code == -2 || code == -6 || code == -8 || code == -7;
+    }
 }

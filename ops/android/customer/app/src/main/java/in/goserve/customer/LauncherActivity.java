@@ -54,8 +54,11 @@ public class LauncherActivity extends Activity {
         web.loadUrl(OFFLINE);
     }
 
+    private boolean clearAfterRetry;
+
     private void tryAgain() {
         offline = false;
+        clearAfterRetry = true;   // once our page is back, "No internet" leaves the history, so Back does not show it again
         web.loadUrl(failedUrl != null ? failedUrl : startUrl(getIntent()));   // an alert's order link is kept
     }
 
@@ -87,7 +90,7 @@ public class LauncherActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 String url = request.getUrl().toString();
-                if (request.isForMainFrame() && ShellRules.inside(url, host())) showOffline(url);
+                if (request.isForMainFrame() && ShellRules.inside(url, host()) && ShellRules.noNetwork(error.getErrorCode())) showOffline(url);
             }
 
             @Override
@@ -103,7 +106,10 @@ public class LauncherActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (ShellRules.inside(url, host())) givePort(view);
+                if (ShellRules.inside(url, host())) {
+                    if (clearAfterRetry && !offline) { clearAfterRetry = false; view.clearHistory(); }
+                    givePort(view);
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

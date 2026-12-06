@@ -36,4 +36,10 @@ public class ShellRulesTest {
             assertEquals(String.valueOf(url), false, ShellRules.opensOutside(url));
         }
     }
+
+    @Test public void givenAMainFrameErrorWhenItIsTheNetworkThenNoInternetShowsAndACancelledLoadDoesNot() {
+        // WebViewClient codes: -2 host lookup, -6 connect, -8 timeout, -7 IO are the network; -1 unknown (a cancelled load) and -11 SSL are not.
+        for (int code : new int[]{-2, -6, -8, -7}) assertEquals(String.valueOf(code), true, ShellRules.noNetwork(code));
+        for (int code : new int[]{-1, -11, -4, -12}) assertEquals(String.valueOf(code), false, ShellRules.noNetwork(code));
+    }
 }
