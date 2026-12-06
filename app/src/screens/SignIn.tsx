@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cachedSignedInName, friendlyAuth, givenNameOf, linkGoogle, markTried, rememberReturn, signedInName, takeTried, type ReturnScreen } from "../lib/auth";
+import { forgetNative } from "../lib/pushNative";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { Button } from "../ui";
 
@@ -23,7 +24,7 @@ export function SignIn({ mode = "link", returnTo = "menu", big, filled, mark, on
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   if (name) return (
     <p className="notice"><span data-testid="signed-in">Signed in as {name}</span>{" "}
-      <Button variant="ghost" onClick={async () => { await signOutHere(); window.location.reload(); }}>Sign out</Button>
+      <Button variant="ghost" onClick={async () => { await forgetNative(window); await signOutHere(); window.location.reload(); }}>Sign out</Button>   {/* story 1991: this phone's alert row goes first, best effort */}
     </p>
   );
   return (

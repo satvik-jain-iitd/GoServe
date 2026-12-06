@@ -1,6 +1,6 @@
 // Story #554: the native push seam. The row and the web push are tested in tests/e2e/alerts.spec.ts.
 import { describe, expect, it } from "vitest";
-import { placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
+import { forgetNative, placeholderLeft, resaveAlerts, wrapperToken } from "../../src/lib/pushNative";
 
 describe("the native push seam", () => {
   it("a browser has no wrapper, so there is no token", async () => {
@@ -31,5 +31,36 @@ describe("the native push seam", () => {
     const calls: string[] = [];
     await resaveAlerts({}, async () => { calls.push("native"); return true; }, async () => { calls.push("web"); });
     expect(calls).toEqual(["web"]);
+  });
+});
+
+// Story 1991: Order alerts off, and sign out, remove this phone's device row, so alerts stop on this phone.
+describe("story 1991: forget this phone's device row", () => {
+  const app = { GoServeNative: { platform: "android", pushToken: async () => "tok-a" } };
+  it("Given the Android app with its token, when alerts are turned off or I sign out, then this phone's row is removed", async () => {
+    const gone: string[] = [];
+    expect(await forgetNative(app, async (t) => { gone.push(t); return true; })).toBe(true);
+    expect(gone).toEqual(["tok-a"]);
+  });
+  it("Given the token the Android app left in storage, when I sign out, then that token's row is removed", async () => {
+    const gone: string[] = [];
+    const w = { localStorage: { getItem: (k: string) => (k === "goserve_fcm_token" ? "tok-c" : null), setItem: () => {} } };
+    expect(await forgetNative(w, async (t) => { gone.push(t); return true; })).toBe(true);
+    expect(gone).toEqual(["tok-c"]);
+  });
+  it("Given a browser with no device token, when I sign out, then nothing is sent and it is done", async () => {
+    let called = false;
+    expect(await forgetNative({}, async () => { called = true; return true; })).toBe(true);
+    expect(called).toBe(false);
+  });
+  it("Given the server refuses, when alerts are turned off, then it says it failed", async () => {
+    expect(await forgetNative(app, async () => false)).toBe(false);
+  });
+  it("Given no network, when I sign out, then the removal fails quietly and the sign out still goes on", async () => {
+    expect(await forgetNative(app, async () => { throw new TypeError("Failed to fetch"); })).toBe(false);
+    const steps: string[] = [];
+    await forgetNative(app, () => new Promise<boolean>(() => {}), 20).then((ok) => steps.push(`forget:${ok}`));   // a call that never answers is given up
+    steps.push("signed out");
+    expect(steps).toEqual(["forget:false", "signed out"]);
   });
 });

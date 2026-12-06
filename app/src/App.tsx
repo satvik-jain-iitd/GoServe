@@ -63,7 +63,7 @@ import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } fr
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
@@ -398,6 +398,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (reminder === "ask" || reminder === "none") return allowReminder();
     setAlertsError(null);
     if (reminder === "on") {
+      if (!(await forgetNative(window))) return setAlertsError("Could not turn off alerts. Try again.");   // story 1991: the Android app's device row goes first
       const r = await turnAlertsOff({
         subscription: async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) as { endpoint: string; unsubscribe: () => Promise<boolean> } | null,
         remove: async (endpoint) => (await getClient().from("push_subscriptions").delete().eq("endpoint", endpoint)).error?.message ?? null,
@@ -406,6 +407,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       return r === "off" ? setReminder("off") : setAlertsError("Could not turn off alerts. Try again.");
     }
     writeOff(window.localStorage, false);
+    const native = await wrapperToken(window);   // story 1991: on again in the Android app saves its device row, not a web push
+    if (native) {
+      if (!(await registerNative(native))) { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
+      return setReminder("on");
+    }
     const r = await pushWith(async () => "granted");
     if (r === "failed") { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
     setReminder("on");
@@ -936,6 +942,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
   // Story 1594: this phone's push row and browser subscription end before the sign-out (the row delete needs the login). A failure here never blocks the sign-out (story 1583); no service worker is waited for more than 2 seconds.
   async function endPush() {
+    await forgetNative(window);   // story 1991: the Android app's device row too; best effort, never throws
     try {
       const ready = await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
       const sub = await ready?.pushManager.getSubscription();

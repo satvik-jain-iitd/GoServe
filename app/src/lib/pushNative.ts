@@ -54,6 +54,22 @@ export async function registerNative(d: Native): Promise<boolean> {
   }
 }
 
+// Story 1991: Order alerts off, and sign out, remove this phone's device row (the login is still on, so only the caller's own row goes).
+// True when the row is gone or this phone has no token. Never throws, and gives up after `wait` ms, so a sign out with no network still finishes.
+const forgetMine = async (token: string) => {
+  const { data, error } = await getClient().rpc("push_device_forget_mine_v2", { p_token: token });
+  return !error && (data as { ok?: boolean } | null)?.ok === true;
+};
+export async function forgetNative(w: object, forget: (token: string) => Promise<boolean> = forgetMine, wait = 2000): Promise<boolean> {
+  try {
+    const t = await wrapperToken(w);
+    if (!t) return true;
+    return await Promise.race([forget(t.token), new Promise<boolean>((r) => setTimeout(() => r(false), wait))]);
+  } catch {
+    return false;
+  }
+}
+
 // Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.
 export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = registerNative, web: () => Promise<unknown>): Promise<void> {
   const t = await wrapperToken(w);
