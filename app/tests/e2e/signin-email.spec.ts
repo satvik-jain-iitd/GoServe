@@ -128,3 +128,18 @@ test("E11 the email code way is gone from the app's own code", () => {
   const hits = files("src").filter((f) => /email_change|sendEmailCode|verifyEmailCode|signInWithOtp\(\{ email/.test(readFileSync(f, "utf8")));
   expect(hits).toEqual([]);
 });
+
+test("E12 owner, 6 Dec 2026: the new password box is empty, the hint row under it says 8 characters or more while typing, and nothing moves", async ({ page, context }) => {
+  await signinSetup(context, page);
+  await toPassword(page);
+  await expect(pw(page)).not.toHaveAttribute("placeholder", /./);
+  const hint = slip(page).locator(".ui-code-row").getByText("8 characters or more");
+  await expect(hint).toBeVisible();
+  const go = slip(page).getByRole("button", { name: "Continue" });
+  const box = slip(page).locator(".otp-box.ui-pw");
+  const before = { box: await box.boundingBox(), go: await go.boundingBox(), hint: await hint.boundingBox() };
+  await pw(page).pressSequentially("abc");
+  await expect(hint).toBeVisible();
+  expect({ box: await box.boundingBox(), go: await go.boundingBox(), hint: await hint.boundingBox() }).toEqual(before);
+  expect(await slip(page).getByText("8 characters or more").count()).toBe(1);
+});

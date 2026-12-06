@@ -236,7 +236,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
           <label htmlFor="otp-password">Password</label>
           <div className="otp-phone otp-box ui-pw">
             <input id="otp-password" className="mono-input" type={shown ? "text" : "password"} autoComplete={has === "new" ? "new-password" : "current-password"} autoCapitalize="none"
-              enterKeyHint="go" placeholder={has === "new" ? "8 characters or more" : ""} value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
+              enterKeyHint="go" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
             <button type="button" className="ui-link ui-pw-show" onClick={() => setShown((v) => !v)}>{shown ? "Hide" : "Show"}</button>
           </div>
         </div>
