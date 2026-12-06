@@ -66,13 +66,18 @@ export const markTried = (): void => { try { window.sessionStorage.setItem(TRIED
 // ID token through the bridge, with the raw nonce whose hash Google signed. The answer is "token nonce", "cancelled" (the sheet was closed), a cause word (noaccount, noservices, failed), or nothing.
 // The token is linked to the guest user, as the browser's link does; then the app opens again, as a return from Google does (the remembered screen).
 type IdTokenAuth = Partial<Pick<SupabaseClient["auth"], "linkIdentity" | "signInWithIdToken">>;
-export async function googleInApp(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void = () => window.location.reload()): Promise<string | null> {
+// Review of W6: one sign-in at a time; a second tap while the sheet is open gets the same result. The way out ("your mobile number") only where that button is.
+let inFlight: Promise<string | null> | null = null;
+export function googleInApp(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void = () => window.location.reload(), orMobile = false): Promise<string | null> {
+  return (inFlight ??= googleOnce(client, mode, ask, reload, orMobile ? " Continue with your mobile number instead." : "").finally(() => { inFlight = null; }));
+}
+async function googleOnce(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void, way: string): Promise<string | null> {
   const fail = "Could not sign in with Google. Try again.";
   const got = await ask();
   if (got === "cancelled") return null;
   // Review of W6 (rule 20): the true cause, and the way out. Phone number sign-in is the way out where Google cannot work. No network is said before the ask (SignIn).
-  if (got === "noaccount") return "There is no Google account on this phone. Continue with your mobile number instead.";
-  if (got === "noservices") return "Google sign-in does not work on this phone. Continue with your mobile number instead.";
+  if (got === "noaccount") return `There is no Google account on this phone.${way}`;
+  if (got === "noservices") return `Google sign-in does not work on this phone.${way}`;
   const [token, nonce, extra] = (got ?? "").split(" ");
   if (!token || !nonce || extra !== undefined) return fail;
   const creds = { provider: "google" as const, token, nonce };

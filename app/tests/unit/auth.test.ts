@@ -163,7 +163,7 @@ describe("the Google button in the Play app (epic 1986, W6)", () => {
 });
 
 describe("a Google sign-in that did not finish says why, with the way out (epic 1986, W6; rule 20)", () => {
-  const line = (got: string) => googleInApp({ auth: {} }, "link", async () => got, vi.fn());
+  const line = (got: string) => googleInApp({ auth: {} }, "link", async () => got, vi.fn(), true);
   it("Given a phone with no Google account, when I tap, then I read that, and to sign in with my phone number", async () => {
     await expect(line("noaccount")).resolves.toBe("There is no Google account on this phone. Continue with your mobile number instead.");
   });
@@ -172,5 +172,26 @@ describe("a Google sign-in that did not finish says why, with the way out (epic 
   });
   it("Given any other failure, when I tap, then I read to try again", async () => {
     await expect(line("failed")).resolves.toBe("Could not sign in with Google. Try again.");
+  });
+});
+
+describe("Google sign-in in the app: one ask, and the way out only where it is (review of W6)", () => {
+  it("Given a screen with no mobile button, when Google cannot work, then the line ends at the fact", async () => {
+    await expect(googleInApp({ auth: {} }, "link", async () => "noaccount", vi.fn())).resolves.toBe("There is no Google account on this phone.");
+    await expect(googleInApp({ auth: {} }, "link", async () => "noservices", vi.fn())).resolves.toBe("Google sign-in does not work on this phone.");
+  });
+  it("Given the sheet is open, when I tap again, then no second ask starts and both taps hear the one answer", async () => {
+    let answer: (v: string) => void = () => {};
+    const ask = vi.fn(() => new Promise<string>((r) => { answer = r; }));
+    const a = googleInApp({ auth: {} }, "link", ask, vi.fn()), b = googleInApp({ auth: {} }, "link", ask, vi.fn());
+    answer("cancelled");
+    expect(await Promise.all([a, b])).toEqual([null, null]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+  it("Given the sign-in sheet in the app, the mobile way out is offered only where the mobile button is listed beside it", () => {
+    const sheet = readFileSync(resolve(__dirname, "../../src/screens/OtpSheet.tsx"), "utf8"), account = readFileSync(resolve(__dirname, "../../src/screens/AccountScreen.tsx"), "utf8");
+    expect(sheet.match(/<SignIn [^>]*orMobile/g)).toHaveLength(1);
+    expect(sheet).toMatch(/<SignIn key=\{k\} [^>]*orMobile=\{listed\.includes\("mobile"\)\}/);   // the Google-only welcome has no mobile way
+    expect(account).not.toMatch(/orMobile/);
   });
 });

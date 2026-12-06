@@ -197,7 +197,10 @@ public class LauncherActivity extends Activity {
 
     // W6 (ADR-029): Google refuses its sign-in page inside a WebView, so Android's own account sheet (Credential Manager) gives an ID token for our web
     // client (the audience the auth server checks). A new nonce every ask; Google signs its hash, the page hands the raw one to the auth server.
+    private final PendingAsk googleAsk = new PendingAsk();   // review of W6: a second tap while the sheet is open waits for the same answer
+
     private void signInWithGoogle(java.util.function.Consumer<String> done) {
+        if (!googleAsk.add(done)) return;
         String raw = GoogleAnswer.nonce();
         com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption option =
             new com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(getString(R.string.googleWebClientId)).setNonce(GoogleAnswer.sha256Hex(raw)).build();
@@ -207,14 +210,14 @@ public class LauncherActivity extends Activity {
                 @Override public void onResult(androidx.credentials.GetCredentialResponse response) {
                     androidx.credentials.Credential c = response.getCredential();
                     if (c instanceof androidx.credentials.CustomCredential && com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
-                        done.accept(com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.getData()).getIdToken() + " " + raw);
+                        googleAsk.finish(GoogleAnswer.answer(() -> com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.getData()).getIdToken(), raw));
                     } else {
-                        done.accept("failed");
+                        googleAsk.finish("failed");
                     }
                 }
 
                 @Override public void onError(androidx.credentials.exceptions.GetCredentialException e) {
-                    done.accept(GoogleAnswer.cause(e));
+                    googleAsk.finish(GoogleAnswer.cause(e));
                 }
             });
     }

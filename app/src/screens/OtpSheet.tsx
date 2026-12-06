@@ -180,7 +180,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
         <div className="ui-welcome-thali"><Thali /></div>
         <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>
         <div className="ui-ways">
-          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
+          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark orMobile={listed.includes("mobile")} /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
         </div>
       </>
     );

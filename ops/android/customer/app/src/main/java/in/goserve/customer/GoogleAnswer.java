@@ -26,6 +26,17 @@ final class GoogleAnswer {
         return "failed";
     }
 
+    interface Token { String read() throws Exception; }
+
+    /** Review of W6: Google's credential that cannot be read (GoogleIdTokenParsingException) answers "failed"; it never closes the app. */
+    static String answer(Token token, String rawNonce) {
+        try {
+            return token.read() + " " + rawNonce;
+        } catch (Exception e) {
+            return "failed";
+        }
+    }
+
     /** A new raw nonce for every ask: 32 random bytes, URL-safe, no spaces. Google signs its SHA-256; the page gives the raw one to the auth server. */
     static String nonce() {
         byte[] b = new byte[32];

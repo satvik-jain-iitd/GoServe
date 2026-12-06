@@ -36,4 +36,12 @@ public class GoogleAnswerTest {
         assertEquals(-1, a.indexOf(' '));
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", GoogleAnswer.sha256Hex("abc"));
     }
+
+    @Test public void givenGooglesCredentialCannotBeReadThenThePageHearsFailedAndTheAppStaysOpen() {
+        assertEquals("failed", GoogleAnswer.answer(() -> { throw new Exception("bad credential"); }, "raw"));
+    }
+
+    @Test public void givenATokenThenThePageHearsTheTokenAndTheRawNonce() {
+        assertEquals("tok raw", GoogleAnswer.answer(() -> "tok", "raw"));
+    }
 }
