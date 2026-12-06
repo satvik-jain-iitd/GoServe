@@ -2,7 +2,7 @@ package in.goserve.customer;
 
 /**
  * Epic 1986, W4 (ADR-029): the page asks the app small questions through one message port. The port is posted with our https origin as the target,
- * so Android hands it only to a page of our own site; no addJavascriptInterface. A message is "id|call"; the answer is "id|value". Plain Java, tested on
+ * so Android hands it only to a page of our own site; no Java object is put on the page. A message is "id|call"; the answer is "id|value". Plain Java, tested on
  * the Mac. Android's own WebMessagePort is used, so no extra library is downloaded.
  */
 final class Bridge {
