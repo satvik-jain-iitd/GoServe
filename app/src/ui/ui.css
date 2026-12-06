@@ -1263,6 +1263,9 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ui-ways .ui-btn.ghost .ui-g-chip { background: transparent; }
 .ui-welcome .ui-slip-body > .ui-welcome-terms + .ui-ways { margin-top: 0; }
 .ui-ways-end { margin-top: auto; }   /* the main button sits on the same pixels as the welcome's main button */
+/* Story 1971 (owner, 6 Dec 2026): the staff sign-in and the "not staff" gates end with their buttons at the bottom of the slip, on the welcome's pixels (rule 8). */
+.ui-staff .ui-slip { min-height: 0; }
+.ui-staff .ui-slip-body > .ui-google-stack, .ui-staff .ui-slip-body > .ui-btn:first-of-type { margin-top: auto; }
 .ui-signin-step { display: contents; }
 .ui-signin-line { margin: 0; min-height: 1.4em; text-align: center; }   /* rule 23: the line keeps its room, a message never moves the rest */
 .ui-code-row { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: -4px; font-size: 14px; }

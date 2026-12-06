@@ -231,7 +231,7 @@ export function Lockup() {
 // The landing of the staff apps on the Ink boards R1, R2, K1, K2, A1, A2 (story H12): lockup, zigzag, a kicker, one slip, a footer line.
 export function StaffLanding({ kicker, app, right, label, error, children }: { kicker: string; app: string; right: string; label: string; error?: string | null; children: ReactNode }) {
   return (
-    <section className="ui-landing">
+    <section className="ui-landing ui-staff">
       <header className="ui-landing-head">
         <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
