@@ -1,96 +1,123 @@
-/*
- * Copyright 2020 Google Inc.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 package in.goserve.customer;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
-
-
-public class LauncherActivity
-        extends com.google.androidbrowserhelper.trusted.LauncherActivity {
-    
-
-    
+/**
+ * Epic 1986, W1 (ADR-029): the customer app is a plain Android WebView around the web app. Before, this activity handed the page to Chrome (a Trusted Web
+ * Activity), and on Android 14 Chrome could not open Android's location popup from the background (#1987). Our own activity is always in front, so the
+ * asks are plain Android. The page knows it is in the app by "GoServeApp/<version>" in its user agent.
+ */
+public class LauncherActivity extends Activity {
+    private WebView web;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        // Setting an orientation crashes the app due to the transparent background on Android 8.0
-        // Oreo and below. We only set the orientation on Oreo and above. This only affects the
-        // splash screen and Chrome will still respect the orientation.
-        // See https://github.com/GoogleChromeLabs/bubblewrap/issues/496 for details.
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        } else {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        }
-        // Story 1846: the dialog is asked here, and the launch of Chrome waits for the answer (see shouldLaunchImmediately and
-        // onRequestPermissionsResult). Before, both happened at once and Chrome covered the dialog 0.26 s later.
-        if (mustAskForNotifications()) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-        }
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
         OrderNotificationHelper.createNotificationChannel(this);
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
-            if (token != null && !token.isEmpty()) {
-                getSharedPreferences("goserve_fcm", MODE_PRIVATE)
-                        .edit()
-                        .putString("token", token)
-                        .apply();
+            if (token != null && !token.isEmpty()) getSharedPreferences("goserve_fcm", MODE_PRIVATE).edit().putString("token", token).apply();
+        });
+
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);   // debug builds only (the rig)
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);                              // the session lives in localStorage, as on the web
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setTextZoom(100);                                        // the look does not move with the phone's font size, the same as the Chrome shell
+        s.setUserAgentString(s.getUserAgentString() + " GoServeApp/" + versionName());
+        if (Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(false);   // the phone's dark mode does not repaint the page
+        else if (Build.VERSION.SDK_INT >= 29) s.setForceDark(WebSettings.FORCE_DARK_OFF);
+        CookieManager.getInstance().setAcceptCookie(true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                if (ShellRules.inside(url, host())) return false;
+                openOutside(url);
+                return true;
             }
         });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                // W1: the page gets the place when Android already allows it. W3 adds the ask itself (the LocationAsk rules).
+                boolean allowed = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                callback.invoke(origin, allowed, false);
+            }
+        });
+        setContentView(web);
+        if (saved != null) web.restoreState(saved);
+        else web.loadUrl(startUrl(getIntent()));
     }
 
-    private static final int REQUEST_NOTIFICATIONS = 1001;
-
-    /** Android 13 and later, not allowed yet, and not asked before on this install (after a "no" the app opens at once; alerts can be turned on later). */
-    private boolean mustAskForNotifications() {
-        return Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                && !getSharedPreferences("goserve_fcm", MODE_PRIVATE).getBoolean("notif_asked", false);
+    /** An alert tap while the app is open brings its order link here. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri link = intent.getData();
+        if (link != null && ShellRules.inside(link.toString(), host())) web.loadUrl(link.toString());
     }
 
     @Override
-    protected boolean shouldLaunchImmediately() {
-        return !mustAskForNotifications();   // hold Chrome while the dialog is due; onRequestPermissionsResult opens it
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_NOTIFICATIONS) {
-            getSharedPreferences("goserve_fcm", MODE_PRIVATE).edit().putBoolean("notif_asked", true).apply();   // asked once per install
-            launchTwa();   // allowed or not: a "no" still opens the app
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    private String startUrl(Intent intent) {
+        Uri link = intent.getData();
+        if (link != null && ShellRules.inside(link.toString(), host())) return link.toString();   // an alert tap with the app closed
+        Uri start = Uri.parse(getString(R.string.launchUrl));
+        String token = getSharedPreferences("goserve_fcm", MODE_PRIVATE).getString("token", null);
+        return token == null || token.isEmpty() ? start.toString() : start.buildUpon().appendQueryParameter("fcm_token", token).build().toString();
+    }
+
+    private void openOutside(String url) {
+        try {
+            Intent out = url.startsWith("intent:") ? Intent.parseUri(url, Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            out.addCategory(Intent.CATEGORY_BROWSABLE);
+            out.setComponent(null);
+            startActivity(out);
+        } catch (ActivityNotFoundException | java.net.URISyntaxException e) {
+            // no app on the phone opens it: the page stays as it is
         }
     }
 
-    @Override
-    protected Uri getLaunchingUrl() {
-        // Get the original launch Url.
-        Uri uri = super.getLaunchingUrl();
-        SharedPreferences prefs = getSharedPreferences("goserve_fcm", MODE_PRIVATE);
-        String fcmToken = prefs.getString("token", null);
-        if (fcmToken != null && !fcmToken.isEmpty()) {
-            return uri.buildUpon().appendQueryParameter("fcm_token", fcmToken).build();
+    private String host() {
+        return getString(R.string.hostName);
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "0";
         }
-        return uri;
     }
 }

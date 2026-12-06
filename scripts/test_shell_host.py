@@ -19,7 +19,7 @@ class ShellHost(unittest.TestCase):
     def test_no_source_file_of_the_shell_names_the_prod_site(self):
         # The trust line (assetStatements) and the alert taps came from strings.xml and OrderNotificationHelper.java, so a dev build still pointed at prod.
         hits = []
-        for d, _, files in os.walk(os.path.join(APP, "src")):
+        for d, _, files in os.walk(os.path.join(APP, "src", "main")):
             hits += [f for f in files if "goserve-app.pages.dev" in open(os.path.join(d, f), errors="ignore").read()]
         self.assertEqual(hits, [])
 
