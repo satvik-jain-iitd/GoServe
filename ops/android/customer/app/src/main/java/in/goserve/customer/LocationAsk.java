@@ -23,6 +23,11 @@ public class LocationAsk extends Activity {
         return deniedBefore && !canAskAgain ? SETTINGS : ASK;
     }
 
+    /** Kept as a "no" only after a real one: Android says it can ask again (rationale) only after a "no", and a popup closed with no answer says false. */
+    static boolean deniedAfter(boolean anyGranted, boolean rationaleNow, boolean deniedBefore) {
+        return !anyGranted && (rationaleNow || deniedBefore);
+    }
+
     static boolean isAsk(String scheme, String host) {
         return "goserve".equals(scheme) && "location".equals(host);
     }
@@ -45,7 +50,8 @@ public class LocationAsk extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         boolean any = false;
         for (int r : results) any |= r == PackageManager.PERMISSION_GRANTED;
-        getSharedPreferences("goserve_loc", MODE_PRIVATE).edit().putBoolean("denied", !any).apply();
+        android.content.SharedPreferences prefs = getSharedPreferences("goserve_loc", MODE_PRIVATE);
+        prefs.edit().putBoolean("denied", deniedAfter(any, shouldShowRequestPermissionRationale(PERMS[1]), prefs.getBoolean("denied", false))).apply();
         finish();
     }
 }
