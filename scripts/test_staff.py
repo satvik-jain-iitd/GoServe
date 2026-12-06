@@ -11,7 +11,10 @@ from test_payments import O, CUST, KITCHEN, OTHER, SETUP, q, run, act
 KA = "00000000-0000-0000-0000-0000000000b1"   # the kitchen of the shared setup (KITCHEN is its staff)
 KB = "00000000-0000-0000-0000-0000000000b2"
 ADMIN = "00000000-0000-0000-0000-0000000000ad"
-PREP = [f"insert into auth.users (id) values ('{ADMIN}')", f"insert into admins (user_id) values ('{ADMIN}')", f"insert into kitchens (id, name, pin_codes) values ('{KB}', 'B', array['110017'])"]
+# epic 1953: staff sign in with Google only (staff_ok_v1), so the shared kitchen person gets an email and the Google identity a real staff account has
+GOOGLE = [f"update auth.users set email = 'kitchen.person@example.com', email_confirmed_at = now() where id = '{KITCHEN}'",
+          f"insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at) values ('google-{KITCHEN}', '{KITCHEN}', jsonb_build_object('sub', '{KITCHEN}', 'email', 'kitchen.person@example.com'), 'google', now(), now())"]
+PREP = [f"insert into auth.users (id) values ('{ADMIN}')", f"insert into admins (user_id) values ('{ADMIN}')", f"insert into kitchens (id, name, pin_codes) values ('{KB}', 'B', array['110017'])", *GOOGLE]
 MEMBERS = f"(select coalesce(jsonb_agg(jsonb_build_object('k', kitchen_id, 'role', role) order by kitchen_id), '[]'::jsonb) from kitchen_staff where user_id = '{KITCHEN}') as members"
 
 

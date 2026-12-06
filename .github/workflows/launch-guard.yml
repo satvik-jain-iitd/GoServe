@@ -1,0 +1,24 @@
+name: Launch guard for the fixed test code
+
+# Story #1963 (S10 of epic #1953). Once a night, next to the nightly run (which is dev only and must know nothing of prod), this job reads prod:
+# the NAMES of the function secrets and the settings row live_customers. It is red when the fixed test code (OTP_FIXED_CODE) could meet a real customer:
+# with live_customers on, or beside a real SMS sender (OTP_SMS_PROVIDER). It never reads a secret's value and never writes. scripts/launch_guard.py.
+on:
+  schedule:
+    - cron: "35 20 * * *"   # 20:35 UTC, five minutes after the nightly run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Fixed code and live customers (prod, read only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Read prod and decide
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 scripts/launch_guard.py

@@ -22,11 +22,11 @@ def as_user(uid, body):
 
 def user(uid, email, confirmed=True):
     at = "now()" if confirmed else "null"
-    return f"insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('{uid}', {email!r}, {at}, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')"
+    return f"insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('{uid}', {email!r}, {at}, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'); insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at) select 'google-' || id, id, jsonb_build_object('sub', id, 'email', email), 'google', now(), now() from auth.users where id = '{uid}'"   # epic 1953: staff rights come only from a Google identity, so the stand-in user signs in with Google
 
 
 def unconfirmed_owner_twin():
-    return "insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('%s', owner_email(), null, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')" % NOBODY
+    return "insert into auth.users (id, email, email_confirmed_at, aud, role, instance_id) values ('%s', owner_email(), null, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'); insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at) select 'google-' || id, id, jsonb_build_object('sub', id, 'email', email), 'google', now(), now() from auth.users where id = '%s'" % (NOBODY, NOBODY)   # epic 1953: staff rights come only from a Google identity, so the stand-in user signs in with Google
 
 
 _OWNER = re.search(r"select '([^']+)'::text", open(MIG_FILE).read()).group(1)

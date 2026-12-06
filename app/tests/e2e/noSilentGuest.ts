@@ -103,12 +103,14 @@ export function noSilentGuest() {
     const user = (anon: boolean) => ({ id: SESSION, aud: "authenticated", role: "authenticated", is_anonymous: anon, phone: anon ? undefined : "919876543210", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
     await context.route("https://test.supabase.co/functions/v1/otp/*", (r) => {
       if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+      if (r.request().url().endsWith("/ready")) return r.fulfill({ status: 200, headers: JSONH, body: JSON.stringify({ ok: true, ready: true }) });   // epic 1953: the mobile way shows only when codes can be sent
       if (r.request().url().endsWith("/verify")) net.state.anonymous = false;   // the server made the guest's user permanent
       return r.fulfill({ status: 200, headers: JSONH, body: JSON.stringify({ ok: true, expires_in_s: 600, phone: "919876543210", user_id: SESSION }) });
     });
     await context.route("https://test.supabase.co/auth/v1/token**", (r) => r.fulfill({ status: 200, headers: JSONH, body: JSON.stringify({ access_token: jwt(false), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r2", user: user(false) }) }));
     await page.goto("/customer/");
     const welcome = page.getByRole("region", { name: "Welcome" });
+    await welcome.getByRole("button", { name: "Continue with mobile" }).click();   // epic 1953: the number is the second step
     await welcome.getByLabel("Mobile", { exact: true }).fill("9876543210");
     await welcome.getByRole("button", { name: "Send code" }).click();
     await expect(page.getByLabel("Digit 1")).toBeEnabled();

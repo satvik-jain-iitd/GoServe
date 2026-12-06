@@ -111,12 +111,18 @@ test("S6 Use my current location with the location denied says so (bug 1526); Se
 });
 
 // Story #1133 (owner test T3): the error under the number is centred, role alert, and 12 px above the main button.
-test("S8 the number error line is centred and sits 12 px above Send code", async ({ page, context }) => {
+// Epic 1953 (frame num_after.html): the error takes the place of the line under the field, centred; Send code stays at the bottom and nothing moves.
+test("S8 the number error line is centred and sits where the hint line was, under the field", async ({ page, context }) => {
   await setup(context, page, [], { guest: true });
   await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
-  await context.route("https://test.supabase.co/functions/v1/otp/*", (r) => r.request().method() === "OPTIONS" ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill({ status: 429, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: false, error: "too_many_sends", message: "Too many codes. Try again in a few minutes." }) }));
+  await context.route("https://test.supabase.co/functions/v1/otp/*", (r) => r.request().method() === "OPTIONS" ? r.fulfill({ status: 204, headers: CORS })
+    : r.request().url().endsWith("/ready") ? r.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: true, ready: true }) })
+    : r.fulfill({ status: 429, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: false, error: "too_many_sends", message: "Too many codes. Try again in a few minutes." }) }));
   await page.goto("/customer/");
+  await page.getByRole("button", { name: "Continue with mobile" }).click();
+  const hint = (await page.locator(".ui-signin-line").boundingBox())!;
+  const send0 = (await page.getByRole("button", { name: "Send code" }).boundingBox())!;
   await page.getByLabel("Mobile", { exact: true }).fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   const err = page.getByRole("alert").filter({ hasText: "Too many codes" });
@@ -124,7 +130,8 @@ test("S8 the number error line is centred and sits 12 px above Send code", async
   const [e, b, vp] = [(await err.boundingBox())!, (await page.getByRole("button", { name: "Send code" }).boundingBox())!, page.viewportSize()!];
   expect(Math.abs(e.x + e.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2);
   expect(await err.evaluate((el) => getComputedStyle(el).textAlign)).toBe("center");
-  expect(Math.abs(b.y - (e.y + e.height) - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(e.y - hint.y)).toBeLessThanOrEqual(1);
+  expect(b).toEqual(send0);
 });
 
 // Story 1471: on the smallest phones the alerts and location steps fit with no scroll; the filled button's bottom edge is inside the screen.

@@ -57,9 +57,10 @@ import { useLoadedFee } from "./lib/feeLoaded";
 import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { OtpSheet } from "./screens/OtpSheet";
+import { readMobileReady } from "./lib/otp";
 import { Skeleton, Sheet } from "./ui";
-import { otpLoginOn, rememberOtpSetting } from "./lib/otpGate";
-import { watchOtpSwitch } from "./lib/otpSwitch";
+import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
+import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
 import { registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
@@ -153,8 +154,42 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const stop = watchOtpSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberOtpSetting(v); setOtpSetting(v); });   // story #1106: the last read is kept for offline
     return () => { clearTimeout(giveUp); stop(); };
   }, [lock]);
+  // Story #1961: the email sign-in switch (settings row email_login_on). It never holds the first screen: until it is read, the last value this phone read stands in.
+  const [emailSetting, setEmailSetting] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (lock !== "customer") return;
+    return watchEmailSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberEmailSetting(v); setEmailSetting(v); });
+  }, [lock]);
+  const emailWay = lock === "customer" && emailLoginOn(emailSetting, window.localStorage);
   const wall = lock === "customer";   // the customer app's front door: a signed-out customer meets Google (or the phone code) before the menu
   const gate = lock === "customer" && otpSetting !== undefined && otpLoginOn(otpSetting, import.meta.env, window.localStorage);
+  // Story #1959: the mobile way shows only when a code can reach a number (a real sender, or the fixed test code). Asked once when the switch is on; a slow answer never holds the screen.
+  const [mobileReady, setMobileReady] = useState<boolean | null | undefined>(undefined);
+  // Epic #1953 (emulator on dev, 6 Dec 2026): a failure inside the first wait is asked once more. Once the welcome shows, a late answer waits for the page to
+  // come back to the front, and the page asks again while it is hidden, so no button moves while the person looks (rule 23). Gap: a cold start over 4 s.
+  useEffect(() => {
+    if (!gate) return;
+    let done = false, open = false, tries = 0;
+    let late: boolean | null = null;
+    const finish = (r: boolean) => { done = true; clearTimeout(giveUp); document.removeEventListener("visibilitychange", onShow); setMobileReady(r); };
+    const ask = () => {
+      tries++;
+      void readMobileReady().then((r) => {
+        if (done) return;
+        if (r === null) { if (!open && tries < 2) ask(); return; }
+        if (open) late = r; else finish(r);
+      });
+    };
+    const onShow = () => {
+      if (done) return;
+      if (document.visibilityState === "hidden") ask();
+      else if (late !== null) finish(late);
+    };
+    const giveUp = setTimeout(() => { open = true; setMobileReady((cur) => (cur === undefined ? null : cur)); }, 4000);
+    document.addEventListener("visibilitychange", onShow);
+    ask();
+    return () => { done = true; clearTimeout(giveUp); document.removeEventListener("visibilitychange", onShow); };
+  }, [gate]);
   const [verified, setVerified] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);   // story #667: null = not asked yet; the first screen waits so a returning customer never sees it flash
   const [email, setEmail] = useState<string | null>(null);
@@ -1194,9 +1229,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
   );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
-  const customerView = wall && (signedIn === null || otpSetting === undefined) ? <div className="ui-pad"><Skeleton lines={3} /></div> : wall && signedIn === false ? (
-    <OtpSheet welcome googleOnly={!gate} phone={phone} onClose={() => undefined}
-      onVerified={(p) => { setPhone(p); setSavedPhone(p); setVerified(true); setSignedIn(true); }} />
+  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <div className="ui-pad"><Skeleton lines={3} /></div> : wall && signedIn === false ? (
+    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
+      onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
     <PinMapScreen center={pinMap.center} follow={pinMap.follow} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at) => { setPinMap({ ...pinMap, center: at, follow: false }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}

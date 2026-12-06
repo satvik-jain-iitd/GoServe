@@ -1,5 +1,5 @@
 // Story 803: the welcome screen (board O0) matches its approved board: label "Mobile", a "10 digit number" hint, the number inside a 48 px bordered box
-// (the input 44 px, DM Mono 18 px), and Google as a big ghost button the height of Send code.
+// (the input 44 px, DM Mono 18 px), and (epic #1953) Other ways to sign in as a big ghost button the height of Send code.
 import { test, expect } from "@playwright/test";
 import { setup } from "./helpers";
 
@@ -7,6 +7,7 @@ test("S1 the welcome screen carries the board's label, hint, box and Google butt
   await setup(context, page, [], { guest: true });
   await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   await page.goto("/customer/");
+  await page.getByRole("button", { name: "Continue with mobile" }).click();   // epic #1953
   const input = page.getByLabel("Mobile", { exact: true });
   await expect(input).toBeVisible();
   await expect(input).toHaveAttribute("placeholder", "10 digit number");
@@ -18,7 +19,7 @@ test("S1 the welcome screen carries the board's label, hint, box and Google butt
   expect(style).toEqual({ w: "1px", r: "6px" });
   expect(await input.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
   expect(await input.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(18);
-  const google = page.getByTestId("google-signin");
-  await expect(google).toHaveClass(/\bghost\b.*\bbig\b|\bbig\b.*\bghost\b/);
-  expect(await h(google)).toBe(await h(page.getByRole("button", { name: "Send code" })));
+  const other = page.getByRole("button", { name: "Other ways to sign in" });
+  await expect(other).toHaveClass(/\bghost\b.*\bbig\b|\bbig\b.*\bghost\b/);
+  expect(await h(other)).toBe(await h(page.getByRole("button", { name: "Send code" })));
 });

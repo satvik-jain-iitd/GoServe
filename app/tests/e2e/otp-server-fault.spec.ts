@@ -10,10 +10,12 @@ async function sendWith(context: BrowserContext, page: Page, answer: { status: n
   await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   await context.route("https://test.supabase.co/functions/v1/otp/*", async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (route.request().url().endsWith("/otp/ready")) return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: true, ready: true }) });   // story #1959
     if (answer.abort) return route.abort();
     return route.fulfill({ status: answer.status, headers: { ...CORS, "content-type": answer.text ? "text/plain" : "application/json" }, body: answer.text ?? JSON.stringify(answer.body) });
   });
   await page.goto("/customer/");
+  await page.getByRole("button", { name: "Continue with mobile" }).click();   // epic #1953
   await page.getByLabel("Mobile", { exact: true }).fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   return page.getByRole("alert");

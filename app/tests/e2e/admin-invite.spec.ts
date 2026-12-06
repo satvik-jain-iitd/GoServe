@@ -242,3 +242,23 @@ test("S12 (#968) with no invite waiting the admin screen still says Not an admin
   await expect(page.getByRole("heading", { name: "Not an admin account" })).toBeVisible();
   expect(net.calls.rpc.filter((c) => c.name === "claim_my_invites")).toHaveLength(1);
 });
+
+// Epic 1953 (S14, #1969): staff rights come only from Google with no password. An account that also has a password claims nothing, and the gate's
+// own "not staff" line says why, in the same place, the same box and size (reviewer, 6 Dec 2026).
+const HAS_PASSWORD = "This account also has a GoServe password. Staff sign in with Google only. Ask the owner.";
+for (const [app, path, old] of [
+  ["kitchen", "/kitchen/", "This account is not kitchen staff."],
+  ["rider", "/rider/", "This Google account is not on the rider list."],
+  ["admin", "/admin/", "This Google account is not on the admin list."],
+] as const) {
+  test(`S14 the ${app} app says the account has a password when the claim is refused for it, in the not-staff line's place`, async ({ page, context }) => {
+    const net = await setup(context, page, []);
+    net.state.anonymous = false;
+    if (app === "rider") net.state.rider = null;
+    net.state.claimGrant = "password";
+    await page.goto(path);
+    const line = page.getByRole("status").filter({ hasText: /GoServe password|not on the|not kitchen staff/ });
+    await expect(line).toHaveText(HAS_PASSWORD);
+    await expect(page.getByText(old)).toHaveCount(0);
+  });
+}

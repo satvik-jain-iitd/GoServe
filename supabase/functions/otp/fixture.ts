@@ -9,4 +9,13 @@ export const handler = makeHandler({
   link: async () => ({ ok: true }),
   identify: async (token) => (token === "guest-tok" ? { id: "7e57ab1e-0000-4000-8000-0000000000a9", anonymous: true } : token === "old-tok" ? { id: "7e57ab1e-0000-4000-8000-0000000000a1", anonymous: false } : null),
   claim: async () => ({ ok: true, orders: 2 }),
+  // epic #1953: the new ways, fixed answers only; no number has an owner, so verify takes the old link path the contract test checks
+  ready: () => true,
+  owner: async () => null,
+  grant: async () => ({ ok: false, error: "sign_in_clash", message: "Try again." }),
+  sweep: async () => {},
+  emailState: async () => ({ ok: true, state: "new" }),
+  signupCheck: async () => ({ ok: true }),
+  createUser: async () => ({ ok: true }),
+  passwordGrant: async () => ({ ok: true, session: { access_token: "a", refresh_token: "r", expires_in: 3600 } }),
 });

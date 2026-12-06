@@ -100,6 +100,12 @@ describe("addPerson (story 875)", () => {
   });
 });
 
+describe("adminMessage for an account with a password (epic 1953: staff sign in with Google only)", () => {
+  it("says why the person cannot be added and what to do", () => {
+    expect(adminMessage({ message: "staff_needs_google" })).toBe("This email has a GoServe password. Staff sign in with Google only. Ask them for another Google email.");
+  });
+});
+
 describe("adminMessage for an account that already works for a kitchen (story 875)", () => {
   it("names the kitchen the account already runs", () => {
     expect(adminMessage({ message: "already_staff", details: "Amma Kitchen" })).toBe("This person already works for Amma Kitchen. Remove them there first.");
