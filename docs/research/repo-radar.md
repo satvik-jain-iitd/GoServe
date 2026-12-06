@@ -611,3 +611,6 @@ Free path if adopted: stories + our own Playwright pictures of each story (no Ch
 
 ### Verdict of 2026-12-06 | need: three ways to sign in (email code, Google, phone code) on a Supabase PWA, and a native shell later (epic #1953) | by: coder | confidence 0.7
 Two keyword runs of `scout.py` found nothing that fits. Scores of the shells looked at for the later native step: expo 68, capacitor 58, react-native-webview 53; none is adopted in this epic. The email way uses Supabase Auth's own email code (`updateUser` and `verifyOtp`), so nothing new is built for it. The phone way keeps our own `/otp` function (ADR-028). Run: scout runs of 6 Dec 2026.
+
+### Verdict of 2026-12-06 | need: run a GitHub Actions workflow's job commands locally without Docker (issue #1975, item 4) | by: coder | confidence 0.7
+`scout.py` printed "no repos found" for the exact need. A GitHub search found: `nektos/act` score 81, but it runs every job in Docker, and this Mac has no Docker; `bahdotsh/wrkflw` score 62, "watch" (one maintainer; look again when its score passes 70 or it gets a second maintainer); `context-labs/loupe` score 71, not a fit (it is not a workflow runner). Built in our own code: `scripts/ci_local.py` (PR #1977) reads the `run:` steps of `ci.yml` and `backend.yml` and runs each one's own text. Run: scout run of 6 Dec 2026.

@@ -20,3 +20,7 @@ What runs where (`.github/workflows/ci.yml`):
 - The steps of a train follow ShipQuick section 17: the coder cuts the train, each layer gets a light run and a review, the train PR into `dev` runs in full, then the reviewer and the owner.
 
 **Risk.** An E2E or screen break shows only on the train's PR into `dev`. A layer cannot show it. So layers stay small: one story each, and a change to a screen is checked in a browser before its layer is sent.
+
+## No cap on pushes (issue #1975, owner, 6 Dec 2026)
+
+A feature PR may get as many pushes as it needs. A push is cheap and can be undone; the lock is the merge (review, green CI, then the merge). Cost: a few more CI minutes. Before this, the owner gave a count of pushes per PR (two on #1973), and each extra push cost him a step.

@@ -839,3 +839,9 @@ short. Say what happened and what to do next time.
    - Fix: give the owner the exact command only after the list is green, in one line, with no earlier "you will need to run".
    - Applies when: a push skips any hook check.
    - Does not apply to: a plain push with every hook check green.
+39. **A records PR gets its own records issue for its `Closes` line** (6 Dec 2026, GoServe, PR #1974, goserve-dev).
+   - Situation, exactly: records PR #1974 into `documents` carried `Refs #1953`, as the reviewer had asked. CI's team-block check failed: it needs a real `Closes #N`. The reviewer opened #1976; a re-run of the failed run used the old event payload, so the run started by the body edit (47624188775) was the one re-run.
+   - Root cause: the check reads `Closes`, and the epic must not be closed by a records PR, so `Refs` to the epic was the wrong fix.
+   - Fix: open a records issue first and write `Closes #<records issue>` (this PR: #1979).
+   - Applies when: a PR into `documents` holds only records of work done elsewhere.
+   - Does not apply to: a docs PR that is itself a story; it closes its own story.
