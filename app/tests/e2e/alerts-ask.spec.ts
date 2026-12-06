@@ -109,7 +109,7 @@ async function alertsAskScreen(context: BrowserContext, page: Page) {
 async function locationError(context: BrowserContext, page: Page) {
   await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied", configurable: true }));
   await setup(context, page, [], { pin: null });
-  await phoneLoc(page, { perm: "granted", pos: 3 });   // the phone answers too slowly: the note "Finding you is taking too long"
+  await phoneLoc(page, { perm: "granted", pos: 3 });   // the phone answers too slowly: the note "Your phone has not found you yet"
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Use my current location" }).click();
   await page.locator(".ui-loc-note").waitFor({ timeout: 15_000 });

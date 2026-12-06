@@ -1,6 +1,6 @@
 // Story H10d (#193): Your orders (08, 08e) and You (09) of the Ink v3 boards. The network is answered by the test.
 import { test, expect, type Page } from "@playwright/test";
-import { order, setup, scan as axeScan } from "./helpers";
+import { order, placeAt, setup, scan as axeScan } from "./helpers";
 
 const you = (page: Page) => page.getByRole("button", { name: /^You: / });
 const KITCHEN = { id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, lat: null, lng: null, opens_at: "00:00:00", closes_at: "23:59:00" };
@@ -68,7 +68,7 @@ test("S5 Send feedback opens the Feedback sheet", async ({ page, context }) => {
 test("S6 Sign out of this phone asks in a sheet first, then wipes what the phone remembers", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });   // seed the pin once by hand, so the reload after the wipe shows what the phone really kept
   await page.goto("/customer/");
-  await page.evaluate(() => localStorage.setItem("gs-pin", "110016"));
+  await page.evaluate((p) => { localStorage.setItem("gs-pin", p.pin); localStorage.setItem("gs-place", JSON.stringify(p)); }, placeAt("110016"));   // story 1994: a postal code alone is dropped at load
   await page.reload();
   await you(page).click();
   await page.getByRole("button", { name: "Sign out of this phone" }).click();

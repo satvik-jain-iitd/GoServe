@@ -16,8 +16,10 @@ import { lockZoom } from "./lib/zoomLock";
 import { watchForUpdates } from "./lib/updates";
 import { initAnalytics, reportUncaught } from "./lib/analytics";
 import { watchScrollEdges } from "./lib/scrollEdges";
+import { listenShell } from "./lib/shellBridge";
 
 // Glass layer: a phone with under 2 GB gets today's solid colours (ui.css, @layer gs-glass). Chrome only; other browsers keep glass.
+listenShell();   // story 1986, W4: the Play app posts its bridge port when the page has loaded
 if (((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) < 2) document.documentElement.classList.add("gs-noglass");
 watchScrollEdges();   // story 1899: the frosted lips show only while content scrolls under them
 

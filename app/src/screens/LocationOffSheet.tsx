@@ -24,7 +24,7 @@ export function LocationOffSheet({ list, selectedId, why, busy, onFind, onPick, 
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
       <section className="ui-sheet ui-locoff" role="dialog" aria-modal="true" aria-label="Where to bring your food?" onClick={(e) => e.stopPropagation()}>
         <h2>Where to bring your food?</h2>
-        <p className="ui-locoff-how" role="status">{words.title}. {why === "still" ? words.sub : "Pick a place."}</p>
+        <p className="ui-locoff-how" role="status">{words.title}. {why === "still" || why === "again" ? words.sub : "Pick a place."}</p>
         {list.length > 0 && (
           <>
             <div className="ui-locoff-rows">

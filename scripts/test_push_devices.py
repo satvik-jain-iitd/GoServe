@@ -44,6 +44,18 @@ class PushDevices(unittest.TestCase):
         r = run(reg(), q("push_device_forget_v2('tok-a')"), final=N)
         self.assertEqual(r["n"], 0, r)
 
+    # Story 1991: Order alerts off, and sign out, remove this phone's row. The signed-in person calls it; only a row of their own goes.
+    def test_given_my_phone_row_when_i_turn_alerts_off_or_sign_out_then_my_row_is_removed_and_no_other(self):
+        me = ["set local role authenticated", f"select set_config('request.jwt.claims', '{{\"sub\":\"{CUST}\",\"role\":\"authenticated\"}}', true)"]
+        r = run(reg(), reg("android", "tok-o", OTHER), me, q("push_device_forget_mine_v2('tok-a')"), q("push_device_forget_mine_v2('tok-o')"),
+                final="(select array_agg(token order by token) from push_devices) as left")
+        self.assertEqual([x["ok"] for x in r["rs"][2:]], [True, True], r)
+        self.assertEqual(r["left"], ["tok-o"], r)   # my row went; another person's token stays, even when named
+
+    def test_a_guest_with_no_login_cannot_forget_a_phone(self):
+        r = sql("begin; " + "; ".join(SETUP + ["set local role anon", "select push_device_forget_mine_v2('x')"]) + "; rollback;")
+        self.assertIn("permission denied", str(r))
+
     def test_only_the_service_role_can_call_them_and_nobody_reads_the_table(self):
         for role in ("anon", "authenticated"):
             for stmt in (f"select register_push_device_v2('{CUST}', 'android', 'x')", f"select push_job_v2('{O}')", "select push_device_forget_v2('x')", "select count(*) from push_devices"):

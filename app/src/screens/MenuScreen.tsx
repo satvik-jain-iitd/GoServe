@@ -7,7 +7,7 @@ import { filterSectionsOf, sectionsOf, thalisOf } from "../lib/home";
 import { creditLicence, creditLine, type Dish } from "../lib/menu";
 import { formatRupees } from "../lib/money";
 import { OfflineEmpty } from "./OfflineEmpty";
-import { ClearCross, DishPlate, Empty, Stepper, TabBar, VegMark, useSheetFit } from "../ui";
+import { ClearCross, DishPlate, Empty, Stepper, TabBar, VegMark, Waiting, useSheetFit } from "../ui";
 
 type Props = {
   dishes: Dish[] | null; fromCache: boolean; slow?: boolean; error: string | null; onRetry: () => void;
@@ -203,17 +203,7 @@ function Photo({ src, cls, alt = "", lazy, box, gate }: { src: string | null; cl
 }
 
 function Loading() {
-  return (
-    <div aria-hidden="true">
-      <div className="ui-hero"><div className="photo" /><div className="body"><div className="ui-skel"><span style={{ width: "55%" }} /><span style={{ width: "80%" }} /><span style={{ width: "20%" }} /></div></div></div>
-      <div className="ui-section"><h2>Mains</h2></div>
-      <div className="ui-list">
-        {[60, 70, 55].map((w) => (
-          <div key={w} className="ui-tile-skel"><span className="ui-photo" /><div className="ui-skel"><span style={{ width: `${w}%` }} /><span style={{ width: "85%" }} /><span style={{ width: "24%" }} /></div></div>
-        ))}
-      </div>
-    </div>
-  );
+  return <Waiting of="menu" />;   // story 1999: the menu with nothing to show yet is a whole-screen wait
 }
 
 function Hero({ veg, nonveg, closed, qty, onAdd, onChange }: { veg?: Dish; nonveg?: Dish; closed: boolean; qty: Record<string, number>; onAdd: (id: string) => void; onChange: (id: string, delta: number) => void }) {

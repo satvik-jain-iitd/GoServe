@@ -1,6 +1,7 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
+import { addressFrom, boxWhy, currentPlace, findPhone, locLine, locWhy, locWords, readNearestPin, reverseAddress, type LocWhy } from "../../src/lib/locate";
 
 const NOMINATIM = { display_name: "B-12, Lajpat Nagar II, Lajpat Nagar, South Delhi, New Delhi, Delhi, 110024, India", address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110024", country: "India" } };
 
@@ -108,7 +109,7 @@ describe("the nearest pin when the reverse lookup has none (story 987)", () => {
 // Bug 1526: every failure was called "blocked". The browser's error code says which of the three it is; the line is true for that cause.
 describe("locWhy and its words (bug 1526)", () => {
   it("reads the error code: 1 blocked, 2 the phone's location is off, 3 too slow; no code is a line true for any cause", () => {
-    expect(locWhy({ code: 1 })).toBe("denied");
+    expect(locWhy({ code: 1, state: "denied" })).toBe("denied");
     expect(locWhy({ code: 2 })).toBe("off");
     expect(locWhy({ code: 3 })).toBe("slow");
     expect(locWhy(new Error("no_geolocation"))).toBe("none");   // story 1530: an error with no code is not called "off"
@@ -117,18 +118,13 @@ describe("locWhy and its words (bug 1526)", () => {
     expect(locLine("none" as never, "search above")).not.toMatch(/off|blocked/i);
   });
   it("blocked again after a tap says so, so the second tap shows something new", () => {
-    expect(locWhy({ code: 1 }, "denied")).toBe("still");
-    expect(locWhy({ code: 1 }, "still")).toBe("still");
-    expect(locWhy({ code: 1 }, "off")).toBe("denied");
+    expect(locWhy({ code: 1, state: "denied" }, "denied")).toBe("still");
+    expect(locWhy({ code: 1, state: "denied" }, "still")).toBe("still");
+    expect(locWhy({ code: 1, state: "denied" }, "off")).toBe("denied");
     expect(locWhy({ code: 2 }, "denied")).toBe("off");
   });
   it("only the blocked lines say blocked", () => {
     for (const why of ["ask", "off", "slow"] as const) expect(locLine(why, "search above")).not.toMatch(/blocked/i);
-    expect(locLine("denied", "search above")).toBe("Location is off or blocked. Turn on location in your phone settings, or search above.");
-    expect(locLine("off", "search for your address")).toBe("Your phone's location is off. Turn it on, or search for your address.");
-    expect(locLine("slow", "search above")).toBe("Finding you is taking too long. Try again, or search above.");
-    expect(locWords("still", "search above")).toEqual({ title: "Still off or blocked", sub: "Turn on location in your phone's settings, or search above." });   // the way out is the screen's own: no "pick a place" where there is no list
-    expect(locLine("still", "search for your address")).toBe("Still off or blocked. Turn on location in your phone's settings, or search for your address.");
     expect(locWords("ask", "search above")).toEqual({ title: "We can't see where you are right now", sub: "Tap Use current location, or search above." });
   });
 });
@@ -206,5 +202,150 @@ describe("findPhone with no tap (item 14)", () => {
     expect([boxWhy("slow", true), boxWhy("none", true)]).toEqual(["slow", "none"]);
     expect([boxWhy("denied", false), boxWhy("still", false), boxWhy("off", false)]).toEqual(["denied", "still", "off"]);
     expect(boxWhy(null, true)).toBeNull();
+  });
+});
+
+// Epic 1986, W2 and W3 (ADR-029): the Play app is now a WebView of its own. The page knows it is there by the user agent mark, and asks Android through
+// the bridge (locationState, askLocation); the app's activity is in front, so Android's popup always shows. The story 1988 rules live in the app
+// (LocationAsk.java): a real "no" is kept, after two noes the ask opens the app's settings, a popup closed with no answer is not a "no".
+describe("in the Play app the page asks Android through the bridge (epic 1986 W3)", () => {
+  const HERE = { coords: { latitude: 28.5, longitude: 77.2, accuracy: 20, speed: null } };
+  const setup = (state: string | null, answer: string | null) => {
+    const order: string[] = [];
+    const read = vi.fn((ok: (p: unknown) => void) => { order.push("read"); ok(HERE); });
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });   // the WebView has no navigator.permissions
+    const shell = (inShell: boolean) => ({
+      inShell,
+      state: async () => { order.push("state"); return state; },
+      ask: async () => { order.push("ask"); if (answer === "granted") state = "granted"; return answer; },
+    });
+    return { order, read, shell };
+  };
+
+  it("Given a fresh install in the Play app, when I tap, then Android asks and the place is read after a yes", async () => {
+    const { order, shell } = setup("prompt", "granted");
+    expect(await findPhone(true, null, 5000, shell(true))).toMatchObject({ lat: 28.5, lng: 77.2 });
+    expect(order).toEqual(["state", "ask", "read"]);
+  });
+  it("Given the Play app, when I say no to Android's popup and it can still ask, then nothing is read and I read that I did not allow it, and how to allow it", async () => {
+    const { read, shell } = setup("prompt", "denied");
+    const why = await findPhone(true, null, 5000, shell(true));
+    expect(why).toBe("refused");
+    expect(locLine(why as LocWhy, "search above")).toBe("You did not allow location. Allow it when your phone asks, or search above.");
+    expect(await findPhone(true, "refused", 5000, shell(true))).toBe("refused");   // Android can still ask, so the same true line
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("Given the Play app tells the phone's switch is off, when I tap, then nothing is read and I read for sure that it is off", async () => {
+    const { read, shell } = setup("granted", null);
+    const why = await findPhone(true, null, 5000, { ...shell(true), on: async () => "off" });
+    expect(why).toBe("switchOff");
+    expect(locLine(why as LocWhy, "search above")).toBe("Your phone's location is off. Turn it on, or search above.");
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("Given an older Play app that cannot tell the switch, when I tap, then the place is read as before", async () => {
+    const { read, shell } = setup("granted", null);
+    await findPhone(true, null, 5000, { ...shell(true), on: async () => "unknown" });
+    expect(read).toHaveBeenCalled();
+  });
+  it("Given the Play app with location allowed but the phone's switch off, when I tap, then I read that the phone's location may be off", async () => {
+    const { shell } = setup("granted", null);
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }) } });
+    expect(await findPhone(true, null, 5000, shell(true))).toBe("off");
+  });
+  it("Given the Play app where only the app's settings can allow it, when I tap and get no, then I read that it is blocked, then still blocked", async () => {
+    const { shell } = setup("denied", "denied");
+    expect(await findPhone(true, null, 5000, shell(true))).toBe("denied");
+    expect(await findPhone(true, "denied", 5000, shell(true))).toBe("still");
+  });
+  it("Given location is allowed in the Play app, when I tap, then the place is read with no ask", async () => {
+    const { order, shell } = setup("granted", null);
+    await findPhone(true, null, 5000, shell(true));
+    expect(order).toEqual(["state", "read"]);
+  });
+  it("Given a browser, not the Play app, when I tap, then the bridge is never asked", async () => {
+    const { order, shell } = setup("prompt", "granted");
+    await findPhone(true, null, 5000, shell(false));
+    expect(order).toEqual(["read"]);
+  });
+  it("Given the Play app with no tap, when the app says granted, denied or prompt, then the page reads, says blocked, or waits for a tap", async () => {
+    for (const [state, want] of [["granted", { lat: 28.5 }], ["denied", "denied"], ["prompt", "ask"], [null, "ask"]] as const) {
+      const { order, shell } = setup(state, "granted");
+      const got = await findPhone(false, null, 5000, shell(true));
+      if (typeof want === "string") expect(got).toBe(want);
+      else expect(got).toMatchObject(want);
+      expect(order).not.toContain("ask");   // no tap never asks
+    }
+  });
+  it("Given the old Chrome shell is gone, when the page boots, then no intent link or referrer mark is left", () => {
+    expect(readFileSync("src/lib/locate.ts", "utf8")).not.toMatch(/intent:\/\/|android-app:/);
+    expect(readFileSync("src/main.tsx", "utf8")).not.toMatch(/inPlayApp/);
+  });
+});
+
+// Story 1989: each failure says its own true cause and its own way out, not "Your phone's location is off" for all of them.
+describe("each failure says its own true cause (story 1989)", () => {
+  it("Given location is blocked for GoServe, when I tap, then I read that it is blocked and how to allow it", () => {
+    expect(locLine(locWhy({ code: 1, state: "denied" }), "search above")).toBe("Location is blocked for GoServe. Allow location for GoServe in settings, or search above.");
+    expect(locLine(locWhy({ code: 1, state: "denied" }), "search above")).not.toMatch(/turn (it )?on/i);   // blocked is not the phone's switch
+  });
+  it("Given it is still blocked, when I tap again, then I read that it is still blocked", () => {
+    expect(locWords(locWhy({ code: 1, state: "denied" }, "denied"), "search above")).toEqual({ title: "Still blocked for GoServe", sub: "Allow location for GoServe in settings, or search above." });
+  });
+  it("Given the phone's location switch is off, when I tap, then I read that it may be off and to turn it on", () => {
+    expect(locLine(locWhy({ code: 2 }), "search for your address")).toBe("Your phone's location may be off. Turn it on, or search for your address.");
+  });
+  it("Given GPS is on but has no fix yet, when the first read runs out of time, then it reads once more and finds me", async () => {
+    const read = vi.fn().mockImplementationOnce((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 })).mockImplementationOnce((ok: (p: unknown) => void) => ok({ coords: { latitude: 1, longitude: 2 } }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    await expect(currentPlace({ inShell: false, state: async () => null, ask: async () => null })).resolves.toMatchObject({ lat: 1, lng: 2 });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.calls[1][2]).toMatchObject({ timeout: 5000 });   // review: the second read is short, so a tap waits 15 s at most, not 20 s
+  });
+  it("Given GPS is on but still has no fix after the second read, when I tap, then I read that the phone has not found me yet and to try again", async () => {
+    const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 3 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    const e = await currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch((x) => x);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(locLine(locWhy(e), "search above")).toBe("Your phone has not found you yet. Try again, or search above.");
+  });
+  it("Given the phone's location is off, when the read fails, then it does not read again (only no fix yet tries twice)", async () => {
+    const read = vi.fn((_ok: unknown, no: (e: unknown) => void) => no({ code: 2 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: read } });
+    await currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch(() => {});
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Story 1995: "blocked" is said only when it is true. The browser gives code 1 for a block, and also (iPhone Safari, Chrome on Android) when the phone's own
+// location switch is off. The site's permission tells them apart: granted means the site is allowed, so it is the phone; denied is a real block; no answer
+// (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed) cannot tell, so the words are true for both.
+describe("blocked is only said when it is true (story 1995)", () => {
+  const refuse = (perm: string | null) => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, no: (e: unknown) => void) => no({ code: 1 }) }, permissions: perm === null ? undefined : { query: async () => ({ state: perm }) } });
+    return currentPlace({ inShell: false, state: async () => null, ask: async () => null }).catch((x) => x);
+  };
+  it("Given location is allowed for GoServe but the phone's switch is off, when I tap, then I read that the phone's location may be off, not blocked", async () => {
+    const e = await refuse("granted");
+    expect(locWhy(e)).toBe("off");
+    expect(locLine(locWhy(e), "search above")).toBe("Your phone's location may be off. Turn it on, or search above.");
+  });
+  it("Given location is blocked for GoServe, when I tap, then I read that it is blocked", async () => {
+    expect(locWhy(await refuse("denied"))).toBe("denied");
+    expect(locWhy(await refuse("denied"), "denied")).toBe("still");
+  });
+  it("Given the page cannot tell a block from the switch, when I tap, then the words are true for both", async () => {
+    for (const perm of [null, "prompt"]) {
+      const e = await refuse(perm);
+      expect(locLine(locWhy(e), "search above")).toBe("Location is off or not allowed. Turn on location and allow GoServe in settings, or search above.");
+      expect(locLine(locWhy(e), "search above")).not.toMatch(/blocked/i);
+    }
+  });
+  it("Given the page cannot tell, when I tap again and it fails again, then I read something new", async () => {
+    const e = await refuse(null);
+    const first = locWhy(e);
+    expect(locWords(locWhy(e, first), "search above")).toEqual({ title: "Still no location for GoServe", sub: "Turn on location and allow GoServe in settings, or search above." });
+  });
+  it("Given the page cannot tell, the Deliver to box still shows the cause with no tap", () => {
+    expect([boxWhy("either", false), boxWhy("again", false)]).toEqual(["either", "again"]);
   });
 });

@@ -1,7 +1,7 @@
 // Story 1593 (owner, 16 Nov 2026): "Sign out of this phone" asks once, in a bottom sheet. Story 1692 (owner, 20 Nov 2026): the two buttons are a half and half pair on one line (outline "Stay signed in" left, filled "Sign out" last, right).
 // The old box "Forget your details on this phone?" with "Yes, forget" and "No" side by side is gone: one act, one name. Shared cases: Chromium (sign-out-sheet.spec.ts) and WebKit (sign-out-sheet.webkit.spec.ts).
 import { test, expect, type Page } from "@playwright/test";
-import { setup } from "./helpers";
+import { placeAt, setup } from "./helpers";
 
 const you = (page: Page) => page.getByRole("button", { name: /^You: / });
 const row = (page: Page) => page.getByRole("button", { name: "Sign out of this phone" });
@@ -12,7 +12,7 @@ async function open(page: Page, context: Parameters<typeof setup>[0], width = 39
   await setup(context, page, [], { pin: null });
   await page.setViewportSize({ width, height });
   await page.goto("/customer/");
-  await page.evaluate(() => localStorage.setItem("gs-pin", "110016"));
+  await page.evaluate((p) => { localStorage.setItem("gs-pin", p.pin); localStorage.setItem("gs-place", JSON.stringify(p)); }, placeAt("110016"));   // story 1994: a postal code alone is dropped at load
   await page.reload();
   await you(page).click();
   if (tap) await row(page).click();

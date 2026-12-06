@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Epic 1986, W1: the WebView activity's window, in the page's own background colour, light bars with dark icons. -->
+<resources>
+    <style name="Shell" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/shell_wait</item>   <!-- story 1999: the waiting mark until the page paints -->
+        <item name="android:statusBarColor">@color/backgroundColor</item>
+        <item name="android:navigationBarColor">@color/navigationColor</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -1,4 +1,4 @@
-// Story 1532: the one stored delivery place. It comes back whole, an old phone's postal code and typed words become a place with no point, and only a confirmed point can be ordered to.
+// Story 1532: the one stored delivery place. It comes back whole, an old phone's postal code alone is dropped (story 1994), and only a confirmed point can be ordered to.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,11 +25,15 @@ describe("the stored place", () => {
     expect(loadPlace(s)).toBeNull();
     expect(s.getItem("gs-pin")).toBeNull();
   });
-  it("an older build's postal code and typed words become a place with no point, not confirmed", () => {
+  // Story 1994 (was story 1532's "a place with no point"): an older build kept only a postal code, for ever. It may be another city's, so it is dropped at load,
+  // with the kitchen remembered for it, and the phone starts with no place.
+  it("Given an older build's postal code with no point, when the app loads, then there is no place and its kitchen is forgotten", () => {
     const s = store();
     s.setItem("gs-pin", "110016");
+    s.setItem("gs-kitchen", JSON.stringify({ pin: "110016", kitchen: { id: "k1" } }));
     s.setItem("gs-draft", JSON.stringify({ step: "menu", cart: {}, address: "Flat 4, Green Park", name: "", phone: "" }));
-    expect(loadPlace(s)).toEqual({ address: "Flat 4, Green Park", pin: "110016", lat: null, lng: null, house: "", landmark: "", confirmed: false, id: null });
+    expect(loadPlace(s)).toBeNull();
+    expect([s.getItem("gs-pin"), s.getItem("gs-kitchen")]).toEqual([null, null]);
   });
   it("damaged data is no place, and a place with a bad postal code is no place", () => {
     const s = store();

@@ -90,7 +90,7 @@ test("S4 blocked in the phone settings: the switch is off and locked, with the l
   await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "denied", configurable: true }); });
   await setup(context, page);
   await toYou(page);
-  await expect(page.getByText("Blocked in your phone settings. Settings › Notifications › GoServe, then come back.")).toBeVisible();
+  await expect(page.getByText("Blocked for GoServe. Allow notifications for GoServe in settings, then come back.")).toBeVisible();
   const row = page.getByRole("switch", { name: /Order alerts/ });
   await expect(row).not.toBeChecked();
   await expect(row).toBeDisabled();

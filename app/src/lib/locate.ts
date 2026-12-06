@@ -1,3 +1,5 @@
+import { askShell, inAppAgent } from "./shellBridge";
+
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location. The browser gives the place; OpenStreetMap's reverse lookup (Nominatim, no key) gives the address.
 // One call per customer, only after they allow location. Any failure is "type it by hand". Public server rules (1 call a second, our page as the referrer) are met by one call.
 // Later, for many customers: a small proxy with a cache (the policy asks for it).
@@ -70,30 +72,70 @@ export async function reverseAddress(lat: number, lng: number, fetchFn: typeof f
   }
 }
 
+// Epic 1986, W2 and W3 (ADR-029): the Play app is a WebView of its own (the user agent mark "GoServeApp/"), with no navigator.permissions. The page asks Android
+// through the bridge: locationState with no tap, askLocation on a tap. The app's activity is in front, so Android's popup always shows (the Chrome shell's
+// background popup on Android 14 was story 1988). The story 1988 rules live in the app (LocationAsk.java).
+type Shell = { inShell: boolean; state: () => Promise<string | null>; ask: () => Promise<string | null>; on?: () => Promise<string | null> };
+const shellNow = (): Shell => ({
+  inShell: typeof navigator !== "undefined" && inAppAgent(navigator.userAgent),
+  state: () => askShell("locationState"),
+  ask: () => askShell("askLocation", 10 * 60_000),
+  on: () => askShell("locationOn"),   // review of 1995: the phone's own switch; an older app answers "unknown"   // the customer may sit on the popup, or in the app's settings, for a while
+});
+
 // The phone's place, once. Rejects when location is not allowed or not found.
 // Story 1548: the fix also says how rough it is (accuracy, metres) and how fast the phone moves (speed, metres a second); null when the phone does not say.
 export type Phone = Place & { accuracy: number | null; speed: number | null };
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-export const currentPlace = (): Promise<Phone> =>
+const geoState = async (): Promise<string | undefined> => {
+  try { return (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { return undefined; }   // never asked
+};
+/** A tap's read of the phone: every screen's "Use my current location" comes here. In the Play app Android asks first; with no yes, nothing is read. */
+export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
+  // Story 1995: the "no" carries the state, so the words say "blocked" only when the app's settings are the one way left (state "denied").
+  if (shell.inShell && (await shell.state()) !== "granted" && (await shell.ask()) !== "granted") throw { code: 1, state: (await shell.state()) ?? "unknown", app: true };
+  if (shell.inShell && (await shell.on?.()) === "off") throw { code: 2, switchOff: true };   // allowed, but the switch is off: say it for sure, and skip a read that can only fail
+  // Story 1989: no fix in time (code 3) with the phone's location on is often only a slow first fix, so it reads once more before it gives up.
+  // Review: the second read is short (5 s), so a tap waits at most 15 s, not 20 s.
+  // Story 1995: code 1 is also what a browser gives when the phone's own switch is off. The site's permission, read now, tells them apart (locWhy).
+  const state = async () => (shell.inShell ? await shell.state() : await geoState()) ?? "unknown";
+  return readPlace().catch((e) => (e?.code === 3 ? readPlace(5_000) : Promise.reject(e))).catch(async (e) => Promise.reject(e?.code === 1 ? { code: 1, state: await state() } : e));
+};
+const readPlace = (timeout = 10_000): Promise<Phone> =>
   new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new Error("no_geolocation"));
-    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: num(p.coords.accuracy), speed: num(p.coords.speed) }), reject, { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 });
+    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: num(p.coords.accuracy), speed: num(p.coords.speed) }), reject, { enableHighAccuracy: false, timeout, maximumAge: 60_000 });
   });
 
 // Bug 1526: every failure was called "blocked". The browser's error code says which it is: 1 blocked for this app, 2 the phone's location is off or gives no fix, 3 too slow.
+// Story 1989: each cause has its own words and way out. 1 is blocked for GoServe (in the Play app also the shell's ask with no grant): allow it in settings, which
+// covers both the app's settings and a browser's site settings. 2 is the phone's switch off, or no location provider: the browser's code cannot tell these apart,
+// so the words say "may be off". 3 is no fix in time with location on, after a second read (currentPlace): try again.
 // "ask": the phone was never asked (no permission yet), so nothing failed. "still": blocked, tapped again and blocked again, so the second tap says something new.
-export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none";   // none (story 1530): an error with no code; the line claims no cause
+// Story 1995: code 1 says "blocked" only when the site's permission is denied. Granted means the site is allowed, so it is the phone's switch ("off"). With no
+// answer (the Play app's WebView, an older iPhone) or "prompt" (the ask was closed; Safari also says it after a grant) the page cannot tell: "either", then
+// "again" on the next tap, words true for both. Review of 1995: in the Play app "prompt" after Android's popup is a known fact (the person said no and Android can
+// still ask), so it says that: "refused", and the way out is the next tap, not settings.
+export type LocWhy = "ask" | "denied" | "still" | "off" | "slow" | "none" | "either" | "again" | "refused" | "switchOff";   // switchOff: the Play app read the switch   // none (story 1530): an error with no code; the line claims no cause
 const WORDS: Record<LocWhy, [string, string]> = {
   ask: ["We can't see where you are right now", "Tap Use current location"],
-  denied: ["Location is off or blocked", "Turn on location in your phone settings"],
-  still: ["Still off or blocked", "Turn on location in your phone's settings"],
-  off: ["Your phone's location is off", "Turn it on"],
-  slow: ["Finding you is taking too long", "Try again"],
+  denied: ["Location is blocked for GoServe", "Allow location for GoServe in settings"],
+  still: ["Still blocked for GoServe", "Allow location for GoServe in settings"],
+  off: ["Your phone's location may be off", "Turn it on"],
+  slow: ["Your phone has not found you yet", "Try again"],
   none: ["We could not find where you are", "Try again"],
+  either: ["Location is off or not allowed", "Turn on location and allow GoServe in settings"],
+  again: ["Still no location for GoServe", "Turn on location and allow GoServe in settings"],
+  refused: ["You did not allow location", "Allow it when your phone asks"],
+  switchOff: ["Your phone's location is off", "Turn it on"],
 };
 export const locWhy = (e: unknown, before?: LocWhy | null): LocWhy => {
-  const code = (e as { code?: unknown } | null)?.code;
-  return code === 1 ? (before === "denied" || before === "still" ? "still" : "denied") : code === 3 ? "slow" : code === 2 ? "off" : "none";
+  const { code, state, app, switchOff } = (e ?? {}) as { code?: unknown; state?: unknown; app?: unknown; switchOff?: unknown };
+  if (switchOff === true) return "switchOff";
+  if (code === 1 && state === "denied") return before === "denied" || before === "still" ? "still" : "denied";
+  if (code === 1 && app === true && state === "prompt") return "refused";
+  if (code === 1 && state !== "granted") return before === "either" || before === "again" ? "again" : "either";
+  return code === 1 || code === 2 ? "off" : code === 3 ? "slow" : "none";
 };
 /** The true words for a cause: the fact, and the way out. `out` is the other way this screen offers ("search above"). */
 export const locWords = (why: LocWhy, out: string): { title: string; sub: string } => ({ title: WORDS[why][0], sub: `${WORDS[why][1]}, or ${out}.` });   // the way out is the screen's own: "pick a place" only where there is a list
@@ -103,15 +145,14 @@ export const locLine = (why: LocWhy, out: string): string => { const w = locWord
 // Item 14 (owner, 1 Dec 2026): by itself the app reads the phone's place only when permissions.query says "granted" right now. The old mark gs-loc-ok (story 1610, for
 // Safari on iPhone, which says "prompt" after a grant) came from Chrome, not from the Android app's own permission, and let Android's popup show with no tap. It is gone.
 // iPhone is untested after this change: Safari may now show "ask" on every open until a tap.
-export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000): Promise<Phone | LocWhy> {
+export async function findPhone(tap: boolean, before: LocWhy | null = null, waitMs = 5000, shell: Shell = shellNow()): Promise<Phone | LocWhy> {
   if (!tap) {
-    let state: string | undefined;
-    try { state = (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { /* never asked */ }
+    const state = shell.inShell ? await shell.state() : await geoState();
     if (state === "denied") return "denied";
     if (state !== "granted") return "ask";
   }
   try {
-    const at = await (tap ? currentPlace() : Promise.race([currentPlace(), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));
+    const at = await (tap ? currentPlace(shell) : Promise.race([currentPlace(shell), new Promise<never>((_, no) => setTimeout(() => no({ code: 3 }), waitMs))]));
     return at;
   } catch (e) {
     const why = locWhy(e, before);
