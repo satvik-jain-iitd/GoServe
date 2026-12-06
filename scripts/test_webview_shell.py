@@ -32,6 +32,18 @@ class WebViewShell(unittest.TestCase):
     def test_only_our_site_loads_inside(self):
         self.assertIn("ShellRules.inside(", self.text)
 
+    def test_no_chrome_shell_part_is_left(self):
+        # goserve-qa on W1: the dead TWA parts go. The helper library also brought the location and internet asks, so the manifest names them itself.
+        gradle = open(os.path.join(SRC, "..", "..", "build.gradle")).read()
+        man = open(os.path.join(SRC, "AndroidManifest.xml")).read()
+        # The helper library line itself stays until the owner says yes to the downloads that replace its versions (see build.gradle).
+        self.assertNotIn("assetStatements", gradle)
+        for word in ("androidbrowserhelper", "asset_statements", "DelegationService", "customtabs"):
+            self.assertNotIn(word, man)
+        self.assertFalse(os.path.exists(os.path.join(SRC, "java", "in", "goserve", "customer", "DelegationService.java")))
+        for perm in ("INTERNET", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"):
+            self.assertIn(f'android.permission.{perm}"', man)
+
 
 if __name__ == "__main__":
     unittest.main()

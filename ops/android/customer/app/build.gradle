@@ -92,9 +92,6 @@ android {
         // handle Intents to open host url of the application.
         resValue "string", "hostName", twaManifest.hostName
 
-        // Story #1997: the app's side of the trust (was in strings.xml) follows the host too.
-        resValue "string", "assetStatements", '[{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://' + twaManifest.hostName + '\\"}}]'
-
         // This attribute sets the status bar color for the TWA. It can be either set here or in
         // `res/values/colors.xml`. Setting in both places is an error and the app will not
         // compile. If not set, the status bar color defaults to #FFFFFF - white.
@@ -226,14 +223,15 @@ repositories {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    
-        implementation 'com.google.androidbrowserhelper:locationdelegation:1.1.2'
-    
-        implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
 
     // Firebase FCM - Native Push Notifications (Chrome branding hatane ke liye)
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'
+    // Epic 1986: the Chrome-shell helper libraries are no longer used by the code or the manifest. They still pin the androidx versions the app
+    // ships today; dropping them needs new downloads, so they go in the same step as W6's Credential Manager library (owner's yes for downloads).
+    implementation 'com.google.androidbrowserhelper:locationdelegation:1.1.2'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
+
     testImplementation 'junit:junit:4.13.2'   // story 1901: ./gradlew testDebugUnitTest
     
 }
