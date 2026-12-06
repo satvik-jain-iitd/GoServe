@@ -1,4 +1,5 @@
 // Story #668 (boards A1 to A3): the customer's own address from the phone's location, through OpenStreetMap's reverse lookup (no key). Any failure means "type it by hand".
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { addressFrom, boxWhy, currentPlace, findPhone, inPlayApp, locLine, locWhy, locWords, readNearestPin, reverseAddress } from "../../src/lib/locate";
 
@@ -257,5 +258,15 @@ describe("every tap path asks the shell first (story 1988)", () => {
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => { order.push("read"); ok({ coords: { latitude: 1, longitude: 2 } }); } }, permissions: { query: async () => ({ state: "prompt" }) } });
     await currentPlace({ inShell: true, open: () => order.push("open"), back: async () => { order.push("back"); } });
     expect(order).toEqual(["open", "back", "read"]);
+  });
+});
+
+// Story 1988, found on the emulator: the Play app's first page is left (a sign-in redirect, a reload), and the next page's referrer is the site itself. So the mark
+// is set at boot, on the first page, not at the first tap.
+describe("the Play app is marked at boot (story 1988)", () => {
+  it("main.tsx marks it before anything else runs", () => {
+    const main = readFileSync("src/main.tsx", "utf8");
+    expect(main).toMatch(/inPlayApp\(document\.referrer, sessionStorage\)/);
+    expect(main.indexOf("inPlayApp(")).toBeLessThan(main.indexOf("createRoot("));
   });
 });
