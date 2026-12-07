@@ -3,7 +3,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ID, order, setup } from "./helpers";
 
-const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const card = (page: Page) => page.getByRole("region", { name: "How was it?" });
 const row = (page: Page, name: "Food" | "Rider") => card(page).getByRole("group", { name });
 const star = (page: Page, name: "Food" | "Rider", n: number) => row(page, name).getByRole("button", { name: `${n} of 5` });
@@ -111,16 +110,27 @@ test("rule 23: Saved takes a place kept for it; the card does not grow or move a
   expect(await card(page).boundingBox()).toEqual(before);
 });
 
-for (const size of SIZES) {
-  for (const hasRider of [true, false]) {
-    test(`AC-6 at ${size.width} by ${size.height}, ${hasRider ? "with" : "without"} the Rider row: no scroll, Call support above Share feedback`, async ({ page, context }) => {
-      await page.setViewportSize(size);
-      await fromHistory(context, page, { food: null, rider: null, has_rider: hasRider });
-      await expect(card(page)).toBeVisible();
-      const scrolls = await page.evaluate(() => [document.documentElement.scrollHeight <= innerHeight, [...document.querySelectorAll(".ui-scroll")].every((e) => e.scrollHeight <= e.clientHeight)]);
-      expect(scrolls).toEqual([true, true]);
-      const foot = await page.locator(".ui-bottom").locator("a, button").allTextContents();
-      expect(foot.slice(-1)).toEqual(["Share feedback"]);
-    });
-  }
+// AC-6 (owner, 7 Dec 2026, option A): 390x844 fits with no scroll; on a short phone the page scrolls, the foot stays fixed with both buttons,
+// and the last star row scrolls fully into view above the foot.
+for (const hasRider of [true, false]) {
+  test(`AC-6 at 390 by 844, ${hasRider ? "with" : "without"} the Rider row: no scroll, Share feedback last in the foot`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fromHistory(context, page, { food: null, rider: null, has_rider: hasRider });
+    await expect(card(page)).toBeVisible();
+    const scrolls = await page.evaluate(() => [document.documentElement.scrollHeight <= innerHeight, [...document.querySelectorAll(".ui-scroll")].every((e) => e.scrollHeight <= e.clientHeight)]);
+    expect(scrolls).toEqual([true, true]);
+    expect((await page.locator(".ui-bottom").locator("a, button").allTextContents()).slice(-2)).toEqual(["Call support", "Share feedback"]);
+  });
+  test(`AC-6 at 360 by 640, ${hasRider ? "with" : "without"} the Rider row: the page scrolls, the foot stays, the last row shows whole above it`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await fromHistory(context, page, { food: null, rider: null, has_rider: hasRider });
+    await expect(card(page)).toBeVisible();
+    const foot = page.locator(".ui-bottom");
+    const before = await foot.boundingBox();
+    await page.locator(".ui-scroll").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    expect(await foot.boundingBox()).toEqual(before);
+    const last = await row(page, hasRider ? "Rider" : "Food").boundingBox();
+    expect(last!.y + last!.height).toBeLessThanOrEqual(before!.y);
+    expect((await foot.locator("a, button").allTextContents()).slice(-2)).toEqual(["Call support", "Share feedback"]);
+  });
 }
