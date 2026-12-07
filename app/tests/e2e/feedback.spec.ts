@@ -92,7 +92,7 @@ for (const [path, role, sent] of [["/customer/", "customer", "customer"], ["/kit
     net.state.admin = true;
     await page.goto(path);
     await page.evaluate(() => window.dispatchEvent(new Event("gs-feedback")));   // the Send feedback row on the You page does the same
-    await page.getByLabel("What happened?").fill(`A note from the ${role}`);
+    await page.getByLabel(role === "customer" ? "How can we improve?" : "What happened?").fill(`A note from the ${role}`);   // story 2004: the customer's one box
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByTestId("feedback-sent")).toContainText("Sent. Thank you.");
     expect(net.calls.feedback).toHaveLength(1);

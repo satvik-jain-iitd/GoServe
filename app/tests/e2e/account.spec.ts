@@ -12,7 +12,7 @@ test("S1 a tap on a slip opens it, a delivered slip (the tracker) has Share feed
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible();
-  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();   // story 2003: a link to the form
   await expect(page.locator(".ui-bottom").getByRole("button", { name: "Back to menu" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Order again/ })).toHaveCount(0);
 });
@@ -57,12 +57,12 @@ test("S4 with an order open, You shows no strip; the live order is the capsule o
   await expect(page.getByRole("heading", { name: "Your order", exact: true })).toBeVisible();
 });
 
-test("S5 Send feedback opens the Feedback sheet", async ({ page, context }) => {
+test("S5 Help us improve opens its sheet over You (story 2004; before: Send feedback)", async ({ page, context }) => {
   await setup(context, page);
   await page.goto("/customer/");
   await you(page).click();
-  await page.getByRole("button", { name: "Send feedback" }).click();
-  await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
+  await page.getByRole("button", { name: /^Help us improve/ }).click();
+  await expect(page.getByRole("dialog", { name: "Help us improve" })).toBeVisible();
 });
 
 test("S6 Sign out of this phone asks in a sheet first, then wipes what the phone remembers", async ({ page, context }) => {
