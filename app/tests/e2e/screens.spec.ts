@@ -35,5 +35,5 @@ test("story 1745: the cancelled screen's foot holds Call support above Share fee
   await page.setViewportSize({ width: 412, height: 915 });
   await STEPS.cancelled(context, page, "/customer/");
   await expect(page.getByRole("link", { name: /Call support/ })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Share feedback" })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Share feedback" })).toHaveCount(1);   // story 2003: a link to the form
 });
