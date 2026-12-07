@@ -50,7 +50,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       const name = req.url().split("/rest/v1/rpc/")[1].split("?")[0];
       calls.rpc.push({ name, body: JSON.parse(req.postData() ?? "{}") });
       if (state.rpcError && state.rpcError.name === name) return json(route, 400, { message: state.rpcError.message, details: state.rpcError.details });   // #466: one database function refuses with this code
-      if (name === "feedback_save_v2") {   // story 1751: the report is saved by the database function; when feedbackDown is set the phone cannot reach the server
+      if (name === "feedback_save_v2" || name === "feedback_save_v3") {   // story 1751 (v3: story 2004): the report is saved by the database function; when feedbackDown is set the phone cannot reach the server
         if (state.feedbackDown) return route.abort("internetdisconnected");
         calls.feedback.push({ headers: req.headers(), body: JSON.parse(req.postData() ?? "{}") });
         return json(route, 200, state.feedbackReply ?? { ok: true, id: "f1" });
