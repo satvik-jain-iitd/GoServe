@@ -1,5 +1,6 @@
 // The customer's side after placing, to the Ink v3 boards 05, 06 and 07 (story H10c, #193; stories #48 and S-C): the slip with its stamp, the tracker, the delivery question and the cash line.
 import { RateCard } from "./RateCard";
+import { formLink, formTapped } from "../lib/feedbackForm";
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { shortId, statusLabel, trackerSteps } from "../lib/kitchen";
@@ -48,6 +49,7 @@ type Props = {
   track?: Track;                // story #691: On the way, with the rider's place known
   eta?: Eta | null;             // story #1015: the server's delivery time
   declined?: { reason: string; at: string; by?: string | null } | null;   // story #934: the kitchen said no, in its own words
+  who?: { name?: string | null; phone?: string | null };   // story 2003: filled into the feedback form when known
 };
 export type Track = { you: LatLng | null; rider: Point; name: string; phone: string | null };   // story 1497: `you` is the order's own drop point; null when the order has none
 export type Pay = {
@@ -89,7 +91,7 @@ function Countdown({ startedAt }: { startedAt: string | null }) {
 const STEP_WORDS: Record<string, string> = { ready: "Ready, rider picks up", delivered: "Delivered" };
 const STAMP: Record<string, string> = { placed: "placed", accepted: "accepted", preparing: "cooking", ready: "ready", out_for_delivery: "out", delivered: "delivered", cancelled: "cancelled" };
 
-export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedAt, lines, kitchenName, headWait, pin, kitchenPhone, address, error, onMenu, onBack, backLabel, cancelledAt, supportPhone, onCancel, cancelling, rider, onCall, pay, track, atDoor, times, declined, eta }: Props) {
+export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedAt, lines, kitchenName, headWait, pin, kitchenPhone, address, error, onMenu, onBack, backLabel, cancelledAt, supportPhone, onCancel, cancelling, rider, onCall, pay, track, atDoor, times, declined, eta, who }: Props) {
   const dropCode = useDeliveryCode(order.id, status);   // story 1668: null unless the server answers a code
   const riderPhone = (status === "out_for_delivery" ? track?.phone ?? rider?.phone : status === "ready" ? rider?.phone : null) || null;   // the track exists only on the way; the rider card is there from ready
   const [askCancel, setAskCancel] = useState(false);   // story #1227: the cancel sheet
@@ -199,7 +201,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
         {!riderPhone && kitchenPhone && (status === "placed" || status === "accepted" || status === "preparing" || !!declined) && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
         {declined && <button type="button" className="ui-btn big" onClick={onMenu}>Order something else</button>}   {/* story 1458 (board T2b): the main button last, as on every end slip */}
         {(delivered || gone) && supportPhone && <a href={`tel:${supportPhone}`} className="ui-btn ghost big">Call support</a>}   {/* story 1658: a finished order has one door for help */}
-        {(delivered || gone) && <button type="button" className="ui-btn big" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}>Share feedback</button>}   {/* the feedback sheet takes the open order from the app */}
+        {(delivered || gone) && <a className="ui-btn big" href={formLink({ no: shortId(order.id), name: who?.name, phone: who?.phone })} target="_blank" rel="noopener noreferrer" onClick={() => formTapped()}>Share feedback</a>}   {/* story 2003: the owner's Google Form, opened outside the app */}
       </div>
     </>
   );

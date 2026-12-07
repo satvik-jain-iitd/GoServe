@@ -74,8 +74,8 @@ describe("analytics", () => {
     expect(ph.init.mock.calls[0][1].api_host).toBe("https://x.example");
   });
 
-  it("S4 the events (story 1680 adds rating_saved), and capture sends the name and its props", async () => {
-    expect([...EVENTS]).toEqual(["first_open", "code_ok", "address_set", "order_placed", "delivered_yes", "feedback_sent", "cancel_failed", "error_shown", "rating_saved"]);
+  it("S4 the events (story 1680 adds rating_saved, story 2003 feedback_form_opened), and capture sends the name and its props", async () => {
+    expect([...EVENTS]).toEqual(["first_open", "code_ok", "address_set", "order_placed", "delivered_yes", "feedback_sent", "cancel_failed", "error_shown", "rating_saved", "feedback_form_opened"]);
     resetAnalytics();
     const ph = fakePosthog();
     await initAnalytics({ VITE_POSTHOG_KEY: "k" }, (async () => ph) as never, store());
