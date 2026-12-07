@@ -113,11 +113,19 @@ describe("sendFeedback (story 1751: the database function, not the webhook)", ()
   const R = { action: "feedback", session_id: "s1", role: "kitchen", screen: "/", order_id: "", doing: "other", text: "hi", context: { a: 1 } } as Report;
   const client = (answer: () => Promise<{ data?: unknown; error?: { message: string } | null; status?: number }>, seen: { name?: string; args?: Record<string, unknown> } = {}) =>
     ({ rpc: async (name: string, args: Record<string, unknown>) => { seen.name = name; seen.args = args; return answer(); } }) as unknown as SupabaseClient;
-  it("calls feedback_save_v2 with the words, not the session, and returns the new id", async () => {
+  it("calls feedback_save_v3 (story 2004) with the words and the note's id, not the session, and returns the new id", async () => {
     const seen: { name?: string; args?: Record<string, unknown> } = {};
     expect(await sendFeedback(R, client(async () => ({ data: { ok: true, id: "f1" }, error: null }), seen))).toBe("f1");
-    expect(seen.name).toBe("feedback_save_v2");
-    expect(seen.args).toEqual({ p_role: "kitchen", p_screen: "/", p_order: null, p_doing: "other", p_text: "hi", p_context: { a: 1 } });
+    expect(seen.name).toBe("feedback_save_v3");
+    expect(seen.args).toEqual({ p_role: "kitchen", p_screen: "/", p_order: null, p_doing: "other", p_text: "hi", p_context: { a: 1 }, p_note: null });
+    await sendFeedback({ ...R, note_id: "n-1" }, client(async () => ({ data: { ok: true, id: "f1" }, error: null }), seen));
+    expect(seen.args?.p_note).toBe("n-1");
+  });
+  it("story 2004: every built note has its own id; a customer note keeps 500 letters, a staff note 300", () => {
+    const a = buildPayload({ ...base, role: "customer", text: "x".repeat(600) }), b = buildPayload({ ...base, text: "x".repeat(600) });
+    expect(a.note_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.note_id).not.toBe(b.note_id);
+    expect([a.text.length, b.text.length]).toEqual([500, 300]);
   });
   it("a named refusal shows the server's true words; a dead network is code network", async () => {
     await expect(sendFeedback(R, client(async () => ({ data: { ok: false, error: "too_many", message: "You have sent a lot of notes. Try again in an hour." }, error: null })))).rejects.toMatchObject({ code: "too_many", message: "You have sent a lot of notes. Try again in an hour." });
