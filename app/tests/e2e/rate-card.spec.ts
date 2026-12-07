@@ -81,6 +81,26 @@ test("the saved stars do not load: the head says so, and a tap still saves", asy
   await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
 });
 
+test("the read fails on an order with no rider: the page's own order says so, the Food row only", async ({ page, context }) => {
+  const net = await setup(context, page, [{ ...delivered(), rider_id: null }]);
+  net.state.ratingDown = true;
+  await page.goto("/customer/");
+  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: /Butter Chicken/ }).click();
+  await expect(card(page).getByRole("status")).toHaveText("Not loaded");
+  await expect(row(page, "Rider")).toHaveCount(0);
+});
+
+test("the read fails on an order a rider brought: both rows", async ({ page, context }) => {
+  const net = await setup(context, page, [{ ...delivered(), rider_id: "r-1" }]);
+  net.state.ratingDown = true;
+  await page.goto("/customer/");
+  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: /Butter Chicken/ }).click();
+  await expect(card(page).getByRole("status")).toHaveText("Not loaded");
+  await expect(row(page, "Rider")).toBeVisible();
+});
+
 test("an order with no rider shows the Food row only", async ({ page, context }) => {
   await fromHistory(context, page, { food: null, rider: null, has_rider: false });
   await expect(row(page, "Food")).toBeVisible();
