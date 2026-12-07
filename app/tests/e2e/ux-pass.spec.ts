@@ -18,18 +18,18 @@ test("D1 D2 nothing sits under any board: no title, no floating Feedback, no leg
   }
 });
 
-test("D2 D10 the customer You tab ends with Send feedback and then Privacy · Terms", async ({ page, context }) => {
+test("D2 D10 the customer You tab ends with Help us improve (epic 2002; before: Send feedback) and then Privacy · Terms", async ({ page, context }) => {
   await setup(context, page);
   await page.goto("/customer/");
   await page.getByRole("button", { name: /^You: / }).click();
   const rows = page.locator(".ui-you-page");
-  await expect(rows.getByRole("button", { name: "Send feedback" })).toBeVisible();
+  await expect(rows.getByRole("button", { name: /^Help us improve/ })).toBeVisible();
   const legal = rows.locator(".ui-legal");
   await expect(legal.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy/");
   await expect(legal.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms/");
   expect(await page.evaluate(() => { const b = document.querySelector(".ui-you-page .ui-row")!; const l = document.querySelector(".ui-legal")!; return b.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING; })).toBeTruthy();   // legal comes after
-  await page.getByRole("button", { name: "Send feedback" }).click();
-  await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
+  await page.getByRole("button", { name: /^Help us improve/ }).click();
+  await expect(page.getByRole("dialog", { name: "Help us improve" })).toBeVisible();
 });
 
 test("D3 D11 D12 the staff apps have a Send feedback row that opens the sheet, and the tabs read Delivery / Today / Me and New / Cooking / Today", async ({ page, context }) => {
