@@ -105,7 +105,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-table { width: 100%; border-collapse: collapse; }
 .ui-table th, .ui-table td { padding: var(--gs-space-2) var(--gs-space-3); text-align: right; border-bottom: 1px solid var(--md-outline-variant); font-family: var(--gs-font-mono); }
 .ui-table th:first-child, .ui-table td:first-child { text-align: left; }
-.ui-table th { color: var(--gs-text-muted); font-weight: 400; font-size: var(--gs-text-sm); }
+.ui-table th { color: var(--gs-text-muted); font-weight: 400; font-size: var(--gs-mono-xs); }
 .ui-kitchen h2 { margin: 0; font-family: var(--gs-font-display); font-size: var(--gs-display-xl); font-weight: 800; line-height: 0.98; letter-spacing: -0.02em; }
 
 @keyframes ui-rise { from { transform: translateY(2rem); } to { transform: none; } }
@@ -218,7 +218,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-slip-line { margin: 0; text-align: center; }
 .ui-landing-head .ui-kicker, .ui-welcome-kicker { font-size: clamp(10px, 2.9vw, 13px); overflow-wrap: anywhere; }   /* one line at a normal phone width; a bigger text size on Android wraps under the logo instead of running past the edge (story 1123) */
 .ui-landing-foot { margin-top: auto; padding-top: var(--gs-space-5); display: flex; flex-direction: column; gap: var(--gs-space-2); text-align: center; }
-.ui-landing-foot .ui-kicker { font-size: var(--gs-text-sm); }
+.ui-landing-foot .ui-kicker { font-size: var(--gs-mono-xs); }
 .ui-legal { margin: var(--gs-space-4) 0 var(--gs-space-2); text-align: center; font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }   /* story 242: Privacy · Terms at the end of You */
 .ui-legal a { color: inherit; }
 .ui-slip-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
@@ -522,7 +522,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-welcome .ui-slip-body { gap: var(--gs-space-4); }
 .ui-welcome-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
 .ui-welcome-foot { margin: auto 0 0; text-align: center; font-family: var(--gs-font-mono); font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }
-.ui-or { display: flex; align-items: center; gap: var(--gs-space-3); color: var(--gs-text-muted); font-family: var(--gs-font-mono); font-size: var(--gs-text-sm); }
+.ui-or { display: flex; align-items: center; gap: var(--gs-space-3); color: var(--gs-text-muted); font-family: var(--gs-font-mono); font-size: var(--gs-mono-xs); }
 .ui-or span:first-child, .ui-or span:last-child { flex: 1; height: 1px; background: var(--md-outline-variant); }
 /* story 691, boards T2 and T3: the rider on a map */
 .ui-mapcard { margin: var(--gs-space-3) 0 0; border: 1px solid var(--md-outline-variant); border-radius: 6px; overflow: hidden; background: var(--md-surface); }
