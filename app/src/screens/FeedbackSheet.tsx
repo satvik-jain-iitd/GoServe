@@ -57,7 +57,7 @@ export function FeedbackSheet({ role, screen, order, getSession, send, button = 
   }, []);
 
   async function submit() {
-    if (customer && !text.trim()) { setError("Write a few words first"); return; }
+    if (customer && !text.trim()) { setError("Write a few words first."); return; }
     setBusy(true);
     setError(null);
     setCard(null);

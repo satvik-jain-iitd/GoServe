@@ -57,7 +57,7 @@ test("AC-4 an empty Send shows the line and sends nothing; Send is never grey", 
   const net = await openSheet(context, page);
   await expect(sheet(page).getByRole("button", { name: "Send" })).toBeEnabled();
   await sheet(page).getByRole("button", { name: "Send" }).click();
-  await expect(sheet(page).getByRole("alert")).toHaveText("Write a few words first");
+  await expect(sheet(page).getByRole("alert")).toHaveText("Write a few words first.");
   expect(saves(net)).toHaveLength(0);
 });
 
