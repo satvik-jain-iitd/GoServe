@@ -4,20 +4,19 @@ import { setup } from "./helpers";
 
 const openSheet = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("gs-feedback")));
 
-test("S1 the Send feedback row says what happens on tap", async ({ page, context }) => {
+test("S1 the Help us improve row says what happens on tap (epic 2002; before: Send feedback, story 661)", async ({ page, context }) => {
   await setup(context, page);
   await page.goto("/customer/");
   await page.getByRole("button", { name: "You" }).click();
-  await expect(page.getByText("Two lines is enough. We read every note.")).toBeVisible();
+  await expect(page.getByText("Tell us what to fix or add. We read every note.")).toBeVisible();
 });
 
-test("S2 the customer's Feedback list is the four customer choices, Something else picked", async ({ page, context }) => {
+test("S2 the customer's sheet has no list, only the one box (epic 2002; before: four customer choices, story 661)", async ({ page, context }) => {
   await setup(context, page);
   await page.goto("/customer/");
   await openSheet(page);
-  const pick = page.getByLabel("What were you doing?");
-  expect(await pick.locator("option").allTextContents()).toEqual(["Ordering", "Tracking my order", "Paying the rider", "Something else"]);
-  await expect(pick).toHaveValue("Something else");
+  await expect(page.getByLabel("How can we improve?")).toBeVisible();
+  await expect(page.getByLabel("What were you doing?")).toHaveCount(0);
   await expect(page.getByText("Add a screenshot (optional)")).toHaveCount(0);   // #1751: words only
 });
 
@@ -31,16 +30,14 @@ test("S3 the kitchen app keeps the full list with nothing picked", async ({ page
   await expect(pick).toHaveValue("");
 });
 
-test("S4 a customer's pick goes out as a stored kind and as the words the customer chose", async ({ page, context }) => {
+test("S4 a customer's note goes out as kind other, with no pick (epic 2002; before: the customer's pick, story 661)", async ({ page, context }) => {
   const net = await setup(context, page);
   await page.goto("/customer/");
   await openSheet(page);
-  await page.getByLabel("What happened?").fill("The bill looks wrong");
-  await page.getByLabel("What were you doing?").selectOption("Paying the rider");
+  await page.getByLabel("How can we improve?").fill("The bill looks wrong");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("feedback-sent")).toBeVisible();
-  expect(net.calls.feedback[0].body).toMatchObject({ p_doing: "delivering" });
-  expect(net.calls.feedback[0].body.p_context.topic).toBe("Paying the rider");
+  expect(net.calls.feedback[0].body).toMatchObject({ p_doing: "other" });
 });
 
 test("S5 the privacy and terms pages carry the new contact address", async ({ page }) => {

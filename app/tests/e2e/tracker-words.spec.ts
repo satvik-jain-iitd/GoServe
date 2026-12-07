@@ -21,7 +21,7 @@ test("S2 a cancelled order says there is nothing to pay once and offers Share fe
   net.push("UPDATE", order("cancelled", "2020-01-01T10:01:00Z"));
   await expect(page.locator(".ui-stamp", { hasText: "Cancelled" })).toBeVisible({ timeout: 5000 });
   await expect(page.getByText("Nothing to pay")).toHaveCount(1);
-  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();
 });
 
 test("S3 a refused cancel (cannot_cancel) tells the customer the kitchen has started cooking", async ({ page, context }) => {

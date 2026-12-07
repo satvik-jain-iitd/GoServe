@@ -8,7 +8,7 @@ const lines = (loc: ReturnType<Page["locator"]>) => loc.evaluate((e) => { const 
 const settle = (page: Page) => page.evaluate(async () => { await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))); });
 
 const openers: Record<string, (page: Page) => Promise<void>> = {
-  customer: async (page) => { await page.goto("/customer/"); await page.getByRole("button", { name: /^You: / }).click(); await page.getByRole("button", { name: /Send feedback/ }).click(); },
+  customer: async (page) => { await page.goto("/customer/"); await page.getByRole("button", { name: /^You: / }).click(); await page.getByRole("button", { name: /^Help us improve/ }).click(); },   // story 2004
   console: async (page) => { await page.goto("/console/"); await page.getByRole("button", { name: "Feedback" }).click(); },
 };
 
@@ -17,7 +17,7 @@ for (const [app, open] of Object.entries(openers)) for (const [w, h] of [[360, 6
     await setup(context, page);
     await page.setViewportSize({ width: w, height: h });
     await open(page);
-    const sheet = page.getByRole("dialog", { name: "Feedback" });
+    const sheet = page.getByRole("dialog", { name: app === "customer" ? "Help us improve" : "Feedback" });
     await expect(sheet).toBeVisible();
     await settle(page);
     const close = sheet.getByRole("button", { name: "Close", exact: true }), send = sheet.getByRole("button", { name: "Send", exact: true });

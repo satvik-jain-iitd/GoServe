@@ -57,18 +57,13 @@ test("AC-2 Call support dials the number the admin set; with no number the butto
   const p2 = await context.newPage();
   await live(context, p2, null);
   await expect(p2.getByRole("link", { name: "Call support" })).toHaveCount(0);
-  await expect(p2.getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(p2.getByRole("link", { name: "Share feedback" })).toBeVisible();   // story 2003: a link to the form
 });
 
-test("AC-3 Share feedback opens the feedback sheet tied to this order, and Send saves it with the order", async ({ page, context }) => {
-  const net = await live(context, page);
-  await page.getByRole("button", { name: "Share feedback" }).click();
-  await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
-  await page.getByLabel("What happened?").fill("The food was good");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByTestId("feedback-sent")).toBeVisible();
-  expect(net.calls.feedback).toHaveLength(1);
-  expect(net.calls.feedback[0].body).toMatchObject({ p_order: ID, p_text: "The food was good" });
+test("AC-3 Share feedback is the form link for this order (story 2003; before: the feedback sheet tied to the order)", async ({ page, context }) => {
+  await live(context, page);
+  const href = await page.getByRole("link", { name: "Share feedback" }).getAttribute("href");
+  expect(new URL(href!).searchParams.get("entry.743334366")).toBe(ID.slice(0, 8));
 });
 
 test("AC-4 the foot is the same right after delivery and when the order is opened from History", async ({ page, context }) => {
