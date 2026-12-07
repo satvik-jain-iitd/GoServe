@@ -105,7 +105,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-table { width: 100%; border-collapse: collapse; }
 .ui-table th, .ui-table td { padding: var(--gs-space-2) var(--gs-space-3); text-align: right; border-bottom: 1px solid var(--md-outline-variant); font-family: var(--gs-font-mono); }
 .ui-table th:first-child, .ui-table td:first-child { text-align: left; }
-.ui-table th { color: var(--gs-text-muted); font-weight: 400; font-size: var(--gs-mono-xs); }
+.ui-table th { color: var(--gs-text-muted); font-weight: 400; font-size: var(--gs-text-sm); }
 .ui-kitchen h2 { margin: 0; font-family: var(--gs-font-display); font-size: var(--gs-display-xl); font-weight: 800; line-height: 0.98; letter-spacing: -0.02em; }
 
 @keyframes ui-rise { from { transform: translateY(2rem); } to { transform: none; } }
@@ -218,7 +218,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-slip-line { margin: 0; text-align: center; }
 .ui-landing-head .ui-kicker, .ui-welcome-kicker { font-size: clamp(10px, 2.9vw, 13px); overflow-wrap: anywhere; }   /* one line at a normal phone width; a bigger text size on Android wraps under the logo instead of running past the edge (story 1123) */
 .ui-landing-foot { margin-top: auto; padding-top: var(--gs-space-5); display: flex; flex-direction: column; gap: var(--gs-space-2); text-align: center; }
-.ui-landing-foot .ui-kicker { font-size: var(--gs-mono-xs); }
+.ui-landing-foot .ui-kicker { font-size: var(--gs-text-sm); }
 .ui-legal { margin: var(--gs-space-4) 0 var(--gs-space-2); text-align: center; font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }   /* story 242: Privacy · Terms at the end of You */
 .ui-legal a { color: inherit; }
 .ui-slip-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
@@ -522,7 +522,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-welcome .ui-slip-body { gap: var(--gs-space-4); }
 .ui-welcome-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
 .ui-welcome-foot { margin: auto 0 0; text-align: center; font-family: var(--gs-font-mono); font-size: var(--gs-mono-xs); color: var(--gs-text-muted); }
-.ui-or { display: flex; align-items: center; gap: var(--gs-space-3); color: var(--gs-text-muted); font-family: var(--gs-font-mono); font-size: var(--gs-mono-xs); }
+.ui-or { display: flex; align-items: center; gap: var(--gs-space-3); color: var(--gs-text-muted); font-family: var(--gs-font-mono); font-size: var(--gs-text-sm); }
 .ui-or span:first-child, .ui-or span:last-child { flex: 1; height: 1px; background: var(--md-outline-variant); }
 /* story 691, boards T2 and T3: the rider on a map */
 .ui-mapcard { margin: var(--gs-space-3) 0 0; border: 1px solid var(--md-outline-variant); border-radius: 6px; overflow: hidden; background: var(--md-surface); }
@@ -1300,3 +1300,19 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 @keyframes ui-turn { from { transform: rotate(-60deg); } to { transform: rotate(300deg); } }
 @keyframes ui-fade { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .ui-wait-arc { animation: ui-fade 2s ease-in-out infinite; transform: rotate(-60deg); } }
+
+/* Story 1680 (epic 2002, frames fbv1 1 and 2): "How was it?" under the slip of a delivered order. Head 44 px, rows 52 px, every star a 40x44 target.
+   The head's right keeps a fixed width for one short word ("Saved ✓", "Not saved", "Not loaded"), so a tap moves nothing (rule 23). */
+.ui-rate { background: var(--md-surface); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); }
+.ui-rate-head { display: flex; align-items: center; justify-content: space-between; height: var(--gs-tap); padding: 0 var(--gs-space-4); }
+.ui-rate-head h2 { margin: 0; font-size: var(--gs-text-base); font-weight: 700; }
+.ui-rate-ok { min-width: 5.5em; text-align: right; font-size: var(--gs-text-sm); font-weight: 600; color: var(--gs-deep-green); }
+.ui-rate-row { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 6px 0 var(--gs-space-4); border-top: 1px solid var(--md-outline-variant); font-size: var(--gs-text-base); font-weight: 700; }
+.ui-rate-stars { display: flex; }
+.ui-rate-stars button { width: 40px; height: var(--gs-tap); padding: 9px 7px; border: 0; background: none; color: var(--gs-deep-green); cursor: pointer; }
+.ui-rate-stars button:focus-visible { outline: none; box-shadow: var(--gs-ring); border-radius: var(--gs-radius-s); }
+.ui-rate-stars button:active svg { transform: scale(0.92); }
+.ui-rate-stars svg { display: block; width: 100%; height: 100%; }
+.ui-rate-stars path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.ui-rate-stars button[aria-pressed="true"] path { fill: currentColor; }
+.ui-rate-error { padding: 0 var(--gs-space-4) var(--gs-space-3); color: var(--gs-error); font-size: var(--gs-text-sm); }

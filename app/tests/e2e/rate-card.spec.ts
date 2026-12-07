@@ -10,20 +10,23 @@ const star = (page: Page, name: "Food" | "Rider", n: number) => row(page, name).
 const pressed = (page: Page, name: "Food" | "Rider") => row(page, name).locator("button[aria-pressed='true']");
 const delivered = () => ({ ...order("delivered", "2020-01-01T11:00:00Z"), paid_by: "cash" });
 
-async function live(context: Parameters<typeof setup>[0], page: Page, status = "delivered") {
-  const net = await setup(context, page, [status === "delivered" ? delivered() : order(status)]);
-  net.state.supportPhone = "9000000000";
+async function live(context: Parameters<typeof setup>[0], page: Page, status = "delivered") {   // a delivered or cancelled order opens from History; a live one opens the tracker
+  if (status === "delivered" || status === "cancelled") return open(context, page, status === "delivered" ? delivered() : { ...order("cancelled", "2020-01-01T11:00:00Z"), cancelled_by: "customer" });
+  const net = await setup(context, page, [order(status)]);
   await page.goto("/customer/");
   return net;
 }
-async function fromHistory(context: Parameters<typeof setup>[0], page: Page, rating: object) {
-  const net = await setup(context, page, [delivered()]);
-  net.state.rating = rating;
+async function open(context: Parameters<typeof setup>[0], page: Page, o: object, rating?: object) {
+  const net = await setup(context, page, [o]);
+  net.state.supportPhone = "9000000000";
+  if (rating) net.state.rating = rating;
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
+  await expect(page.getByRole("heading", { name: "Your order", exact: true })).toBeVisible();
   return net;
 }
+const fromHistory = (context: Parameters<typeof setup>[0], page: Page, rating: object) => open(context, page, delivered(), rating);
 
 test("AC-1 a delivered order shows the card: Food and Rider, five named stars each, nothing picked", async ({ page, context }) => {
   await live(context, page);
@@ -69,9 +72,11 @@ test("AC-5 a failed save puts the stars back and says so, with the way out", asy
 });
 
 test("the saved stars do not load: the head says so, and a tap still saves", async ({ page, context }) => {
-  const net = await live(context, page);
+  const net = await setup(context, page, [delivered()]);
   net.state.ratingDown = true;
-  await page.reload();
+  await page.goto("/customer/");
+  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(card(page).getByRole("status")).toHaveText("Not loaded");
   await star(page, "Food", 4).click();
   await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
@@ -86,7 +91,7 @@ test("an order with no rider shows the Food row only", async ({ page, context })
 for (const status of ["out_for_delivery", "cancelled"]) {
   test(`AC-1 a ${status} order shows no card`, async ({ page, context }) => {
     await live(context, page, status);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator(".ui-head h1")).toBeVisible();
     await expect(card(page)).toHaveCount(0);
   });
 }
@@ -110,8 +115,7 @@ for (const size of SIZES) {
   for (const hasRider of [true, false]) {
     test(`AC-6 at ${size.width} by ${size.height}, ${hasRider ? "with" : "without"} the Rider row: no scroll, Call support above Share feedback`, async ({ page, context }) => {
       await page.setViewportSize(size);
-      const net = await fromHistory(context, page, { food: null, rider: null, has_rider: hasRider });
-      net.state.supportPhone = "9000000000";
+      await fromHistory(context, page, { food: null, rider: null, has_rider: hasRider });
       await expect(card(page)).toBeVisible();
       const scrolls = await page.evaluate(() => [document.documentElement.scrollHeight <= innerHeight, [...document.querySelectorAll(".ui-scroll")].every((e) => e.scrollHeight <= e.clientHeight)]);
       expect(scrolls).toEqual([true, true]);
