@@ -1316,3 +1316,5 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 .ui-rate-stars path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .ui-rate-stars button[aria-pressed="true"] path { fill: currentColor; }
 .ui-rate-error { padding: 0 var(--gs-space-4) var(--gs-space-3); color: var(--gs-error); font-size: var(--gs-text-sm); }
+.ui-sheet-back.ui-over-you { z-index: 45; }   /* story 2004: Help us improve opens over the You page (z-index 40) and goes back to it */
+div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows over the You page (z-index 40) */

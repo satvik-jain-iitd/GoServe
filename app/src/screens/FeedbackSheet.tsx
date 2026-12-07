@@ -84,7 +84,7 @@ export function FeedbackSheet({ role, screen, order, getSession, send, button = 
     <>
       {button && <button type="button" className="btn small feedback-btn" onClick={() => { setOpen(true); setError(null); }}>Feedback</button>}
       {open && (
-        <div ref={fit} className="ui-sheet-back">
+        <div ref={fit} className="ui-sheet-back ui-over-you">
           <div role="dialog" aria-modal="true" aria-label={customer ? "Help us improve" : "Feedback"} className="ui-sheet">
             <div className="ui-sheet-head"><h2>{customer ? "Help us improve" : "Feedback"}</h2></div>
             <div className="ui-form ui-form-flush">

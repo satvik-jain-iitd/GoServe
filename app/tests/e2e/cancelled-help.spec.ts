@@ -62,14 +62,10 @@ for (const size of SIZES) {
   });
 }
 
-test("AC-5 Share feedback opens the sheet tied to this order, and Send saves it with the order", async ({ page, context }) => {
-  const net = await live(context, page);
-  await page.getByRole("button", { name: "Share feedback" }).click();
-  await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
-  await page.getByLabel("What happened?").fill("I changed my mind");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByTestId("feedback-sent")).toBeVisible();
-  expect(net.calls.feedback[0].body).toMatchObject({ p_order: ID, p_text: "I changed my mind" });
+test("AC-5 Share feedback is the form link for this order (story 2003; before: the feedback sheet tied to the order)", async ({ page, context }) => {
+  await live(context, page);
+  const href = await page.getByRole("link", { name: "Share feedback" }).getAttribute("href");
+  expect(new URL(href!).searchParams.get("entry.743334366")).toBe(ID.slice(0, 8));
 });
 
 test("AC-6 an order opened from History goes back to History on the header arrow", async ({ page, context }) => {

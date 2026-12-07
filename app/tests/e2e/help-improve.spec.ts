@@ -11,6 +11,7 @@ const saves = (net: Awaited<ReturnType<typeof setup>>) => net.calls.rpc.filter((
 async function openSheet(context: Parameters<typeof setup>[0], page: Page, orders: object[] = []) {
   const net = await setup(context, page, orders);
   await page.goto("/customer/");
+  if (orders.length) await page.getByRole("button", { name: "Back to menu" }).click();   // a live order opens its tracker first
   await you(page).click();
   await page.getByRole("button", { name: /^Help us improve/ }).click();
   await expect(sheet(page)).toBeVisible();
@@ -83,6 +84,7 @@ test("AC-6 Hindi words and emoji go as typed", async ({ page, context }) => {
 
 test("the typed box: its own border turns the brand colour and keeps its size", async ({ page, context }) => {
   await openSheet(context, page);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);   // the sheet has slid in
   const before = await box(page).boundingBox();
   const idle = await box(page).evaluate((e) => getComputedStyle(e).borderColor);
   await box(page).focus();
