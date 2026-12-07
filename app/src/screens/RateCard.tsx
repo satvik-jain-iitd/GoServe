@@ -8,7 +8,7 @@ import { getClient } from "../lib/supabase";
 const STAR = "M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z";
 const NAMES: Record<Field, string> = { food: "Food", rider: "Rider" };
 
-export function RateCard({ orderId }: { orderId: string }) {
+export function RateCard({ orderId, hadRider = true }: { orderId: string; hadRider?: boolean }) {   // hadRider: from the page's own order, used when the read fails
   const [saved, setSaved] = useState<Saved | null | "failed">(null);
   const [rows, setRows] = useState<Partial<Record<Field, RowState>>>({});
   useEffect(() => {
@@ -17,7 +17,7 @@ export function RateCard({ orderId }: { orderId: string }) {
     return () => { on = false; };
   }, [orderId]);
   if (saved === null) return null;   // the saved stars come first, so a filled row never shows empty for a moment
-  const start = saved === "failed" ? { food: null, rider: null, has_rider: true } : saved;
+  const start = saved === "failed" ? { food: null, rider: null, has_rider: hadRider } : saved;
   const states = Object.values(rows);
   const failed = states.some((s) => s?.failed);
   const head = failed ? "Not saved" : states.some((s) => s && !s.busy && s.saved !== null) ? "Saved ✓" : saved === "failed" ? "Not loaded" : "";
