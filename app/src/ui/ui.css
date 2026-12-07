@@ -1300,3 +1300,21 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 @keyframes ui-turn { from { transform: rotate(-60deg); } to { transform: rotate(300deg); } }
 @keyframes ui-fade { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .ui-wait-arc { animation: ui-fade 2s ease-in-out infinite; transform: rotate(-60deg); } }
+
+/* Story 1680 (epic 2002, frames fbv1 1 and 2): "How was it?" under the slip of a delivered order. Head 44 px, rows 52 px, every star a 40x44 target.
+   The head's right keeps a fixed width for one short word ("Saved ✓", "Not saved", "Not loaded"), so a tap moves nothing (rule 23). */
+.ui-rate { background: var(--md-surface); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); }
+.ui-rate-head { display: flex; align-items: center; justify-content: space-between; height: var(--gs-tap); padding: 0 var(--gs-space-4); }
+.ui-rate-head h2 { margin: 0; font-size: var(--gs-text-base); font-weight: 700; }
+.ui-rate-ok { min-width: 5.5em; text-align: right; font-size: var(--gs-text-sm); font-weight: 600; color: var(--gs-deep-green); }
+.ui-rate-row { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 6px 0 var(--gs-space-4); border-top: 1px solid var(--md-outline-variant); font-size: var(--gs-text-base); font-weight: 700; }
+.ui-rate-stars { display: flex; }
+.ui-rate-stars button { width: 40px; height: var(--gs-tap); padding: 9px 7px; border: 0; background: none; color: var(--gs-deep-green); cursor: pointer; }
+.ui-rate-stars button:focus-visible { outline: none; box-shadow: var(--gs-ring); border-radius: var(--gs-radius-s); }
+.ui-rate-stars button:active svg { transform: scale(0.92); }
+.ui-rate-stars svg { display: block; width: 100%; height: 100%; }
+.ui-rate-stars path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.ui-rate-stars button[aria-pressed="true"] path { fill: currentColor; }
+.ui-rate-error { padding: 0 var(--gs-space-4) var(--gs-space-3); color: var(--gs-error); font-size: var(--gs-text-sm); }
+.ui-sheet-back.ui-over-you { z-index: 45; }   /* story 2004: Help us improve opens over the You page (z-index 40) and goes back to it */
+div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows over the You page (z-index 40) */

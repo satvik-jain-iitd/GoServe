@@ -7,6 +7,11 @@ test("S3 the privacy page says what a feedback report carries", async ({ request
   for (const w of ["phone and browser type", "order number and its status", "last taps"]) expect(html).toContain(w);
 });
 
+test("story 2006 AC-1: the privacy page names the stars, the Help us improve notes and the Google Form", async ({ request }) => {
+  const html = await (await request.get("/privacy/")).text();
+  for (const w of ["Stars you give an order", "Help us improve", "a form run by Google"]) expect(html).toContain(w);
+});
+
 for (const [path, heading] of [["/privacy/", "Privacy policy"], ["/terms/", "Terms of service"]] as const) {
   test(`S1 ${path} is a plain page with its own heading, not the app`, async ({ page, request }) => {
     const html = await (await request.get(path)).text();

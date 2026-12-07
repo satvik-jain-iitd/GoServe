@@ -111,7 +111,7 @@ const FEEDBACK_FAILED = "Could not send the note. Try again.";
 export async function sendFeedback(report: Report, client: SupabaseClient): Promise<string> {
   let res;
   try {
-    res = await client.rpc("feedback_save_v2", { p_role: report.role === "admin" ? "ops" : report.role, p_screen: report.screen, p_order: report.order_id || null, p_doing: report.doing, p_text: report.text, p_context: report.context });
+    res = await client.rpc("feedback_save_v3", { p_role: report.role === "admin" ? "ops" : report.role, p_screen: report.screen, p_order: report.order_id || null, p_doing: report.doing, p_text: report.text, p_context: report.context, p_note: report.note_id ?? null });   // story 2004: v3 caps a customer note at 500 and saves a repeated note once
   } catch {
     throw new PlaceError(NO_INTERNET, "network");
   }

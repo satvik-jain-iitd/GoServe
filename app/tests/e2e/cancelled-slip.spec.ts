@@ -23,7 +23,7 @@ test("S2 the History row of a cancelled order shows no price (story 1589: it owe
 
 // Story 1434 (boards T1b and Delivered b, owner 13 Nov 2026): both end slips have one main button, "Back to menu", filled and last; "Call the kitchen" is the outline button above it.
 // It opens the menu with an empty cart. "Order again" stays only on History (story #977). This reverses #1229.
-const main = (page: Page) => page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" });
+const main = (page: Page) => page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" });
 async function lastIsMain(page: Page) {
   const kids = page.locator(".ui-bottom > *");
   await expect(kids.last()).toHaveText("Share feedback");

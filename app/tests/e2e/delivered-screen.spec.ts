@@ -83,7 +83,7 @@ test("D6 no support number: only the Share feedback button, and never a call to 
   await delivered(context, page, { delivered_at: at(20, 8), promised_at: at(20, 12) });
   await expect(page.getByRole("link", { name: /Call/ })).toHaveCount(0);
   await expect(page.locator(".ui-bottom > .ui-btn")).toHaveCount(1);
-  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();
 });
 
 // The reviewer's ask on PR #1511: the status box keeps its rows and times (story 1507) on a delivered order, and the last row shows its own time, not "Now".
