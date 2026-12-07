@@ -6,12 +6,13 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
-from test_payments import O, CUST, OTHER, K, SETUP, q, run
+from test_payments import O, CUST, OTHER, K, SETUP, q, run, who
 from test_ratings import RIDER, DELIVERED, walk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIG = os.path.join(HERE, "..", "supabase", "migrations", "20261207120000_order_rating_change.sql")
-PRE = [open(MIG).read()] if os.path.exists(MIG) else []
+MIG2 = os.path.join(HERE, "..", "supabase", "migrations", "20261207130000_rate_my_order.sql")
+PRE = [open(m).read() for m in (MIG, MIG2) if os.path.exists(m)]
 STORED = (f"(select row_to_json(r) from (select food_score, rider_score, kitchen_id, rider_id from order_ratings where order_id = '{O}') r) as stored, "
           f"(select coalesce(jsonb_agg(jsonb_build_array(field, old_score, new_score, by_session) order by id), '[]') from order_rating_changes where order_id = '{O}') as log")
 
@@ -87,6 +88,38 @@ class RatingChange(unittest.TestCase):
             for stmt in ("select count(*) from order_rating_changes", f"select rate_order_v3('{O}', '{CUST}', 'food', 5)"):
                 r = sql("begin; " + "; ".join(PRE + SETUP + [f"set local role {role}", stmt]) + "; rollback;")
                 self.assertIn("permission denied", str(r), (role, stmt))
+
+
+
+def mine(uid, field, score):   # story #1680: the app saves as the signed-in user; the database reads who from the token
+    return who(uid) + [q(f"rate_my_order_v1('{O}', '{field}', {score})"), "reset role"]
+
+
+def read(uid):
+    return who(uid) + [q(f"my_order_rating_v1('{O}')"), "reset role"]
+
+
+@unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
+class RateMine(unittest.TestCase):
+    def test_the_signed_in_customer_saves_a_star_and_reads_it_back(self):
+        r = go(DELIVERED, mine(CUST, "food", 4), mine(CUST, "rider", 5), read(CUST))
+        self.assertEqual(r["rs"][:2], [{"ok": True}, {"ok": True}], r)
+        self.assertEqual(r["rs"][2], {"food": 4, "rider": 5, "has_rider": True}, r)
+        self.assertEqual(r["log"][0][3], CUST, r)
+
+    def test_nothing_saved_reads_empty_scores(self):
+        r = go(DELIVERED, read(CUST))
+        self.assertEqual(r["rs"][0], {"food": None, "rider": None, "has_rider": True}, r)
+
+    def test_another_signed_in_customer_can_neither_save_nor_read(self):
+        r = go(DELIVERED, mine(CUST, "food", 4), mine(OTHER, "food", 1), read(OTHER))
+        self.assertEqual((r["rs"][1]["error"], r["rs"][2]), ("order_not_found", None), r)
+        self.assertEqual(r["stored"]["food_score"], 4, r)
+
+    def test_anon_without_a_token_cannot_call_either(self):
+        for stmt in (f"select rate_my_order_v1('{O}', 'food', 5)", f"select my_order_rating_v1('{O}')"):
+            r = sql("begin; " + "; ".join(PRE + SETUP + ["set local role anon", stmt]) + "; rollback;")
+            self.assertIn("permission denied", str(r), stmt)
 
 
 if __name__ == "__main__":
