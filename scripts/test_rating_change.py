@@ -78,7 +78,7 @@ class RatingChange(unittest.TestCase):
                 final=f"(select row_to_json(r) from (select kitchen_id, rider_id from order_ratings where order_id = '{O}') r) as stored")
         self.assertEqual(r["stored"], {"kitchen_id": K, "rider_id": RIDER}, r)
 
-    def test_deleting_the_order_removes_its_log(self):   # account delete and the PII purge delete orders; the log follows (on delete cascade)
+    def test_deleting_the_order_removes_its_log(self):   # account delete removes orders; the purge keeps the order, its stars and its log
         r = go(final="(select confdeltype from pg_constraint where conrelid = 'order_rating_changes'::regclass and contype = 'f') as d")
         self.assertEqual(r["d"], "c", r)
 

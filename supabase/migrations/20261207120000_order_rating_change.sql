@@ -11,7 +11,7 @@
 -- The first object of this file is new, so the prod plan reads the file as not yet applied.
 create table if not exists order_rating_changes (
   id bigint generated always as identity primary key,
-  order_id uuid not null references orders (id) on delete cascade,   -- account delete and the purge delete orders; the log goes with them
+  order_id uuid not null references orders (id) on delete cascade,   -- account delete removes orders; the purge keeps the order, its stars and its log
   field text not null check (field in ('food', 'rider')),
   old_score integer check (old_score between 1 and 5),
   new_score integer not null check (new_score between 1 and 5),
