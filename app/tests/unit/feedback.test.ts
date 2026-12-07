@@ -121,6 +121,15 @@ describe("sendFeedback (story 1751: the database function, not the webhook)", ()
     await sendFeedback({ ...R, note_id: "n-1" }, client(async () => ({ data: { ok: true, id: "f1" }, error: null }), seen));
     expect(seen.args?.p_note).toBe("n-1");
   });
+  it("story 2004: a phone with no crypto.randomUUID (WebView before 92) still gets a valid id", () => {
+    const keep = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    try {
+      expect(buildPayload({ ...base }).note_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: keep, configurable: true });
+    }
+  });
   it("story 2004: every built note has its own id; a customer note keeps 500 letters, a staff note 300", () => {
     const a = buildPayload({ ...base, role: "customer", text: "x".repeat(600) }), b = buildPayload({ ...base, text: "x".repeat(600) });
     expect(a.note_id).toMatch(/^[0-9a-f-]{36}$/);
