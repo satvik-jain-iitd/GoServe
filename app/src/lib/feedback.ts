@@ -34,11 +34,21 @@ type BuildInput = {
   phone: string; online: boolean; now: Date; trail: TrailEntry[]; image?: string; topic?: string;
 };
 
+// Story 2004: crypto.randomUUID is missing on WebView before 92 and Safari before 15.4; there the id is made from getRandomValues (a version 4 uuid).
+export function noteId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function buildPayload(i: BuildInput): Report {
   const text = i.text.trim().slice(0, i.role === "customer" ? CUSTOMER_MAX : TEXT_MAX);
   if (!text) throw new Error("Please tell us what happened.");
   const report: Report = {
-    action: "feedback", session_id: i.session, role: i.role, screen: i.screen, order_id: i.order?.id ?? "", doing: i.doing, text, note_id: crypto.randomUUID(),
+    action: "feedback", session_id: i.session, role: i.role, screen: i.screen, order_id: i.order?.id ?? "", doing: i.doing, text, note_id: noteId(),
     context: { ...(i.topic ? { topic: i.topic } : {}), order_status: i.order?.status ?? "", build: i.build, phone: i.phone, online: i.online, at: i.now.toISOString(), trail: i.trail },
   };
   if (i.image) report.image_b64 = i.image;
