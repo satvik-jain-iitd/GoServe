@@ -898,6 +898,7 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 @media (max-height: 700px) { .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 450px; } .ui-landing .ui-hero-abs { top: 190px; } }   /* one height rule for a short phone: the hero line moves up 30 px for both steps, so the slip still fits 360 by 649 with the buttons inside */
 .ui-hero-abs { position: absolute; left: 50%; top: 220px; transform: translateX(-50%); margin: 0; }
 .ui-pinbadge { width: 96px; height: 96px; border-radius: var(--gs-radius-pill); background: var(--gs-lime-soft); display: flex; align-items: center; justify-content: center; color: var(--md-primary); }
+[data-theme="night"] .ui-bellbadge, [data-theme="night"] .ui-pinbadge { color: var(--md-on-tertiary); }   /* story 2009: at Night the lime mark on the lime-soft disc was 1.03:1; dark ink like the other lime-soft surfaces. Day is as before */
 
 /* Story 1138, board C6e: a GoServe kitchen on the pin map. The plate, fork and spoon (the dish placeholder component) with a white halo, and a small tag beside it. Nothing to tap. */
 .gs-kitchen-mark { background: transparent; border: 0; pointer-events: none; }
