@@ -182,7 +182,9 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   if (step === "ways" && listed.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} note={note} />;
 
   const frame = (inner: ReactNode) => <WelcomeFrame onBlank={closeKeyboardOnBlank}>{inner}</WelcomeFrame>;
-  const others = <button type="button" className="ui-btn ghost big" onClick={back}>Other ways to sign in</button>;
+  // CR-0011 (review 10 Dec): while the code is sent, Send code keeps its words and shows the bar of CR-0007; Other ways and the field rest at 50% and do not react
+  const sending = busy && step === "mobile";
+  const others = <button type="button" className="ui-btn ghost big" aria-disabled={sending || undefined} onClick={() => { if (!sending) back(); }}>Other ways to sign in</button>;
 
   if (step === "ways") {
     const last = listed[listed.length - 1];
@@ -209,14 +211,14 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     const ok = step === "mobile" ? isMobile(phone) : isEmail(email1);
     const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void (step === "mobile" ? send() : checkEmail()); };   // S5: the keyboard's Go or Enter key sends, as a tap on the button
     return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate>
+      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={sending ? "" : undefined}>
         <h2 className="ui-welcome-title">{step === "mobile" ? "Where do we reach you?" : "What is your email?"}</h2>
         <div className="ui-field">
           {step === "mobile" ? (
             <>
               <label htmlFor="otp-phone">Mobile</label>
               <div className="otp-phone otp-box">
-                <input id="otp-phone" className="mono-input" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10 digit number" value={phone}
+                <input id="otp-phone" className="mono-input" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10 digit number" value={phone} readOnly={sending}
                   onChange={(e) => { const d = cleanPhone(e.target.value); setPhone(d); setError(null); if (d.length === 10) blurField(); }} />
               </div>
             </>
@@ -233,10 +235,11 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
         <p role={error ? "alert" : "status"} className={error ? "ui-field-error ui-signin-line" : "ui-reason ui-signin-line"}>
           {error ? error.message : ok ? "" : step === "mobile" ? "Enter your 10 digit number." : "Enter your email."}
         </p>
+        <span className="sr-only" role="status">{sending ? "Sending code" : ""}</span>
         <div className="ui-ways ui-ways-end">
           {others}
           {step === "mobile"
-            ? <button type="submit" className="ui-btn big" disabled={!ok || busy || error?.error === "too_many_sends"}>{busy ? "Sending…" : "Send code"}</button>
+            ? <button type="submit" className={sending ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={sending || undefined} disabled={!ok || error?.error === "too_many_sends"}>Send code{sending && <span className="ui-busy-bar" aria-hidden="true" />}</button>
             : <button type="submit" className="ui-btn big" disabled={!ok || busy}>{busy ? "Checking…" : "Continue"}</button>}
         </div>
       </form>
@@ -247,7 +250,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     const ok = password.length >= (has === "new" ? MIN_PW : 1);
     const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void enter(); };
     return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate>
+      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={sending ? "" : undefined}>
         <h2 className="ui-welcome-title">{has === "new" ? "Set a password" : "Enter your password"}</h2>
         <p className="ui-welcome-sub">For {email1}</p>
         <input type="email" name="username" autoComplete="username" value={email1} readOnly hidden />   {/* a password manager saves the pair */}

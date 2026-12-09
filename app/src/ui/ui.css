@@ -41,7 +41,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-step button:last-child { border-left: 1px solid var(--md-outline-variant); }
 .ui-step button:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; -webkit-tap-highlight-color: transparent; }
 .ui-step span { min-width: 28px; display: flex; align-items: center; justify-content: center; font-family: var(--gs-font-mono); font-weight: 500; }
-.ui-search { width: 100%; box-sizing: border-box; min-height: var(--gs-tap); margin-bottom: var(--gs-space-3); padding: 0 var(--gs-space-4); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-text-sm); }
+.ui-search { width: 100%; box-sizing: border-box; min-height: var(--gs-tap); margin-bottom: var(--gs-space-3); padding: 0 var(--gs-space-4); border: 1px solid var(--md-outline); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-text-sm); }
 .ui-search::placeholder { color: var(--gs-text-muted); }
 .ui-search:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 calc(var(--gs-space-4) - 1px); }   /* story 1397: a tapped field shows its border, no ring */
 
@@ -224,10 +224,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-slip-title { margin: 0; font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-display-l); line-height: 1; letter-spacing: -0.02em; }
 .ui-field { display: flex; flex-direction: column; gap: 6px; }
 /* Story 1020 and 1038: one field style on .ui-field itself (zero specificity, so a class like .ui-pin-input still wins), so a form outside .ui-form never shows the browser's own thin box. Same values as the .ui-form rule below. */
-:where(.ui-field input:not([type="checkbox"], [type="radio"], [type="file"], .ui-switch), .ui-field textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--gs-tap); padding: 10px 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; resize: none; }
+:where(.ui-field input:not([type="checkbox"], [type="radio"], [type="file"], .ui-switch), .ui-field textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--gs-tap); padding: 10px 12px; border: 1px solid var(--md-outline); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; resize: none; }
 :where(.ui-field .mono-input) { font-family: var(--gs-font-mono); }
 .ui-field label { font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
-.ui-pin-input { box-sizing: border-box; width: 100%; height: var(--gs-tap-big); padding: 0 14px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-mono-xl); font-weight: 500; letter-spacing: 0.12em; }
+.ui-pin-input { box-sizing: border-box; width: 100%; height: var(--gs-tap-big); padding: 0 14px; border: 1px solid var(--md-outline); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); font-size: var(--gs-mono-xl); font-weight: 500; letter-spacing: 0.12em; }
 .ui-pin-input[aria-invalid="true"] { border: 1.5px solid var(--md-error); }
 .ui-pin-input:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 13px; }   /* story 1397: a tapped field shows its border, no ring */
 .ui-field-error { scroll-margin-bottom: calc(var(--gs-tap-big) + var(--gs-space-5)); margin: 0; font-size: var(--gs-text-sm); font-weight: 600; color: var(--md-error); }
@@ -286,7 +286,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-muted { color: var(--gs-text-muted); }
 .ui-add-more { justify-self: start; width: auto; min-height: var(--gs-tap); padding: 0 var(--gs-space-4); font-size: var(--gs-text-sm); }
 .ui-form { display: flex; flex-direction: column; gap: var(--gs-space-4); padding: var(--gs-space-4) var(--gs-gutter) var(--gs-space-5); }
-.ui-form input:where(:not(.ui-switch)), .ui-form textarea, .otp-phone input { box-sizing: border-box; width: 100%; min-height: var(--gs-tap); padding: 10px 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; resize: none; }
+.ui-form input:where(:not(.ui-switch)), .ui-form textarea, .otp-phone input { box-sizing: border-box; width: 100%; min-height: var(--gs-tap); padding: 10px 12px; border: 1px solid var(--md-outline); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font: inherit; resize: none; }
 .ui-form .mono-input { font-family: var(--gs-font-mono); }
 .ui-form input[type="checkbox"]:focus-visible, .ui-form input[type="radio"]:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }   /* story 1397: text fields use the border (see :where rule above) */
 .ui-form .ui-field { gap: 4px; }
@@ -463,17 +463,17 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-dish-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-2); padding: 0 0 var(--gs-space-3); }
 .ui-price-in { width: 72px; min-height: var(--gs-tap); padding: 0 10px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); font-family: var(--gs-font-mono); }
 .ui-form-acts { display: flex; flex-direction: column; gap: var(--gs-space-2); padding-top: var(--gs-space-2); scroll-margin-bottom: var(--gs-space-4); }   /* story 1457: scrolled into view with room above the tab bar */
-.ui-field select { min-height: var(--gs-tap); padding: 0 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); font: inherit; }
+.ui-field select { min-height: var(--gs-tap); padding: 0 12px; border: 1px solid var(--md-outline); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); font: inherit; }
 [data-theme="night"] select { color-scheme: dark; }   /* story 636: the native chevron is drawn in the colour scheme; on Night it was black on the dark surface */
 
 /* Phone code sheets (story 551, boards O1 to O9). */
 /* Stories 785 and 793: the number field has no +91 (India only; the app adds +91 when it signs in, the otp function adds 91). 17px is over the 16px where iOS Safari zooms on focus. */
 .otp-phone input { font-size: var(--gs-text-lg); }   /* Story 796: the box itself comes from the .ui-form input rule above (full width, 44 px, border); only the size is its own. */
 /* Story 803 (board O0): on the welcome screen the 48 px bordered box is the wrapper and the input fills it. This selector is more specific than the shared input rule, so it does not depend on source order. */
-.otp-phone.otp-box { display: flex; align-items: center; box-sizing: border-box; height: 48px; border: 1px solid var(--md-outline-variant); border-radius: 6px; background: var(--md-surface); }
+.otp-phone.otp-box { display: flex; align-items: center; box-sizing: border-box; height: 48px; border: 1px solid var(--md-outline); border-radius: 6px; background: var(--md-surface); }
 .otp-phone.otp-box input { height: 44px; min-height: 0; border: 0; background: transparent; padding: 0 12px; font-family: var(--gs-font-mono); font-size: 18px; }
 .otp-boxes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: var(--gs-space-3) 0; }
-.otp-boxes input { box-sizing: border-box; width: 100%; min-width: 0; height: 56px; min-height: 0; padding: 0; text-align: center; font-size: var(--gs-text-lg, 1.25rem); border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); }
+.otp-boxes input { box-sizing: border-box; width: 100%; min-width: 0; height: 56px; min-height: 0; padding: 0; text-align: center; font-size: var(--gs-text-lg, 1.25rem); border: 1px solid var(--md-outline); border-radius: var(--gs-radius, 6px); background: var(--md-surface); color: var(--md-on-surface); }
 .otp-choices { display: flex; flex-direction: column; gap: var(--gs-space-2); margin: var(--gs-space-3) 0; }
 .ui-sheet .ui-btn { width: 100%; margin-top: var(--gs-space-3); }
 .ui-sheet .ui-btn.icon { width: var(--gs-tap); flex: none; }   /* story 1565: an icon button in a sheet keeps its own size; the full width is for the sheet's answers */
@@ -790,7 +790,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-pinmap-change { flex: none; border: 0; background: transparent; color: var(--md-primary); font: inherit; font-weight: 600; padding: 8px; cursor: pointer; }
 .ui-pinmap-saveas { display: flex; flex-direction: column; gap: 6px; }   /* story 1422, board NC2: the same 6 px under the label and 16 px above it as the fields */
 /* Story 1422, design system N7: the joined bar. One row of equal parts, 44 px, 1 px outline and lines, 6 px corners; the chosen part is lime-soft. */
-.ui-bar { --gs-field-line: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface));   /* the fields' border (.ui-eg), board NC2 */
+.ui-bar { --gs-field-line: var(--md-outline);   /* the fields' border (.ui-eg), board NC2 */
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 44px; box-sizing: border-box; border: 1px solid var(--gs-field-line); border-radius: var(--gs-radius-s); overflow: hidden; }
 .ui-bar > button { padding: 0; border: 0; border-left: 1px solid var(--gs-field-line); background: transparent; color: var(--md-on-surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ui-bar > button:first-child { border-left: 0; }
@@ -908,11 +908,11 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 
 
 /* Story 1117 (board C7a): an example reads as an example, not as typed text (about 3.3:1), and the field edge is seen (3:1, WCAG 1.4.11). Typed text stays full ink. */
-.ui-field input.ui-eg, .ui-field textarea.ui-eg { border-color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); }
+.ui-field input.ui-eg, .ui-field textarea.ui-eg { border-color: var(--md-outline); }
 .ui-field input.ui-eg::placeholder, .ui-field textarea.ui-eg::placeholder { color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); opacity: 1; }
 .ui-landing .ui-slip-body > .ui-field-error, .ui-welcome .ui-slip-body > .ui-field-error { text-align: center; margin-bottom: -4px; }   /* story 1133 (T3): the error under the number is centred, 12 px above the main button */
 /* Story 1117 (board C7a): an example reads as an example, not as typed text (about 3.3:1), and the field edge is seen (3:1, WCAG 1.4.11). Typed text stays full ink. */
-.ui-field input.ui-eg { border-color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); }
+.ui-field input.ui-eg { border-color: var(--md-outline); }
 .ui-field input.ui-eg::placeholder { color: color-mix(in srgb, var(--gs-text-muted) 65%, var(--md-surface)); opacity: 1; }
 
 /* Story 1118 (board Y4b-YouPageCards): You is a full page on the page background: a lime name card and white cards by group; the last card holds the two risky actions in the error colour, no arrow. */
@@ -947,6 +947,7 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 /* Story 1170: one disabled style for every .ui-btn, and the reason line above a disabled main button (centred, 12 px above). */
 .ui-btn:disabled:not(.danger-fill) { opacity: 1; background: var(--gs-disabled-bg); color: var(--gs-disabled-text); border: 0; box-shadow: none; cursor: not-allowed; }   /* pointer-events stay none (story 953): a touch does nothing, so the cursor shows only where a mouse can reach it elsewhere */
 .ui-btn:disabled:not(.danger-fill) .mono, .ui-btn:disabled:not(.danger-fill) .verb { color: inherit; }
+[data-theme="night"] .ui-btn:disabled:not(.danger-fill) { box-shadow: inset 0 0 0 1px var(--gs-gray); }   /* CR-0012 (review 10 Dec): in Night the waiting fill is the card's own colour; a 1 px edge inside (6.07:1 on the Night card) shows the button; its size does not change */
 .ui-reason { margin: 0 0 12px; text-align: center; font-size: var(--gs-text-sm); color: var(--gs-text-muted); }
 
 /* story 1262, board R7: the QR card on Collect payment: the picture the admin uploaded */
@@ -1285,7 +1286,7 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 .ui-slip-body:has(> .ui-ways) > .ui-welcome-thali { container-type: size; }   /* only the screen with the ways: the Google-only welcome keeps every pixel */
 @container (max-height: 95.9px) { .ui-welcome-thali .ui-thali { display: none; } }   /* S1: a thali under 96 px is worse than none */
 @media (max-height: 700px) { .ui-ways { gap: 8px; } }
-@media (max-height: 560px) { .ui-ways .ghost:first-child:nth-last-child(2) { display: none; } }   /* frame rule: on a very short screen the step keeps only its main button; Back still goes back */
+@media (max-height: 560px) { .ui-ways > .ghost:first-child:nth-last-child(2) { display: none; } }   /* frame rule (direct children only: the Google stack holds its button and a spoken-only status, fix of 10 Dec): on a very short screen the step keeps only its main button; Back still goes back */
 .ui-ways .ui-btn:not(.ghost) { border: 1px solid transparent; }   /* the filled button has the outline buttons' 1 px edge, so all marks start on one line */
 
 /* Story 1999: the whole-screen wait (frame A): pin still in the centre, the dark part of the ring turns once a second; reduce motion fades instead. */
@@ -1357,3 +1358,7 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 @keyframes ui-busy-fill { to { width: 90%; } }
 .ui-welcome[data-busy] .ui-ways > :not(.ui-google-stack), .ui-welcome[data-busy] .ui-welcome-terms { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
 @media (prefers-reduced-motion: reduce) { .ui-busy-bar { animation: none; width: 90%; } }
+
+/* CR-0010 (review 10 Dec): every field's edge at rest is --md-outline, the outlined button's edge (Day 6.51:1, Night 9.64:1 on the card); the light --md-outline-variant edge was 1.64:1. Changed in place on the field rules above. */
+/* CR-0011 (review 10 Dec): while the mobile step sends, Other ways and the field rest at 50% and do not react; Send code shows the bar of CR-0007. */
+.ui-signin-step[data-busy] .ui-ways > .ui-btn.ghost, .ui-signin-step[data-busy] .otp-box { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
