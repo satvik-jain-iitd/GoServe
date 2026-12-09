@@ -1003,24 +1003,19 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* Boards O0g-F and SP1 (stories 1374, 1385): the thali sets itself, a 6 s loop. Plate turns in, dishes pop in one by one, steam rises, all fade at the end. */
 .ui-thali { position: relative; width: 210px; aspect-ratio: 295 / 348; margin: 0; }
 .ui-thali img, .ui-thali svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-@keyframes gs-th-plate { 0%, 2.5% { opacity: 0; transform: scale(.55) rotate(-25deg); } 8.33% { opacity: 1; transform: scale(1.03) rotate(0deg); } 10.83%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .p { transform-origin: 50% 58.3%; animation: gs-th-plate 6s infinite both; }
-@keyframes gs-th-rotis { 0%, 11.67% { opacity: 0; transform: scale(.2); } 16.33% { opacity: 1; transform: scale(1.1); } 18.33%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .rotis { transform-origin: 25.9% 69.1%; animation: gs-th-rotis 6s infinite both; }
-@keyframes gs-th-rice { 0%, 15.33% { opacity: 0; transform: scale(.2); } 20.0% { opacity: 1; transform: scale(1.1); } 22.0%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .rice { transform-origin: 58.9% 76.6%; animation: gs-th-rice 6s infinite both; }
-@keyframes gs-th-dal { 0%, 19.0% { opacity: 0; transform: scale(.2); } 23.67% { opacity: 1; transform: scale(1.1); } 25.67%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .dal { transform-origin: 34.7% 38.9%; animation: gs-th-dal 6s infinite both; }
-@keyframes gs-th-paneer { 0%, 22.67% { opacity: 0; transform: scale(.2); } 27.33% { opacity: 1; transform: scale(1.1); } 29.33%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .paneer { transform-origin: 65.3% 38.9%; animation: gs-th-paneer 6s infinite both; }
-@keyframes gs-th-raita { 0%, 26.33% { opacity: 0; transform: scale(.2); } 31.0% { opacity: 1; transform: scale(1.1); } 33.0%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .raita { transform-origin: 78.7% 59.4%; animation: gs-th-raita 6s infinite both; }
-@keyframes gs-th-salad { 0%, 30.0% { opacity: 0; transform: scale(.2); } 34.67% { opacity: 1; transform: scale(1.1); } 36.67%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .salad { transform-origin: 47.3% 57.1%; animation: gs-th-salad 6s infinite both; }
-@keyframes gs-th-steam { 0%, 37.83% { opacity: 0; transform: translateY(12px); } 49.5%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: none; } }
-.ui-thali .steam { animation: gs-th-steam 6s infinite both; }
+/* Design review, SCREEN-001, cards CR-0003 and CR-0004 (owner, 9 Dec 2026): the thali no longer loops. It stands still and whole; lib/intro.ts builds it once on
+   the first open of a phone. Each layer keeps the point it grows from. The layers show only when all seven pictures are here (ui/Thali.tsx), with one short fade. */
+.ui-thali .p { transform-origin: 50% 58.3%; }
+.ui-thali .rotis { transform-origin: 25.9% 69.1%; }
+.ui-thali .rice { transform-origin: 58.9% 76.6%; }
+.ui-thali .dal { transform-origin: 34.7% 38.9%; }
+.ui-thali .paneer { transform-origin: 65.3% 38.9%; }
+.ui-thali .raita { transform-origin: 78.7% 59.4%; }
+.ui-thali .salad { transform-origin: 47.3% 57.1%; }
 .ui-thali .steam path { fill: none; stroke: var(--md-outline-variant); stroke-width: 2.6; stroke-linecap: round; }
-@media (prefers-reduced-motion: reduce) { .ui-thali > img[class], .ui-thali > .steam { animation: none; } }
+.ui-thali > img, .ui-thali > .steam { opacity: 0; }
+.ui-thali.ready > img, .ui-thali.ready > .steam { opacity: 1; transition: opacity 250ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ui-thali.ready > img, .ui-thali.ready > .steam { transition: none; } }
 /* Board O0g-F (stories 1371 to 1373): the welcome line under the title, the thali under it, the Terms line and the G chip on the button. */
 .ui-welcome-sub { margin: -8px 0 0; text-align: center; font-size: 14px; color: var(--gs-text-muted); }
 .ui-welcome .ui-slip:has(.ui-welcome-thali) { min-height: 0; }
@@ -1318,3 +1313,33 @@ body .ui-field .otp-box.ui-pw input:focus-visible { padding-right: calc(var(--gs
 .ui-rate-error { padding: 0 var(--gs-space-4) var(--gs-space-3); color: var(--gs-error); font-size: var(--gs-text-sm); }
 .ui-sheet-back.ui-over-you { z-index: 45; }   /* story 2004: Help us improve opens over the You page (z-index 40) and goes back to it */
 div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows over the You page (z-index 40) */
+
+/* Design review, SCREEN-001, cards CR-0003 and CR-0004 (owner, 9 Dec 2026): the first open of a phone. lib/intro.ts sets data-intro on the welcome and plays
+   each part once. Until a part's turn it is held back here, so nothing appears in one frame. wait: the thali's pictures are not here yet, or the name is
+   still fading in. play: the thali builds. drop: the pictures were late, so this open shows the card and the buttons without the build. */
+.ui-welcome[data-intro] { cursor: default; }
+.ui-welcome[data-intro] .ui-welcome-kicker, .ui-welcome[data-intro] .ui-slip-body > :not(.ui-welcome-thali):not(.ui-ways), .ui-welcome[data-intro] .ui-ways > * { opacity: 0; transition: none; }   /* no transition: a button has its own opacity transition, and it must not fade out as the intro takes hold */
+.ui-welcome[data-intro="wait"] .ui-thali { opacity: 0; }
+.ui-welcome[data-intro][data-card] .ui-slip, .ui-welcome[data-intro][data-card] .ui-slip::before { transition: background-color 250ms cubic-bezier(.2,.8,.2,1), border-color 250ms cubic-bezier(.2,.8,.2,1), opacity 250ms cubic-bezier(.2,.8,.2,1); }
+.ui-welcome[data-intro]:not([data-card]) .ui-slip { --gs-card: transparent; border-color: transparent !important; box-shadow: none !important; }   /* the card colour is a !important var(--gs-card) in an earlier layer, so the intro swaps the variable */
+.ui-welcome[data-intro]:not([data-card]) .ui-slip::before { opacity: 0 !important; }
+/* Design review, SCREEN-001, cards CR-0001 and CR-0005 (owner, 9 Dec 2026): the start of the customer app. The GoServe name on the page colour, never the pin and
+   ring. A later open: the name in the centre. The first open (.first): the name where the welcome shows it. named: the name's picture is here, so it fades in.
+   out: it fades away while the next screen, already drawn under it, shows through. */
+.ui-start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: var(--md-background); color: var(--md-on-background); }
+.ui-start > .ui-lockup { width: min(62%, 300px); height: auto; }
+.ui-start.first { display: block; }
+.ui-start .ui-lockup, .ui-start .ui-zigzag { opacity: 0; }
+.ui-start.named .ui-lockup, .ui-start.named .ui-zigzag { animation: ui-start-in 400ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ui-start-in { from { opacity: 0; } to { opacity: 1; } }   /* opacity only: a scale on the name made the browser draw the same picture a hair differently on the screen that follows */
+.ui-start.out { pointer-events: none; animation: ui-start-out 250ms ease-out both; }
+@keyframes ui-start-out { to { opacity: 0; } }
+/* No answer for 4 s (CR-0001): the two lines and the button of the no-internet screen, 28 px under the name. The name does not move. */
+.ui-start-more { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 0 28px; text-align: center; animation: ui-fade-in 250ms ease-out both; }
+.ui-start:not(.first) > .ui-start-more { position: absolute; left: 0; right: 0; top: calc(50% + min(62vw, 300px) * 0.0714 + 28px); }   /* half the name's height (its box is 7 : 1) under the centre */
+.ui-start.first .ui-start-more { margin-top: 28px; padding: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-start.named .ui-lockup, .ui-start.named .ui-zigzag { animation: ui-fade-in 200ms ease-out both; }
+  .ui-start.out { animation: none; opacity: 0; }
+  .ui-start-more { animation: none; }
+}

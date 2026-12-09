@@ -2,7 +2,8 @@
 // password step of the email way (owner, 6 Dec 2026: option B, two steps). Built from the approved frames in canvas-work/signin-frames (a.html,
 // num_after.html, pb1.html, pb2.html, c1.html). Stories #1954 to #1958.
 // The welcome is the one caller (story 1417: checkout opens no sheet), so the old sheet and its "Or, Google" welcome are gone.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { introWanted, runIntro } from "../lib/intro";
 import { useBackCloses } from "../lib/back";
 import { Lockup } from "../ui";
 import { capture } from "../lib/analytics";
@@ -14,8 +15,11 @@ const RESEND_S = 30;
 
 // The welcome page shell (the lockup, the zigzag, a tagline over one paper slip), shared with the kitchen and rider sign-in (item 17, 1 Dec).
 function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins", children, onBlank }: { kicker?: string; children: ReactNode; onBlank?: (e: React.PointerEvent) => void }) {
+  // Design review, SCREEN-001, card CR-0003 (owner, 9 Dec 2026): on the first open of a phone the welcome with the thali plays its intro, once.
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { const el = root.current; if (!el || !el.querySelector(".ui-thali") || !introWanted()) return; return runIntro(el); }, []);
   return (
-    <main className="ui-welcome" onPointerDown={onBlank}>
+    <main className="ui-welcome" ref={root} onPointerDown={onBlank}>
       <header>
         <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />

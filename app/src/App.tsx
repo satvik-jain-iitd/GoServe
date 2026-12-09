@@ -36,8 +36,8 @@ import { pushTrail } from "./lib/trail";
 import { trace } from "./lib/trace";
 import { cancelLine, NO_INTERNET } from "./lib/errorLines";
 import { FeedbackSheet } from "./screens/FeedbackSheet";
-import { ensureCustomerSession, ensureSession, fetchDishVeg, fetchMenuRows, fetchRiderCard, getClient, isLeaving, markLeaving, SessionEnded, signOutHere, type RiderCard } from "./lib/supabase";
-import { wasSignedIn } from "./lib/deviceOwner";
+import { ensureCustomerSession, ensureSession, fetchDishVeg, fetchMenuRows, fetchRiderCard, getClient, isLeaving, markLeaving, SessionEnded, signOutHere, unreachable, type RiderCard } from "./lib/supabase";
+import { holdsSignIn, wasSignedIn } from "./lib/deviceOwner";
 import { openTill } from "./lib/browse";
 import { AccountScreen } from "./screens/AccountScreen";
 import { DeliverToScreen } from "./screens/DeliverToScreen";
@@ -58,7 +58,10 @@ import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { OtpSheet } from "./screens/OtpSheet";
 import { readMobileReady } from "./lib/otp";
-import { Sheet, Waiting } from "./ui";
+import { Sheet, StartScreen, Waiting } from "./ui";
+import { introSeen } from "./lib/intro";
+import { useStart } from "./lib/start";
+import { OfflineEmpty } from "./screens/OfflineEmpty";
 import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
 import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
@@ -1085,10 +1088,17 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     setCancelling(false);
   }
 
+  // Design review, SCREEN-001 (owner, 9 Dec 2026). Card CR-0002: on a phone that holds a saved sign-in, a check that cannot reach the server is not an
+  // answer about the login: the no-internet screen shows and the sign-in is kept, where the sign-in screen used to show. A phone with no sign-in to lose
+  // opens on the welcome as before (stories #1106 to #1108). Card CR-0001: Try again asks afresh.
+  const [startFail, setStartFail] = useState(false);
+  const [startTry, setStartTry] = useState(0);
+  function retryStart() { setStartFail(false); setSignedIn(null); setStartTry((n) => n + 1); setMenuTry((n) => n + 1); }
   useEffect(() => {
     if (!gate && !wall) return;
     let alive = true;
-    ensureSession().then(() => getClient().auth.getUser()).then(({ data }) => {
+    ensureSession().then(() => getClient().auth.getUser()).then(({ data, error }) => {
+      if (!data.user && unreachable(error) && holdsSignIn()) { if (alive) setStartFail(true); return; }
       const p = data.user && !data.user.is_anonymous ? data.user.phone : null;
       const n = (data.user?.user_metadata?.full_name ?? data.user?.user_metadata?.name) as string | undefined;
       if (alive) setSignedIn(!!data.user && !data.user.is_anonymous);
@@ -1098,9 +1108,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (alive) setEmail(data.user && !data.user.is_anonymous ? data.user.email ?? null : null);
       if (alive && p) { setVerified(true); setPhone(p.replace(/^91/, "")); setSavedPhone(p.replace(/^91/, "")); if (n) setName((cur) => cur || n); }
       if (alive && n && data.user && !data.user.is_anonymous) setSignInName(n);   // story 1417: the sign-in name goes on the kitchen ticket and the rider card
-    }).catch(() => { if (alive) setSignedIn(false); });
+    }).catch((e) => { if (!alive) return; if (unreachable(e) && holdsSignIn()) setStartFail(true); else setSignedIn(false); });
     return () => { alive = false; };
-  }, [gate, wall]);
+  }, [gate, wall, startTry]);
 
   // Story 1586: the customer's login ended. The wall shows; a guest session is made behind it only so the wall can link Google to it.
   function sessionEnded() { setSignedIn(false); void ensureSession().catch(() => {}); }
@@ -1259,7 +1269,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
   );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
-  const customerView = wall && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined)) ? <Waiting /> : wall && signedIn === false ? (
+  // Design review, SCREEN-001, cards CR-0001, CR-0003 and CR-0005 (owner, 9 Dec 2026): the app opens with the GoServe name (StartScreen), never the pin and ring.
+  // It covers the sign-in check and the search for the kitchen, then fades out over the next screen, which is already drawn under it. On the first open of
+  // a phone the welcome follows with the name in the same place, so there is no fade. Waits after the start keep the pin and ring.
+  const starting = wall && !startFail && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined));
+  const firstOpen = useRef(wall && !introSeen()).current;
+  const start = useStart(starting || (wall && !startFail && waitingForAddresses), firstOpen && signedIn === false, startTry);
+  const customerScreen = wall && startFail ? <OfflineEmpty onRetry={retryStart} /> : starting ? null : wall && signedIn === false ? (
     <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
@@ -1273,7 +1289,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
       finding={{ leaving: !needArea, onLeft: () => setSettingUp(false) }} />
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
-    <Waiting />
+    start.show ? null : <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
@@ -1320,6 +1336,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         )}
     </>
   );
+  const customerView = <>{customerScreen}{wall && start.show && <StartScreen first={firstOpen} leaving={start.leaving} stalled={start.stalled} onRetry={retryStart} />}</>;
 
   // Story 1548: the box shows over the menu only, never with an order on its way, and waits until the open has looked for an order in progress.
   const boxOn = ask && lock === "customer" && resumed && !openOrderNow && step === "menu" && !pinMap && !needArea && !farPick && !settingUp;

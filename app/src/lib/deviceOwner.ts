@@ -19,6 +19,10 @@ export const GUEST_KEY = "gs-device-guest";   // "1" when the account that holds
 /** Story 1586: the holder of the phone was a real user (an owner is recorded and it is not a guest). A guest login that shows up later must not take the phone from them. */
 export const wasSignedIn = (s: Store = window.localStorage): boolean => { try { return !!s.getItem(OWNER_KEY) && s.getItem(GUEST_KEY) !== "1"; } catch { return false; } };
 
+/** Design review, SCREEN-001, card CR-0002 (owner, 9 Dec 2026): this phone holds a saved sign-in right now, a stored session of a real user and not of a guest.
+ *  Read from storage, so it answers with no network. */
+export const holdsSignIn = (s: Store = window.localStorage): boolean => { try { const who = signedIn(s, storageKeys(s)); return !!who && !who.guest; } catch { return false; } };
+
 /** Answers true when it cleared another account's state (the caller may then reload, because the screens already hold the old state in memory). */
 export function claimDevice(s: Store = window.localStorage, live = false): boolean {
   try {

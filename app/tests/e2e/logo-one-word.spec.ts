@@ -12,11 +12,14 @@ const centre = (page: Page, kicker: string) => page.evaluate((k) => {
 }, kicker);
 
 test.use({ viewport: { width: 390, height: 844 } });
+// Design review card CR-0005: the customer app opens with the name on a start screen that then leaves. These checks are about the name on the screen under it.
+const started = (page: Page) => expect(page.locator(".ui-start")).toHaveCount(0);
 
 for (const [path, kicker, guest] of [["/customer/", "Hot meals from our kitchen for you in 20 mins", true], ["/kitchen/", "Kitchen app · tickets in, food out", true]] as const) {
   test(`L1 ${path} lockup is the one-word file, 1477:246, and it and its line are centred`, async ({ page, context }) => {
     await setup(context, page, [], { guest });
     await page.goto(path);
+    await started(page);
     await expect(page.locator("img.ui-lockup")).toBeVisible();
     await expect.poll(() => page.locator("img.ui-lockup").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
     const m = await centre(page, kicker);
@@ -43,6 +46,8 @@ test("L3 offline the logo keeps its shape (story 1107)", async ({ page, context 
   await setup(context, page, [], { guest: true });
   await page.route("**/brand/lockup-day.png", (r) => r.abort());
   await page.goto("/customer/");
+  await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
+  await started(page);
   const box = await page.locator("img.ui-lockup").boundingBox();
   expect(box!.width / box!.height).toBeCloseTo(7, 1);
 });

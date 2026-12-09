@@ -18,6 +18,15 @@
         document.documentElement.setAttribute("data-theme", t);
         var m = document.querySelector('meta[name="theme-color"]');
         if (m) m.setAttribute("content", t === "night" ? "#0b1220" : "#e4e6d9");
+        // Design review, SCREEN-001, cards CR-0004 and CR-0005: the customer app opens with the GoServe name, which is a picture, so it is asked for first.
+        // On the first open of a phone it also asks for the seven thali pictures at once: the intro starts only when they are here.
+        var ask = function (h) { var l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = h; document.head.appendChild(l); };
+        if (/^\/customer(\/|$)/.test(location.pathname)) {
+          ask(t === "night" ? "/brand/lockup-night.png" : "/brand/lockup-day.png");
+          var seen = "1";
+          try { seen = localStorage.getItem("gs_intro_seen"); } catch (e) {}
+          if (!seen) ["p", "rotis", "rice", "dal", "paneer", "raita", "salad"].forEach(function (n) { ask("/brand/thali/" + n + ".png"); });
+        }
       })();
     </script>
   </head>

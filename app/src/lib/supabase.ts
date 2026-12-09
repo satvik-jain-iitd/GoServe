@@ -1,6 +1,6 @@
 // The Supabase side of the phone: an anonymous session (its id is the session id, ADR-010) and the menu read.
 // The client is made on first use, so a missing key shows a message instead of a blank page.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { leaveDevice, wasSignedIn } from "./deviceOwner";
 import type { Dish } from "./menu";
 
@@ -41,6 +41,11 @@ export async function fetchMenuRows(kitchenId?: string): Promise<Dish[]> {
   return data ?? [];
 }
 
+// Design review, SCREEN-001, card CR-0002 (owner, 9 Dec 2026): the server could not be reached (no network, a dropped request). That is not an answer
+// about the login, so the app shows the no-internet screen and keeps a saved sign-in, where it used to show the sign-in screen.
+export const unreachable = (e: unknown): boolean =>
+  isAuthRetryableFetchError(e) || (typeof e === "object" && e !== null && (e as { unreachable?: unknown }).unreachable === true) || (typeof navigator !== "undefined" && navigator.onLine === false);
+
 // Two parts of the screen can ask at the same moment (the sign-in line and the order list): they share one request, so only one anonymous user is made.
 let starting: Promise<string> | null = null;
 export function ensureSession(): Promise<string> {
@@ -49,7 +54,7 @@ export function ensureSession(): Promise<string> {
     const { data } = await c.auth.getSession();
     if (data.session) return data.session.user.id;
     const res = await c.auth.signInAnonymously();
-    if (res.error || !res.data.user) throw new Error("Could not connect. Check your internet and try again.");
+    if (res.error || !res.data.user) throw Object.assign(new Error("Could not connect. Check your internet and try again."), { unreachable: unreachable(res.error) });
     return res.data.user.id;
   })().finally(() => { starting = null; });
   return starting;

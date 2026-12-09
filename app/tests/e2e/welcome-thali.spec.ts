@@ -1,6 +1,7 @@
 // Stories 1371 to 1374 (board O0g-F-WelcomeChipG, row 2ao): the welcome screen. Title "Sign in to start" with the line "Then: order alerts and your address.",
-// a thali with no box that sets itself (the plate turns in, the dishes pop in one by one, steam rises; a 6 s loop), the Terms and Privacy line,
-// and our green button with the standard Google G on a white 32 px chip. Reduced motion: the thali stands still, whole.
+// a thali with no box, the Terms and Privacy line, and our green button with the standard Google G on a white 32 px chip.
+// Design review, SCREEN-001, card CR-0003 (owner, 9 Dec 2026): the thali no longer loops. It stands still and whole, and shows once its seven pictures are
+// here. On the first open of a phone the welcome builds it once (tests/e2e/app-start.spec.ts).
 // Before: story 1103 (board O0g-B) put a boxed thali picture, 306 x 181, under "Sign in to start".
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { setup } from "./helpers";
@@ -51,7 +52,7 @@ test("S3 the button carries the standard colour G on a white 32 px round chip, h
   expect(Math.round(t!.x - (cb!.x + cb!.width))).toBe(12);
 });
 
-test("S4 the thali is seven layers, 210 px wide, centred, one picture name; with motion the plate turns in and each dish pops in later than the one before", async ({ page, context }) => {
+test("S4 the thali is seven layers, 210 px wide, centred, one picture name; it stands still and whole, with no loop", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });   // the board's size: the thali top is 123 px under the slip top
   await open(context, page);
   await expect(thali(page)).toBeVisible();
@@ -64,9 +65,11 @@ test("S4 the thali is seven layers, 210 px wide, centred, one picture name; with
   const slip = (await page.locator(".ui-slip").first().boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - (slip.x + slip.width / 2))).toBeLessThan(1.5);
   expect(Math.abs(box.y - slip.y - 123)).toBeLessThanOrEqual(2);
-  const anim = await imgs.evaluateAll((es) => es.map((e) => { const s = getComputedStyle(e); return { name: s.animationName, time: s.animationDuration, loop: s.animationIterationCount }; }));
-  expect(anim.map((a) => a.name)).toEqual(["gs-th-plate", "gs-th-rotis", "gs-th-rice", "gs-th-dal", "gs-th-paneer", "gs-th-raita", "gs-th-salad"]);
-  expect(new Set(anim.map((a) => `${a.time} ${a.loop}`))).toEqual(new Set(["6s infinite"]));
+  await expect(thali(page)).toHaveClass(/\bready\b/);   // card CR-0004: the layers show once all seven pictures are here
+  await page.waitForTimeout(400);                        // their one 250 ms fade
+  const layers = await thali(page).locator("img, svg").evaluateAll((es) => es.map((e) => { const s = getComputedStyle(e); return `${s.animationName} ${s.opacity}`; }));
+  expect(new Set(layers)).toEqual(new Set(["none 1"]));   // card CR-0003: no loop, nothing moves
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   expect(await thali(page).locator("svg.steam path").count()).toBe(3);
 });
 
@@ -74,8 +77,9 @@ test("S5 reduced motion: the thali stands still and whole, nothing moves", async
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(context, page);
   await expect(thali(page)).toBeVisible();
+  await expect(thali(page)).toHaveClass(/\bready\b/);
   const s = await thali(page).locator("img, svg").evaluateAll((es) => es.map((e) => { const c = getComputedStyle(e); return `${c.animationName} ${c.opacity}`; }));
-  expect(new Set(s)).toEqual(new Set(["none 1"]));
+  expect(new Set(s)).toEqual(new Set(["none 1"]));   // with reduced motion the layers show at once, with no fade
 });
 
 test("S6 on a small phone (360 x 640) nothing scrolls, the thali sits clear above the Terms line, and the whole button shows", async ({ page, context }) => {
