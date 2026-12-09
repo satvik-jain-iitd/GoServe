@@ -3,7 +3,15 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { signinSetup, toCode, toEmail, toMobile } from "./signin-steps";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { answeredAt, ID, order, setup, typePlace, toDeliverTo, whereBox, openSetting } from "./helpers";
+import { answeredAt, ID, order, setup as baseSetup, typePlace, toDeliverTo, whereBox, openSetting } from "./helpers";
+// Story 2013: the shared test kitchen has no hours now, so a run at 23:59 India meets an open kitchen. The accepted pictures
+// were drawn with "Open till 11:59 pm": a page whose clock is pinned at NINE (screens.spec, screens-clock.spec) gets those hours back.
+export const atNine = new WeakSet<Page>();
+const setup: typeof baseSetup = async (context, page, initial, opts) => {
+  const net = await baseSetup(context, page, initial, opts);
+  if (atNine.has(page)) Object.assign(net.state.kitchens[0], { opens_at: "00:00:00", closes_at: "23:59:00" });
+  return net;
+};
 
 export type Screen = { name: string; path: string; width: number; height: number; step: string };
 export const screens: Screen[] = readFileSync(resolve(import.meta.dirname, "../../../docs/screens.txt"), "utf8")

@@ -9,7 +9,9 @@ const MENU = [
 ];
 
 test("S1 the menu shows the kitchen with its closing time, sections, a veg switch and a search box at the top", async ({ page, context }) => {
+  await page.clock.install({ time: new Date("2026-10-24T06:30:00Z") });   // story 2013: this case shows the closing time, so it sets its own hours and a time inside them (12:00 India, as live-menu.spec)
   const net = await setup(context, page);
+  Object.assign(net.state.kitchens[0], { opens_at: "00:00:00", closes_at: "23:59:00" });
   net.state.menu = MENU;
   await page.goto("/customer/");
   await expect(page.getByRole("heading", { name: /Open till/ })).toBeVisible();   // story #668: the kitchen is not named on the menu
