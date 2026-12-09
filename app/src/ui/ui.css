@@ -531,7 +531,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-map { margin-bottom: 12px; }   /* story 923: the location button must not touch the map */
 .ui-map-line { display: flex; align-items: center; gap: var(--gs-space-2); padding: 10px var(--gs-space-3); border-top: 1px solid var(--md-outline-variant); font-size: var(--gs-text-sm); }
 .ui-map-line.offline { border-top: 3px solid var(--gs-warm-yellow); gap: var(--gs-space-3); }
-.ui-chip-warn { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: var(--gs-warm-yellow); color: var(--gs-ink-green); font-family: var(--gs-font-mono); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .gs-pin-wrap { background: transparent; border: 0; }
 .gs-kitchen-pin { background: transparent; border: 0; color: var(--md-primary); }   /* story 933: the kitchen pin */
 .gs-kitchen-pin svg { display: block; }
