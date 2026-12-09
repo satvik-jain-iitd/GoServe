@@ -24,6 +24,13 @@ type Calls = { place: { headers: Record<string, string>; body: any }[]; riderWri
 type PlacesAnswer = { status: number; body: object; delayMs?: number };
 export const PLACE_WORDS = "Flat 4, Green Park";
 export const placeAt = (pin: string, address = PLACE_WORDS) => ({ address, pin, lat: 28.59, lng: 77.26, house: "", landmark: "", confirmed: true, id: null });   // story 1532: the stored place (app/src/lib/place.ts)
+// Story 2013: the shared kitchen has no hours. A case that shows the hours ("Open till 11:59 pm", "Till 23:59") sets them itself,
+// with the page clock inside them: 12:00 India on a past day, so the test session is still valid.
+export const NOON_INDIA = new Date("2026-10-24T06:30:00Z");
+export async function shownHours(page: Page, kitchen: object) {
+  await page.clock.install({ time: NOON_INDIA });
+  Object.assign(kitchen, { opens_at: "00:00:00", closes_at: "23:59:00" });
+}
 export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true } = {}) {
   // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.
   if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) { window.localStorage.setItem("gs-pin", p.pin); window.localStorage.setItem("gs-place", JSON.stringify(p)); } } catch { /* blocked */ } }, placeAt(pin));
