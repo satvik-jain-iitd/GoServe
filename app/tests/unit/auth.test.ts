@@ -158,7 +158,8 @@ describe("Google sign-in in the Play app (epic 1986, W6)", () => {
 describe("the Google button in the Play app (epic 1986, W6)", () => {
   it("Given the Play app, when I tap Continue with Google, then Android's account sheet is asked through the bridge, not Google's web page", () => {
     const src = readFileSync(resolve(__dirname, "../../src/screens/SignIn.tsx"), "utf8");
-    expect(src).toMatch(/inAppAgent\(navigator\.userAgent\)\s*\?\s*await googleInApp\(getClient\(\), mode, \(\) => askShell\("googleSignIn"/);
+    expect(src).toMatch(/const inApp = inAppAgent\(navigator\.userAgent\);/);   // design review card CR-0007 keeps the busy bar until the sheet answers
+    expect(src).toMatch(/inApp\s*\?\s*await googleInApp\(getClient\(\), mode, \(\) => askShell\("googleSignIn"/);
   });
 });
 

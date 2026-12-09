@@ -56,7 +56,7 @@ import { useOffers } from "./lib/useOffers";
 import { useLoadedFee } from "./lib/feeLoaded";
 import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
-import { OtpSheet } from "./screens/OtpSheet";
+import { LOST_NOTE, OtpSheet } from "./screens/OtpSheet";
 import { readMobileReady } from "./lib/otp";
 import { Sheet, StartScreen, Waiting } from "./ui";
 import { introSeen } from "./lib/intro";
@@ -1113,7 +1113,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   }, [gate, wall, startTry]);
 
   // Story 1586: the customer's login ended. The wall shows; a guest session is made behind it only so the wall can link Google to it.
-  function sessionEnded() { setSignedIn(false); void ensureSession().catch(() => {}); }
+  // Design review, SCREEN-002, card CR-0009 (owner, 10 Dec 2026): when the bill holds dishes, the wall says why it shows and that the bill is kept.
+  const [lostNote, setLostNote] = useState(false);
+  const cartRef = useRef(cart); cartRef.current = cart;   // read by the sign-out listener, which keeps the first render's closure
+  function sessionEnded() { setLostNote(Object.values(cartRef.current).some((n) => n > 0)); setSignedIn(false); void ensureSession().catch(() => {}); }
   useEffect(() => {   // coming back, or another tab's Sign out that emptied the shared login
     if (lock !== "customer") return;
     const { data } = getClient().auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" && wasSignedIn() && !isLeaving()) sessionEnded(); });
@@ -1276,8 +1279,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const firstOpen = useRef(wall && !introSeen()).current;
   const start = useStart(starting || (wall && !startFail && waitingForAddresses), firstOpen && signedIn === false, startTry);
   const customerScreen = wall && startFail ? <OfflineEmpty onRetry={retryStart} /> : starting ? null : wall && signedIn === false ? (
-    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }}
-      onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setSignedIn(true); }} />
+    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }} note={lostNote ? LOST_NOTE : null}
+      onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setLostNote(false); setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
     <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}

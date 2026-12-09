@@ -1343,3 +1343,17 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
   .ui-start.out { animation: none; opacity: 0; }
   .ui-start-more { animation: none; }
 }
+
+/* Design review, SCREEN-002 (owner, 10 Dec 2026). Card CR-0006: Terms and Privacy keep their look; each gets a 48 px touch area centred on its word.
+   The area ends above the first button (the line sits 16 px over it), so a tap on the button's top edge still presses the button. */
+.ui-welcome-terms a { position: relative; }
+.ui-welcome-terms a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
+/* Card CR-0009: news on the welcome (not an error), in the error line's place above the Terms line. */
+.ui-welcome .ui-slip-body > .ui-welcome-note { margin: 0 0 -4px; text-align: center; font-size: var(--gs-text-sm); font-weight: 600; color: var(--md-on-surface); }
+/* Card CR-0007: from the tap until Google's page comes, a 3 px bar fills along the bottom edge of the tapped button, in the colour of its words:
+   fast at first, then slower, toward 90 % in 3 s. The other ways and the Terms line dim and do not react. */
+.ui-btn.is-busy { position: relative; overflow: hidden; }
+.ui-busy-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: currentColor; border-radius: 0 3px 3px 0; animation: ui-busy-fill 3000ms cubic-bezier(.1,.7,.3,1) forwards; }
+@keyframes ui-busy-fill { to { width: 90%; } }
+.ui-welcome[data-busy] .ui-ways > :not(.ui-google-stack), .ui-welcome[data-busy] .ui-welcome-terms { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+@media (prefers-reduced-motion: reduce) { .ui-busy-bar { animation: none; width: 90%; } }

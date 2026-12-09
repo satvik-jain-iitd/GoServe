@@ -9,17 +9,17 @@ import { Lockup } from "../ui";
 import { capture } from "../lib/analytics";
 import { cleanCode, cleanEmail, cleanPhone, emailSignIn, emailSignUp, emailState, isEmail, isMobile, sendCode, showPhone, verifyCode, type EmailState, type OtpResult } from "../lib/otp";
 import { Thali } from "../ui/Thali";
-import { SignIn } from "./SignIn";
+import { SignIn, type SignInLine } from "./SignIn";
 
 const RESEND_S = 30;
 
 // The welcome page shell (the lockup, the zigzag, a tagline over one paper slip), shared with the kitchen and rider sign-in (item 17, 1 Dec).
-function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins", children, onBlank }: { kicker?: string; children: ReactNode; onBlank?: (e: React.PointerEvent) => void }) {
+function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins", children, onBlank, busy }: { kicker?: string; children: ReactNode; onBlank?: (e: React.PointerEvent) => void; busy?: boolean }) {
   // Design review, SCREEN-001, card CR-0003 (owner, 9 Dec 2026): on the first open of a phone the welcome with the thali plays its intro, once.
   const root = useRef<HTMLElement>(null);
   useLayoutEffect(() => { const el = root.current; if (!el || !el.querySelector(".ui-thali") || !introWanted()) return; return runIntro(el); }, []);
   return (
-    <main className="ui-welcome" ref={root} onPointerDown={onBlank}>
+    <main className="ui-welcome" ref={root} onPointerDown={onBlank} data-busy={busy ? "" : undefined}>
       <header>
         <h1><Lockup /></h1>
         <div className="ui-zigzag" aria-hidden="true" />
@@ -32,16 +32,28 @@ function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins"
   );
 }
 
+// Design review, SCREEN-002 (owner, 10 Dec 2026). Card CR-0006: Terms and Privacy keep their look and get a 48 px touch area (ui.css).
+const TERMS = <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
+// Card CR-0008: one line of the welcome, centred above the Terms line, so no button moves. An error in the error style; news (card CR-0009) in the colour of body text.
+function WelcomeLine({ line }: { line: SignInLine }) {
+  if (!line) return null;
+  return line.error ? <p role="alert" className="ui-field-error">{line.text}</p> : <p role="status" className="ui-welcome-note">{line.text}</p>;
+}
+// Card CR-0009: the wall after a lost sign-in says why, and that the bill is kept.
+export const LOST_NOTE = "You were signed out. Sign in to place your order. Your bill is kept.";
+
 // The one-tap Google welcome: title, a line, a picture in the middle, the Terms line, the Google button. The customer gives the thali; the kitchen and rider give a line icon.
-export function GoogleWelcome({ kicker, title, sub, art, error }: { kicker?: string; title: string; sub: string; art: ReactNode; error?: string | null }) {
+export function GoogleWelcome({ kicker, title, sub, art, error, note }: { kicker?: string; title: string; sub: string; art: ReactNode; error?: string | null; note?: string | null }) {
+  const [line, setLine] = useState<SignInLine>(null);
+  const [busy, setBusy] = useState(false);
   return (
-    <WelcomeFrame kicker={kicker}>
+    <WelcomeFrame kicker={kicker} busy={busy}>
       <h2 className="ui-welcome-title">{title}</h2>
       <p className="ui-welcome-sub">{sub}</p>
       <div className="ui-welcome-thali">{art}</div>   {/* stories 1374, board O0g-F: 123 px under the slip top */}
-      {error && <p role="alert" className="ui-field-error">{error}</p>}
-      <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>
-      <SignIn mode="signin" big filled mark />
+      <WelcomeLine line={line ?? (error ? { text: error, error: true } : note ? { text: note, error: false } : null)} />
+      {TERMS}
+      <SignIn mode="signin" big filled mark onLine={setLine} onBusy={setBusy} />
     </WelcomeFrame>
   );
 }
@@ -59,7 +71,9 @@ const blurField = () => { const a = document.activeElement; if (a instanceof HTM
 // Story #1958 (S5): a tap on any place that is not a field or a button closes the keyboard and presses nothing.
 const closeKeyboardOnBlank = (e: React.PointerEvent) => { if (!(e.target as HTMLElement).closest("input, button, a, label")) blurField(); };
 
-export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void }) {
+export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void; note?: string | null }) {
+  const [gLine, setGLine] = useState<SignInLine>(null);
+  const [gBusy, setGBusy] = useState(false);
   const [step, setStep] = useState<Step>("ways");
   const [phone, setPhone] = useState(isMobile(start) ? start : "");
   const [email, setEmail] = useState("");
@@ -165,7 +179,7 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
   }
 
   const listed = [ways.email && "email", "google", ways.mobile && "mobile"].filter(Boolean) as ("email" | "google" | "mobile")[];
-  if (step === "ways" && listed.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} />;
+  if (step === "ways" && listed.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} note={note} />;
 
   const frame = (inner: ReactNode) => <WelcomeFrame onBlank={closeKeyboardOnBlank}>{inner}</WelcomeFrame>;
   const others = <button type="button" className="ui-btn ghost big" onClick={back}>Other ways to sign in</button>;
@@ -177,16 +191,17 @@ export function OtpSheet({ phone: start, ways, onVerified }: { phone: string; wa
         <Ico d={d} /><span>{text}</span>
       </button>
     );
-    return frame(
-      <>
+    return (
+      <WelcomeFrame onBlank={closeKeyboardOnBlank} busy={gBusy}>
         <h2 className="ui-welcome-title">Sign in to start</h2>
         <p className="ui-welcome-sub">Then: order alerts and your address.</p>
         <div className="ui-welcome-thali"><Thali /></div>
-        <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>
+        <WelcomeLine line={gLine ?? (note ? { text: note, error: false } : null)} />
+        {TERMS}
         <div className="ui-ways">
-          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark orMobile={listed.includes("mobile")} /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
+          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark orMobile={listed.includes("mobile")} onLine={setGLine} onBusy={setGBusy} /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
         </div>
-      </>
+      </WelcomeFrame>
     );
   }
 
