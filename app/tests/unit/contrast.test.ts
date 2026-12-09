@@ -118,3 +118,10 @@ describe("the out for delivery tag reads on its fill", () => {
     });
   }
 });
+
+// Story #2011: .ui-chip-warn was used by no screen and was 1.12:1 at Night. An unused rule is removed, not kept unreadable.
+describe("no unused warning chip", () => {
+  it("ui.css has no .ui-chip-warn rule", () => {
+    expect(readFileSync(resolve(__dirname, "../../src/ui/ui.css"), "utf8")).not.toMatch(/\.ui-chip-warn\b/);
+  });
+});
