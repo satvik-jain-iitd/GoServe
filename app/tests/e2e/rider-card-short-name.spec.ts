@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { order, setup } from "./helpers";
 
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
   test(`1789 long name stays on one line at ${size.width}x${size.height}`, async ({ page, context }) => {
     await page.setViewportSize(size);

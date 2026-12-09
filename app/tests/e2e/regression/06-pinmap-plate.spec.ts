@@ -31,7 +31,7 @@ async function kitchens(context: BrowserContext, list: K[]) {
       for (const w of want) {
         const row = rows.find((r) => r.id === w.id);
         if (row) Object.assign(row, { lat: w.lat, lng: w.lng });
-        else rows.push({ id: w.id, name: "Test kitchen", phone: null, pin_codes: ["000001"], radius_m: null, lat: w.lat, lng: w.lng, open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00", synthetic: false });
+        else rows.push({ id: w.id, name: "Test kitchen", phone: null, pin_codes: ["000001"], radius_m: null, lat: w.lat, lng: w.lng, open: true, active: true, opens_at: null, closes_at: null, synthetic: false });
       }
       return new Response(JSON.stringify(rows), { status: res.status, headers: res.headers });
     };

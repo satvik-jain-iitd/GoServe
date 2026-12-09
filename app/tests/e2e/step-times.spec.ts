@@ -8,7 +8,7 @@ const list = (page: Page) => page.getByRole("list", { name: "Order progress" });
 const rowOf = (page: Page, words: string) => list(page).getByRole("listitem").filter({ hasText: words });
 const at = (h: number, m: number) => new Date(2026, 10, 14, h, m, 0).toISOString();   // on the phone's own clock
 const ev = (event: string, when: string) => ({ id: `e-${event}`, order_id: ID, kitchen_id: "k", session_id: SESSION, event, actor: "kitchen", created_at: when });
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 
 test("T1 A finished step shows its time: accepted at 7:42 pm and cooking, Accepted shows 7:42 pm, Cooking shows Now, Ready shows no time", async ({ page, context }) => {
   const net = await setup(context, page, [order("preparing")]);

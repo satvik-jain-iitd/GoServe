@@ -2,10 +2,10 @@
 // mounts; with the clock running, a slow mount drew "21 sec ago" where the picture says 20. Here every server answer is
 // held 800 ms, as a slow machine would, and the step must still draw the board's words.
 import { test, expect } from "@playwright/test";
-import { NINE, STEPS } from "./screensSteps";
+import { atNine, NINE, STEPS } from "./screensSteps";
 
 test("story 2014: the tracker-rider-row step draws updated 20 sec ago on a slow load", async ({ page, context }) => {
-  await page.clock.install({ time: NINE });
+  await page.clock.install({ time: NINE }); atNine.add(page);
   await page.setViewportSize({ width: 412, height: 915 });
   // a page route runs before the helpers' context routes, so the hold comes first
   await page.route("**/rest/v1/**", async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.fallback(); });
@@ -17,7 +17,7 @@ test("story 2014: the tracker-rider-row step draws updated 20 sec ago on a slow 
 // a whole minute. Each step checks its own words ("25 min", "Waiting on the rider", "Working out the time").
 for (const step of ["eta-big", "eta-late", "eta-working"] as const) {
   test(`story 2014: the ${step} step draws its words on a slow load`, async ({ page, context }) => {
-    await page.clock.install({ time: NINE });
+    await page.clock.install({ time: NINE }); atNine.add(page);
     await page.setViewportSize({ width: 412, height: 915 });
     await page.route("**/rest/v1/**", async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.fallback(); });
     await STEPS[step](context, page, "/customer/");

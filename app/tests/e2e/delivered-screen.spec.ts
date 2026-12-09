@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { ID, SESSION, order, setup } from "./helpers";
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 10, 14, h, m, s).toISOString();   // on the phone's own clock
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const slip = (page: Page) => page.getByRole("region", { name: "Order, delivered" });
 // The app opens an order that is still on its way; the delivered state comes live, the way a customer sees it.
 async function delivered(context: Parameters<typeof setup>[0], page: Page, row: object, kitchens: object[] = KITCHEN, support: string | null = null) {

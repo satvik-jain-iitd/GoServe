@@ -10,7 +10,7 @@ const IDS = [ID, "0a0a0a0a-1111-4222-8333-444444444444", "0b0b0b0b-1111-4222-833
 const CODES = ["6138", "2907", "5514"];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const packet = (i: number, status = "ready") => ({ ...order(status, NOW, at(i)), id: IDS[i], rider_id: SESSION, customer_name: `Customer ${i + 1}`, address: `House ${i + 1}, Lajpat Nagar II` });
-const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 
 async function open(context: BrowserContext, page: Page, on: boolean | "down", failId: string | null = null) {
   const net = await setup(context, page, [0, 1, 2].map((i) => packet(i)));

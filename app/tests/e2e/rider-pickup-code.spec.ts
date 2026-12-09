@@ -4,7 +4,7 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { ID, SESSION, order, setup } from "./helpers";
 
 const NOW = new Date().toISOString();
-const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const mine = (status = "ready") => ({ ...order(status, NOW), rider_id: SESSION, customer_name: "Customer 1", address: "House 1, Lajpat Nagar II" });
 type Code = { status: number; body: unknown };

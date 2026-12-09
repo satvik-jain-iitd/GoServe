@@ -8,7 +8,7 @@ type Ctx = Parameters<typeof setup>[0];
 // The one small line under the kitchen name, inside the card's head.
 const cardLine = (card: Locator) => card.locator(".ui-order-group span").first();
 const uid = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
-const K2 = { id: "k-2", name: "Saket Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const K2 = { id: "k-2", name: "Saket Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
 const LONG = "Ramesh Sharma Family Dhaba and Tiffin Co";   // 40 characters, one name, no spaces to break it
 const K3 = { ...K2, id: "k-3", name: LONG };
 const past = (n: number, kitchen: string, created: string) => ({
