@@ -99,3 +99,22 @@ describe("the bell and pin marks read on their lime-soft disc", () => {
     }
   }
 });
+
+// Story #2010: the "out for delivery" tag in the kitchen and admin lists. Its text on its own fill must be 4.5:1 in Day and Night.
+// Fill and text are read from ui.css: the base rule, then a [data-theme="night"] rule for the class if there is one.
+describe("the out for delivery tag reads on its fill", () => {
+  const uiCss = readFileSync(resolve(__dirname, "../../src/ui/ui.css"), "utf8");
+  const uiRules = [...uiCss.matchAll(/(^|\n)([^{}\n/@][^{}]*)\{([^}]*)\}/g)].map((m) => ({ selectors: m[2].split(",").map((x) => x.trim()), body: m[3] }));
+  const token = (sel: string, prop: "color" | "background", theme: "day" | "night") => {
+    const pick = (s: string) => uiRules.filter((r) => r.selectors.includes(s)).map((r) => r.body.match(new RegExp(`(?:^|;|\\s)${prop}:\\s*var\\((--[\\w-]+)\\)`))?.[1]).filter(Boolean).pop();
+    return (theme === "night" && pick(`[data-theme="night"] ${sel}`)) || pick(sel);
+  };
+  it("day: .ui-tag.out keeps its text as before (--gs-paper)", () => expect(token(".ui-tag.out", "color", "day")).toBe("--gs-paper"));
+  for (const theme of ["day", "night"] as const) {
+    it(`${theme}: .ui-tag.out text on its fill is 4.5:1 or more`, () => {
+      const vars = themeVars(theme);
+      const r = ratio(colour(vars, token(".ui-tag.out", "background", theme)!), colour(vars, token(".ui-tag.out", "color", theme)!));
+      expect(r, `.ui-tag.out (${theme}) is ${r.toFixed(2)}:1, needs 4.5:1`).toBeGreaterThanOrEqual(AA);
+    });
+  }
+});
