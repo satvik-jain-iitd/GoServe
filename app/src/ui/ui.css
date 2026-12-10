@@ -949,6 +949,7 @@ a.ui-locrow { text-decoration: none; }   /* story 1498: the rider row is a link 
 /* Story 1170: one disabled style for every .ui-btn, and the reason line above a disabled main button (centred, 12 px above). */
 .ui-btn:disabled:not(.danger-fill) { opacity: 1; background: var(--gs-disabled-bg); color: var(--gs-disabled-text); border: 0; box-shadow: none; cursor: not-allowed; }   /* pointer-events stay none (story 953): a touch does nothing, so the cursor shows only where a mouse can reach it elsewhere */
 .ui-btn:disabled:not(.danger-fill) .mono, .ui-btn:disabled:not(.danger-fill) .verb { color: inherit; }
+[data-theme="night"] .ui-btn:disabled:not(.danger-fill) { box-shadow: inset 0 0 0 1px var(--gs-text-muted); }   /* story 2031: at Night the disabled fill is the raised navy, the same as a sheet, so the box vanished; a 1 px inner ring in the words' colour shows it (above 3:1), the size does not change. Day is as before */
 .ui-reason { margin: 0 0 12px; text-align: center; font-size: var(--gs-text-sm); color: var(--gs-text-muted); }
 
 /* story 1262, board R7: the QR card on Collect payment: the picture the admin uploaded */
