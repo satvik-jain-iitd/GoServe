@@ -56,7 +56,7 @@ for (const name of PICK) {
 test("D-rider: the pick-up screen is the same with and without the depth layer", async ({ page, context }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   const net = await setup(context, page, [{ ...order("ready"), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9876543210" }]);
-  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
   await page.goto("/rider/");
   await expect(page.getByRole("button", { name: "Pick up 0f0f0f0f" })).toBeVisible();
   painted += await compare(page);

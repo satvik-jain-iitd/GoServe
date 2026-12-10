@@ -12,7 +12,7 @@ export const WIDTHS = [360, 390];
 
 const NOW = new Date().toISOString();
 const IDS = [ID, "0a0a0a0a-1111-4222-8333-444444444444", "0b0b0b0b-1111-4222-8333-444444444444"];
-const KITCHEN = { id: "k", name: "Sample Kitchen", address: "Sample Road", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const KITCHEN = { id: "k", name: "Sample Kitchen", address: "Sample Road", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
 export const job = (status: string, address: string, i = 0) => ({ ...order(status, NOW, new Date(Date.now() - (60 - i) * 60_000).toISOString()), id: IDS[i], rider_id: SESSION, customer_name: "Sample Customer", customer_phone: "9876543210", address });
 
 // The page and every scroll area: how many pixels each is wider than its own box. Nothing may be above 0.

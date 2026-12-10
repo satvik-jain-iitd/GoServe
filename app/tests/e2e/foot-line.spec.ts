@@ -17,7 +17,7 @@ const BEFORE: Record<string, Box[]> = {
   "admin 390": [{ x: 20, y: 700, w: 350, h: 56 }, { x: 20, y: 764, w: 350, h: 56 }],
 };
 
-const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const OFF = { id: "k-1", name: "Tau Ka Dhaba", address: "C-4, Hauz Khas", phone: "9876500011", pin_codes: ["110016"], open: false, active: false, opens_at: "11:00:00", closes_at: "22:00:00" };
 
 const APPS: Record<string, (context: BrowserContext, page: Page) => Promise<void>> = {

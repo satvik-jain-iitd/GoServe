@@ -2,7 +2,7 @@
 // and shows a dish the new kitchen does not make with the sold-out pattern. The menu says the same line. Nothing is ordered at an old price or for a dish the kitchen does not make.
 // A dish is the same dish in the other kitchen when it has the same id or the same name (each kitchen has its own rows in menu_items, so the ids differ in real data).
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { phoneLoc, setup, toDeliverTo } from "./helpers";
+import { phoneLoc, setup, shownHours, toDeliverTo } from "./helpers";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const CHANGED = "The kitchen changed. See your bill.";   // the menu's line: one short line in the greeting box, so nothing on the menu moves (owner's rule 23); the Bill names the dishes and the prices
@@ -55,6 +55,7 @@ async function billThenSaket(page: Page, context: BrowserContext, menuB: object[
 // On the menu at Home with both dishes in the cart; Office is in the other kitchen's postal code.
 async function menuWithCart(page: Page, context: BrowserContext, menuB: object[], other: object = SAKET, recents: object[] = []) {
   const net = await setup(context, page, [], { pin: null });
+  await shownHours(page, net.state.kitchens[0]);   // story 2013: the menu's "Open till" line is read here; both kitchens get the hours
   await twoKitchens(net, page, menuB);
   net.state.addresses = [HOME, other];
   net.state.recents = recents;
