@@ -89,3 +89,31 @@ test("The same place is not looked up twice", async ({ page, context }) => {
   await expect(sheet(page)).toContainText("Green Park");
   expect(net.calls.geocode).toHaveLength(1);
 });
+
+// Story #2029: Ola's words carry Ola's credit (Ola Platform Terms section 15). Since #1500 the words show on the details sheet, so the credit goes with them.
+test("Ola's words on the details sheet carry Ola's credit", async ({ page, context }) => {
+  await toMap(page, context);
+  await confirm(page).click();
+  await expect(sheet(page)).toContainText("Green Park");
+  await expect(page.getByRole("link", { name: "Ola Maps" })).toBeVisible();
+});
+
+test("Ola does not answer: the sheet carries no Ola credit", async ({ page, context }) => {
+  await toMap(page, context, { geocode: { status: 503, body: { ok: false, error: "provider_off" } } });
+  await confirm(page).click();
+  await expect(sheet(page).getByLabel("Area or street")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ola Maps" })).toHaveCount(0);
+});
+
+// OLA_OUT=<dir> writes the details sheet with its credit, Day and Night, at two sizes, for the PR's before and after.
+for (const theme of ["day", "night"] as const) for (const [w, h] of [[412, 915], [360, 640]]) {
+  test(`${theme} ${w}x${h}: the details sheet with Ola's words`, async ({ page, context }) => {
+    test.skip(!process.env.OLA_OUT, "pictures only");
+    await context.addInitScript((t) => localStorage.setItem("gs-theme", t), theme);
+    await page.setViewportSize({ width: w, height: h });
+    await toMap(page, context);
+    await confirm(page).click();
+    await expect(sheet(page)).toContainText("Green Park");
+    await page.screenshot({ path: `${process.env.OLA_OUT}/${theme}-${w}x${h}-details.png`, animations: "disabled" });
+  });
+}
