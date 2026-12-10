@@ -98,6 +98,23 @@ test("Ola's words on the details sheet carry Ola's credit", async ({ page, conte
   await expect(page.getByRole("link", { name: "Ola Maps" })).toBeVisible();
 });
 
+test("The credit sits on the map above the sheet, clear of the pin and Back, and the sheet keeps Save address last", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 640 });   // the smallest phone we draw for
+  await toMap(page, context);
+  await confirm(page).click();
+  await expect(sheet(page)).toContainText("Green Park");
+  const box = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
+  const credit = await box(page.locator(".ui-pinmap-credit"));
+  const s = await box(sheet(page));
+  const pin = await box(page.locator(".ui-pinmap-pin"));
+  const back = await box(page.getByRole("button", { name: "Back" }));
+  const apart = (a: typeof credit, b: typeof credit) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  expect(credit.y + credit.height).toBeLessThanOrEqual(s.y);   // above the sheet's top edge, on the map
+  expect(apart(credit, pin)).toBe(true);
+  expect(apart(credit, back)).toBe(true);
+  await expect(sheet(page).locator("> :last-child")).toHaveText("Save address");   // rule 8: the main button stays last
+});
+
 test("Ola does not answer: the sheet carries no Ola credit", async ({ page, context }) => {
   await toMap(page, context, { geocode: { status: 503, body: { ok: false, error: "provider_off" } } });
   await confirm(page).click();
