@@ -868,3 +868,49 @@ short. Say what happened and what to do next time.
    - Fix: every removed `expect` in a test update gets a new home in the same PR, or one line in the PR body that says why it no longer applies.
    - Applies when: a PR changes an existing test because the screen changed on purpose.
    - Does not apply to: a new test, or a test deleted together with the feature it checked.
+
+## 7 to 10 Dec 2026, goserve-qa: six lessons, and the #2018 slip (written by qa, committed by goserve-dev)
+
+43. **Say "the notes say", not "it went", until it is checked** (7 Dec 2026, GoServe, epic #1986, goserve-qa).
+   - Situation, exactly: qa told the owner that build 1.0.10 went to the Play internal track. It was read from notes. The build-apk.yml Play step had been skipped, because there is no `PLAY_SERVICE_ACCOUNT_JSON` secret.
+   - Root cause: a status line was repeated from memory, not read from the run log.
+   - Fix: qa corrected it to the owner the same day. A claim about a release is made only from the run's own log.
+   - Applies when: telling the owner that something shipped, ran or was sent.
+   - Does not apply to: a plan or a guess that is named as one.
+
+44. **Read the owner's scope word for word; ask once if two readings exist** (7 Dec 2026, GoServe, epic #2002, story #2005, goserve-qa).
+   - Situation, exactly: the owner wrote "telegram alag rakdo abhi". qa read it as "no Telegram at all" and parked #2005. He meant only: low-star ratings ring nothing. Help us improve notes still go to Telegram. He had to correct it three times.
+   - Root cause: one short line was read as the widest change in scope.
+   - Fix: #2005 restored; issues and dev corrected.
+   - Applies when: a short owner line can cut scope.
+   - Does not apply to: a line that names the thing it drops.
+
+45. **A limit the owner set is copied, not chosen** (7 Dec 2026, GoServe, story #2004, goserve-qa).
+   - Situation, exactly: qa wrote 1000 letters for the Help us improve note. The owner had said 500.
+   - Root cause: a number was filled from habit, not from his words.
+   - Fix: 500 in #2004 and the requirement.
+   - Applies when: a story carries a number the owner gave.
+   - Does not apply to: a number he left to us, said as ours.
+
+46. **"Refused" needs proof that the key was sent** (9 Dec 2026, GoServe, story #2005, goserve-qa).
+   - Situation, exactly: qa said the n8n key in the vault was refused (401). On 9 Dec, `ops/n8n/lib/vault` returned null in qa's session: there was no key in the call at all. Dev's own session had the key, and it worked (200).
+   - Root cause: an error code was read without checking what the request carried.
+   - Fix: corrected on #2005, #2002 and to dev.
+   - Applies when: a 401 or 403 is blamed on a key.
+   - Does not apply to: a call whose key was checked as present.
+
+47. **Ask the owner a thing once; then it is dev's to chase** (7 Dec 2026, GoServe, goserve-qa).
+   - Situation, exactly: qa asked the owner several times for dev's OTP sign-in result. He was annoyed ("mujhse timko kya jaana hai").
+   - Root cause: a teammate's open question was relayed again and again.
+   - Fix: explained once, passed his answer to dev, stopped.
+   - Applies when: a question is dev's, not the owner's.
+   - Does not apply to: a yes only he can give (prod, money, secrets).
+
+48. **A migration merged is not a migration applied** (7 Dec 2026, GoServe, epic #2002, goserve-qa and goserve-dev).
+   - Situation, exactly: four migrations were merged into dev but not applied on the dev database (`tmxyizmkpwwfyazvrfhw`). Dev's tests ran them inside BEGIN and ROLLBACK, so they passed. The Backend run failed until they were applied.
+   - Root cause: no check compares merged migrations with the dev database.
+   - Fix: dev applied them; the Backend run went green.
+   - Applies when: a PR adds a migration.
+   - Does not apply to: prod, which needs the owner's yes per step anyway.
+
+49. **Run the full suites before a push that touches shared test data** (9 Dec 2026, GoServe, PR #2018, goserve-dev; found by goserve-qa). The first head of #2018 ran only the touched files before the push; CI went red on kitchen-change, kitchen-ink and address-step (the "Open till" line). The fix run covered the full suites before the push. Applies when: a change to a shared helper or shared test data.
