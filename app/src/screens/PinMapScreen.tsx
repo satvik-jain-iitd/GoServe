@@ -110,7 +110,7 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
       setNoAnswer(!s0 && !kitchen);
       if (!s0) settled.current = null;   // story 1426 (board PE1): no answer at all: Try again instead of Confirm. A no stays neutral until the lookup
       settling.current = false;
-      setBusy(false);
+      if (!movedBusy.current) setBusy(false);   // story 2033: a hand move that started after this rest still owns busy; its own moveend frees it
     }, SETTLE_MS);
   };
   // Confirm, Save location and Edit's first open: the one lookup for the pin's exact point, then the answer with the postal code it read.
