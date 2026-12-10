@@ -206,7 +206,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 /* Night images: the lockup in cream with a lime pin, the pin mark in lime with a navy glyph (no filter, real files) */
 [data-theme="night"] .ui-lockup { content: url("/brand/lockup-night.png"); }
 .ui-dot { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 6px; border: 2px solid var(--md-primary); }   /* old screens; the Mark component replaces it */
-.ui-dot.nonveg { border-color: var(--md-error); }
+.ui-dot.nonveg { border-color: var(--gs-nonveg); }   /* CR-0026: a food mark never follows the colour that warns */
 
 /* Customer home, pin and sheets (story H10b). Boards 01, 01e, 02, 02a, 02b, 02c, 03. */
 .ui-landing { flex: 1; display: flex; flex-direction: column; padding: calc(var(--gs-space-7) + var(--gs-space-4) + env(safe-area-inset-top)) var(--gs-gutter) max(var(--gs-space-5), env(safe-area-inset-bottom)); overflow-y: auto; }
@@ -438,7 +438,7 @@ button.ui-order-row:has(.ui-order-due) { row-gap: var(--gs-space-1); }   /* stor
 .ui-day-total { margin: var(--gs-space-2) 0 0; text-align: left; }
 .ui-btn.icon { width: var(--gs-tap); min-width: var(--gs-tap); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .ui-btn.danger { color: var(--md-error); border-color: var(--md-error); }
-.ui-btn.danger:not(.ghost) { background: var(--md-error); color: var(--md-on-error); }
+.ui-btn.danger:not(.ghost) { background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); }   /* CR-0026: the walnut fill, white words, and its edge in Night */
 .ui-city .ui-chips { padding-top: var(--gs-space-2); }
 .ui-group h2 .mono { margin-left: 8px; }
 
@@ -542,9 +542,9 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 @keyframes gs-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-primary) 45%, transparent); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--md-primary) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .gs-pin.rider { animation: none; } }
 
-/* Story 848: the red buttons of Clear everything (board A-Sim-Clear). Error colour on the page, white (day) or ink (night) on the error fill, both over 4.5:1. */
+/* Story 848: the danger buttons of Clear everything (board A-Sim-Clear). The colour that warns on the page; white words on the walnut fill in both looks (CR-0026). */
 .ui-btn.danger { color: var(--md-error); border-color: var(--md-error); }
-.ui-btn.danger-fill { background: var(--md-error); color: var(--md-on-error); }
+.ui-btn.danger-fill { background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); }
 .ui-row-pair { display: flex; gap: var(--gs-space-3); }
 .ui-row-pair > .ui-btn { flex: 1 1 calc(50% - var(--gs-space-3) / 2); padding-inline: var(--gs-space-3); }   /* story 1692: the same basis for both, so an outline button's border never makes the halves unequal */
 /* Story 848: a scenario row that opens (board A-Sim-Groups): name and one line of numbers, a chevron on the right. */
@@ -646,7 +646,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 
 /* Story 935: the note for the kitchen (boards D2-BillNote and K2-TicketsNote) */
 .ui-note-count { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gs-text-muted); }
-.ui-noteband { margin-top: var(--gs-space-3); display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 4px; background: var(--md-error); color: var(--md-on-error); text-align: left; }   /* story 1276 (board K5): the error fill with its own text colour */
+.ui-noteband { margin-top: var(--gs-space-3); display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 4px; background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); text-align: left; }   /* story 1276 (board K5): the error fill with its own text colour */
 .ui-noteband-label { font-family: var(--gs-font-mono); font-size: 12px; letter-spacing: 0.04em; font-weight: 600; }
 .ui-noteband-text { font-size: 20px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
 /* Story 972, board F1-Filter: a checkbox per category */
@@ -769,7 +769,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-pinmap-strip { padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.35; }   /* board C6b: 6 px corners, regular weight */
 .ui-pinmap-strip.ready { background: var(--gs-lime-soft, var(--gs-lime)); color: var(--md-on-tertiary); }
 .ui-pinmap-strip.warn { background: var(--gs-warm-yellow); color: var(--md-on-tertiary); }
-.ui-pinmap-strip.error { background: var(--md-error); color: var(--md-on-error); }
+.ui-pinmap-strip.error { background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); }
 .ui-pinmap-credit { font-size: 11px; color: var(--gs-text-muted); text-transform: none; }
 .ui-pinmap-credit a { color: inherit; text-decoration: none; }   /* boards C6b, C9: links without the underline */
 .gs-here-dot { background: transparent; border: 0; }
