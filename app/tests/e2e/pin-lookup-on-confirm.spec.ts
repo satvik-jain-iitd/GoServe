@@ -89,3 +89,48 @@ test("The same place is not looked up twice", async ({ page, context }) => {
   await expect(sheet(page)).toContainText("Green Park");
   expect(net.calls.geocode).toHaveLength(1);
 });
+
+// Story #2029: Ola's words carry Ola's credit (Ola Platform Terms section 15). Since #1500 the words show on the details sheet, so the credit goes with them.
+test("Ola's words on the details sheet carry Ola's credit", async ({ page, context }) => {
+  await toMap(page, context);
+  await confirm(page).click();
+  await expect(sheet(page)).toContainText("Green Park");
+  await expect(page.getByRole("link", { name: "Ola Maps" })).toBeVisible();
+});
+
+test("The credit sits on the map above the sheet, clear of the pin and Back, and the sheet keeps Save address last", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 640 });   // the smallest phone we draw for
+  await toMap(page, context);
+  await confirm(page).click();
+  await expect(sheet(page)).toContainText("Green Park");
+  const box = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
+  const credit = await box(page.locator(".ui-pinmap-credit"));
+  const s = await box(sheet(page));
+  const pin = await box(page.locator(".ui-pinmap-pin"));
+  const back = await box(page.getByRole("button", { name: "Back" }));
+  const apart = (a: typeof credit, b: typeof credit) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  expect(credit.y + credit.height).toBeLessThanOrEqual(s.y);   // above the sheet's top edge, on the map
+  expect(apart(credit, pin)).toBe(true);
+  expect(apart(credit, back)).toBe(true);
+  await expect(sheet(page).locator("> :last-child")).toHaveText("Save address");   // rule 8: the main button stays last
+});
+
+test("Ola does not answer: the sheet carries no Ola credit", async ({ page, context }) => {
+  await toMap(page, context, { geocode: { status: 503, body: { ok: false, error: "provider_off" } } });
+  await confirm(page).click();
+  await expect(sheet(page).getByLabel("Area or street")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ola Maps" })).toHaveCount(0);
+});
+
+// OLA_OUT=<dir> writes the details sheet with its credit, Day and Night, at two sizes, for the PR's before and after.
+for (const theme of ["day", "night"] as const) for (const [w, h] of [[412, 915], [360, 640]]) {
+  test(`${theme} ${w}x${h}: the details sheet with Ola's words`, async ({ page, context }) => {
+    test.skip(!process.env.OLA_OUT, "pictures only");
+    await context.addInitScript((t) => localStorage.setItem("gs-theme", t), theme);
+    await page.setViewportSize({ width: w, height: h });
+    await toMap(page, context);
+    await confirm(page).click();
+    await expect(sheet(page)).toContainText("Green Park");
+    await page.screenshot({ path: `${process.env.OLA_OUT}/${theme}-${w}x${h}-details.png`, animations: "disabled" });
+  });
+}

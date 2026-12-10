@@ -9,7 +9,7 @@ const SHORT = 34;
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const HOME = { id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" };
-const KITCHEN = { id: "k-1", name: "Sample Kitchen", address: "Sample Road", phone: "9876500011", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const KITCHEN = { id: "k-1", name: "Sample Kitchen", address: "Sample Road", phone: "9876500011", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
 type Open = (page: Page, context: BrowserContext) => Promise<unknown>;
 
 const shortViewport = (page: Page, standalone: boolean) => page.addInitScript(([short, alone]) => {

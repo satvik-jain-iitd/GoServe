@@ -2,7 +2,7 @@
 // A screen that changed without anyone meaning it turns the App job red. Adding a screen means adding a line to docs/screens.txt, not a spec.
 // SCREENS_OUT=<dir> also writes each render there (scripts/screens.sh), so the render can be looked at without the comparison.
 import { test, expect } from "@playwright/test";
-import { NINE, STEPS, screens } from "./screensSteps";
+import { atNine, NINE, STEPS, screens } from "./screensSteps";
 
 
 test("every screen in docs/screens.txt is listed with a known setup step", () => {
@@ -12,7 +12,7 @@ test("every screen in docs/screens.txt is listed with a known setup step", () =>
 
 for (const s of screens) {
   test(`screen ${s.name} matches its accepted picture`, async ({ page, context }) => {
-    await page.clock.install({ time: NINE });
+    await page.clock.install({ time: NINE }); atNine.add(page);
     await page.setViewportSize({ width: s.width, height: s.height });
     await STEPS[s.step](context, page, s.path);
     await page.evaluate(() => document.fonts.ready);
@@ -23,7 +23,7 @@ for (const s of screens) {
 }
 
 test("story 1738: the orders screen holds a delivered row with Order again and a cancelled row, so its picture covers the button", async ({ page, context }) => {
-  await page.clock.install({ time: NINE });
+  await page.clock.install({ time: NINE }); atNine.add(page);
   await page.setViewportSize({ width: 412, height: 915 });
   await STEPS.orders(context, page, "/customer/");
   await expect(page.getByRole("button", { name: "Order again" })).toHaveCount(1);
@@ -31,7 +31,7 @@ test("story 1738: the orders screen holds a delivered row with Order again and a
 });
 
 test("story 1745: the cancelled screen's foot holds Call support above Share feedback, so its picture covers both", async ({ page, context }) => {
-  await page.clock.install({ time: NINE });
+  await page.clock.install({ time: NINE }); atNine.add(page);
   await page.setViewportSize({ width: 412, height: 915 });
   await STEPS.cancelled(context, page, "/customer/");
   await expect(page.getByRole("link", { name: /Call support/ })).toHaveCount(1);

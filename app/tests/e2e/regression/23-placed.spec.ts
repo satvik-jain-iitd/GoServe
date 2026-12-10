@@ -21,7 +21,7 @@ async function answer(page: Page, path: string, body: unknown) {
 }
 // The kitchen with its phone, so the placed screen offers Call the kitchen.
 const kitchen = (lat: number | null = null, lng: number | null = null) =>
-  [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: PHONE, pin_codes: ["110016"], open: true, active: true, lat, lng, opens_at: "00:00:00", closes_at: "23:59:00" }];
+  [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: PHONE, pin_codes: ["110016"], open: true, active: true, lat, lng, opens_at: null, closes_at: null }];
 // The app reads the order again when the phone comes back to the front.
 const wake = (page: Page) => page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
 // From the bill: the phone (the one field the Bill asks, as bill.spec S4 fills it), then Place order.

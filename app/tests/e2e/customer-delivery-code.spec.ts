@@ -3,7 +3,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { order, setup } from "./helpers";
 
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const box = (page: Page) => page.getByTestId("delivery-code");
 type Answer = { status: number; body: unknown; delayMs?: number };

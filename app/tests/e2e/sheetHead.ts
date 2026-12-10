@@ -4,7 +4,7 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { order, setup, openSetting } from "./helpers";
 
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
-const KITCHEN = { id: "k-1", name: "Sample Kitchen", address: "Sample Road", phone: "9876500011", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const KITCHEN = { id: "k-1", name: "Sample Kitchen", address: "Sample Road", phone: "9876500011", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
 
 const cancelSheet = async (page: Page, context: BrowserContext) => {
   await setup(context, page, [order("placed", "2020-01-01T10:01:00Z")]);

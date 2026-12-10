@@ -3,7 +3,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { SESSION, order, setup } from "./helpers";
 
-const KITCHEN = { id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", lat: 28.5677, lng: 77.2432, pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const KITCHEN = { id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", lat: 28.5677, lng: 77.2432, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
 const me = async (context: BrowserContext, page: Page, kitchen: Record<string, unknown> = KITCHEN, orders: object[] = [{ ...order("delivered"), rider_id: SESSION }]) => {
   const net = await setup(context, page, orders);
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: "9810011223", online: true, lat: null, lng: null };

@@ -30,7 +30,7 @@ test("TC 5.1 type green park: Saved · 1 match with the bold match, Places with 
 
 test("TC 5.2 tap We deliver here: the pin map opens on that place, search stays on the map", async ({ page, context }) => {
   const looked: string[] = [];
-  page.on("request", (r) => { if (r.url().includes("/functions/v1/geocode")) looked.push(r.url()); });   // the map asks for the words at the place it rests on
+  page.on("request", (r) => { if (r.url().includes("/functions/v1/serviceability")) looked.push(r.url()); });   // story 1500: at rest the map asks only whether we serve the place it rests on
   await STEPS["deliver-to-search"](context, page, PATH);
   await expect(page.getByRole("heading", { name: "Places · 2 found" })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "We deliver here" }).getByRole("button").click();
@@ -58,6 +58,7 @@ test("TC 5.4 tap a Not yet place: the pin map opens on it with Invite the founde
   await expect(page.getByRole("heading", { name: "Places · 2 found" })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "Not yet" }).getByRole("button").click();
   await expect(pinMap(page)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: a no is said only after the one lookup, on Confirm
   await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);
 });
@@ -69,14 +70,13 @@ test("TC 5.5 a word with no match: No place found in our words, Use current loca
   await search(page).press("Enter");
   await expect(page.getByRole("heading", { name: "Places · 0 found" })).toBeVisible();   // the results section shows, so the next line can fail
   await expect(page.getByText("No place found. Try the start of a colony name or a pin code.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use current location" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Add new address/ })).toBeVisible();   // story 1530: while words are typed the way out is Add new address, so no dead end
 });
 
 test("TC 5.6 tap clear (x) (Chromium only, #1248): the box empties, the results go, the keyboard stays", async ({ page, context }) => {
   await STEPS["deliver-to-search"](context, page, PATH);
   await expect(page.getByRole("heading", { name: "Places · 2 found" })).toBeVisible();   // results shown before the clear
-  const box = (await search(page).boundingBox())!;
-  await search(page).click({ position: { x: box.width - 9, y: box.height / 2 } });   // the clear (x) sits at the right end of the box
+  await page.getByRole("button", { name: "Clear search" }).click();   // story 1248: our own clear cross (the browser's cross is hidden)
   await expect(search(page)).toHaveValue("");
   await expect(page.getByRole("heading", { name: "Saved addresses" })).toBeVisible();   // the list is back, so the results have gone
   await expect(page.getByRole("heading", { name: /^Places ·/ })).toHaveCount(0);

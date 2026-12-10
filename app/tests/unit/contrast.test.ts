@@ -77,3 +77,51 @@ describe("the CSS uses the pairs the test checks", () => {
     expect(appCss).toMatch(/\.badge \{[^}]*color: var\(--md-on-secondary-container\)/);
   });
 });
+
+// Story #2009: the bell and the pin sit on a lime-soft disc. The mark (an icon, so 3:1) must read in Day and in Night.
+// The mark's colour is read from ui.css: the base rule, then a [data-theme="night"] rule for that class if there is one.
+describe("the bell and pin marks read on their lime-soft disc", () => {
+  const uiCss = readFileSync(resolve(__dirname, "../../src/ui/ui.css"), "utf8");
+  const uiRules = [...uiCss.matchAll(/(^|\n)([^{}\n/@][^{}]*)\{([^}]*)\}/g)].map((m) => ({ selectors: m[2].split(",").map((x) => x.trim()), body: m[3] }));
+  const markToken = (cls: string, theme: "day" | "night") => {
+    const pick = (sel: string) => uiRules.filter((r) => r.selectors.includes(sel)).map((r) => r.body.match(/(?:^|;|\s)color:\s*var\((--[\w-]+)\)/)?.[1]).filter(Boolean).pop();
+    const base = pick(cls);
+    return (theme === "night" && pick(`[data-theme="night"] ${cls}`)) || base;
+  };
+  for (const cls of [".ui-bellbadge", ".ui-pinbadge"]) {
+    it(`day: ${cls} keeps its mark as before (--md-primary)`, () => expect(markToken(cls, "day")).toBe("--md-primary"));
+    for (const theme of ["day", "night"] as const) {
+      it(`${theme}: ${cls} mark on --gs-lime-soft is 3:1 or more`, () => {
+        const vars = themeVars(theme);
+        const r = ratio(colour(vars, "--gs-lime-soft"), colour(vars, markToken(cls, theme)!));
+        expect(r, `${cls} (${theme}) is ${r.toFixed(2)}:1, needs 3:1`).toBeGreaterThanOrEqual(LARGE);
+      });
+    }
+  }
+});
+
+// Story #2010: the "out for delivery" tag in the kitchen and admin lists. Its text on its own fill must be 4.5:1 in Day and Night.
+// Fill and text are read from ui.css: the base rule, then a [data-theme="night"] rule for the class if there is one.
+describe("the out for delivery tag reads on its fill", () => {
+  const uiCss = readFileSync(resolve(__dirname, "../../src/ui/ui.css"), "utf8");
+  const uiRules = [...uiCss.matchAll(/(^|\n)([^{}\n/@][^{}]*)\{([^}]*)\}/g)].map((m) => ({ selectors: m[2].split(",").map((x) => x.trim()), body: m[3] }));
+  const token = (sel: string, prop: "color" | "background", theme: "day" | "night") => {
+    const pick = (s: string) => uiRules.filter((r) => r.selectors.includes(s)).map((r) => r.body.match(new RegExp(`(?:^|;|\\s)${prop}:\\s*var\\((--[\\w-]+)\\)`))?.[1]).filter(Boolean).pop();
+    return (theme === "night" && pick(`[data-theme="night"] ${sel}`)) || pick(sel);
+  };
+  it("day: .ui-tag.out keeps its text as before (--gs-paper)", () => expect(token(".ui-tag.out", "color", "day")).toBe("--gs-paper"));
+  for (const theme of ["day", "night"] as const) {
+    it(`${theme}: .ui-tag.out text on its fill is 4.5:1 or more`, () => {
+      const vars = themeVars(theme);
+      const r = ratio(colour(vars, token(".ui-tag.out", "background", theme)!), colour(vars, token(".ui-tag.out", "color", theme)!));
+      expect(r, `.ui-tag.out (${theme}) is ${r.toFixed(2)}:1, needs 4.5:1`).toBeGreaterThanOrEqual(AA);
+    });
+  }
+});
+
+// Story #2011: .ui-chip-warn was used by no screen and was 1.12:1 at Night. An unused rule is removed, not kept unreadable.
+describe("no unused warning chip", () => {
+  it("ui.css has no .ui-chip-warn rule", () => {
+    expect(readFileSync(resolve(__dirname, "../../src/ui/ui.css"), "utf8")).not.toMatch(/\.ui-chip-warn\b/);
+  });
+});
