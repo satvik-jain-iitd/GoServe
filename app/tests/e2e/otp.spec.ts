@@ -64,8 +64,7 @@ test("S1 a guest enters the number and the code on the welcome wall; the Bill sh
   await expect(dialog(page).getByText("Sent to +91 9876543210")).toBeVisible();
   expect(otp.sends).toEqual([{ phone: "9876543210" }]);
   await expect(dialog(page).getByRole("button", { name: "Verify" })).toBeDisabled();
-  await typeCode(page, "482913");
-  await dialog(page).getByRole("button", { name: "Verify" }).click();
+  await typeCode(page, "482913");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
   await expect.poll(() => otp.verifies).toEqual([{ phone: "9876543210", code: "482913" }]);
   await toBill(page);
   await expect(page.getByText("9876543210", { exact: true })).toBeVisible();
@@ -90,8 +89,7 @@ for (const [error, status, message] of [
   test(`S3 ${error}: the contract's words show under the boxes and the menu stays shut`, async ({ page, context }) => {
     await withOtp(context, page, { verify: { status, body: { ok: false, error, message } } });
     await toCodeStep(page);
-    await typeCode(page, "111111");
-    await dialog(page).getByRole("button", { name: "Verify" }).click();
+    await typeCode(page, "111111");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
     await expect(dialog(page).getByRole("alert")).toHaveText(message);
     await expect(menu(page)).toHaveCount(0);
   });

@@ -81,14 +81,19 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
+  const latest = useRef<string[]>(digits);   // the latest boxes, also between renders: quick typing sends several keys before a render (CR-0014 reads the full code here)
+  const putDigits = (next: string[]) => { latest.current = next; setDigits(next); };
   const [error, setError] = useState<(OtpResult & { ok: false }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);   // CR-0016: busy because the code is checked (not because a new code is sent)
   const [until, setUntil] = useState(0);   // the time the resend opens
   const [now, setNow] = useState(() => Date.now());
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const inFlight = useRef(0);
   const [retry, setRetry] = useState(0);   // a wrong code: the first box takes the focus once the boxes are awake again
   useEffect(() => { if (retry) boxes.current[0]?.focus(); }, [retry]);   // edge 18: an answer for a send that was left behind is dropped
+  // Design review, SCREEN-004, card CR-0013 (owner, 10 Dec 2026): when the code step opens, the cursor waits in box 1, the box that takes the SMS code
+  useEffect(() => { if (step === "code") boxes.current[0]?.focus(); }, [step]);
   // Story 1415 and edge 50: Back goes one step back (code, then number or email, then the welcome); the welcome has nowhere to go back to. One history step per depth.
   useBackCloses(step !== "ways", () => { setError(null); setStep("ways"); });
   useBackCloses(step === "code" || step === "password", () => back());
@@ -105,7 +110,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
 
   function back() {
     setError(null);
-    if (step === "code" || step === "password") { inFlight.current++; setBusy(false); setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
+    if (step === "code" || step === "password") { inFlight.current++; setBusy(false); setChecking(false); setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
   }
   async function checkEmail() {
     if (busy) return;
@@ -145,37 +150,37 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     if (me !== inFlight.current) return;
     setBusy(false);
     if (!r.ok) { setError(r); return; }
-    setDigits(Array(6).fill(""));
+    putDigits(Array(6).fill(""));
     setStep("code");
     setNow(Date.now());
     setUntil(Date.now() + RESEND_S * 1000);
   }
-  async function verify() {
-    if (busy || code.length !== 6) return;   // edge 14: a double tap checks once
+  async function verify(c = code) {
+    if (busy || c.length !== 6) return;   // edge 14: a double tap checks once; CR-0014: a tap on Verify while the sixth digit's check runs sends nothing
     const me = ++inFlight.current;
     setBusy(true);
+    setChecking(true);
     setError(null);
-    const r = await verifyCode(phone, code);
+    const r = await verifyCode(phone, c);
     if (me !== inFlight.current) return;   // edge 15: Back before the answer
     setBusy(false);
+    setChecking(false);
     if (r.ok) { capture("code_ok"); onVerified(phone); return; }
     setError(r);
-    if (r.error === "wrong_code") { setDigits(Array(6).fill("")); setRetry((n) => n + 1); }
+    if (r.error === "wrong_code") { putDigits(Array(6).fill("")); setRetry((n) => n + 1); }
     if (r.error === "code_expired") setUntil(0);   // a true line, and Resend is awake at once
   }
   function typeAt(i: number, value: string) {
     const only = cleanCode(value);
-    if (!only) return setDigits((d) => d.map((x, j) => (j === i ? "" : x)));
+    const next = [...latest.current];   // from the latest boxes, not the render's: quick typing sends several keys before a render
+    if (!only) { next[i] = ""; return putDigits(next); }
     setError(null);
-    let filled = false;
-    setDigits((d) => {   // from the latest boxes, not the render's: quick typing sends several keys before a render
-      const next = [...d];
-      only.slice(0, 6 - i).split("").forEach((c, k) => { next[i + k] = c; });   // a paste or the phone's autofill fills the boxes after this one too
-      filled = next.every(Boolean);
-      return next;
-    });
+    only.slice(0, 6 - i).split("").forEach((c, k) => { next[i + k] = c; });   // a paste or the phone's autofill fills the boxes after this one too
+    putDigits(next);
+    const filled = next.every(Boolean);
     if (filled || i + only.length >= 6) blurField();   // S5: after the sixth digit the keyboard closes by itself
     else boxes.current[Math.min(i + only.length, 5)]?.focus();
+    if (filled) void verify(next.join(""));   // CR-0014 (review 10 Dec): the sixth digit, typed, pasted or filled from the SMS, checks the code at once, as a tap on Verify would
   }
 
   const listed = [ways.email && "email", "google", ways.mobile && "mobile"].filter(Boolean) as ("email" | "google" | "mobile")[];
@@ -274,11 +279,12 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     );
   }
 
+  // CR-0016 (review 10 Dec): while the code is checked, Verify keeps its word and its fill and shows the bar of CR-0007; the boxes and the row rest at 50% and do not react
   return frame(
     <>
       <h2 className="ui-welcome-title">Enter the 6 digit code</h2>
       <p className="ui-welcome-sub">Sent to {showPhone(phone)}</p>
-      <div className="otp-boxes">
+      <div className="otp-boxes" data-busy={checking ? "" : undefined}>
         {digits.map((d, i) => (
           <input key={i} ref={(el) => { boxes.current[i] = el; }} aria-label={`Digit ${i + 1}`} className="mono-input" type="text" inputMode="numeric"
             autoComplete={i === 0 ? "one-time-code" : "off"} value={d} disabled={busy}
@@ -286,14 +292,15 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
             onKeyDown={(e) => { if (e.key === "Backspace" && !d && i > 0) boxes.current[i - 1]?.focus(); }} />
         ))}
       </div>
-      <div className="ui-code-row">
+      <div className="ui-code-row" data-busy={checking ? "" : undefined}>
         <button type="button" className="ui-link" onClick={back}>Change number</button>
         {wait > 0 ? <span role="timer" className="ui-code-wait">Resend code in {wait} sec</span>
           : <button type="button" className="ui-link" disabled={busy || error?.error === "too_many_sends"} onClick={() => void send()}>Resend code</button>}
       </div>
       <p role={error ? "alert" : "status"} className="ui-field-error ui-signin-line">{error?.message ?? ""}</p>   {/* rule 23: the line keeps its room, nothing moves */}
+      <span className="sr-only" role="status">{checking ? "Checking code" : ""}</span>
       <div className="ui-ways ui-ways-end">
-        <button type="button" className="ui-btn big" disabled={code.length !== 6 || busy} onClick={() => void verify()}>{busy ? "Checking…" : "Verify"}</button>
+        <button type="button" className={checking ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={checking || undefined} disabled={code.length !== 6 || (busy && !checking)} onClick={() => void verify()}>Verify{checking && <span className="ui-busy-bar" aria-hidden="true" />}</button>
       </div>
     </>
   );

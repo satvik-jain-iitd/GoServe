@@ -1362,3 +1362,13 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 /* CR-0010 (review 10 Dec): every field's edge at rest is --md-outline, the outlined button's edge (Day 6.51:1, Night 9.64:1 on the card); the light --md-outline-variant edge was 1.64:1. Changed in place on the field rules above. */
 /* CR-0011 (review 10 Dec): while the mobile step sends, Other ways and the field rest at 50% and do not react; Send code shows the bar of CR-0007. */
 .ui-signin-step[data-busy] .ui-ways > .ui-btn.ghost, .ui-signin-step[data-busy] .otp-box { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+
+/* Design review, SCREEN-004 (owner, 10 Dec 2026). Card CR-0013: a code box with the cursor shows the app's tapped edge, 2 px of the primary colour and no browser ring,
+   as every other field (story 1397). The box keeps its size (border-box), so nothing moves. */
+.otp-boxes input:focus, .otp-boxes input:focus-visible { outline: none; border: 2px solid var(--md-primary); }
+/* Card CR-0015: Change number and Resend code keep their look; each gets a 48 px touch area centred on its words, as CR-0006 built for Terms and Privacy.
+   Only the row under the six boxes: the Change email row of the password step is decided at its own turn. */
+.otp-boxes + .ui-code-row .ui-link { position: relative; }
+.otp-boxes + .ui-code-row .ui-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
+/* Card CR-0016: while the code is checked, the boxes and the row under them rest at 50% and do not react; Verify keeps its fill and shows the bar of CR-0007. */
+.otp-boxes[data-busy], .ui-code-row[data-busy] { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }

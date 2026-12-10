@@ -44,8 +44,7 @@ test("S2 a number then the code 123456 opens the app", async ({ page, context })
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByRole("heading", { name: "Enter the 6 digit code" })).toBeVisible();
   await expect(page.getByLabel("Digit 1")).toBeEnabled();
-  await page.getByLabel("Digit 1").pressSequentially("123456");
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByLabel("Digit 1").pressSequentially("123456");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
   await expect(title(page)).toHaveCount(0);
   await expect(page.getByText("Butter Chicken")).toBeVisible();
   expect(calls.sends).toEqual([{ phone: "9876543210" }]);
@@ -59,8 +58,7 @@ test("S3 a wrong code shows the line and stays on the code screen, with no menu"
   await page.getByLabel("Mobile", { exact: true }).fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel("Digit 1")).toBeEnabled();
-  await page.getByLabel("Digit 1").pressSequentially("111111");
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByLabel("Digit 1").pressSequentially("111111");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
   await expect(page.getByRole("alert")).toHaveText("That code is not right.");
   await expect(page.getByText("Butter Chicken")).toHaveCount(0);
 });
