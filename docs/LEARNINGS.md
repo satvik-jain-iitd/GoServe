@@ -845,3 +845,26 @@ short. Say what happened and what to do next time.
    - Fix: open a records issue first and write `Closes #<records issue>` (this PR: #1979).
    - Applies when: a PR into `documents` holds only records of work done elsewhere.
    - Does not apply to: a docs PR that is itself a story; it closes its own story.
+
+## 10 Dec 2026, goserve-dev: three lessons from the CI and regression work
+
+40. **A time-of-day bug needs a run at that time; the PR's own CI cannot prove it** (10 Dec 2026, GoServe, PR #2018, story #2013, goserve-dev).
+   - Situation, exactly: the shared test kitchen had the hours 00:00 to 23:59, so it was closed in the last minute of the India day (23:59 IST, 18:29 UTC). Every e2e run in that minute failed on an open-kitchen check. #2018 removed the hours from the shared kitchen and set them only where a case shows them, with its own page clock. Its CI ran at another hour, so it could not show the fix. No full suite had ever run at 23:59 IST.
+   - Root cause: the full suite only ran when a push came, and pushes happen at working hours. A failure tied to one minute of the day can stay hidden for weeks.
+   - Fix: hours only on the cases that show them, each with `page.clock` (PR #2018). One full-suite CI run on dev, set for 11 Dec 18:26 UTC, so it runs through 23:59 IST (qa's yes). If customer-ui S3, rider-delivered-slip DV4, DV5, TC2a, TC2b or rider-trip RT5 fail then, a story under epic #851.
+   - Applies when: a test or a feature reads the clock (hours, "today", the date line in India).
+   - Does not apply to: a test that already sets its own page clock.
+
+41. **A job that cannot fail hides its failures** (10 Dec 2026, GoServe, #2025, F329, goserve-dev; found by goserve-qa).
+   - Situation, exactly: the nightly regression job in `.github/workflows/reports.yml` ran `npm run test:regression || echo "::warning::..."`. Twelve cases of screens 03, 04 and 05 failed from mid-November to 10 Dec and every run was green. A bisect traced them to merged stories #1500, #1529, #1530 and #1248, which changed the screens on purpose. `main` failed them too.
+   - Root cause: the job was made non-blocking with `|| echo`, which also removed every place a red count could be seen. Nobody reads a warning in a green run.
+   - Fix: the cases were brought to the new screens (PR #2028). Follow-up F329 (PR #2027): the job shows its red count where it is seen (job summary and a red mark, or a Telegram line), still without blocking merges.
+   - Applies when: a CI job is made non-blocking.
+   - Does not apply to: a job that blocks merges; its red is already seen.
+
+42. **A check dropped while updating a test can hide a real break** (10 Dec 2026, GoServe, PR #2028, story #2029, goserve-dev; found by goserve-qa).
+   - Situation, exactly: while #2028 moved regression case TC 4.1 (`04-onboard-pin.spec.ts`) to the screen of story #1500, the line `expect(getByRole("link", { name: "Ola Maps" })).toBeVisible()` was removed and nothing replaced it. qa asked for it back. Put back after Confirm, it failed: the Ola credit, a legal duty under the Ola Platform Terms section 15, was missing on the details sheet. Fixed in #2030; a first placement under the sheet broke owner rules 8 and 23, so it moved onto the map above the sheet.
+   - Root cause: an updated test was read only for "does it pass on the new screen", not for "does every old check still have a home".
+   - Fix: every removed `expect` in a test update gets a new home in the same PR, or one line in the PR body that says why it no longer applies.
+   - Applies when: a PR changes an existing test because the screen changed on purpose.
+   - Does not apply to: a new test, or a test deleted together with the feature it checked.
