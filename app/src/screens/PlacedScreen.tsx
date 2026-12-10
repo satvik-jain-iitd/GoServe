@@ -187,7 +187,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
             </>
           ) : null}
           {dropCode && (
-            <section className="ui-dropcode" data-testid="delivery-code">   {/* story 1668: fills the empty room above the foot; the digits are real text */}
+            <section className="ui-dropcode" data-testid="delivery-code" data-cue-target="">   {/* story 1668: fills the empty room above the foot; the digits are real text */}
               <div><h2>Delivery code</h2><p>Tell it to the rider when the food is in your hands.</p></div>
               <span className="mono ui-dropcode-digits">{dropCode}</span>
             </section>

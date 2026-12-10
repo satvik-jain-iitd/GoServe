@@ -1232,11 +1232,10 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     html:not(.gs-noglass) .ui-head, html:not(.gs-noglass) .ui-top, html:not(.gs-noglass) .ui-tabs, html:not(.gs-noglass) .ui-bottom:has(*), html:not(.gs-noglass) .ui-sticky.float.bill-foot { position: relative; z-index: 1; }
     html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(black, transparent); mask: linear-gradient(black, transparent); }
-    html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--gs-glass-lip-h); pointer-events: none; background: var(--gs-glass-lip); -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); -webkit-mask: linear-gradient(transparent, black); mask: linear-gradient(transparent, black); }
     /* Story 1899: a lip shows only while content scrolls under it (scrollEdges.ts sets data-scrolled and data-more on .ui-scroll); the foot lip needs both, so a screen at rest has none. At rest a lip would lie over the first or last card, row or text. */
-    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after, html:not(.gs-noglass) .ui-tabs::before, html:not(.gs-noglass) .ui-bottom:has(*)::before, html:not(.gs-noglass) .ui-sticky.float.bill-foot::before { opacity: 0; transition: opacity .15s; }
+    html:not(.gs-noglass) .ui-head::after, html:not(.gs-noglass) .ui-top::after { opacity: 0; transition: opacity .15s; }
     html:not(.gs-noglass) :has(.ui-scroll[data-scrolled]) > :is(.ui-head, .ui-top)::after { opacity: 1; }
-    html:not(.gs-noglass) :has(.ui-scroll[data-scrolled][data-more]) > :is(.ui-tabs, .ui-bottom:has(*), .ui-sticky.float.bill-foot)::before { opacity: 1; }
+    /* CR-0024 (review 10 Dec): the foot lip is replaced by the edge shadow and "See below" (scrollEdges.ts); the head lip stays. */
     html:not(.gs-noglass) .ui-sheet-back { -webkit-backdrop-filter: blur(var(--gs-glass-blur-back)); backdrop-filter: blur(var(--gs-glass-blur-back)); }   /* the blur is fixed; the tint stays the standard half-dim, and only it fades */
     html:not(.gs-noglass) .ui-undo-bar, html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
   }
@@ -1245,7 +1244,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* Story 1895 (board G2, owner 1 Dec 2026): the live order as a glass capsule above the tabs. The one pill the owner allows (rule 25 is for buttons).
    The slot has no height, so the menu does not move when the capsule comes or goes; it sits in the flow just above the tabs, or above the cart bar when that shows. */
 .ui-capsule-slot { position: relative; height: 0; flex: none; z-index: 40; pointer-events: none; }
-.ui-capsule { position: absolute; left: 50%; bottom: var(--gs-space-3); transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: var(--gs-space-3); max-width: calc(100% - 2 * var(--gs-gutter)); min-height: var(--gs-tap); padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--md-on-primary) 38%, transparent); border-radius: var(--gs-radius-pill); color: var(--md-on-primary); font: inherit; text-align: left; cursor: pointer;
+.ui-capsule { position: absolute; left: 50%; bottom: calc(var(--gs-space-3) + var(--gs-cue-lift, 0px)); transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: var(--gs-space-3); max-width: calc(100% - 2 * var(--gs-gutter)); min-height: var(--gs-tap); padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--md-on-primary) 38%, transparent); border-radius: var(--gs-radius-pill); color: var(--md-on-primary); font: inherit; text-align: left; cursor: pointer;
   background: var(--md-primary); box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--gs-ink-green) 55%, transparent); }
 .ui-capsule-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--md-on-primary) 92%, transparent); display: flex; align-items: center; justify-content: center; }
 .ui-capsule-words { display: grid; gap: 1px; padding-right: 6px; min-width: 0; }
@@ -1372,3 +1371,32 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 .otp-boxes + .ui-code-row .ui-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
 /* Card CR-0016: while the code is checked, the boxes and the row under them rest at 50% and do not react; Verify keeps its fill and shows the bar of CR-0007. */
 .otp-boxes[data-busy], .ui-code-row[data-busy] { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+
+/* Design review, SCREEN-005 and 006 (owner, 10 Dec 2026).
+   Cards CR-0019 and CR-0022: while the email or the password is checked, the step has the busy look of CR-0011; on the password step Change email rests too
+   (Show sits in the field's box, which already rests). */
+.ui-signin-step[data-busy] .ui-code-row { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+/* Card CR-0021: Show (Hide) and Change email keep their look; each gets a 48 px touch area centred on its words, as CR-0015. Show's area is the field's height
+   and stays inside the room the field keeps for it, so a tap on the typed text lands in the field. */
+.ui-pw-show::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
+.ui-signin-step .ui-code-row .ui-link { position: relative; }
+.ui-signin-step .ui-code-row .ui-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
+
+
+/* Card CR-0024 (design review, goal G-02, owner 10 Dec 2026): one shared scroll cue for every app, drawn by lib/scrollEdges.ts on every box that hides
+   48 px or more. The edge shadow: 12 px on the list's side of its visible edge, black 13% on the edge, 5% at 4 px, clear at 12 px (Night 55%, 22%);
+   nothing over the content is faded, blurred or tinted. "See below": 36 px, docked on top of what the list meets, in its colour (set by the script),
+   a 1 px hairline on top, a chevron and the two words in --md-primary, 15 px semibold (Day 5.9:1 on the tab bar, Night 11:1). It goes after the
+   first scroll. The live-order capsule rides above it (--gs-cue-lift). */
+.ui-cue { position: fixed; z-index: 30; box-sizing: border-box; }
+.ui-cue-shadow { height: 12px; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, .13) 0, rgba(0, 0, 0, .05) 4px, transparent 12px); }
+.ui-cue-shadow.is-night { background: linear-gradient(to top, rgba(0, 0, 0, .55) 0, rgba(0, 0, 0, .22) 4px, transparent 12px); }
+.ui-cue-strip { height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--md-outline) 35%, transparent); border-radius: 0; color: var(--md-primary); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ui-cue-strip svg { flex: none; }
+.ui-cue-strip:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -3px; }
+/* The bill's note ("We could not get your price") joins the foot's flow, so the list ends above it and the cue sits on its top. */
+.ui-sticky.float.bill-foot .ui-bar-note { position: static; margin: calc(-1 * var(--gs-space-2) - 1px) calc(-1 * var(--gs-gutter)) var(--gs-space-2); border-bottom: 1px solid var(--md-outline-variant); }   /* its 1 px sage line on top lies on the foot's own line; the foot's line moves under it, as the two lines looked before */
+
+/* Card CR-0025 (owner, 10 Dec 2026): a waiting main button keeps its fill and words and shows a 1 px edge inside in Day too (2.3:1 on its fill;
+   Night keeps CR-0012's edge, a stronger rule above); its size does not change. */
+.ui-btn:disabled:not(.danger-fill) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gs-disabled-text) 55%, transparent); }

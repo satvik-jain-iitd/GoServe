@@ -86,6 +86,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   const [error, setError] = useState<(OtpResult & { ok: false }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);   // CR-0016: busy because the code is checked (not because a new code is sent)
+  const [shape, setShape] = useState(false);   // CR-0018: the email field was left (or Next pressed) with something typed that is not a complete email
   const [until, setUntil] = useState(0);   // the time the resend opens
   const [now, setNow] = useState(() => Date.now());
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -94,8 +95,15 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   useEffect(() => { if (retry) boxes.current[0]?.focus(); }, [retry]);   // edge 18: an answer for a send that was left behind is dropped
   // Design review, SCREEN-004, card CR-0013 (owner, 10 Dec 2026): when the code step opens, the cursor waits in box 1, the box that takes the SMS code
   useEffect(() => { if (step === "code") boxes.current[0]?.focus(); }, [step]);
+  // CR-0017 and CR-0020 (design review, SCREEN-005 and 006, owner 10 Dec 2026): when the number, email or password step opens, the cursor waits in its field,
+  // with the app's tapped edge; after an error it stays where it was (this runs on a step change only)
+  useEffect(() => {
+    const id = step === "mobile" ? "otp-phone" : step === "email" ? "otp-email" : step === "password" ? "otp-password" : null;
+    if (id) document.getElementById(id)?.focus();
+    if (step !== "email") setShape(false);
+  }, [step]);
   // Story 1415 and edge 50: Back goes one step back (code, then number or email, then the welcome); the welcome has nowhere to go back to. One history step per depth.
-  useBackCloses(step !== "ways", () => { setError(null); setStep("ways"); });
+  useBackCloses(step !== "ways", () => toWays());
   useBackCloses(step === "code" || step === "password", () => back());
 
   useEffect(() => {
@@ -108,9 +116,16 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   const code = digits.join("");
   const email1 = cleanEmail(email);
 
+  // CR-0019 (review 10 Dec): leaving a step drops the answer it waits for, so a late answer never opens the next step
   function back() {
     setError(null);
-    if (step === "code" || step === "password") { inFlight.current++; setBusy(false); setChecking(false); setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
+    inFlight.current++; setBusy(false); setChecking(false);
+    if (step === "code" || step === "password") { setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
+  }
+  // CR-0023: Other ways to sign in, from any step, goes to the welcome; the email stays kept for Continue with email, the password is cleared
+  function toWays() {
+    setError(null);
+    inFlight.current++; setBusy(false); setChecking(false); setPassword(""); setShown(false); setStep("ways");
   }
   async function checkEmail() {
     if (busy) return;
@@ -189,7 +204,10 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   const frame = (inner: ReactNode) => <WelcomeFrame onBlank={closeKeyboardOnBlank}>{inner}</WelcomeFrame>;
   // CR-0011 (review 10 Dec): while the code is sent, Send code keeps its words and shows the bar of CR-0007; Other ways and the field rest at 50% and do not react
   const sending = busy && step === "mobile";
-  const others = <button type="button" className="ui-btn ghost big" aria-disabled={sending || undefined} onClick={() => { if (!sending) back(); }}>Other ways to sign in</button>;
+  // CR-0019 and CR-0022: the same busy look while the email or the password is checked; the button keeps its word, the field and the links rest
+  const held = busy && (step === "mobile" || step === "email" || step === "password");
+  const heard = !held ? "" : step === "mobile" ? "Sending code" : step === "email" ? "Checking email" : "Signing in";
+  const others = <button type="button" className="ui-btn ghost big" aria-disabled={held || undefined} onClick={() => { if (!held) toWays(); }}>Other ways to sign in</button>;
 
   if (step === "ways") {
     const last = listed[listed.length - 1];
@@ -214,9 +232,9 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
 
   if (step === "mobile" || step === "email") {
     const ok = step === "mobile" ? isMobile(phone) : isEmail(email1);
-    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void (step === "mobile" ? send() : checkEmail()); };   // S5: the keyboard's Go or Enter key sends, as a tap on the button
+    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void (step === "mobile" ? send() : checkEmail()); else if (step === "email" && email1) setShape(true); };   // S5: the keyboard's Go or Enter key sends, as a tap on the button; CR-0018: Next on a part email says what is missing
     return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={sending ? "" : undefined}>
+      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={held ? "" : undefined}>
         <h2 className="ui-welcome-title">{step === "mobile" ? "Where do we reach you?" : "What is your email?"}</h2>
         <div className="ui-field">
           {step === "mobile" ? (
@@ -231,21 +249,22 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
             <>
               <label htmlFor="otp-email">Email</label>
               <div className="otp-phone otp-box">
-                <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" placeholder="name@example.com" value={email}
-                  onChange={(e) => { setEmail(e.target.value); setError(null); }} />
+                <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" placeholder="name@example.com" value={email} readOnly={held}
+                  onChange={(e) => { setEmail(e.target.value); setError(null); }} onBlur={() => { if (email1 && !isEmail(email1)) setShape(true); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && email1 && !isEmail(email1)) setShape(true); }} />   {/* the keypad's Next: a disabled Continue sends no form, so the key itself says what is missing */}
               </div>
             </>
           )}
         </div>
         <p role={error ? "alert" : "status"} className={error ? "ui-field-error ui-signin-line" : "ui-reason ui-signin-line"}>
-          {error ? error.message : ok ? "" : step === "mobile" ? "Enter your 10 digit number." : "Enter your email."}
+          {error ? error.message : ok ? "" : step === "mobile" ? "Enter your 10 digit number." : email1 && shape ? "Enter your full email, like name@example.com." : "Enter your email."}
         </p>
-        <span className="sr-only" role="status">{sending ? "Sending code" : ""}</span>
+        <span className="sr-only" role="status">{heard}</span>
         <div className="ui-ways ui-ways-end">
           {others}
           {step === "mobile"
             ? <button type="submit" className={sending ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={sending || undefined} disabled={!ok || error?.error === "too_many_sends"}>Send code{sending && <span className="ui-busy-bar" aria-hidden="true" />}</button>
-            : <button type="submit" className="ui-btn big" disabled={!ok || busy}>{busy ? "Checking…" : "Continue"}</button>}
+            : <button type="submit" className={held ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={held || undefined} disabled={!ok}>Continue{held && <span className="ui-busy-bar" aria-hidden="true" />}</button>}
         </div>
       </form>
     );
@@ -255,7 +274,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     const ok = password.length >= (has === "new" ? MIN_PW : 1);
     const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void enter(); };
     return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={sending ? "" : undefined}>
+      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={held ? "" : undefined}>
         <h2 className="ui-welcome-title">{has === "new" ? "Set a password" : "Enter your password"}</h2>
         <p className="ui-welcome-sub">For {email1}</p>
         <input type="email" name="username" autoComplete="username" value={email1} readOnly hidden />   {/* a password manager saves the pair */}
@@ -263,7 +282,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
           <label htmlFor="otp-password">Password</label>
           <div className="otp-phone otp-box ui-pw">
             <input id="otp-password" className="mono-input" type={shown ? "text" : "password"} autoComplete={has === "new" ? "new-password" : "current-password"} autoCapitalize="none"
-              enterKeyHint="go" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
+              enterKeyHint="go" value={password} readOnly={held} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
             <button type="button" className="ui-link ui-pw-show" onClick={() => setShown((v) => !v)}>{shown ? "Hide" : "Show"}</button>
           </div>
         </div>
@@ -272,8 +291,10 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
           {has === "new" && <span className="ui-code-wait">8 characters or more</span>}
         </div>
         <p role={error ? "alert" : "status"} className="ui-field-error ui-signin-line">{error?.message ?? ""}</p>   {/* rule 23: the line keeps its room */}
+        <span className="sr-only" role="status">{heard}</span>
         <div className="ui-ways ui-ways-end">
-          <button type="submit" className="ui-btn big" disabled={!ok || busy}>{busy ? "Checking…" : "Continue"}</button>
+          {others}   {/* CR-0023 (review 10 Dec): the password step has the same way out as the email and number steps, always there (rule 2) */}
+          <button type="submit" className={held ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={held || undefined} disabled={!ok}>Continue{held && <span className="ui-busy-bar" aria-hidden="true" />}</button>
         </div>
       </form>
     );

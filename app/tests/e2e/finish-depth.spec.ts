@@ -96,10 +96,12 @@ const menu = async (page: Page, context: BrowserContext) => {
   await STEPS[s.step](context, page, s.path);
   await settle(page);
 };
-test("G-lip: the menu header and foot carry a 12 px frosted lip that takes no tap", async ({ page, context }) => {
+test("G-lip: the menu header carries a 12 px frosted lip that takes no tap; the foot's lip is replaced by the scroll cue (CR-0024)", async ({ page, context }) => {
   await menu(page, context);
   const glass = ['""', "12px", "none", "blur(10px)"];
-  expect(await lip(page)).toEqual({ head: glass, foot: glass });
+  const l = await lip(page);
+  expect(l.head).toEqual(glass);
+  expect(l.foot[0]).toBe("none");   // CR-0024 (review 10 Dec): the edge shadow and See below (lib/scrollEdges.ts) take the foot lip's place
 });
 test("G-noglass: a phone with under 2 GB gets no glass, only the solid colours", async ({ page, context }) => {
   await context.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", { get: () => 1 }));

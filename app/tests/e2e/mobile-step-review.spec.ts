@@ -72,13 +72,13 @@ test("CR-0011 a failed send: the bar goes, everything wakes and the line shows",
   await expect(field).toHaveJSProperty("readOnly", false);
 });
 
-test("CR-0012 night: the waiting Send code shows a 1 px edge inside it and keeps its size; Day has none", async ({ page, context }) => {
+test("CR-0012 night: the waiting Send code shows a 1 px edge inside it and keeps its size; Day has its own (CR-0025)", async ({ page, context }) => {
   await signinSetup(context, page);
   await toMobile(page);
   const send = slip(page).getByRole("button", { name: "Send code" });
   await expect(send).toBeDisabled();
   const dayBox = await send.boundingBox();
-  expect(await send.evaluate((b) => getComputedStyle(b).boxShadow)).toBe("none");
+  expect(await send.evaluate((b) => getComputedStyle(b).boxShadow)).toMatch(/0px 0px 0px 1px inset$/);   // CR-0025: Day's edge, --gs-disabled-text at 55%
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "night"));
   const shadow = await send.evaluate((b) => getComputedStyle(b).boxShadow);
   expect(shadow).toMatch(/^rgb\(157, 166, 184\) 0px 0px 0px 1px inset$/);

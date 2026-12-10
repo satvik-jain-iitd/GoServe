@@ -15,6 +15,7 @@ test("S1 the welcome screen carries the board's label, hint, box and Google butt
   const h = async (l: typeof box) => (await l.boundingBox())!.height;
   expect(await h(box)).toBe(48);
   expect(await h(input)).toBe(44);
+  await page.locator(".ui-welcome-title").click();   // CR-0017: the step opens with the cursor in the field (a 2 px edge); the box at rest is read without it
   const style = await box.evaluate((el) => { const s = getComputedStyle(el); return { w: s.borderTopWidth, r: s.borderTopLeftRadius }; });
   expect(style).toEqual({ w: "1px", r: "6px" });
   expect(await input.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
