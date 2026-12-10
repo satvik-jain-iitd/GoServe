@@ -81,6 +81,7 @@ test("TC 4.1 map opens: Back and search on top, pin in the middle, Current Locat
   await confirm(page).click();   // story 1500: the one lookup; the place and its full address are on the details sheet
   await expect(details(page).getByText("Sample Garden Colony", { exact: true })).toBeVisible();
   await expect(details(page)).toContainText("Sample Road, Sampletown, Sample State 900001");   // full address
+  await expect(page.getByRole("link", { name: "Ola Maps" })).toBeVisible();   // Ola's words carry Ola's credit (Ola Platform Terms section 15); after story 1500 they come with the details
 });
 
 test("TC 4.2 Confirm & proceed: Address details, no step count, with the same place", async ({ page, context }) => {

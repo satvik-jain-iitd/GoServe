@@ -303,8 +303,9 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
         {noAnswer && !kitchen && <span role="status" className="ui-pinmap-strip warn">We could not check this place. Check your internet.</span>}   {/* story 1426, board PE1: yellow, not the red no */}
         {noAnswer && !kitchen ? <button type="button" className="ui-btn big" disabled={busy} aria-busy={busy} onClick={() => { settled.current = null; settle(point); }}>Try again</button> :
         <button type="button" className="ui-btn big" disabled={busy || sending || finding || guess} aria-busy={finding || undefined} onClick={() => void (far ? invite(far) : confirm())}>{finding ? "Finding the address…" : far ? "Invite the founders here" : confirmLabel}</button>}
-        <span className="mono ui-pinmap-credit">{words?.from === "ola" && <><a href={OSM} target="_blank" rel="noopener noreferrer">Ola Maps</a> · </>}<a href={OSM} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>
+        <Credit ola={words?.from === "ola"} />
       </div>}
+      {pick && <Credit onMap ola={pick.words?.from === "ola"} />}   {/* story 2029: since #1500 Ola's words show on the sheet, so their credit sits on the map just above it (Ola Platform Terms section 15); the sheet keeps its height */}
       {pick && <DetailsSheet pick={pick} edit={edit} recent={recent && !edit} draft={draft.current} onDraft={(d) => { draft.current = d; }} onChange={() => setPick(null)} onSave={onSave} onHeight={(h) => { root.current?.style.setProperty("--sheet-h", `${h}px`); live.current?.map.invalidateSize({ pan: false }); const c = pick.at; live.current?.map.setView([c.lat, c.lng], live.current.map.getZoom(), { animate: false }); }} />}
     </section>
   );
@@ -313,6 +314,11 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
 const CHIPS = ["Home", "Office", "Other"] as const;
 // Story #1038 (board C7-PinDetails): the words the rider needs, and the save. The pin's exact place is the one the map rested on.
 type Draft = { house: string; landmark: string; chip: (typeof CHIPS)[number]; custom: string };
+// The map's credit line: under the card, and on the map just above the details sheet. Ola's name shows only when the words on screen came from Ola.
+function Credit({ ola, onMap }: { ola: boolean; onMap?: boolean }) {
+  return <span className={`mono ui-pinmap-credit${onMap ? " on-map" : ""}`}>{ola && <><a href={OSM} target="_blank" rel="noopener noreferrer">Ola Maps</a> · </>}<a href={OSM} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>;
+}
+
 function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, onHeight }: { pick: PinPick; recent?: boolean; edit?: { label: string; address: string; house?: string | null; landmark?: string | null }; draft: Draft | null; onDraft: (d: Draft) => void; onChange: () => void; onSave: (a: Saved) => void; onHeight: (h: number) => void }) {
   const el = useRef<HTMLElement>(null);
   const tell = useRef(onHeight);
