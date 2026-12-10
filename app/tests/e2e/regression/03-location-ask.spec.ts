@@ -43,7 +43,7 @@ test("TC 3.2 Search for my address is above, Use my current location is last, th
 
 test("TC 3.3 Use my current location, allow: the pin map opens centred on my spot", async ({ page, context }) => {
   const looked: string[] = [];
-  page.on("request", (r) => { if (r.url().includes("/functions/v1/geocode")) looked.push(r.url()); });   // the map asks for the words at its centre once it settles
+  page.on("request", (r) => { if (r.url().includes("/functions/v1/serviceability")) looked.push(r.url()); });   // story 1500: at rest the map asks only whether we serve its centre (the words come on Confirm)
   await STEPS["first-open-pin"](context, page, PATH);   // the shared step gives the phone 28.5377, 77.2532 and taps the button
   await expect(map(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeVisible();
@@ -55,14 +55,15 @@ test("TC 3.4 Use my current location, block: the map opens with search ready, no
   await phone(context, "blocked");
   await STEPS["first-open-ask"](context, page, PATH);
   await page.getByRole("button", { name: "Use my current location" }).click();
-  await expect(map(page)).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeFocused();
+  await expect(page.getByText(/Location is off or not allowed/)).toBeVisible();   // story 1529: the true line on the ask itself, with the way out under it
+  await page.getByRole("button", { name: "Search for my address" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeFocused();   // search ready, no dead end
 });
 
 test("TC 3.5 Search for my address: the pin map opens with the search box, no separate typing screen (story 1126)", async ({ page, context }) => {
   await STEPS["first-open-ask"](context, page, PATH);
   await page.getByRole("button", { name: "Search for my address" }).click();
-  await expect(map(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Serving at", exact: true })).toBeVisible();   // story 1530: one search, the same as Deliver to (it stands in for the map until a pick)
   await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeFocused();
   await expect(page.getByLabel("Pin code")).toHaveCount(0);
 });
