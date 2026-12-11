@@ -5,8 +5,10 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { ID, SESSION, order, setup } from "./helpers";
 
 const NOW = new Date().toISOString();
+const MIDDAY = new Date("2026-10-24T07:30:00Z");   // story 2039: 13:00 India on a past day, so a run near midnight cannot move these orders out of Today
+const NOON = MIDDAY.toISOString();
 const KITCHEN = { id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null };
-const onTheWay = () => ({ ...order("out_for_delivery", NOW, NOW), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9876543210" });
+const onTheWay = (t = NOW) => ({ ...order("out_for_delivery", t, t), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9876543210" });
 const OTHER = "0a0a0a0a-1111-4222-8333-444444444444";
 const LATER = new Date(Date.now() + 60_000).toISOString();
 const waiting = () => ({ ...order("ready", NOW, LATER), id: OTHER, rider_id: SESSION, customer_name: "Meera Kapoor" });   // placed after the one in hand, so it waits
@@ -16,6 +18,7 @@ const deliver = async (context: BrowserContext, page: Page, orders: object[], ho
   net.state.qrObject = "qr-0a1b2c3d-0000-4000-8000-0123456789ab.png";
   net.state.kitchens = [KITCHEN];
   Object.assign(net.state, state);
+  if (typeof state.clockAt === "number") await page.clock.install({ time: state.clockAt });
   await page.goto("/rider/");
   await page.getByRole("button", { name: `Arriving ${ID.slice(0, 8)}` }).click();
   await page.getByRole("button", { name: "Collect", exact: true }).click();
@@ -46,7 +49,7 @@ test("DV3 the Delivered slip names the customer and not the kitchen", async ({ p
 });
 
 test("DV4 the line under the slip shows Cash aapke paas with the same amount as the Today tab", async ({ page, context }) => {
-  await deliver(context, page, [onTheWay(), { ...order("delivered", NOW, NOW), id: "0b0b0b0b-1111-4222-8333-444444444444", rider_id: SESSION, paid_by: "cash", total_paise: 10000 }]);
+  await deliver(context, page, [onTheWay(NOON), { ...order("delivered", NOON, NOON), id: "0b0b0b0b-1111-4222-8333-444444444444", rider_id: SESSION, paid_by: "cash", total_paise: 10000 }], "Took cash", { clockAt: MIDDAY.getTime() });
   await expect(page.getByText("Cash aapke paas ₹740", { exact: true })).toBeVisible();
   await expect(page.getByText(/delivered$/).filter({ hasText: "Today ·" })).toHaveCount(0);
   await tab(page, "Today").click();
@@ -55,7 +58,7 @@ test("DV4 the line under the slip shows Cash aapke paas with the same amount as 
 });
 
 test("DV5 a delivery marked Took cash by mistake: Change, then Paid by UPI, the slip says Paid by UPI and Cash aapke paas drops by that amount", async ({ page, context }) => {
-  const net = await deliver(context, page, [onTheWay()]);
+  const net = await deliver(context, page, [onTheWay(NOON)], "Took cash", { clockAt: MIDDAY.getTime() });
   await expect(page.getByText("Cash aapke paas ₹640", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Change", exact: true }).click();
   await page.getByRole("button", { name: "Paid by UPI", exact: true }).click();
@@ -72,10 +75,11 @@ test("DV6 the server refuses a change: the slip keeps the old way and says why",
   await expect(page.getByText("Cash collected", { exact: true })).toBeVisible();
 });
 
-const today = (extra: Record<string, unknown> = {}) => ({ ...order("delivered", NOW, NOW), rider_id: SESSION, customer_name: "Rahul Verma", paid_by: "cash", ...extra });
+const today = (extra: Record<string, unknown> = {}, t = NOW) => ({ ...order("delivered", t, t), rider_id: SESSION, customer_name: "Rahul Verma", paid_by: "cash", ...extra });
 test("TC2a a delivered order from today and cash not handed over: its row on Today opens its Delivered slip with Change", async ({ page, context }) => {
-  const net = await setup(context, page, [today()]);
+  const net = await setup(context, page, [today({}, NOON)]);
   net.state.kitchens = [KITCHEN];
+  await page.clock.install({ time: MIDDAY });
   await page.goto("/rider/");
   await tab(page, "Today").click();
   const row = page.getByRole("button", { name: /No\. 0f0f0f0f/ });
@@ -87,8 +91,9 @@ test("TC2a a delivered order from today and cash not handed over: its row on Tod
 });
 
 test("TC2b the night's cash is handed over: the slip has no Change", async ({ page, context }) => {
-  const net = await setup(context, page, [today({ cash_handed_at: NOW })]);
+  const net = await setup(context, page, [today({ cash_handed_at: NOON }, NOON)]);
   net.state.kitchens = [KITCHEN];
+  await page.clock.install({ time: MIDDAY });
   await page.goto("/rider/");
   await tab(page, "Today").click();
   await page.getByRole("button", { name: /No\. 0f0f0f0f/ }).click();
