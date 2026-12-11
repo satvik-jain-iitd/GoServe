@@ -36,7 +36,7 @@ test("S1 the sheet opens over the same map: no step count, the place and a Chang
   await expect(sheet(page).getByLabel("House, street, colony, ward")).toHaveAttribute("placeholder", "e.g. Flat 4, Green Park");   // story 1421, board AD3
   await expect(sheet(page).getByLabel("Landmark (optional)")).toHaveAttribute("placeholder", "e.g. near the park gate");
   const bar = (await sheet(page).getByRole("group", { name: "Save as" }).boundingBox())!;   // story 1422: the joined bar, not 36 px pills
-  expect(Math.round(bar.height)).toBe(44);
+  expect(Math.round(bar.height)).toBe(46);   // CR-0041 (review 11 Dec): 46 px with its 1 px edges, so each choice is 44 px tall
   await expect(page.getByText(/The pin takes the rider/)).toHaveCount(0);   // owner rule 8 Nov: no hint under the chips
   const pin = (await page.getByTestId("map-pin").boundingBox())!, top = (await sheet(page).boundingBox())!;
   expect(pin.y + pin.height).toBeLessThan(top.y);   // the pin stays visible above the sheet
@@ -110,6 +110,7 @@ test("S6b Change keeps the pin: an address saved after Change has the same place
 
 test("S7 the fields share one style: same height, border and corners, and 16 px between rows", async ({ page, context }) => {
   await toDetails(page, context);
+  await page.waitForTimeout(300); await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(150);   // CR-0039: the house field has the cursor when the sheet opens; compare the fields at rest
   const m = async (name: string) => sheet(page).getByLabel(name).evaluate((el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return { h: Math.round(r.height), top: r.top, bottom: r.bottom, border: c.borderTopWidth, radius: c.borderTopLeftRadius, pad: c.paddingLeft }; });
   const a = await m("House, street, colony, ward"), b = await m("Landmark (optional)");
   expect([a.h, a.border, a.radius, a.pad]).toEqual([b.h, b.border, b.radius, b.pad]);

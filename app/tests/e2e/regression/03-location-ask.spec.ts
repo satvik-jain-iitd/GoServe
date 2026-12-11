@@ -67,13 +67,13 @@ test("TC 3.5 Search for my address: the pin map opens with the search box, no se
   await expect(page.getByLabel("Pin code")).toHaveCount(0);
 });
 
-test("TC 3.6 the location is slow: the button says it is finding me, and manual search stays usable", async ({ page, context }) => {
+test("TC 3.6 the location is slow: the button keeps its words and shows the bar, and Search for my address rests (CR-0032, review 10 Dec)", async ({ page, context }) => {
   await phone(context, "never");
   await STEPS["first-open-ask"](context, page, PATH);
   await page.getByRole("button", { name: "Use my current location" }).click();
-  await expect(page.getByRole("button", { name: "Finding you…" })).toBeDisabled();
-  await page.getByRole("button", { name: "Search for my address" }).click();
-  await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use my current location" })).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator(".ui-slip .ui-busy-bar")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Search for my address" })).toHaveClass(/ui-rest/);
 });
 
 test("TC 3.7 close the app on this step and open it again: back on Step 3", async ({ page, context }) => {

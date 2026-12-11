@@ -34,10 +34,11 @@ test("B3 Other shows Name this place", async ({ page, context }) => {
   await expect(page.getByLabel("Name this place")).toBeVisible();
 });
 
-test("B4 measured in the browser: 44 px high, and the chosen fill is the lime-soft token with on-tertiary 14 px 600 text, like the other lime-soft surfaces", async ({ page, context }) => {
+test("B4 measured in the browser: 44 px high buttons, and the chosen fill is the lime-soft token with on-tertiary 14 px 600 text, like the other lime-soft surfaces", async ({ page, context }) => {
   await toSheet(page, context);
   const home = bar(page).getByRole("button", { name: "Home" });
-  expect(Math.round((await bar(page).boundingBox())!.height)).toBe(44);
+  expect(Math.round((await bar(page).boundingBox())!.height)).toBe(46);   // CR-0041 (review 11 Dec): the bar is 46 so each button inside its 1 px edges is 44
+  expect(Math.round((await home.boundingBox())!.height)).toBe(44);
   const got = await home.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.background = "var(--gs-lime-soft)"; probe.style.color = "var(--md-on-tertiary)";

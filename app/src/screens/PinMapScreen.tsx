@@ -280,7 +280,10 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
     fit();
     return () => ro.disconnect();
   }, [pick]);
-  const strips: Strip[] = kitchen ? (words?.pin && kitchen.pins.includes(words.pin) ? [{ kind: "ready", text: `Inside ${words.pin}` }] : []) : stripsFor({ serve: served, here, pin: point });
+  // CR-0036 (review 11 Dec): the strip is there from the first frame. While the place is checked (the map opening, moving or resting before the answer) it says so;
+  // then the answer takes its place, so nothing above the button appears, vanishes or jumps. A place-only no stays neutral as before (story 1393).
+  const checking = busy && !noAnswer && !finding;
+  const strips: Strip[] = kitchen ? (words?.pin && kitchen.pins.includes(words.pin) ? [{ kind: "ready", text: `Inside ${words.pin}` }] : []) : checking ? [{ kind: "check", text: "Checking this place…" }] : stripsFor({ serve: served, here, pin: point });
   return (
     <section ref={root} className="ui-pinmap" role="region" aria-label="Pin map" data-step={pick ? "details" : "pin"}>
       <div ref={box} className="ui-pinmap-map" role="application" aria-label="Map" />
@@ -325,6 +328,9 @@ function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, on
     return () => ro.disconnect();
   }, []);
   const was = edit ? boxOf(edit, pick.words?.address ?? "") : { house: "", landmark: "" };
+  const houseIn = useRef<HTMLInputElement>(null), areaIn = useRef<HTMLInputElement>(null);
+  useEffect(() => { ((pick.words?.address ?? "").trim() === "" ? areaIn : houseIn).current?.focus({ preventScroll: true }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // CR-0039 (review 11 Dec): the cursor waits in the house field when the sheet opens, as on the sign-in steps (CR-0017). With the address not read, the area field comes first and gets it.
   const known = edit ? (CHIPS as readonly string[]).includes(edit.label) && edit.label !== "Other" : true;
   const [house, setHouse] = useState(draft?.house ?? was.house);
   const [landmark, setLandmark] = useState(draft?.landmark ?? was.landmark);
@@ -345,14 +351,14 @@ function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, on
     <section ref={el} className="ui-pinmap-details" role="dialog" aria-label={edit ? "Edit address" : "Address details"}>
       <div className="ui-sheet-head ui-pinmap-details-head"><h2>{edit ? "Edit address" : "Address details"}</h2></div>   {/* 1404 (owner, 13 Nov): no step count on the sheet, on either way in */}
       <div className="ui-pinmap-where">{I(PIN_PATH, 22)}<span className="ui-pinmap-where-words"><b>{name.name}</b>{name.rest && <span>{name.rest}</span>}</span><button type="button" className="ui-pinmap-change" onClick={onChange}>Change</button></div>
-      {needArea && <div className="ui-field"><label htmlFor="pd-area">Area or street</label><input id="pd-area" className="ui-eg" type="text" maxLength={200} value={area} onChange={(e) => setArea(e.target.value)} /></div>}
-      {needPin && <div className="ui-field"><label htmlFor="pd-pin">Pin code</label><input id="pd-pin" className="mono-input ui-eg" type="tel" inputMode="numeric" maxLength={6} placeholder="e.g. 123456" value={pinText} onChange={(e) => setPinText(e.target.value.trim())} /></div>}
-      <div className="ui-field"><label htmlFor="pd-house">House, street, colony, ward</label><input id="pd-house" className="ui-eg" type="text" placeholder="e.g. Flat 4, Green Park" maxLength={120} value={house} onChange={(e) => setHouse(e.target.value)} /></div>
+      {needArea && <div className="ui-field"><label htmlFor="pd-area">Area or street</label><input id="pd-area" ref={areaIn} className="ui-eg" type="text" maxLength={200} value={area} onChange={(e) => setArea(e.target.value)} /></div>}
+      {needPin && <div className="ui-field"><label htmlFor="pd-pin">Pin code</label><input id="pd-pin" className="mono-input ui-eg" type="tel" inputMode="numeric" maxLength={6} placeholder="e.g. 123456" value={pinText} onChange={(e) => setPinText(e.target.value.replace(/\D/g, ""))} /></div>}
+      <div className="ui-field"><label htmlFor="pd-house">House, street, colony, ward</label><input id="pd-house" ref={houseIn} className="ui-eg" type="text" placeholder="e.g. Flat 4, Green Park" maxLength={120} value={house} onChange={(e) => setHouse(e.target.value)} /></div>
       <div className="ui-field"><label htmlFor="pd-landmark">Landmark (optional)</label><input id="pd-landmark" className="ui-eg" type="text" placeholder="e.g. near the park gate" maxLength={120} value={landmark} onChange={(e) => setLandmark(e.target.value)} /></div>
       {!recent && <div className="ui-pinmap-saveas"><span className="mono ui-pinmap-kicker">Save as</span>
         <JoinedBar label="Save as" options={CHIPS} value={chip} onPick={setChip} /></div>}
       {!recent && chip === "Other" && <div className="ui-field"><label htmlFor="pd-name">Name this place</label><input id="pd-name" className="ui-eg" type="text" maxLength={30} value={custom} onChange={(e) => setCustom(e.target.value)} /></div>}
-      {!ready && <p role="status" className="ui-reason">{house.trim().length < 1 ? "Add your house or flat number." : needArea && area.trim().length < 2 ? "Add the area or street." : !isPin(pin) ? "Add a 6 digit pin code." : "Choose a name for this place."}</p>}   {/* story #1170 */}
+      {/* CR-0043 (owner, 11 Dec): no "what is missing" line (story 1170's lines removed as redundant); Save sleeps until it can work, and the sheet keeps one height */}
       <button type="button" className="ui-btn big" disabled={!ready} onClick={save}>{edit ? "Save changes" : recent ? "Deliver here" : "Save address"}</button>
     </section>
   );

@@ -786,7 +786,7 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-pinmap-details-head .mono { font-size: var(--gs-mono-sm); color: var(--gs-text-muted); }
 .ui-pinmap-where { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--md-outline-variant); border-bottom: 1px solid var(--md-outline-variant); color: var(--md-primary); }
 .ui-pinmap-where-words { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--md-on-surface); }
-.ui-pinmap-where-words span { font-size: 14px; color: var(--gs-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-pinmap-where-words span { font-size: 14px; color: var(--gs-text-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }   /* CR-0040 (review 11 Dec): at most 2 lines, then … */
 .ui-pinmap-change { flex: none; border: 0; background: transparent; color: var(--md-primary); font: inherit; font-weight: 600; padding: 8px; cursor: pointer; }
 .ui-pinmap-saveas { display: flex; flex-direction: column; gap: 6px; }   /* story 1422, board NC2: the same 6 px under the label and 16 px above it as the fields */
 /* Story 1422, design system N7: the joined bar. One row of equal parts, 44 px, 1 px outline and lines, 6 px corners; the chosen part is lime-soft. */
@@ -1178,7 +1178,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
   .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 430px; }
 }
 @media (max-height: 600px) { .ui-landing .ui-slip:has(.ui-hero-abs) { min-height: 396px; } .ui-landing .ui-bellbadge.ui-hero-abs, .ui-landing .ui-pinbadge.ui-hero-abs { top: 149px; } }   /* the 320 x 568 rule above keeps its line */
-@media (max-height: 730px) { .ui-landing .ui-slip-body:has(.ui-loc-note) > .ui-hero-abs { display: none; } }
+@media (max-height: 800px) { .ui-landing .ui-slip-body:has(.ui-loc-note) > .ui-hero-abs { display: none; } }   /* CR-0035 (review 10 Dec): was 730 px; at 360 x 780 the pin sat 7 px above the box */
 
 /* Owner, 1 Dec 2026: the kitchen's alerts strip, under the header until the phone has alerts on. Full ink, one tap. */
 .ui-kalert { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); margin: var(--gs-space-3) var(--gs-gutter); padding: 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--gs-radius-s); background: var(--md-surface); color: var(--md-on-surface); font-size: 14px; line-height: 1.35; }
@@ -1400,3 +1400,23 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 /* Card CR-0025 (owner, 10 Dec 2026): a waiting main button keeps its fill and words and shows a 1 px edge inside in Day too (2.3:1 on its fill;
    Night keeps CR-0012's edge, a stronger rule above); its size does not change. */
 .ui-btn:disabled:not(.danger-fill) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gs-disabled-text) 55%, transparent); }
+
+/* Cards of the review, 10 and 11 Dec (SCREEN-007 to 010). */
+/* CR-0029, CR-0032, CR-0033: while a step waits, the other button rests at 50% and does not react; the main button keeps its fill and shows the bar of CR-0007. */
+.ui-btn.ui-rest { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+.ui-btn.is-busy { cursor: progress; }
+/* CR-0028: a failed alerts set-up, in the place of the later line, in the colour that warns (walnut). */
+.ui-slip-later.ui-slip-error { color: var(--md-error); font-size: 14px; }
+/* CR-0027: in Night the icon on the lime disc is drawn in the dark ink of the lime button's words (8.4 : 1); it was lime on lime (1.03 : 1). */
+[data-theme="night"] .ui-bellbadge, [data-theme="night"] .ui-pinbadge { color: var(--md-on-primary); }
+/* CR-0030: under 700 px tall the bell sits midway between the why line and the later line (it touched the later line); 320 x 568 keeps its own place. */
+@media (max-height: 700px) { .ui-landing .ui-bellbadge.ui-hero-abs { top: 138px; } }
+@media (max-height: 600px) { .ui-landing .ui-bellbadge.ui-hero-abs { top: 149px; } }
+/* CR-0034: finding the kitchen stalled; on a short phone the rider is left out so the line and the road never meet. */
+@media (max-height: 700px) { .ui-slip[data-stalled] .ui-lane { display: none; } }
+/* CR-0036: the pin map's strip is there from the first frame; while the place is checked it says so in quiet grey. */
+.ui-pinmap-strip.check { background: var(--gs-cream); color: var(--gs-text-muted); }
+/* CR-0041: Home, Office and Other are 44 px tall, as every small tap target (CR-0015). */
+.ui-pinmap-saveas .ui-bar { height: 46px; }   /* the bar's 1 px edges are inside its box: 46 px gives 44 px buttons */
+/* CR-0044: under 600 px tall the sheet's gaps tighten, so the map's Back keeps clear of its top edge. */
+@media (max-height: 600px) { .ui-pinmap-details { gap: 12px; padding-top: 16px; } }

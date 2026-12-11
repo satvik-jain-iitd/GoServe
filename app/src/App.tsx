@@ -115,6 +115,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   }, [lock]);
   const shown = shownArea(area, clock);
   const [looking, setLooking] = useState(false);
+  const retrying = useRef(false);   // CR-0033: the next kitchens read is a Try again
+  const readAgain = () => { retrying.current = true; setMenuTry((n) => n + 1); };
   const [menuError, setMenuError] = useState<string | null>(null);
   const [menuTry, setMenuTry] = useState(0);   // story #637: Try again and the phone coming back online read the menu again
   useEffect(() => {
@@ -330,8 +332,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // One tap allows the local reminder and, where the phone can, the web push (story A7), so the customer hears about placed, ready and delivered with the app closed.
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const ALERTS_FAILED = "Could not turn alerts on. Try again in a minute.";
+  const reminderFailed = useRef(false);   // card CR-0028: the last allowReminder() ended in a set-up that did not work (not a no)
+  const failAlerts = () => { reminderFailed.current = true; setAlertsError(ALERTS_FAILED); };
   async function allowReminder() {
     let ok = false;
+    reminderFailed.current = false;
     setAlertsError(null);
     writeOff(window.localStorage, false);
     const native = inApp ? await appToken(window) : await wrapperToken(window);   // story #554: a phone wrapper registers its native device token and skips Chrome web push
@@ -343,7 +348,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       track("push_subscribe", `native_${p}`, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (p !== "granted") { setReminder("none"); return false; }
       const device = native ?? (await appToken(window));   // Firebase may hand the token over a moment after the yes
-      if (!device || !(await registerNative(device))) return void setAlertsError(ALERTS_FAILED);
+      if (!device || !(await registerNative(device))) return void failAlerts();
       navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
       setReminder("on");
       return true;
@@ -352,8 +357,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       track("push_subscribe", r, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (r === "denied") return setReminder("none");
       if (r === "unsupported") return void Notification.requestPermission().then((p) => setReminder(p === "granted" ? "on" : "none"), () => setReminder("none"));
-      if (r === "not_set_up") return void Notification.requestPermission().then((p) => (p === "granted" ? setAlertsError(ALERTS_FAILED) : setReminder("none")), () => setReminder("none"));   // story #661: permission given but the set-up did not work: say so, the switch stays off
-      if (r === "failed") return setAlertsError(ALERTS_FAILED);
+      if (r === "not_set_up") return void Notification.requestPermission().then((p) => (p === "granted" ? failAlerts() : setReminder("none")), () => setReminder("none"));   // story #661: permission given but the set-up did not work: say so, the switch stays off
+      if (r === "failed") return failAlerts();
       ok = true;
       setReminder("on");
     });
@@ -366,9 +371,14 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const markAsked = () => { try { window.localStorage.setItem(ASKED_KEY, "1"); } catch { /* asked again next visit */ } setAlertsAsked(true); };
   // Story #1116: moves on either way. A permission call that never settles (iPhone Safari outside the home-screen app) must not hold the screen: after 8 s it goes on.
   const ALERTS_WAIT_MS = 8000;
+  // Card CR-0028 (review 10 Dec): a set-up that fails after Allow keeps the step, with the line in walnut; Turn on alerts tries again, I'll check the app myself moves on.
+  const [firstAlertsFailed, setFirstAlertsFailed] = useState(false);
   async function turnOnFirst() {
     setAskingAlerts(true);
-    try { await Promise.race([allowReminder(), new Promise((go) => setTimeout(go, ALERTS_WAIT_MS))]); } finally { setAskingAlerts(false); markAsked(); }
+    setFirstAlertsFailed(false);
+    reminderFailed.current = false;
+    let failed = false;
+    try { await Promise.race([allowReminder(), new Promise((go) => setTimeout(go, ALERTS_WAIT_MS))]); failed = reminderFailed.current; } finally { setAskingAlerts(false); if (failed) setFirstAlertsFailed(true); else markAsked(); }
   }
   // Story #1049 part 3 (board NK-A): no kitchen serves this pin. One stored ask per person and pin (area_request_add_v2); nothing is sent from here.
   const [areaAsk, setAreaAsk] = useState<"idle" | "busy" | "done">("idle");
@@ -460,9 +470,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (!pin) return;
     let alive = true;
     setLooking(true);
-    setAreaError(null);
+    if (!retrying.current) setAreaError(null);   // CR-0033 (review 10 Dec): Try again keeps the step and its line while it reads again; a new place starts clean
+    retrying.current = false;
     resolveArea(pin, () => fetchKitchens(getClient()), window.localStorage, from ?? undefined)
-      .then((found) => { if (alive) setArea(found); }, () => { if (alive) setAreaError(NO_INTERNET); })
+      .then((found) => { if (alive) { setAreaError(null); setArea(found); } }, () => { if (alive) setAreaError(NO_INTERNET); })
       .finally(() => { if (alive) setLooking(false); });
     return () => { alive = false; };
   }, [lock, pin, from, menuTry]);
@@ -536,7 +547,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // A placed order is never moved (the step is "placed" or "orders"), and an order being sent is let finish first.
   const [closedNote, setClosedNote] = useState<string | null>(null);
   const wasOpen = useRef(false);
-  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; guess?: boolean; recent?: Searched }>(null);   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
+  const [pinMap, setPinMap] = useState<null | { center: Place; edit?: SavedAddress; follow?: boolean; guess?: boolean; recent?: Searched; fromAsk?: boolean }>(null);   // fromAsk (CR-0037): opened by Search for my address on the location step   // recent (story 1530): the map was opened from search, so Confirm makes a recent, not a saved address   // story 1037: the one full-screen map, the door for Add new address, Use current location and a tapped search result
   const [settingUp, setSettingUp] = useState(false);   // story 1384 (board A1e): the first Save address; the location slip waits with the rider until the kitchen is found
   useEffect(() => { if (areaError || area?.kind === "none") setSettingUp(false); }, [areaError, area]);   // a failed read or no kitchen here ends it, so a later change of place never shows it again
   useEffect(() => {
@@ -1265,8 +1276,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <DeliverToScreen focusSearch={focusSearch} forMap={pinMap?.center} list={saved ?? []} selectedId={selectedId} here={here} near={near} search={(q, at) => placeSearch(q, at && at.lat === CITY_CENTRE.lat && at.lng === CITY_CENTRE.lng ? undefined : at)}   // story 1573: the fixed city centre is where the map opens, never where the search looks
       recents={recents} recentId={recentAt(recents, where)} onRecent={pickRecent}
       // Story 1530: a pick from search opens the map at the place's own point. Under a map that was not opened from search (Add new address, an edit) the pick only moves the pin.
-      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
-      onBack={pinMap ? () => setFocusSearch(false) : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
+      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, fromAsk: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
+      onBack={pinMap ? () => { setFocusSearch(false); if (pinMap.fromAsk) setPinMap(null); } : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
       onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { setFocusSearch(false); setPinMap(null); pickRow(r); } }}
       onUseLocation={() => { void find(true).then((at) => { if (at) { setFocusSearch(false); setPinMap({ center: at }); } }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
@@ -1290,17 +1301,17 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onChange={() => { const at = farPick.at; setFarPick(null); setAreaAsk("idle"); setPinMap({ center: at }); }} />
   ) : settingUp && !areaError && !(pin && area?.kind === "none") ? (   // a failed read or no kitchen here: the screens for those show at once
     <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
-      finding={{ leaving: !needArea, onLeft: () => setSettingUp(false) }} />
+      finding={{ leaving: !needArea, onLeft: () => setSettingUp(false), onRetry: () => setMenuTry((n) => n + 1) }} />
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
     start.show ? null : <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
-    <AlertsAsk busy={askingAlerts} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
+    <AlertsAsk busy={askingAlerts} error={firstAlertsFailed ? ALERTS_FAILED : null} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
     <NoKitchen address={address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
-    <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => setMenuTry((n) => n + 1)}   // story 1528: no typed place; a kitchen that could not be read is read again
-      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null } }); }} />
+    <AreaScreen area={area} busy={looking} error={areaError} onRetry={readAgain}   // story 1528: no typed place; a kitchen that could not be read is read again
+      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null }, fromAsk: true }); }} />
   ) : (
     <>
         {step === "menu" && (

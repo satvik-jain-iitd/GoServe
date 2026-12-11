@@ -48,7 +48,7 @@ def twaManifest = [
     // 'customtabs' and 'webview'.
     fallbackType: 'customtabs',
     enableSiteSettingsShortcut: 'true',
-    orientation: 'default',
+    orientation: 'portrait',   // CR-0038 (owner, 11 Dec): the app stays upright, as twa-manifest.json and the web manifest say
 ]
 
 android {
