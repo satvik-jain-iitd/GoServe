@@ -1,6 +1,6 @@
 // Story D2 (#161): the customer app on the design system. Supabase and n8n are answered by the test (see helpers.ts).
 import { test, expect } from "@playwright/test";
-import { ID, order, setup } from "./helpers";
+import { ID, order, setup, shownHours } from "./helpers";
 
 const MENU = [
   { id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: null, image_credit: null, veg: false, category: "Main" },
@@ -10,6 +10,7 @@ const MENU = [
 
 test("S1 the menu shows the kitchen with its closing time, sections, a veg switch and a search box at the top", async ({ page, context }) => {
   const net = await setup(context, page);
+  await shownHours(page, net.state.kitchens[0]);   // story 2013: this case shows the closing time
   net.state.menu = MENU;
   await page.goto("/customer/");
   await expect(page.getByRole("heading", { name: /Open till/ })).toBeVisible();   // story #668: the kitchen is not named on the menu

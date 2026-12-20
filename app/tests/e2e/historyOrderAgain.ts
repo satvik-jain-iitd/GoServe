@@ -5,7 +5,7 @@ import { order, setup } from "./helpers";
 
 type Ctx = Parameters<typeof setup>[0];
 const dish = (id: string, name: string, price: number, over: object = {}) => ({ id, name, price_paise: price, category: "Mains", veg: true, available: true, image_url: null, image_credit: null, ...over });
-const K2 = { id: "k-2", name: "Saket Kitchen", address: null, phone: null, pin_codes: ["110017"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" };
+const K2 = { id: "k-2", name: "Saket Kitchen", address: null, phone: null, pin_codes: ["110017"], open: true, active: true, opens_at: null, closes_at: null };
 const uid = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
 const past = (n: number, status: string, created: string, lines: [string, string, number][], over: object = {}) => ({
   ...order(status, created, created), id: uid(n), kitchen_id: "k-1", items: lines.map(([id, name, qty]) => ({ menu_item_id: id, name, qty, price_paise: 1000 })), total_paise: 22000, ...over,

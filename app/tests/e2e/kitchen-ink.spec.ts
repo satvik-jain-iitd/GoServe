@@ -1,6 +1,6 @@
 // Story H11 (#194): the kitchen app on the Ink v3 boards K1 to K6. The network is answered by the test (helpers.ts).
 import { test, expect, type Page } from "@playwright/test";
-import { ID, SESSION, order, setup, scan as axeScan } from "./helpers";
+import { ID, SESSION, order, setup, shownHours, scan as axeScan } from "./helpers";
 
 const NOW = new Date().toISOString();
 const tab = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -136,6 +136,7 @@ test("S9 a ticket opened from Cooking goes back to cooking", async ({ page, cont
 test("S-616 the open switch's sub-line is 12 px mono in sentence case, one line, the board's words", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const net = await setup(context, page);
+  await shownHours(page, net.state.kitchens[0]);   // story 2013: the sub-line reads the closing time
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await tab(page, "Today").click();

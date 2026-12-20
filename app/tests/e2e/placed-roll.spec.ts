@@ -7,7 +7,7 @@ import { setup, order, ID } from "./helpers";
 const list = (page: Page) => page.getByRole("list", { name: "Order progress" });
 const rows = (page: Page) => list(page).getByRole("listitem");
 const now = (page: Page) => list(page).locator('[aria-current="step"]');
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 // The app opens an order that is still on its way; a delivered order is reached live, the way a customer sees it.
 async function openAt(context: Parameters<typeof setup>[0], page: Page, status: string) {
   const net = await setup(context, page, [order(status === "delivered" ? "out_for_delivery" : status)]);

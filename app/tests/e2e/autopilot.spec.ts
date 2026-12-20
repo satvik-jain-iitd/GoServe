@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { ID, order, setup } from "./helpers";
 
 const tracker = (page: Page) => page.locator("[aria-current=step]");
+const STEP_MS = 300;   // VITE_AUTOPILOT_MS in playwright.config.ts
 
 test("S1 in airplane mode Autopilot plays the whole order story from local data, under an Offline demo banner", async ({ page, context }) => {
   const net = await setup(context, page);
@@ -21,13 +22,19 @@ test("S1 in airplane mode Autopilot plays the whole order story from local data,
 });
 
 test("S1 the other screens follow the same local story: kitchen card, rider list, ops suggestion", async ({ page, context }) => {
+  const T0 = new Date("2026-12-10T09:00:00+05:30");
+  await page.clock.install({ time: T0 });   // story 2015: the autopilot's steps are page timers; on a busy machine they ran past the kitchen before the test looked
   await setup(context, page);
   await page.goto("/console/");
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
   await context.setOffline(true);
+  await page.clock.pauseAt(new Date(T0.getTime() + 60_000));   // from here the test moves the page clock one step at a time
   await page.getByRole("button", { name: "Autopilot" }).click();
   await page.getByRole("button", { name: "Kitchen" }).click();
-  await expect(page.getByText(/No\. [0-9a-f]{8}/)).toBeVisible();   // H11: the ticket number
+  const ticket = page.getByText(/No\. [0-9a-f]{8}/);
+  await expect.poll(async () => (await ticket.isVisible()) || (await page.clock.runFor(STEP_MS), false), { intervals: [100] }).toBe(true);   // one autopilot step at a time until the kitchen has the order
+  await expect(ticket).toBeVisible();   // H11: the ticket number
+  await page.clock.resume();   // the rest of the story at its own pace, as before
   await page.getByRole("button", { name: "Ops" }).click();
   await expect(page.getByText("AI suggests rider R2 (81%). The rule agrees.")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("Sample numbers (offline demo).")).toBeVisible();

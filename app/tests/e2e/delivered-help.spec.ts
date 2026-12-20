@@ -5,7 +5,7 @@ import { ID, order, setup } from "./helpers";
 
 const NUMBER = "9000000000";
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const past = () => ({ ...order("delivered", "2020-11-12T14:00:00Z", "2020-11-12T14:00:00Z"), paid_by: "cash" });
 const foot = (page: Page) => page.locator(".ui-bottom");
 const boxes = async (page: Page) => foot(page).locator("a, button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, t: e.textContent, ghost: e.classList.contains("ghost") }; }));

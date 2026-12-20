@@ -3,7 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { setup, order, ID } from "./helpers";
 
-const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+const KITCHEN = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
 const list = (page: Page) => page.getByRole("list", { name: "Order progress" });
 
 async function open(context: Parameters<typeof setup>[0], page: Page, door: boolean) {

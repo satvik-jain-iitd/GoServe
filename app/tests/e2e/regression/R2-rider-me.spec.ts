@@ -7,7 +7,7 @@ test.use({ viewport: { width: 360, height: 640 } });
 test("TC R2.1 on a small phone the Me rows fit with no scroll, the road opens Google Maps and the call dials the kitchen", async ({ page, context }) => {
   const net = await setup(context, page, [{ ...order("delivered"), rider_id: SESSION }]);
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: "9810011223", online: true, lat: null, lng: null };
-  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: null, phone: "9876500000", lat: 28.5677, lng: 77.2432, pin_codes: ["110016"], open: true, active: true, opens_at: "00:00:00", closes_at: "23:59:00" }];
+  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: null, phone: "9876500000", lat: 28.5677, lng: 77.2432, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }];
   await page.goto("/rider/");
   await page.getByRole("button", { name: "Me", exact: true }).click();
   await expect(page.getByRole("link", { name: "Kitchen ka raasta" })).toHaveAttribute("href", /destination=28\.5677,77\.2432&travelmode=two-wheeler$/);

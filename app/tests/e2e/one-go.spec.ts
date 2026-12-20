@@ -16,11 +16,11 @@ async function menuWith(page: Page, context: BrowserContext, photoMs: number) {
 }
 const rows = (page: Page) => page.locator(".ui-tile");
 const watch = (page: Page) => page.addInitScript(() => {   // what the customer could have seen, with times: when rows first appeared, whether the skeleton ever did, the layout shift after the rows
-  const w = window as any; w.__rows = null; w.__skel = false; w.__cls = 0;
+  const w = window as any; w.__rows = null; w.__skel = false; w.__skelAt = null; w.__cls = 0;
   new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) if (!e.hadRecentInput && w.__rows !== null) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: false });
   new MutationObserver(() => {
     if (w.__rows === null && document.querySelectorAll(".ui-tile").length > 0) w.__rows = { at: performance.now(), done: [...document.querySelectorAll<HTMLImageElement>(".ui-tile img")].filter((i) => i.complete && i.naturalWidth > 0).length, imgs: document.querySelectorAll(".ui-tile img").length, ph: document.querySelectorAll(".ui-tile .ui-ph").length, n: document.querySelectorAll(".ui-tile").length };
-    if (document.querySelector(".ui-wait[data-of='menu'], .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel")) w.__skel = true;   // story 1999: the menu's whole-screen wait is its loading state now (the app's start wait, before the menu, was never counted here)
+    if (document.querySelector(".ui-wait[data-of='menu'], .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel")) { if (!w.__skel) w.__skelAt = performance.now(); w.__skel = true; }   // story 1999: the menu's whole-screen wait is its loading state now (the app's start wait, before the menu, was never counted here)
   }).observe(document, { childList: true, subtree: true });
 });
 
@@ -39,11 +39,12 @@ test("S1 photos that come in 600 ms: no dish row before they are decoded, then e
 test("S2 photos that take 3 s: the 1.2 s cap shows the rows with the plate in each slot, the slot keeps its size, the photo comes in later", async ({ page, context }) => {
   await watch(page);
   await menuWith(page, context, 3000);
-  const t0 = Date.now();
   await page.goto("/customer/");
   await expect(rows(page).first()).toBeVisible({ timeout: 4_000 });
-  expect(Date.now() - t0).toBeLessThan(2_600);   // the cap, plus the page's own start
   const r = await page.evaluate(() => (window as any).__rows);
+  const skelAt = await page.evaluate(() => (window as any).__skelAt);
+  expect(skelAt).not.toBeNull();   // the menu's wait showed (300 ms after the menu, the cap's 1.2 s run from the menu too)
+  expect(r.at - skelAt).toBeLessThan(2_300);   // the cap, not the 3 s photos: the old budget (2.6 s) less the wait's own 300 ms. Story 2015: both times on the page's own clock; the runner's clock and the page's start, which a busy machine slows, are out
   expect([r.n, r.ph]).toEqual([3, 3]);           // every slot holds the plate
   const box = async () => (await page.locator(".ui-tile .ui-photo-btn").first().boundingBox())!;
   const before = await box();

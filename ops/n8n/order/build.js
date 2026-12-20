@@ -325,15 +325,17 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
     codeNode('gs-sub18-06', 'Build message', code('feedback_message.js')),
     node('gs-sub18-07', 'Notify owner', 'n8n-nodes-base.telegram', 1.2, { resource: 'message', operation: 'sendMessage', chatId: '={{ $json.chat_id }}', text: '={{ $json.text }}',
       additionalFields: { parse_mode: 'HTML', appendAttribution: false } }, Object.assign({ credentials: { telegramApi: { id: 'bBVpWzhaY0MCpoQ5', name: 'GoServeBot' } } }, side)),
+    codeNode('gs-sub18-08', 'Result', code('feedback_result.js')),   // story #2005: MAIN 35 marks a note told only when Telegram took it
   ];
   const e18 = [['Start', 'Has picture?'], ['Has picture?', 'Make file', 0], ['Has picture?', 'Build message', 1], ['Make file', 'Upload to Drive'], ['Upload to Drive', 'Link file'],
-    ['Link file', 'Build message'], ['Build message', 'Notify owner']];
+    ['Link file', 'Build message'], ['Build message', 'Notify owner'], ['Notify owner', 'Result']];
   const s18 = [
     { name: 'RECEIVE', what: 'SUB 17 calls this after the report is saved, and does not wait.', needs: 'Input: ' + f18.map((f) => f[0]).join(', ') + '.', nodes: ['Start'], color: 4 },
     { name: 'PICTURE', what: 'If there is a screenshot, put it in the Google Drive folder and link the file to the row. If Drive fails, go on.', needs: 'Credential "Klickbae8yt@gmail.com". Input: drive_folder_id.', nodes: ['Has picture?', 'Make file', 'Upload to Drive', 'Link file'], color: 6 },
     { name: 'TELL', what: 'Send the owner one Telegram message with the first lines and the Drive link. If Telegram fails, go on.', needs: 'Credential "GoServeBot". Input: chat_id.', nodes: ['Build message', 'Notify owner'], color: 6 },
+    { name: 'RESULT', what: 'Hand back the note id and whether Telegram took the message. MAIN 35 marks the note told only then (story #2005).', needs: 'The Telegram answer.', nodes: ['Result'], color: 5 },
   ];
-  const sub18 = finish('GS SUB 18 Feedback side effects', n18, e18, s18, Object.assign({}, settings, { callerPolicy: 'workflowsFromAList', callerIds: ids.sub17 }));
+  const sub18 = finish('GS SUB 18 Feedback side effects', n18, e18, s18, Object.assign({}, settings, { callerPolicy: 'workflowsFromAList', callerIds: [ids.sub17, ids.main35].filter(Boolean).join(',') }));
 
   const body = (f) => `={{ $json.body.${f} }}`;
   const respond = (id, name, code_, text) => node(id, name, 'n8n-nodes-base.respondToWebhook', 1.1, { respondWith: 'json', responseBody: text, options: { responseCode: code_ } });
@@ -741,6 +743,38 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
   ];
   const main34 = finish('GS MAIN 34 Push drain', n34, e34, s34, quiet);
 
+  // ---- Feedback bell (story #2005): once a minute, each Help us improve note not yet told goes to Telegram through SUB 18; only the notes Telegram took are marked told. ----
+  const n35 = [
+    schedule('gs-main35-01', 'Every minute', '0 * * * * *'),
+    cfgSet('gs-main35-02', [['kill_switch', 'boolean', false], ['dry_run', 'boolean', true], ['supabase_url', 'string', url], ['env', 'string', prod ? 'prod' : 'dev'],
+      ['chat_id', 'string', chatId || PLACEHOLDER], ['cap', 'number', 20]]),
+    ifNode('gs-main35-03', 'Kill switch?', '={{ $json.kill_switch }}', 'true'),
+    node('gs-main35-04', 'Paused', 'n8n-nodes-base.noOp', 1, {}),
+    codeNode('gs-main35-05', 'Tick', code('feedback_bell_tick.js')),
+    rpcCall('gs-main35-06', 'Take notes', 'feedback_bell_take'),
+    codeNode('gs-main35-07', 'Expand notes', code('feedback_bell_expand.js')),
+    ifNode('gs-main35-08', 'Dry run?', '={{ $json.dry_run }}', 'true'),
+    node('gs-main35-09', 'Would send', 'n8n-nodes-base.noOp', 1, {}),
+    callSub('gs-main35-10', 'Call SUB 18 Tell', ids.sub18, [
+      ['id', '={{ $json.id }}', 'string'], ['row', '={{ $json.row }}', 'object'], ['image_b64', '={{ $json.image_b64 }}', 'string'], ['has_image', '={{ $json.has_image }}', 'boolean'],
+      ['drive_ready', '={{ $json.drive_ready }}', 'boolean'], ['drive_folder_id', '={{ $json.drive_folder_id }}', 'string'], ['chat_id', '={{ $json.chat_id }}', 'string'],
+      ['env', '={{ $json.env }}', 'string'], ['supabase_url', '={{ $json.supabase_url }}', 'string']], true, 'each'),
+    codeNode('gs-main35-11', 'Told ids', code('feedback_bell_told.js')),
+    rpcCall('gs-main35-12', 'Mark told', 'feedback_bell_told'),
+  ];
+  const e35 = [['Every minute', 'Config'], ['Config', 'Kill switch?'], ['Kill switch?', 'Paused', 0], ['Kill switch?', 'Tick', 1], ['Tick', 'Take notes'], ['Take notes', 'Expand notes'],
+    ['Expand notes', 'Dry run?'], ['Dry run?', 'Would send', 0], ['Dry run?', 'Call SUB 18 Tell', 1], ['Call SUB 18 Tell', 'Told ids'], ['Told ids', 'Mark told']];
+  const s35 = [
+    { name: 'CLOCK', what: 'Runs every minute.', needs: 'Nothing.', nodes: ['Every minute'], color: 4 },
+    { name: 'CONFIG', what: 'The kill switch, dry_run (on until the dry run has been read), the database address, the chat and how many notes one run takes.', needs: 'Config keys: kill_switch, dry_run, supabase_url, env, chat_id, cap.', nodes: ['Config'], color: 5 },
+    { name: 'GATE', what: 'Kill switch on: stop here. Nothing is sent and nothing is marked.', needs: 'Config: kill_switch.', nodes: ['Kill switch?', 'Paused'], color: 5 },
+    { name: 'TAKE', what: 'Read the customer notes not yet told, oldest first, at most cap. Staff reports never ring. This read changes nothing.', needs: 'Credential "GoServe Supabase dev". Function feedback_bell_take.', nodes: ['Tick', 'Take notes', 'Expand notes'], color: 6 },
+    { name: 'DRY RUN', what: 'dry_run on: stop here. Nothing is sent and nothing is marked.', needs: 'Config: dry_run.', nodes: ['Dry run?', 'Would send'], color: 5 },
+    { name: 'TELL', what: 'Call SUB 18 once for each note. It sends one Telegram message and hands back whether Telegram took it.', needs: 'SUB 18 id.', nodes: ['Call SUB 18 Tell'], color: 6 },
+    { name: 'MARK', what: 'Mark told only the notes Telegram took. A note it refused stays untold and rings on the next run. Successful runs are not saved.', needs: 'Credential "GoServe Supabase dev". Function feedback_bell_told.', nodes: ['Told ids', 'Mark told'], color: 6 },
+  ];
+  const main35 = finish('GS MAIN 35 Feedback bell', n35, e35, s35, quiet);
+
   // ---- ERR 00: tells the owner on Telegram when a GoServe workflow fails (rulebook 84) ----
   const aNodes = [
     node('gs-err00-01', 'Error trigger', 'n8n-nodes-base.errorTrigger', 1, {}),
@@ -764,14 +798,14 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
   const alert = finish('GS ERR 00 Alert', aNodes, aEdges, aSections, baseSettings);
   // Stories #532 and #541: a timer retries a slow database call. Every Supabase HTTP node in a timer workflow, and in a SUB a timer calls, waits up to 20 s and tries 3 times, 5 s apart.
   // neverError stays on, so only a timeout or an aborted connection retries; an HTTP error is read by the next node. The order API is left alone: a customer waits there, and the app retries.
-  for (const w of [main31, main32, main33, main34, main90, main92, main93, sub20, sub30, sub32, sub33, sub91, sub93, sub94]) {
+  for (const w of [main31, main32, main33, main34, main35, main90, main92, main93, sub20, sub30, sub32, sub33, sub91, sub93, sub94]) {
     for (const n of w.nodes) {
       if (n.type !== 'n8n-nodes-base.httpRequest' || !JSON.stringify(n.parameters.url || '').includes('/rest/v1/')) continue;
       n.parameters.options.timeout = 20000;
       Object.assign(n, { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 });
     }
   }
-  const all = { sub11, sub12, sub13, sub14, sub15, sub16, sub17, sub18, sub19, sub20, sub21, sub22, sub30, sub32, sub33, main30, main31, main32, main33, main34, sub91, sub93, sub94, main01, main90, main92, main93, alert };
+  const all = { sub11, sub12, sub13, sub14, sub15, sub16, sub17, sub18, sub19, sub20, sub21, sub22, sub30, sub32, sub33, main30, main31, main32, main33, main34, main35, sub91, sub93, sub94, main01, main90, main92, main93, alert };
   if (prod) for (const k of Object.keys(all)) if (k !== 'alert') all[k].name += ' PROD';   // the one GS ERR 00 alert is shared (one bot, one chat)
   return { ...all, STATUS_ROLES };
 }

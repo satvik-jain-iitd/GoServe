@@ -27,7 +27,7 @@ const DELIVERED = { ...order("delivered", "2026-11-10T11:23:00Z", "2026-11-10T10
 // The same order with a Rs 40 delivery fee in the total (the server's total carries the fee, so it is Rs 870).
 const DELIVERED_FEE = { ...DELIVERED, total_paise: 87000 };
 // The kitchen that holds the phone number the slip's Call the kitchen link uses (the same kitchen the bill spec uses).
-const KITCHEN = { id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, lat: null, lng: null, opens_at: "00:00:00", closes_at: "23:59:00" };
+const KITCHEN = { id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: "9876543210", pin_codes: ["110016"], open: true, active: true, lat: null, lng: null, opens_at: null, closes_at: null };
 
 // The shared step (History, no orders yet), then this history and kitchen, the same page again, and History opened.
 async function reach(context: BrowserContext, page: Page, delivered: Omit<typeof DELIVERED, "paid_by"> & { paid_by: string | null } = DELIVERED) {
