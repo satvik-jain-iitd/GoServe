@@ -58,11 +58,13 @@ for (const [name, open] of [["Remove kitchen", removeSheet], ["Clear everything"
     await expect(sheet.getByRole("button", { name: "Close", exact: true })).toHaveCount(1);   // the 44 px round one; no Close pill
   });
 
-  test(`S2 ${name}: the red button is asleep at 40 percent, and the round close leaves the sheet`, async ({ page, context }) => {
+  test(`S2 ${name}: the walnut button is asleep in the shared waiting look, and the round close leaves the sheet`, async ({ page, context }) => {
+    // Owner, 20 Dec: walnut consistent on every screen. A waiting walnut button looks like every waiting button (it was walnut at 40%: dusty pink).
     const sheet = await open(page, context);
     const red = sheet.locator(".ui-danger-acts button").first();
     await expect(red).toBeDisabled();
-    expect(await red.evaluate((e) => ({ o: getComputedStyle(e).opacity, pe: getComputedStyle(e).pointerEvents }))).toEqual({ o: "0.4", pe: "none" });
+    const look = await red.evaluate((e) => { const p = document.createElement("span"); p.style.backgroundColor = "var(--gs-disabled-bg)"; document.body.append(p); const t = getComputedStyle(p).backgroundColor; p.remove(); const cs = getComputedStyle(e); return { o: cs.opacity, pe: cs.pointerEvents, same: cs.backgroundColor === t }; });
+    expect(look).toEqual({ o: "1", pe: "none", same: true });
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });

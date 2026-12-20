@@ -55,6 +55,7 @@ test("S3 the button carries the standard colour G on a white 32 px round chip, h
 test("S4 the thali is seven layers, 210 px wide, centred, one picture name; it stands still and whole, with no loop", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });   // the board's size: the thali top is 123 px under the slip top
   await open(context, page);
+  await expect(page.locator(".ui-start")).toHaveCount(0, { timeout: 10_000 });   // the start cover of CR-0001 to CR-0005 has left, with its fade
   await expect(thali(page)).toBeVisible();
   const imgs = thali(page).locator("img");
   await expect(imgs).toHaveCount(7);

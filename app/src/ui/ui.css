@@ -586,7 +586,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-danger-helper { margin: 6px 0 0; font-size: 12px; color: var(--gs-text-muted); }
 .ui-danger-acts { display: flex; flex-direction: column; gap: 8px; padding: 16px 0 0; }
 .ui-sheet .ui-danger-acts .ui-btn { margin-top: 0; }
-.ui-danger .ui-btn.danger-fill:disabled { opacity: 0.4; }
 .ui-danger-after { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--gs-text-muted); }
 
 /* Story 936: dish rows with no buttons (board M1-DishRows-B), the Edit sheet (board M2-DishEdit) and the invite trash icon. */
@@ -628,7 +627,6 @@ input[type="time"], input[type="date"], input[type="datetime-local"] { min-width
 .ui-sheet-lead { margin: 0 0 12px; font-size: 15px; }
 .ui-sheet-text { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--md-outline); border-radius: 6px; background: var(--md-surface); color: var(--md-on-surface); font: inherit; font-size: 16px; resize: none; }
 .ui-sheet-count { margin: 6px 0 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--gs-text-muted); }
-.ui-order-sheet .ui-btn.danger-fill:disabled { opacity: 0.4; }
 .ui-declined { margin: 0; padding: 12px 14px; border-left: 4px solid var(--md-error); background: var(--md-surface); border-radius: 0 6px 6px 0; }
 .ui-declined p { margin: 0; font-size: 16px; }
 .ui-declined p + p { margin-top: 6px; }
@@ -1422,3 +1420,9 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 .ui-pinmap-saveas .ui-bar { height: 46px; }   /* the bar's 1 px edges are inside its box: 46 px gives 44 px buttons */
 /* CR-0044: under 600 px tall the sheet's gaps tighten, so the map's Back keeps clear of its top edge. */
 @media (max-height: 600px) { .ui-pinmap-details { gap: 12px; padding-top: 16px; } }
+
+/* Owner, 20 Dec ("saari screens pr walnut brown consistent krdo"): a waiting walnut button takes the same waiting look as every other button
+   (CR-0025 in Day, CR-0012 in Night), with its words. At 40% the walnut read as dusty pink in Day and plum in Night: neither walnut nor waiting. */
+.ui-btn.danger-fill:disabled { opacity: 1; background: var(--gs-disabled-bg); color: var(--gs-disabled-text); border: 0; cursor: not-allowed;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gs-disabled-text) 55%, transparent); }
+[data-theme="night"] .ui-btn.danger-fill:disabled { box-shadow: inset 0 0 0 1px var(--gs-gray); }

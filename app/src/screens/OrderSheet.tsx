@@ -47,7 +47,7 @@ export function OrderSheet({ order, busy, error, onAccept, onDecline, onClose }:
               <button type="button" className="ui-btn ghost big" onClick={() => setDeciding(false)}>Back</button>
             </div>
           </div>
-          <p className="mono ui-sheet-foot">Under {MIN_REASON} characters the red button stays asleep</p>
+          <p className="mono ui-sheet-foot">Under {MIN_REASON} characters Decline stays asleep</p>
         </section>
       )}
     </div>
