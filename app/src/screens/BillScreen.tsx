@@ -126,7 +126,7 @@ export function BillScreen({ lines, total, loading = false, failure = null, onRe
         {soldOut && !(soldOut.alt && soldOut.canSwap) && (   /* story 1706: no swap to offer (a dish the new kitchen does not make, or the quote not back yet): the old box with its one way out stays, as today */
           <div role="alert" className="ui-swap">
             <p className="ui-swap-reason">{soldOut.line ?? `${soldOut.name} is sold out.`}</p>
-            <div className="ui-swap-actions"><button type="button" className="ui-btn ghost" onClick={soldOut.onRemove}>Take it out</button></div>
+            <div className="ui-swap-actions"><button type="button" className="ui-btn" onClick={soldOut.onRemove}>Take it out</button></div>   {/* CR-0025 (owner, 10 Dec): the one action that fixes the bill is the filled button */}
           </div>
         )}
         {offers?.show && (offers.quote.offers.length > 0 || offers.quote.coupon) && (

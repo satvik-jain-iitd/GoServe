@@ -80,7 +80,10 @@ test("M7 a slow send shows it is working and cannot be pressed again", async ({ 
   await toMobile(page);
   await slip(page).getByLabel("Mobile", { exact: true }).fill("9876543210");
   await slip(page).getByRole("button", { name: "Send code" }).click();
-  await expect(slip(page).getByRole("button", { name: "Sending…" })).toBeDisabled();
+  // CR-0011 (review 10 Dec): the words stay "Send code"; the button says it is busy and a second tap is not sent
+  await expect(slip(page).getByRole("button", { name: "Send code" })).toHaveAttribute("aria-busy", "true");
+  await expect(slip(page).locator(".ui-busy-bar")).toHaveCount(1);
+  await expect(slip(page).getByRole("button", { name: "Sending…" })).toHaveCount(0);
 });
 
 for (const [why, reply, line] of [

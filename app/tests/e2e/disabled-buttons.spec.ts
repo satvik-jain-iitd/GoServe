@@ -15,7 +15,7 @@ async function toBill(page: Page, context: Parameters<typeof setup>[0]) {
   await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();
 }
 
-test("S1 a disabled main button is flat grey with readable text and no opacity", async ({ page, context }) => {
+test("S1 a disabled main button is flat grey with readable text and no opacity; its edge is a 1 px line inside (CR-0025)", async ({ page, context }) => {
   await toBill(page, context);
   const place = page.getByRole("button", { name: /Add your phone number/ });
   await place.evaluate((el) => { (el as HTMLButtonElement).disabled = true; });   // story 1574: the Bill's bar is off only while it sends or a dish is sold out; the style is the same one
@@ -25,7 +25,7 @@ test("S1 a disabled main button is flat grey with readable text and no opacity",
   expect(ratio(rgb(c.color), rgb(c.bg))).toBeGreaterThanOrEqual(4.5);
   expect(c.opacity).toBe("1");
   expect(c.cursor).toBe("not-allowed");
-  expect(c.shadow).toBe("none");
+  expect(c.shadow).toMatch(/0px 0px 0px 1px inset$/);   // CR-0025 (review 10 Dec): the waiting button shows its edge in Day too; no border, so its size does not change
   expect(c.border).toBe("0px");
 });
 

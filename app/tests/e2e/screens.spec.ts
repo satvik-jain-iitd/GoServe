@@ -16,6 +16,8 @@ for (const s of screens) {
     await page.setViewportSize({ width: s.width, height: s.height });
     await STEPS[s.step](context, page, s.path);
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator(".ui-start")).toHaveCount(0);               // design review card CR-0005: the customer app's start screen (the name) has left
+    await expect(page.locator(".ui-thali:not(.ready)")).toHaveCount(0);   // card CR-0004: a thali shows only once its seven pictures are here
     if (process.env.SCREENS_OUT) await page.screenshot({ path: `${process.env.SCREENS_OUT}/${s.name}.png`, animations: "disabled" });   // epic 1953: the render the reviewer reads is taken as the compare takes it; a moving thali was caught before its plate came in
     if (process.env.SCREENS_RENDER_ONLY) return;
     await expect(page).toHaveScreenshot(`${s.name}.png`);

@@ -9,6 +9,7 @@ const box = (input: Locator) => input.locator("xpath=..");
 async function menu(page: Page, context: Parameters<typeof setup>[0]) {
   await setup(context, page);
   await page.goto("/customer/");
+  await expect(page.locator(".ui-start")).toHaveCount(0, { timeout: 10_000 });   // the start cover of CR-0001 to CR-0005 lies over the page until it has left
   return page.getByRole("searchbox", { name: "Search dishes" });
 }
 async function map(page: Page, context: Parameters<typeof setup>[0]) {
@@ -72,21 +73,22 @@ for (const [where, go] of [["menu", menu], ["map", map], ["deliver to", deliver]
   });
 }
 
-test("X4 map: the Back arrow closes the search and keeps the map", async ({ page, context }) => {
+// CR-0037 (review 10 Dec): the search opened from the location step is that step's own; Back (on screen or the phone's) returns to the step, not to a map the customer never saw.
+test("X4 map: the Back arrow closes the search opened from the location step and returns to that step", async ({ page, context }) => {
   const input = await map(page, context);
   await input.fill("dal");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(input).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pin map" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Close search" })).toHaveCount(0);   // one cross only: the old close cross is gone
 });
 
-test("X5 map: the phone's Back closes the open search first and keeps the map; the next Back closes the map", async ({ page, context }) => {
+test("X5 map: the phone's Back closes the open search and returns to the location step", async ({ page, context }) => {
   const input = await map(page, context);
   await input.fill("dal");
   await page.goBack();
   await expect(input).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
-  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Pin map" })).toHaveCount(0);
 });

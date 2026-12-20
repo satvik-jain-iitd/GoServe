@@ -82,15 +82,17 @@ test("AC-6 Hindi words and emoji go as typed", async ({ page, context }) => {
   expect(saves(net)[0].body.p_text).toBe(words);
 });
 
-test("the typed box: its own border turns the brand colour and keeps its size", async ({ page, context }) => {
+// Design review CR-0010 (owner, 10 Dec 2026): every field's edge at rest is already the outline (brand) colour, so a tap shows as the edge growing from 1 to 2 px.
+test("the typed box: its own border is the brand colour and grows to 2 px when tapped, and keeps its size", async ({ page, context }) => {
   await openSheet(context, page);
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);   // the sheet has slid in
   const before = await box(page).boundingBox();
-  const idle = await box(page).evaluate((e) => getComputedStyle(e).borderColor);
+  const idle = await box(page).evaluate((e) => getComputedStyle(e).borderTopWidth);
   await box(page).focus();
   const on = await box(page).evaluate((e) => getComputedStyle(e).borderColor);
   const brand = await page.evaluate(() => { const d = document.createElement("div"); d.style.color = "var(--gs-action)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  expect(on).not.toBe(idle);
+  expect(idle).toBe("1px");
+  expect(await box(page).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("2px");
   expect(on).toBe(brand);
   expect(await box(page).boundingBox()).toEqual(before);
 });

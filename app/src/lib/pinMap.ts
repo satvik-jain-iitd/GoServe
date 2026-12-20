@@ -9,7 +9,7 @@ export const cardWords = (address: string | null): { name: string; rest: string 
 };
 
 export type Serve = { serviceable: boolean; kitchenM: number | null };
-export type Strip = { kind: "ready" | "warn" | "error"; text: string };
+export type Strip = { kind: "ready" | "warn" | "error" | "check"; text: string };   // check: CR-0036, the place is being checked
 const FAR_FROM_PHONE_M = 2_000;   // assumption: past 2 km from where the phone is, the customer is told the pin is elsewhere
 
 export function stripsFor(o: { serve: Serve | null; here: Place | null; pin: Place }): Strip[] {
