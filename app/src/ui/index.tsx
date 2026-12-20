@@ -1,7 +1,8 @@
 // GoServe design system (story D1, #160). Every screen is built from these. Look and spacing come from ui.css and the tokens.
-import { useCallback, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
 import "./ui.css";
 import { bindSheetFit } from "./sheetFit";
+import { lockupSettled, markNamed } from "../lib/start";
 
 const cx = (...a: (string | false | undefined)[]) => a.filter(Boolean).join(" ");
 
@@ -178,6 +179,38 @@ export function Waiting({ of }: { of?: string }) {   // of: which wait it is, so
       </svg>
     </div>
   );
+}
+
+// Design review, SCREEN-001, cards CR-0001, CR-0003 and CR-0005 (owner, 9 Dec 2026): the customer app opens with the GoServe name, never the pin
+// and ring (the ring is for waits inside the app). first: the first open of this phone; the name sits where the welcome shows it, so nothing moves when
+// the welcome takes over and plays its intro (lib/intro.ts). On a later open the name is in the centre. leaving: it fades out as the next screen fades in.
+// stalled: no answer for 4 s; the words and the button of the no-internet screen (story 1785) say so under the name and offer Try again.
+export function StartScreen({ first, leaving, stalled, onRetry }: { first: boolean; leaving?: boolean; stalled?: boolean; onRetry?: () => void }) {
+  const [named, setNamed] = useState(false);   // the name is a picture: it fades in once it is here
+  useEffect(() => {
+    let alive = true;
+    void lockupSettled().then(() => { if (alive) { markNamed(); setNamed(true); } });
+    return () => { alive = false; };
+  }, []);
+  const more = stalled && onRetry && (
+    <div className="ui-start-more">
+      <div role="alert">
+        <p className="ui-offline-title">This is taking longer than usual.</p>
+        <p className="ui-offline-line">Check your network, then try again.</p>
+      </div>
+      <button type="button" className="ui-btn ghost" onClick={onRetry}>Try again</button>
+    </div>
+  );
+  const cls = cx("ui-start", first && "first", named && "named", leaving && "out");
+  if (first) return (   // the welcome's own header box, so the name is in the same place on both
+    <div className={cls} role="status" aria-label="Loading" data-of="start">
+      <div className="ui-welcome">
+        <header><div><Lockup /></div><div className="ui-zigzag" aria-hidden="true" /></header>
+        {more}
+      </div>
+    </div>
+  );
+  return <div className={cls} role="status" aria-label="Loading" data-of="start"><Lockup />{more}</div>;
 }
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {

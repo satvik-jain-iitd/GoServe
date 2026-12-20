@@ -33,7 +33,7 @@ for (const [w, h] of [[360, 720], [390, 844]]) {
   test(`Given the first-open location step at ${w} px, when the phone is being found, then the rider and his road never meet a button`, async ({ page, context }) => {
     await open(page, context, w, h);
     await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByRole("button", { name: "Finding you…" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use my current location" })).toHaveAttribute("aria-busy", "true");   // CR-0032: the words stay, the bar shows
     const hit = await page.evaluate((m) => {
       const lane = document.querySelector(".ui-lane");
       if (!lane || getComputedStyle(lane).display === "none") return [];
@@ -47,32 +47,33 @@ for (const [w, h] of [[360, 720], [390, 844]]) {
   test(`Given the first-open location step at ${w} px, when finding fails, then the buttons keep their order and their box and only the message box changes`, async ({ page, context }) => {
     await open(page, context, w, h);
     await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByRole("button", { name: "Finding you…" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use my current location" })).toHaveAttribute("aria-busy", "true");   // CR-0032: the words stay, the bar shows
     const finding = await boxes(page);
     await page.evaluate(() => (window as unknown as W).__fail(3));
     await expect(page.getByRole("group", { name: "Your address" }).getByRole("status")).toContainText("Try again");
     const failed = await boxes(page);
     expect(failed.map((b) => b.words)).toEqual(["Search for my address", "Try again"]);
     expect(failed.map(({ x, y, w: bw, h: bh }) => ({ x, y, bw, bh })), "the same box in both states").toEqual(finding.map(({ x, y, w: bw, h: bh }) => ({ x, y, bw, bh })));
-    expect(finding.map((b) => b.words)).toEqual(["Search for my address", "Finding you…"]);
+    expect(finding.map((b) => b.words)).toEqual(["Search for my address", "Use my current location"]);
   });
 
-  test(`Given the first-open location step at ${w} px, when finding fails, then Try again can be tapped and Search for my address could be tapped all through the wait`, async ({ page, context }) => {
+  test(`Given the first-open location step at ${w} px, when finding fails, then Try again can be tapped, and Search for my address rests while the phone is asked (CR-0032)`, async ({ page, context }) => {
     await open(page, context, w, h);
     await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByRole("button", { name: "Finding you…" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Search for my address" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Use my current location" })).toHaveAttribute("aria-busy", "true");   // CR-0032: the words stay, the bar shows
+    await expect(page.getByRole("button", { name: "Search for my address" })).toHaveClass(/ui-rest/);   // CR-0032: the other button rests while the phone is asked
     await page.evaluate(() => (window as unknown as W).__fail(3));
     const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
     await expect(line).toHaveText("Your phone has not found you yet. Try again, or search for your address.");
     const again = page.getByRole("button", { name: "Try again", exact: true });
     await expect(again).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Finding you…" })).toHaveCount(0);
+    await expect(again).not.toHaveAttribute("aria-busy", "true");
+    await expect(page.getByRole("button", { name: "Search for my address" })).not.toHaveClass(/ui-rest/);
     // A second try: while it reads, the old line goes, so the words never say "Try again" next to a busy button.
     await page.evaluate(() => (window as unknown as W).__wait());
     await again.click();
-    await expect(page.getByRole("button", { name: "Finding you…" })).toBeDisabled();
+    await expect(again).toHaveAttribute("aria-busy", "true");
     await expect(line).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Search for my address" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Search for my address" })).toHaveClass(/ui-rest/);
   });
 }

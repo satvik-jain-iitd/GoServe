@@ -1,5 +1,6 @@
 // Story #2031: at Night a disabled filled button must still be seen as a button on the sheet it sits on. Measured in a real browser:
-// its fill, or its edge (an inset ring), is 3:1 or more against the sheet behind it. Day keeps its grey fill and no ring, as before.
+// its fill, or its edge (an inset ring), is 3:1 or more against the sheet behind it. Day keeps its grey fill; since card CR-0025 (owner, 10 Dec) it also
+// shows a 1 px edge inside, merged 20 Dec.
 import { test, expect, type Page } from "@playwright/test";
 import { STEPS } from "./screensSteps";
 
@@ -27,7 +28,7 @@ for (const theme of ["day", "night"] as const) {
     const m = await measure(page);
     const best = Math.max(ratio(m.fill, m.behind), m.ring ? ratio(m.ring, m.behind) : 0);
     expect(m.fill, "the fill is the shared disabled colour, as before").toBe(m.token);
-    if (theme === "day") expect(m.shadow, "Day keeps no ring").toBe("none");
+    if (theme === "day") expect(m.shadow, "Day: the 1 px edge of card CR-0025").toMatch(/0px 0px 0px 1px inset$/);
     else expect(best, `${theme}: fill ${m.fill}, ring ${m.ring}, sheet ${m.behind}`).toBeGreaterThanOrEqual(3);
   });
 }

@@ -200,10 +200,10 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
       {tab === "new" && (fresh.length === 0 && declined.length === 0 ? (
         <div className="ui-scroll ui-center"><div className="ui-empty"><h2>No new tickets</h2><p className="ui-meta">No new orders. Keep this page open.</p>{todayLine}</div></div>
       ) : (
-        <div className="ui-scroll ui-tickets">{declined.map(cancelledRow)}{fresh.map(row)}</div>
+        <div className="ui-scroll ui-tickets" data-cue="orders">{declined.map(cancelledRow)}{fresh.map(row)}</div>
       ))}
       {tab === "cooking" && (
-        <div className="ui-scroll ui-tickets">
+        <div className="ui-scroll ui-tickets" data-cue="orders">
           {gone.map(cancelledRow)}
           {cooking.length === 0 && ready.length === 0 && gone.length === 0 && <div className="ui-empty"><h2>Nothing on the stove</h2><p className="ui-meta">Accepted tickets come here. Start when the pan is on, Ready when it is packed.</p></div>}
           {cooking.map(row)}

@@ -41,7 +41,7 @@ textarea { font: inherit; padding: var(--gs-space-3); border: 1px solid var(--md
 .total { font-size: var(--gs-text-lg); }
 .note { color: var(--gs-text-muted); font-size: var(--gs-text-sm); }
 .notice { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); padding: var(--gs-space-3); border-radius: var(--gs-radius-m); margin: var(--gs-space-3) 0; }
-.error { background: var(--md-error); color: var(--md-on-error); padding: var(--gs-space-3); border-radius: var(--gs-radius-m); }
+.error { background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); padding: var(--gs-space-3); border-radius: var(--gs-radius-m); }
 
 /* Role switch and kitchen tickets (story #49). */
 .roles { display: flex; gap: var(--gs-space-3); margin-bottom: var(--gs-space-5); }
@@ -76,7 +76,7 @@ textarea { font: inherit; padding: var(--gs-space-3); border: 1px solid var(--md
 .metrics dd { margin: 0; font-weight: 600; text-align: right; }
 
 /* Health page (story #54). */
-.badge.fail { background: var(--md-error); color: var(--md-on-error); }
+.badge.fail { background: var(--md-error-fill); color: var(--md-on-error); box-shadow: var(--gs-error-fill-edge); }
 
 /* Feedback button and sheet (story S-B). The button stays at the bottom right on every screen; the sheet opens over the page. */
 .feedback-btn { position: fixed; right: var(--gs-space-4); bottom: calc(var(--gs-space-4) + 3.5rem);   /* above the bottom bar of the cart and bill screens */ z-index: 20; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
