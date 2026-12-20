@@ -50,7 +50,7 @@ test("S4 where the phone cannot share, the text is copied and the screen says so
   await setup(context, page, [], { pin: null });
   await toNote(page);
   await page.getByRole("button", { name: "Share this note" }).click();
-  await expect(page.getByRole("status")).toContainText("Copied");
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();   // other status lines can be on the page (CR-0034)
   expect(await page.evaluate(() => (window as any).__copied)).toContain("Pahle banda, phir dhanda");
 });
 
