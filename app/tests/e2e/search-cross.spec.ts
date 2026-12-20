@@ -9,6 +9,7 @@ const box = (input: Locator) => input.locator("xpath=..");
 async function menu(page: Page, context: Parameters<typeof setup>[0]) {
   await setup(context, page);
   await page.goto("/customer/");
+  await expect(page.locator(".ui-start")).toHaveCount(0, { timeout: 10_000 });   // the start cover of CR-0001 to CR-0005 lies over the page until it has left
   return page.getByRole("searchbox", { name: "Search dishes" });
 }
 async function map(page: Page, context: Parameters<typeof setup>[0]) {
