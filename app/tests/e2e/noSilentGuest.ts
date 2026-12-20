@@ -114,8 +114,7 @@ export function noSilentGuest() {
     await welcome.getByLabel("Mobile", { exact: true }).fill("9876543210");
     await welcome.getByRole("button", { name: "Send code" }).click();
     await expect(page.getByLabel("Digit 1")).toBeEnabled();
-    await page.getByLabel("Digit 1").pressSequentially("482913");
-    await welcome.getByRole("button", { name: "Verify" }).click();
+    await page.getByLabel("Digit 1").pressSequentially("482913");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
     await page.getByRole("button", { name: "Add Butter Chicken" }).click();
     await expect.poll(() => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x)); return k ? JSON.parse(localStorage.getItem(k)!).user.is_anonymous : "none"; })).toBe(false);
     expect(await page.evaluate(() => [localStorage.getItem("gs-device-user"), localStorage.getItem("gs-device-guest")])).toEqual([SESSION, null]);

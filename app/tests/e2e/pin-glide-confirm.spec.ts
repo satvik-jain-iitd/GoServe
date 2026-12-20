@@ -11,6 +11,7 @@ test("AC-1 while a hand still moves the map, Confirm stays off past the first re
   await page.clock.pauseAt(new Date(NOON_INDIA.getTime() + 1_000));
   await page.goto("/customer/");
   await until(page, page.getByRole("button", { name: "Add Butter Chicken" }));
+  await expect.poll(async () => { await page.clock.runFor(500); return page.locator(".ui-start").count(); }).toBe(0);   // the start cover of CR-0001 to CR-0005 leaves by a timer; the clock stands still otherwise
   await page.getByRole("button", { name: /^(Home|Serving at)\b/ }).click();
   await until(page, page.getByRole("button", { name: "Add new address" }));
   await page.getByRole("button", { name: "Add new address" }).click();

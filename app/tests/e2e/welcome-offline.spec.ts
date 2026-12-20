@@ -32,5 +32,5 @@ test("TC 1.13 and 1.14 offline cold open keeps O0g-B and the logo (#1106, #1107)
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
   await expect(page.getByText("Where do we reach you?")).toHaveCount(0);
-  await expect.poll(() => page.locator("img.ui-lockup").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect.poll(() => page.locator("main.ui-welcome img.ui-lockup").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);   // the welcome's own: the start screen draws the name too while it leaves (design review card CR-0005)
 });

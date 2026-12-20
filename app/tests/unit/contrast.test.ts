@@ -35,12 +35,15 @@ const PAIRS: [string, string, string, number][] = [
   ["notice (signed-in line, rider card, Sign out)", "--md-tertiary-container", "--md-on-tertiary-container", AA],
   ["badge", "--md-secondary-container", "--md-on-secondary-container", AA],
   ["badge ready", "--gs-status-ready", "--md-on-secondary-container", AA],
-  ["badge fail", "--md-error", "--md-on-error", AA],
+  ["badge fail", "--md-error-fill", "--md-on-error", AA],   // CR-0026: a fill that warns is walnut with white words in both looks
   ["filled button", "--md-primary", "--md-on-primary", AA],
   ["ghost button", "--md-background", "--md-primary", AA],
   ["chip off", "--md-background", "--md-on-background", AA],
   ["chip on", "--md-primary", "--md-on-primary", AA],
-  ["error box", "--md-error", "--md-on-error", AA],
+  ["error box", "--md-error-fill", "--md-on-error", AA],
+  ["error line on the page", "--md-background", "--md-error", AA],   // CR-0026: walnut in Day, light walnut in Night
+  ["error line on a surface", "--md-surface", "--md-error", AA],
+  ["error line on a raised card", "--gs-raised", "--md-error", AA],
   ["offline line", "--md-surface-variant", "--md-on-surface", AA],
   ["Sent card title", "--md-surface", "--md-primary", AA],
   ["Sent card text", "--md-surface", "--md-on-surface", AA],
