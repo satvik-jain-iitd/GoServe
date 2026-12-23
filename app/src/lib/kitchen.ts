@@ -57,7 +57,9 @@ export const kitchenOrders = (orders: Order[]): Order[] => orders.filter((o) => 
 // Story H11 (#194): the Ink boards split the kitchen's work into New (placed), Cooking (accepted, preparing) and Ready (waiting for the rider).
 // Oldest first: the kitchen cooks in the order the tickets came.
 const oldestFirst = (a: Order, b: Order) => a.created_at.localeCompare(b.created_at);
-export const newTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "placed").sort(oldestFirst);
+// 24 Dec: an online order that is not paid yet is not the kitchen's: the server refuses Accept (awaiting_payment), so it neither shows nor rings. It comes the moment it is paid. Same rule as kitchen_can_accept in the database.
+export const canAccept = (o: Order): boolean => o.status === "placed" && (o.payment_method !== "online" || !!o.paid_at);
+export const newTickets = (orders: Order[]): Order[] => orders.filter(canAccept).sort(oldestFirst);
 export const cookingTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "accepted" || o.status === "preparing").sort(oldestFirst);
 export const readyTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "ready").sort(oldestFirst);
 /** Story 230: a ticket the cook had on Cooking that turned cancelled stays a minute, stamped Cancelled, so the cook knows. `seen` = ids that were on Cooking.
