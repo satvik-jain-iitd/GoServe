@@ -17,3 +17,5 @@ interface ImportMetaEnv {
   readonly VITE_OFFERS?: string;         // story #588: "1" shows the offers on the Bill from POST /quote; off until the order goes through POST /orders (#590)
   readonly VITE_BUILD?: string;          // the commit the build was made from; set by the deploy workflows   // step time of the autopilot; tests set a short one
 }
+/** True only in test builds (VITE_STYLEGUIDE=1): the console, health and style guide pages. Set in vite.config.ts. */
+declare const __INTERNAL_PAGES__: boolean;

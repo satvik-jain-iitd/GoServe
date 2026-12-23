@@ -1,30 +1,51 @@
-// #944: the demo console page is a test-build page. A release build (no VITE_STYLEGUIDE) must not emit /console/; health and styleguide stay.
+// #944: the demo console page is a test-build page. 24 Dec 2026 (owner: our colours, guidelines and tools are the company's own; nobody takes them out of the app):
+// the health page and the style guide are too. A release build has neither their addresses nor their code, and nothing in it carries our notes.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+const PAGES = ["console", "health", "styleguide"];
 const build = (flag: string | undefined) => {
   const out = mkdtempSync(join(tmpdir(), "gs-build-"));
-  const env = { ...process.env, VITE_STYLEGUIDE: flag };
+  const env = { ...process.env, NODE_ENV: "production", VITE_STYLEGUIDE: flag };   // as the deploy builds it
   if (flag === undefined) delete env.VITE_STYLEGUIDE;
   execFileSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], { env, stdio: "ignore" });
   return out;
 };
+const texts = (dir: string): [string, string][] => readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.(html|js|css|json|webmanifest)$/.test(f)).map((f) => [f, readFileSync(join(dir, f), "utf8")]);
 
-describe("console page in the build", () => {
-  it("is not emitted in a release build, health and styleguide are", () => {
-    const out = build(undefined);
-    try {
-      expect(existsSync(join(out, "console", "index.html"))).toBe(false);
-      expect(existsSync(join(out, "health", "index.html"))).toBe(true);
-      expect(existsSync(join(out, "styleguide", "index.html"))).toBe(true);
-    } finally { rmSync(out, { recursive: true, force: true }); }
-  }, 180_000);
+describe("a release build", () => {
+  let out = "", files: [string, string][] = [];
+  beforeAll(() => { out = build(undefined); files = texts(out); }, 180_000);
+  afterAll(() => rmSync(out, { recursive: true, force: true }));
+  it("has no page of ours: console, health, style guide", () => {
+    for (const p of PAGES) expect(existsSync(join(out, p, "index.html")), p).toBe(false);
+  });
+  it("does not carry their code either: every part on one page is our design system, ready to copy", () => {
+    for (const [f, s] of files) for (const word of ["Styleguide", "/styleguide/", "Jev is switched off"]) expect(s.includes(word), `${f}: ${word}`).toBe(false);
+  });
+  it("carries none of our notes: no story numbers, no comments in the pages or the alert worker", () => {
+    for (const [f, s] of files) {
+      expect(s, f).not.toMatch(/[Ss]tory #?\d{2,}/);
+      if (f.endsWith(".html")) expect(s, f).not.toContain("<!--");
+    }
+    expect(readFileSync(join(out, "push-sw.js"), "utf8")).not.toMatch(/^\s*\/\//m);
+  });
+  it("names no code store: no link to GitHub, no source maps", () => {
+    for (const [f, s] of files) { expect(s, f).not.toMatch(/api\.github\.com|github\.com\/[\w-]+\/goserve/i); expect(s, f).not.toContain("sourceMappingURL"); }
+    expect(files.some(([f]) => f.endsWith(".map"))).toBe(false);
+  });
+  it("the alert worker still has its handlers", () => {
+    const s = readFileSync(join(out, "push-sw.js"), "utf8");
+    for (const w of ["push", "notificationclick", "showNotification", "getNotifications"]) expect(s).toContain(w);
+  });
+});
 
-  it("is emitted in the test build (VITE_STYLEGUIDE=1)", () => {
+describe("the test build (VITE_STYLEGUIDE=1)", () => {
+  it("has all three", () => {
     const out = build("1");
-    try { expect(existsSync(join(out, "console", "index.html"))).toBe(true); } finally { rmSync(out, { recursive: true, force: true }); }
+    try { for (const p of PAGES) expect(existsSync(join(out, p, "index.html")), p).toBe(true); } finally { rmSync(out, { recursive: true, force: true }); }
   }, 180_000);
 });
