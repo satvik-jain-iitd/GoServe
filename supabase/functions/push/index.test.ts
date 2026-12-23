@@ -228,3 +228,56 @@ Deno.test("story 1936 web: the title is the fact for the step and keeps the minu
   await post(makeHandler(deps({ web: web({ job: async () => job }) })), "web", { outbox_id: 9 }, SEC);
   assertEquals(sentWeb.map((w) => (w.payload as { title: string }).title), ["Cooking now", "25 min \u2022 On the way", "At your door", "Order cancelled", "Kitchen is open", "GoServe Kitchen"]);
 });
+
+// 24 Dec: the call button never dials a stranger. The database says whose number it is; the message passes it on, null when there is none.
+Deno.test("notify: the message says whose number the call button has", async () => {
+  for (const call of ["support", null]) {
+    reset();
+    const job = { ok: true as const, status: "ready", kitchen: "K", rider_phone: call ? "9000000009" : null, call, devices: [{ platform: "android" as const, token: "tok-a" }] };
+    await post(makeHandler(deps({ job: async () => job })), "notify", { order_id: O }, SEC);
+    const m = fake.sent[0] as Record<string, unknown>;
+    assertEquals([m.call, m.rider_phone], [call, call ? "9000000009" : null]);
+  }
+});
+
+// 24 Dec: the native kitchen app. The keys are the ones its own prompt asks for (goserve-native, web-kitchen-alert-native-prompt.md); done is new: it stops a ringing phone.
+const RING = { kind: "kitchen_alert", status: "new", order_id: O, title: "GoServe Kitchen", body: "New order #7e57ab1e · 3 items", url: "/kitchen/" };
+const kitchenJob = (o: Partial<WebJob> = {}): WebJob => ({ ok: true, done: false, subscriptions: [], devices: [{ platform: "android", token: "tok-cook" }], device_message: RING, ...o });
+
+Deno.test("web: a kitchen alert goes to the cook's native app too, with exactly the message of the database, and leaves one trace line", async () => {
+  reset(); resetWeb();
+  const lines: unknown[][] = [];
+  const res = await post(makeHandler(deps({ trace: async (...a) => { lines.push(a); }, web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC);
+  assertEquals(await res.json(), { ok: true, sent: 1, failed: 0, forgotten: 0 });
+  assertEquals(fake.sent as unknown, [{ platform: "android", token: "tok-cook", ...RING }]);
+  assertEquals([sentWeb, webLog, lines], [[], ["done 9 1 0"], [[O, "kitchen_new", 1, 0, 0]]]);
+});
+
+Deno.test("web: browser and native app together, one row, both are reached", async () => {
+  reset(); resetWeb();
+  const subs = [{ endpoint: "https://p.example/a", p256dh: "k1", auth: "a1", message: { title: "GoServe Kitchen", body: RING.body, order_id: O, status: "kitchen_new", url: "/kitchen/" } }];
+  const res = await post(makeHandler(deps({ web: web({ job: async () => kitchenJob({ subscriptions: subs }) }) })), "web", { outbox_id: 9 }, SEC);
+  assertEquals([(await res.json()).sent, sentWeb.length, fake.sent.length], [2, 1, 1]);
+});
+
+Deno.test("web: a native token that is gone is forgotten; a failed ring keeps the row for the retry and says why", async () => {
+  reset(); resetWeb(); fake.gone.add("tok-cook");
+  assertEquals(await (await post(makeHandler(deps({ web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC)).json(), { ok: true, sent: 0, failed: 0, forgotten: 1 });
+  assertEquals(forgotten, ["tok-cook"]);
+  reset(); resetWeb(); fake.broken.add("tok-cook"); doneNotes.length = 0;
+  assertEquals((await (await post(makeHandler(deps({ web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC)).json()).failed, 1);
+  assertEquals([webLog, doneNotes], [["done 9 0 1"], ["native 1 failed"]]);
+});
+
+Deno.test("web: a customer's row never reaches a native device through this route", async () => {
+  reset(); resetWeb();
+  await post(makeHandler(deps({ web: web() })), "web", { outbox_id: 7 }, SEC);
+  assertEquals(fake.sent, []);
+});
+
+Deno.test("web: the sender hears which order and step a push is about, so the push service can drop older ones", async () => {
+  resetWeb();
+  const about: unknown[] = [];
+  await post(makeHandler(deps({ web: web({ send: async (_s, _p, a) => { about.push(a); return { status: 201 }; } }) })), "web", { outbox_id: 7 }, SEC);
+  assertEquals(about, [{ order_id: "o1", status: "ready" }, { order_id: undefined, status: undefined }]);
+});
