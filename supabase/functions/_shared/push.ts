@@ -3,7 +3,9 @@
 // fill those files, set PUSH_PROVIDER=real and the keys.
 export type Platform = "android" | "ios";
 // Story 1896: kitchen, line, kitchen_phone and rider_phone are what the Android order card draws. line is the same words as body. No distance, no clock time, no door PIN.
-export type Message = { title: string; body: string; status?: string; order_id?: string; eta_min?: number | null; kitchen?: string | null; line?: string | null; kitchen_phone?: string | null; rider_phone?: string | null };
+export type Message = { title: string; body: string; status?: string; order_id?: string; eta_min?: number | null; kitchen?: string | null; line?: string | null; kitchen_phone?: string | null; rider_phone?: string | null;
+  call?: string | null;   // whose number the call button has: kitchen, rider or support (24 Dec); null: no number, no button
+  kind?: string; url?: string };   // kind kitchen_alert: the native kitchen app draws and rings it itself; url is where a tap goes
 // gone = the push service says the token is dead (forget it); any other failure throws.
 export type Push = { send: (platform: Platform, token: string, m: Message) => Promise<{ gone: boolean }> };
 

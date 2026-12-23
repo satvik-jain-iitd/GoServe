@@ -34,6 +34,19 @@ export const fcmData = (m: Message): Record<string, string> => ({
   ...(m.line ? { line: m.line } : {}),
   ...(m.kitchen_phone ? { kitchen_phone: m.kitchen_phone } : {}),
   ...(m.rider_phone ? { rider_phone: m.rider_phone } : {}),
+  ...(m.call ? { call: m.call } : {}),
+  ...(m.kind ? { kind: m.kind } : {}),
+  ...(m.url ? { url: m.url } : {}),
+});
+
+// 24 Dec: old news never covers new. One key per order: for a phone without internet FCM keeps only the newest message of that order, so Delivered never waits behind On the way.
+// How long it waits: a running step an hour; the end of an order as long as the card lives on the phone (8 hours), so an old card still gets its end; a kitchen's ring 10 minutes, like its web push.
+// A kitchen's ring has no key: FCM keeps at most four keys for one phone, and a cook who comes back must hear about the fifth order too.
+const END = new Set(["delivered", "cancelled"]);
+export const fcmAndroid = (m: Message): { priority: "HIGH"; ttl: string; collapse_key?: string } => ({
+  priority: "HIGH",
+  ttl: `${m.kind ? 600 : END.has(m.status ?? "") ? 28800 : 3600}s`,
+  ...(m.order_id && !m.kind ? { collapse_key: m.order_id } : {}),
 });
 
 export const fcm = (): Push => {
@@ -102,7 +115,7 @@ export const fcm = (): Push => {
         body: JSON.stringify({
           message: {
             token,
-            android: { priority: "HIGH" },
+            android: fcmAndroid(m),
             data: fcmData(m),
           },
         }),

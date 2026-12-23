@@ -1,7 +1,7 @@
 // Story #351: POST /push/register and POST /push/notify (story #1067 adds POST /push/web). TEST DOUBLE: the push service is FakePush until the owner's FCM and Apple Developer clicks (docs/product/founder-checklist.md).
 // register: the signed-in app saves its device token and platform. notify: the system (not an app) says an order changed; every device of that customer gets a push with the status text.
 // notify is guarded by our own secret (PUSH_NOTIFY_SECRET) in the x-push-secret header. A token the push service says is dead is forgotten.
-import { pushFromEnv, type Platform, type Push } from "../_shared/push.ts";
+import { pushFromEnv, type Message, type Platform, type Push } from "../_shared/push.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { vapidFromEnv } from "../_shared/vapid.ts";
@@ -10,7 +10,9 @@ import { webSender, type WebSend, type WebSub } from "../_shared/webpush.ts";
 type Refusal = { ok: false; error: string; message: string };
 // Story #1067: web push at once. The database asks route /web with an outbox row; the function claims it, sends one VAPID push per subscription with the words inside, forgets dead ones and reports.
 export type WebMessage = { title?: string; body?: string; order_id?: string; status?: string; url?: string } | null;
-export type WebJob = { ok: true; done: boolean; subscriptions: (WebSub & { message: WebMessage })[] };
+// 24 Dec: a kitchen alert also goes to the staff member's native kitchen app: devices are the Android tokens, device_message is what each of them gets (data only, the app draws it and rings).
+export type WebJob = { ok: true; done: boolean; subscriptions: (WebSub & { message: WebMessage })[]; devices?: Device[]; device_message?: Message };
+type Device = { platform: Platform; token: string };
 export type WebDeps = {
   send: WebSend | null;   // null: the VAPID secrets are not set, so the function does not claim anything
   job: (outbox: number) => Promise<WebJob>;
@@ -22,7 +24,7 @@ export type Deps = {
   session: (req: Request) => Promise<string | null>;
   push: Push;
   register: (session: string, platform: Platform, token: string) => Promise<{ ok: true } | Refusal>;
-  job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; kitchen?: string | null; kitchen_phone?: string | null; rider_phone?: string | null; devices: { platform: Platform; token: string }[] } | Refusal>;
+  job: (order: string) => Promise<{ ok: true; status: string; eta_min?: number | null; kitchen?: string | null; kitchen_phone?: string | null; rider_phone?: string | null; call?: string | null; devices: Device[] } | Refusal>;
   forget: (token: string) => Promise<void>;
   trace?: (order: string, status: string, sent: number, failed: number, forgotten: number) => Promise<void>;   // item 5: one trace line per native send
   secret: () => string;
@@ -56,7 +58,18 @@ const same = (a: string, b: string) => {
 // A database function that returns nothing (void) answers with an empty body: that is null, not an error (found on dev 8 Nov: every web push answered 502 after it had worked).
 export const parseBody = (text: string) => (text ? JSON.parse(text) : null);
 const GONE = new Set([404, 410]);   // the push service says this subscription is dead
-async function web(w: WebDeps | undefined, outbox: unknown): Promise<Response> {
+// One message to every phone: a token the push service says is gone is forgotten, any other failure is counted.
+async function toDevices(deps: Deps, devices: Device[], m: Message): Promise<{ sent: number; failed: number; forgotten: number }> {
+  let sent = 0, failed = 0, forgotten = 0;
+  for (const d of devices) {
+    try {
+      if ((await deps.push.send(d.platform, d.token, m)).gone) { await deps.forget(d.token); forgotten++; } else sent++;
+    } catch { failed++; }
+  }
+  return { sent, failed, forgotten };
+}
+async function web(deps: Deps, outbox: unknown): Promise<Response> {
+  const w = deps.web;
   if (!Number.isSafeInteger(outbox) || (outbox as number) < 1) return json(400, { ok: false, error: "invalid_request" });
   if (!w?.send) return json(503, { ok: false, error: "web_not_configured" });
   const id = outbox as number;
@@ -67,9 +80,15 @@ async function web(w: WebDeps | undefined, outbox: unknown): Promise<Response> {
     const m = s.message ?? {};
     const payload = JSON.stringify({ title: titleOf(m.status, m.title), body: m.body ?? "Your order has an update.", order_id: m.order_id ?? null, status: m.status ?? null, url: m.url ?? null });
     try {
-      const { status } = await w.send({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload);
+      const { status } = await w.send({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload, { order_id: m.order_id, status: m.status });
       if (GONE.has(status)) { await w.forget(s.endpoint); forgotten++; } else if (status >= 200 && status < 300) sent++; else { failed++; note = `status ${status}`; }
     } catch (e) { failed++; note = `threw ${String((e as Error)?.name ?? "error")}: ${String((e as Error)?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 80)}`; }
+  }
+  if (job.device_message && job.devices?.length) {
+    const n = await toDevices(deps, job.devices, job.device_message);
+    if (n.failed) note ??= `native ${n.failed} failed`;
+    sent += n.sent; failed += n.failed; forgotten += n.forgotten;
+    try { await deps.trace?.(job.device_message.order_id ?? "", `kitchen_${job.device_message.status}`, n.sent, n.failed, n.forgotten); } catch { /* a trace line must never fail a push */ }
   }
   await w.done(id, sent, failed, note);
   return json(200, { ok: true, sent, failed, forgotten });
@@ -86,18 +105,13 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       const secret = deps.secret();
       if (!secret) return json(503, { ok: false, error: "notify_not_configured" });
       if (!same(req.headers.get("x-push-secret") ?? "", secret)) return json(401, { ok: false, error: "unauthorized" });
-      if (route === "web") return await web(deps.web, b?.outbox_id);
+      if (route === "web") return await web(deps, b?.outbox_id);
       if (!UUID.test(b?.order_id)) return json(400, { ok: false, error: "invalid_request" });
       const job = await deps.job(b.order_id);
       if (!job.ok) return refuse(job);
       const body = TEXT[job.status] ?? "Your order has an update.";
-      const m = { title: titleOf(job.status), body, status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null, kitchen: job.kitchen ?? null, line: body, kitchen_phone: job.kitchen_phone ?? null, rider_phone: job.rider_phone ?? null };   // story 1896: the Android card draws these
-      let sent = 0, failed = 0, forgotten = 0;
-      for (const d of job.devices) {
-        try {
-          if ((await deps.push.send(d.platform, d.token, m)).gone) { await deps.forget(d.token); forgotten++; } else sent++;
-        } catch { failed++; }
-      }
+      const m = { title: titleOf(job.status), body, status: job.status, order_id: b.order_id, eta_min: job.eta_min ?? null, kitchen: job.kitchen ?? null, line: body, kitchen_phone: job.kitchen_phone ?? null, rider_phone: job.rider_phone ?? null, call: job.call ?? null };   // story 1896: the Android card draws these
+      const { sent, failed, forgotten } = await toDevices(deps, job.devices, m);
       try { await deps.trace?.(b.order_id, job.status, sent, failed, forgotten); } catch { /* a trace line must never fail a push */ }
       return json(200, { ok: true, sent, failed, forgotten });
     }

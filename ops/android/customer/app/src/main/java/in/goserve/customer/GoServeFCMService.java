@@ -42,6 +42,17 @@ public class GoServeFCMService extends FirebaseMessagingService {
             if (notifBody != null) body = notifBody;
         }
 
+        android.content.SharedPreferences drawn = getSharedPreferences("goserve_card_steps", MODE_PRIVATE);
+        if (OrderStage.isOld(drawn.getInt(orderId, -1), status)) {   // 24 Dec: a late "On the way" never covers "Delivered"
+            Log.d(TAG, "Dropped an older step: " + status);
+            return;
+        }
+        if (OrderStage.known(status)) {
+            android.content.SharedPreferences.Editor e = drawn.edit();
+            if (drawn.getAll().size() > 50) e.clear();   // one number per order; the old ones are of no use any more
+            e.putInt(orderId, OrderStage.order(status)).apply();
+        }
+
         String etaLabel = "";
         if (!etaMin.isEmpty() && !"delivered".equals(status) && !"cancelled".equals(status)) {
             try {
@@ -61,7 +72,8 @@ public class GoServeFCMService extends FirebaseMessagingService {
                 data.getOrDefault("line", ""),
                 data.getOrDefault("pin", ""),
                 data.getOrDefault("rider_phone", ""),
-                data.getOrDefault("kitchen_phone", "")
+                data.getOrDefault("kitchen_phone", ""),
+                data.getOrDefault("call", "")
         );
     }
 }
