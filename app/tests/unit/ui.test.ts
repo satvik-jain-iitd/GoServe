@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { AppBar, Button, Chip, Empty, Sheet, Skeleton, Stepper, StickyBar, Tile, Timeline } from "../../src/ui";
 import { contrast } from "../../src/ui/contrast";
+import { styleguideOn } from "../../src/ui/flag";
 
 // Loose typing on purpose: the test is a .ts file, so it builds elements without JSX.
 const h = createElement as (...a: unknown[]) => ReactElement;
@@ -105,6 +106,15 @@ describe("css rules", () => {
   });
   it("S3 motion is switched off for people who ask for less", () => {
     expect(css).toContain("prefers-reduced-motion");
+  });
+});
+
+describe("styleguide flag", () => {
+  it("S4 /styleguide shows only when the build flag is on", () => {
+    expect(styleguideOn("/styleguide", "1")).toBe(true);
+    expect(styleguideOn("/styleguide/", "1")).toBe(true);
+    expect(styleguideOn("/styleguide", undefined)).toBe(false);
+    expect(styleguideOn("/customer/", "1")).toBe(false);
   });
 });
 

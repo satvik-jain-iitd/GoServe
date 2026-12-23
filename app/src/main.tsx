@@ -4,6 +4,7 @@ import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import { App } from "./App";
+import { styleguideOn } from "./ui/flag";
 import { roleFromPath, roleTitle } from "./lib/roles";
 import { applyTheme } from "./lib/theme";
 import { dropOldJoin } from "./lib/session";
@@ -38,8 +39,7 @@ if (typeof window !== "undefined" && roleFromPath(window.location.pathname) === 
   try { getClient().auth.onAuthStateChange((event) => { if (event === "SIGNED_IN" && claimDevice(window.localStorage, true)) window.location.reload(); }); } catch { /* no client (a page without the backend): nothing to watch */ }
 }
 const path = window.location.pathname;
-const page = path.replace(/\/$/, "");
-const Internal = page === "/health" ? HealthScreen : page === "/styleguide" ? Styleguide : null;
+const Internal = path.replace(/\/$/, "") === "/health" ? HealthScreen : styleguideOn(path, import.meta.env.VITE_STYLEGUIDE) ? Styleguide : null;
 const role = roleFromPath(path);
 if (role) document.title = roleTitle(role);
 if (role === "customer") void initAnalytics(import.meta.env);   // story #207: only when VITE_POSTHOG_KEY is set (dev builds)
