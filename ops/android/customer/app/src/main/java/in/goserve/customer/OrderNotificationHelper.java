@@ -23,7 +23,6 @@ public class OrderNotificationHelper {
     public static final String CHANNEL_NAME = "Live Order Tracking";
     public static final String TWA_CHANNEL_ID = "twa_notification_channel";
     public static final String TWA_CHANNEL_NAME = "Order Alerts";
-    public static final String DEFAULT_SUPPORT_PHONE = "+919876543210";
     public static final int NOTIFICATION_ID = 4821;
     private static final String GROUP = "goserve_orders";
     private static final int SUMMARY_ID = 4820;
@@ -80,7 +79,8 @@ public class OrderNotificationHelper {
 
     /**
      * Frame A "Minutes first": the step word, one line under it, big minutes on the right, the 5-step bar,
-     * the door PIN chip only when the server sent one, and one call button by stage (kitchen before Ready, rider from Ready).
+     * the door PIN chip only when the server sent one, and one call button by stage (kitchen before Ready, rider from Ready),
+     * with the words of whose number it is. No number: no button.
      * Fields the server does not send yet (kitchen, line, pin, phones) are simply left out.
      */
     public static void showLiveNotification(
@@ -92,7 +92,8 @@ public class OrderNotificationHelper {
             String line,
             String pin,
             String riderPhone,
-            String kitchenPhone
+            String kitchenPhone,
+            String call
     ) {
         if (!OrderStage.known(status)) return;   // story 1901: a status this app does not know keeps the last card, it is never drawn as "Placed"
         createNotificationChannel(context);
@@ -135,9 +136,8 @@ public class OrderNotificationHelper {
         String callWord = null;
         if (!isDone) {
             String phone = fromReady ? riderPhone : kitchenPhone;
-            if (phone == null || phone.isEmpty()) phone = DEFAULT_SUPPORT_PHONE;
-            callWord = fromReady ? "Call the rider" : "Call the kitchen";
-            callIntent = PendingIntent.getActivity(context, notificationIdFor(orderId) + 100000,
+            callWord = OrderStage.callWord(call, status, phone);
+            if (callWord != null) callIntent = PendingIntent.getActivity(context, notificationIdFor(orderId) + 100000,
                     new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone)),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } else if (isDelivered) {
