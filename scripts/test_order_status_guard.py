@@ -46,9 +46,9 @@ class OrderStatusGuard(unittest.TestCase):
                 step("out_for_delivery"), step("delivered"), final=ST + ", " + EV)
         self.assertEqual((r["status"], r["ev"]), ("delivered", sorted(["order.accepted", "order.preparing", "order.ready", "order.assigned", "order.picked_up", "order.delivered"])), r)
 
-    def test_s5_confirm_delivery_takes_a_ready_order_to_delivered_and_writes_its_events(self):
-        r = run(make_order("ready"), SVC, KEEP(f"confirm_delivery('{O}', '{CUST}')"), final=ST + ", " + EV)
-        self.assertEqual((r["status"], r["ev"]), ("delivered", sorted(["order.assigned", "order.picked_up", "order.delivered", "order.confirmed"])), r)
+    def test_s5_confirm_delivery_takes_an_order_on_its_way_to_delivered_and_writes_its_events(self):   # 24 Dec 2026: no longer from Ready (test_order_ends)
+        r = run(make_order("out_for_delivery"), SVC, KEEP(f"confirm_delivery('{O}', '{CUST}')"), final=ST + ", " + EV)
+        self.assertEqual((r["status"], r["ev"]), ("delivered", sorted(["order.assigned", "order.delivered", "order.confirmed"])), r)
 
     def test_s6_the_two_functions_are_definer_with_a_fixed_search_path_and_only_the_service_role_may_run_them(self):
         r = run(final="(select jsonb_agg(jsonb_build_object('f', proname, 'definer', prosecdef, 'path', proconfig) order by proname) from pg_proc where proname in ('change_status', 'confirm_delivery')) as fns,"
