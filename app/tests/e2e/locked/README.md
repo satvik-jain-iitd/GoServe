@@ -8,3 +8,4 @@ The measurements stand in `refs/`, by the name of the picture on the board (`-d`
 - A spec brings the app to the drawing's moment with the shared test data and calls `locked(page, "<name>")`. A difference the owner knows of stands at the call in `known`, with its reason.
 - Run it: `npx playwright test -c playwright.locked.config.ts`. With `LOCKED_DIR=/tmp/x` the app's picture, its measurements and the list of differences are kept for the eye.
 - A drawing changes only when the owner approves a new one. A reference is never edited to make the app pass.
+- `rules/` holds the same design in words, one rule after the other, for people and for the native apps. The drawing goes first where the two seem to disagree.
