@@ -914,3 +914,24 @@ short. Say what happened and what to do next time.
    - Does not apply to: prod, which needs the owner's yes per step anyway.
 
 49. **Run the full suites before a push that touches shared test data** (9 Dec 2026, GoServe, PR #2018, goserve-dev; found by goserve-qa). The first head of #2018 ran only the touched files before the push; CI went red on kitchen-change, kitchen-ink and address-step (the "Open till" line). The fix run covered the full suites before the push. Applies when: a change to a shared helper or shared test data.
+
+50. **An n8n list stops at 250 rows; read every page** (24 Dec 2026, GoServe, story #2046, PR #2047, goserve-dev).
+   - Situation, exactly: the box had 335 workflows. `deploy.js` read one page of `/workflows`. Its plan said "create" for 5 dev and 4 prod workflows that were already there. `verify_live.js` stopped with a TypeError on dev and prod.
+   - Root cause: one page was taken as the whole list. The box had fewer than 250 workflows when the scripts were written.
+   - Fix: `readAll` in `deploy.js` follows `nextCursor`; `verify_live.js` uses it too. Test R9 failed first, then passed (PR #2047).
+   - Applies when: a script lists workflows, credentials or runs through n8n's public API.
+   - Does not apply to: a read of one workflow by its id.
+
+51. **A timer whose good runs are not saved cannot be proved from n8n's run list** (24 Dec 2026, GoServe, story #2046, goserve-dev).
+   - Situation, exactly: n8n 2.34.6. After the dev deploy of GS MAIN 35, the run list and a read by run id showed no bell run. They showed none for the prod bell either, which ran every minute.
+   - Root cause: `saveDataSuccessExecution` is `none`, so n8n's public API never shows a good run.
+   - Fix: count the bell's own database call, read only: `select sum(calls) from extensions.pg_stat_statements where query ilike '%feedback_bell_take%' and query not ilike '%pg_stat_statements%'`. Read it once a minute. Failed runs still come from the run list.
+   - Applies when: a timer workflow calls a database function and does not save its good runs.
+   - Does not apply to: a workflow that saves good runs, or a timer that makes no database call.
+
+52. **Test a DIFF with the deploy inputs before you report it** (24 Dec 2026, GoServe, story #2046, goserve-qa).
+   - Situation, exactly: `ops/n8n/order/verify_live.js` printed DIFF for 5 dev and 8 prod workflows. qa told the owner that all of them differ from the build.
+   - Root cause: the script builds without `anonKey`, `n8nApiCredential` and `uptimerobotKey`. `deploy.js` passes all three. With them dev has 0 that differ. Prod has 5: SUB 20, SUB 30, SUB 94, MAIN 01 and MAIN 30.
+   - Fix: qa corrected the numbers on #2046. The change to the script is F331.
+   - Applies when: a check makes its own build and compares it with the live copy.
+   - Does not apply to: the plan that `deploy.js` prints, because it builds with the deploy inputs.
