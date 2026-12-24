@@ -1,6 +1,6 @@
 // Story 1563: the shared text of the co-founder's letter keeps the letter's lines, with WhatsApp bold on the title and the motto only.
 import { describe, expect, it } from "vitest";
-import { letterText } from "../../src/lib/founderLetter";
+import { letterParas, letterText } from "../../src/lib/founderLetter";
 
 describe("The shared text keeps the letter's lines", () => {
   it("with the promise: the first line, the title, each paragraph, the motto, the name and the address, one blank line between them", () => {
@@ -13,14 +13,18 @@ describe("The shared text keeps the letter's lines", () => {
       "At GoServe we have one rule.\n\n" +
       "*Pahle banda, phir dhanda.*\nPeople first, business after.\n\n" +
       "Satvik\n\n" +
-      "https://letsdwelo.in/");
+      "https://justgoserve.com/");
   });
 
-  it("no promise on the stored row: no promise paragraph", () => {
+  it("the offer is off: the promise is the message itself, never an amount (CR-0093)", () => {
     const text = letterText("Sector 62", null);
-    expect(text).not.toContain("promise");
-    expect(text.split("\n\n").length).toBe(8);
+    expect(text).toContain("So here is my promise: the day we open in Sector 62, we will message you first.");
+    expect(text).not.toMatch(/₹|off\b/);
+    expect(text.split("\n\n").length).toBe(9);
+    expect(letterParas("Sector 62", null).off).toBe("we will message you first");
   });
+
+  it("the old site's address is nowhere", () => { for (const o of [10000, null]) expect(letterText("Sector 62", o)).not.toContain("letsdwelo"); });
 
   it("no star sits next to a space, and only the title and the motto's first line are bold", () => {
     const text = letterText("Sector 62", 10000);

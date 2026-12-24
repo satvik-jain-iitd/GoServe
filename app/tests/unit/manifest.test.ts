@@ -7,7 +7,7 @@ import { manifest, roleManifest } from "../../src/pwa-manifest";
 const root = resolve(__dirname, "../../..");
 const tokens = JSON.parse(readFileSync(resolve(root, "design/tokens.json"), "utf8"));
 const colours = new Set<string>(
-  [...Object.values(tokens.color.core), ...Object.values(tokens.color.supporting)].map((h) => (h as string).toUpperCase()),
+  [tokens.color.paper, ...Object.values(tokens.color.core), ...Object.values(tokens.color.supporting)].map((h) => (h as string).toUpperCase()),
 );
 
 // Story #983: an installed app stays upright; the phone turning does not turn it (iOS ignores the field, the landscape layout covers that).
@@ -37,9 +37,9 @@ describe("web app manifest", () => {
     expect(colours.has(manifest.background_color.toUpperCase())).toBe(true);
   });
 
-  it("takes its colours from tokens.json (deep green, cream)", () => {
+  it("takes its colours from tokens.json (deep green, the white page of CR-0054)", () => {
     expect(manifest.theme_color.toUpperCase()).toBe(tokens.color.core.deepGreen.toUpperCase());
-    expect(manifest.background_color.toUpperCase()).toBe(tokens.color.core.cream.toUpperCase());
+    expect(manifest.background_color.toUpperCase()).toBe(tokens.ink.day.cream.toUpperCase());
   });
 
   it("index.html theme-color matches the manifest and links an Apple touch icon (iPhone install)", () => {

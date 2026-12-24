@@ -189,10 +189,10 @@ describe("Google sign-in in the app: one ask, and the way out only where it is (
     expect(await Promise.all([a, b])).toEqual([null, null]);
     expect(ask).toHaveBeenCalledTimes(1);
   });
-  it("Given the sign-in sheet in the app, the mobile way out is offered only where the mobile button is listed beside it", () => {
+  it("Given the welcome in the app, the mobile way out is offered only when the mobile way is on", () => {   // CR-0052: Google is one of the welcome's own ways, through useGoogle
     const sheet = readFileSync(resolve(__dirname, "../../src/screens/OtpSheet.tsx"), "utf8"), account = readFileSync(resolve(__dirname, "../../src/screens/AccountScreen.tsx"), "utf8");
-    expect(sheet.match(/<SignIn [^>]*orMobile/g)).toHaveLength(1);
-    expect(sheet).toMatch(/<SignIn key=\{k\} [^>]*orMobile=\{listed\.includes\("mobile"\)\}/);   // the Google-only welcome has no mobile way
+    expect(sheet).toMatch(/useGoogle\(\{ mode: "signin", orMobile: ways\.mobile \}\)/);
+    expect(sheet).not.toMatch(/<SignIn [^>]*orMobile/);   // the staff doors have no mobile way
     expect(account).not.toMatch(/orMobile/);
   });
 });

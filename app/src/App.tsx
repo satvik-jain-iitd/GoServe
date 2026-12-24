@@ -13,6 +13,7 @@ import { chooseKitchen, fetchKitchens, loadArea, closedCopy, clearedLine, openin
 import { clearPlace, HERE, herePlace, isHere, loadPlace, pointOf, savePlace, type StoredPlace } from "./lib/place";
 import { AreaScreen } from "./screens/AreaScreen";
 import { AlertsAsk } from "./screens/AlertsAsk";
+import { Opening } from "./ui/Opening";
 import { LocationOffSheet } from "./screens/LocationOffSheet";
 import { WhereToDeliver } from "./screens/WhereToDeliver";
 import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
@@ -37,7 +38,7 @@ import { trace } from "./lib/trace";
 import { cancelLine, NO_INTERNET } from "./lib/errorLines";
 import { FeedbackSheet } from "./screens/FeedbackSheet";
 import { ensureCustomerSession, ensureSession, fetchDishVeg, fetchMenuRows, fetchRiderCard, getClient, isLeaving, markLeaving, SessionEnded, signOutHere, unreachable, type RiderCard } from "./lib/supabase";
-import { holdsSignIn, wasSignedIn } from "./lib/deviceOwner";
+import { wasSignedIn } from "./lib/deviceOwner";
 import { openTill } from "./lib/browse";
 import { AccountScreen } from "./screens/AccountScreen";
 import { DeliverToScreen } from "./screens/DeliverToScreen";
@@ -45,7 +46,7 @@ import { placeSearch, type PlaceHit } from "./lib/placeSearch";
 import { PinMapScreen, type Saved } from "./screens/PinMapScreen";
 import { keepRecent, listRecents, recentAt, recentWords, RECENTS_MAX, touchRecent, type Recent, type Searched } from "./lib/recents";
 import { distanceM, FAR_M, NEAR_M, addAddress, editAddress, hasPoint, hereRow, listAddresses, lastUsed, nearM, nearSaved, removeAddress, touchAddress, type SavedAddress } from "./lib/addresses";
-import { boxWhy, findPhone, nearestPin, readNearestPin, type LocWhy, type Phone, type Place } from "./lib/locate";
+import { boxWhy, findAddress, findPhone, nearestPin, readNearestPin, type LocWhy, type Phone, type Place } from "./lib/locate";
 import { currentSession, scopeFor } from "./lib/session";
 import { MenuScreen } from "./screens/MenuScreen";
 import { BillScreen, CONFIRM_PLACE_LINE } from "./screens/BillScreen";
@@ -58,12 +59,11 @@ import { openOrderToResume } from "./lib/resume";
 import { SignIn } from "./screens/SignIn";
 import { LOST_NOTE, OtpSheet } from "./screens/OtpSheet";
 import { readMobileReady } from "./lib/otp";
-import { Sheet, StartScreen, Waiting } from "./ui";
-import { introSeen } from "./lib/intro";
-import { useStart } from "./lib/start";
+import { Sheet, Waiting } from "./ui";
+import { introSeen, markIntroSeen, useStart } from "./lib/start";
 import { OfflineEmpty } from "./screens/OfflineEmpty";
-import { emailLoginOn, otpLoginOn, rememberEmailSetting, rememberOtpSetting } from "./lib/otpGate";
-import { watchEmailSwitch, watchOtpSwitch } from "./lib/otpSwitch";
+import { emailLoginOn, googleLoginOn, otpLoginOn, rememberEmailSetting, rememberGoogleSetting, rememberOtpSetting } from "./lib/otpGate";
+import { watchEmailSwitch, watchGoogleSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
 import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
@@ -167,6 +167,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     return watchEmailSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberEmailSetting(v); setEmailSetting(v); });
   }, [lock]);
   const emailWay = lock === "customer" && emailLoginOn(emailSetting, window.localStorage);
+  // CR-0052: Google has its own switch (settings row google_login_on, off by default). Read the same way; with no other way ready the welcome shows Google all the same.
+  const [googleSetting, setGoogleSetting] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (lock !== "customer") return;
+    return watchGoogleSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberGoogleSetting(v); setGoogleSetting(v); });
+  }, [lock]);
+  const googleWay = lock === "customer" && googleLoginOn(googleSetting, window.localStorage);
   const wall = lock === "customer";   // the customer app's front door: a signed-out customer meets Google (or the phone code) before the menu
   const gate = lock === "customer" && otpSetting !== undefined && otpLoginOn(otpSetting, import.meta.env, window.localStorage);
   // Story #1959: the mobile way shows only when a code can reach a number (a real sender, or the fixed test code). Asked once when the switch is on; a slow answer never holds the screen.
@@ -395,6 +402,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   }
   async function tellMeWhenWeCome() {
     if (!pin) return;
+    if (navigator.onLine === false) return setAreaAskError("No internet. Connect and tap again.");
     setAreaAsk("busy");
     setAreaAskError(null);
     const err = await askArea(pin, from);
@@ -576,6 +584,28 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (row && row.lat !== null && row.lng !== null) return { center: { lat: row.lat, lng: row.lng }, guess: false };
     return { center: k && typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng } : CITY_CENTRE, guess: true };
   };
+  // CR-0081 (owner, 24 Dec 2026), menu first: the phone's place, or a search result, opens the menu at that point. It is not confirmed and not saved: the bill asks for the map
+  // and the house line before an order. The postal code is our own table's; a point outside it takes the code of the address that was read; with neither, the map asks.
+  const hereAt = useRef<{ at: Place; hit?: PlaceHit } | null>(null);
+  const [hereError, setHereError] = useState<string | null>(null);
+  const [openingMenu, setOpeningMenu] = useState(false);
+  async function openMenuAt(at: Place, hit?: PlaceHit) {
+    hereAt.current = { at, hit };
+    setOpeningMenu(true);
+    const looked = hit ? null : findAddress(at.lat, at.lng);
+    const near = hit?.pin || (await readNearestPin(at, undefined));
+    const pin = near || (near === null && !hit ? "" : (await looked)?.pin) || "";
+    setOpeningMenu(false);
+    if (!pin && near === null) return setHereError(NO_INTERNET);   // our own table could not be read: the same tap tries again
+    setHereError(null);
+    if (!pin) return setPinMap({ center: at });
+    setSettingUp(true);
+    if (hit) return choosePlace({ address: [hit.name, hit.address].filter(Boolean).join(", "), pin, lat: at.lat, lng: at.lng, house: "", landmark: "", confirmed: false, id: null });
+    choosePlace(herePlace(at, pin));
+    const words = (await looked)?.address;   // the words come after the menu, so the menu never waits for a map service
+    const cur = whereNow.current;
+    if (words && cur && isHere(cur) && cur.lat === at.lat && cur.lng === at.lng) setPlace({ ...cur, near: words });
+  }
   const openAtStart = (edit?: SavedAddress) => setPinMap({ ...mapStart(), edit, follow: true });   // story 1502: an open the person did not aim follows the phone's place once
   const confirmOnMap = () => {   // story 1532: the Bill's "Confirm on the map". An old saved row with no pin gets its pin; any other place opens the map at its point
     const row = (saved ?? []).find((r) => r.id === selectedId);
@@ -631,7 +661,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     // Story 1548. A rough fix raises no box, and a known place the fix could be at counts as near: a saved address, a confirmed recent, or the confirmed place this phone holds (story 1530).
     const slack = at.accuracy ?? 0;
     const close = (p: { lat: number | null; lng: number | null }) => p.lat !== null && p.lng !== null && distanceM(at, { lat: p.lat, lng: p.lng }) - slack <= near;
-    const known = !!nearSaved(savedNow.current ?? [], at, near, slack) || recentsNow.current.filter((r) => r.confirmed).some(close) || (was.confirmed && close(was));   // the held place counts with or without an id: the saved rows may not have been read (a bad network)
+    const known = !!nearSaved(savedNow.current ?? [], at, near, slack) || recentsNow.current.filter((r) => r.confirmed).some(close) || close(was);   // CR-0081: the held place counts, confirmed or not yet: the box stays quiet while the phone is still there with or without an id: the saved rows may not have been read (a bad network)
     if (tap && !known) { endAsk(); return void setPinMap({ center: { lat: at.lat, lng: at.lng } }); }
     if (slack > ROUGH_M) return;   // a rough read raises no box and ends none
     if (known || answered(loadSpots(), at, near, new Date(), slack)) return endAsk();
@@ -1099,9 +1129,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     setCancelling(false);
   }
 
-  // Design review, SCREEN-001 (owner, 9 Dec 2026). Card CR-0002: on a phone that holds a saved sign-in, a check that cannot reach the server is not an
-  // answer about the login: the no-internet screen shows and the sign-in is kept, where the sign-in screen used to show. A phone with no sign-in to lose
-  // opens on the welcome as before (stories #1106 to #1108). Card CR-0001: Try again asks afresh.
+  // Design review, SCREEN-001. Card CR-0002: a check that cannot reach the server is not an answer about the login: the no-internet screen shows and a sign-in
+  // is kept. CR-0049 (24 Dec 2026): the same on a phone with no sign-in, where the welcome could only have offered a way that leaves for the browser's offline page.
+  // Card CR-0001: Try again asks afresh.
   const [startFail, setStartFail] = useState(false);
   const [startTry, setStartTry] = useState(0);
   function retryStart() { setStartFail(false); setSignedIn(null); setStartTry((n) => n + 1); setMenuTry((n) => n + 1); }
@@ -1109,7 +1139,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (!gate && !wall) return;
     let alive = true;
     ensureSession().then(() => getClient().auth.getUser()).then(({ data, error }) => {
-      if (!data.user && unreachable(error) && holdsSignIn()) { if (alive) setStartFail(true); return; }
+      if (!data.user && unreachable(error)) { if (alive) setStartFail(true); return; }
       const p = data.user && !data.user.is_anonymous ? data.user.phone : null;
       const n = (data.user?.user_metadata?.full_name ?? data.user?.user_metadata?.name) as string | undefined;
       if (alive) setSignedIn(!!data.user && !data.user.is_anonymous);
@@ -1119,7 +1149,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (alive) setEmail(data.user && !data.user.is_anonymous ? data.user.email ?? null : null);
       if (alive && p) { setVerified(true); setPhone(p.replace(/^91/, "")); setSavedPhone(p.replace(/^91/, "")); if (n) setName((cur) => cur || n); }
       if (alive && n && data.user && !data.user.is_anonymous) setSignInName(n);   // story 1417: the sign-in name goes on the kitchen ticket and the rider card
-    }).catch((e) => { if (!alive) return; if (unreachable(e) && holdsSignIn()) setStartFail(true); else setSignedIn(false); });
+    }).catch((e) => { if (!alive) return; if (unreachable(e)) setStartFail(true); else setSignedIn(false); });
     return () => { alive = false; };
   }, [gate, wall, startTry]);
 
@@ -1276,10 +1306,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <DeliverToScreen focusSearch={focusSearch} forMap={pinMap?.center} list={saved ?? []} selectedId={selectedId} here={here} near={near} search={(q, at) => placeSearch(q, at && at.lat === CITY_CENTRE.lat && at.lng === CITY_CENTRE.lng ? undefined : at)}   // story 1573: the fixed city centre is where the map opens, never where the search looks
       recents={recents} recentId={recentAt(recents, where)} onRecent={pickRecent}
       // Story 1530: a pick from search opens the map at the place's own point. Under a map that was not opened from search (Add new address, an edit) the pick only moves the pin.
-      onPlace={(h, typed) => { setFocusSearch(false); setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, fromAsk: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
+      // CR-0081: on the first open a result opens the menu at once; its map comes on the bill.
+      onPlace={(h, typed) => { setFocusSearch(false); if (pinMap?.fromAsk) { setPinMap(null); tapRecent(h, typed); return void openMenuAt({ lat: h.lat, lng: h.lng }, h); } setPinMap({ ...pinMap, center: { lat: h.lat, lng: h.lng }, follow: false, guess: false, fromAsk: false, recent: !pinMap || pinMap.recent ? { typed, hit: h } : undefined }); if (!pinMap || pinMap.recent) tapRecent(h, typed); }}
       onBack={pinMap ? () => { setFocusSearch(false); if (pinMap.fromAsk) setPinMap(null); } : noPlace ? undefined : () => { setFocusSearch(false); setStep("menu"); }} current={where && isHere(where) ? `Pin code ${where.pin}` : null} why={boxWhy(why, whyTap)} finding={finding}
       onSelect={(id) => { const r = (saved ?? []).find((x) => x.id === id); if (r) { setFocusSearch(false); setPinMap(null); pickRow(r); } }}
-      onUseLocation={() => { void find(true).then((at) => { if (at) { setFocusSearch(false); setPinMap({ center: at }); } }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
+      onUseLocation={() => { void find(true).then((at) => { if (!at) return; setFocusSearch(false); if (pinMap?.fromAsk) { setPinMap(null); return void openMenuAt(at); } setPinMap({ center: at }); }); }} onAddNew={() => { setFocusSearch(false); openAtStart(); }}
       onEditOnMap={(a) => { setFocusSearch(false); if (a.lat !== null && a.lng !== null) setPinMap({ center: { lat: a.lat, lng: a.lng }, edit: a }); else openAtStart(a); }} onRemove={dropSaved} />
   );
   // Story #667: with the phone code on, the first screen is the number and the code (or Google); nothing else shows before it.
@@ -1287,10 +1318,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // It covers the sign-in check and the search for the kitchen, then fades out over the next screen, which is already drawn under it. On the first open of
   // a phone the welcome follows with the name in the same place, so there is no fade. Waits after the start keep the pin and ring.
   const starting = wall && !startFail && (signedIn === null || otpSetting === undefined || (gate && mobileReady === undefined));
-  const firstOpen = useRef(wall && !introSeen()).current;
-  const start = useStart(starting || (wall && !startFail && waitingForAddresses), firstOpen && signedIn === false, startTry);
+  const film = useRef<"box" | "pin">(wall && !introSeen() ? "box" : "pin").current;
+  const start = useStart(starting || (wall && !startFail && waitingForAddresses), startTry);
   const customerScreen = wall && startFail ? <OfflineEmpty onRetry={retryStart} /> : starting ? null : wall && signedIn === false ? (
-    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true }} note={lostNote ? LOST_NOTE : null}
+    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true, google: googleWay }} note={lostNote ? LOST_NOTE : null} still={start.show} from={film === "box" ? "tray" : undefined}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setLostNote(false); setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
     <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
@@ -1300,18 +1331,18 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <NoKitchen address={farPick.address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => undefined}
       onChange={() => { const at = farPick.at; setFarPick(null); setAreaAsk("idle"); setPinMap({ center: at }); }} />
   ) : settingUp && !areaError && !(pin && area?.kind === "none") ? (   // a failed read or no kitchen here: the screens for those show at once
-    <AreaScreen area={area} busy={looking} error={areaError} onRetry={() => undefined} onMap={() => undefined} onSearch={() => undefined}
+    <AreaScreen busy={looking} error={areaError} onRetry={() => undefined} onHere={() => undefined} onSearch={() => undefined}
       finding={{ leaving: !needArea, onLeft: () => setSettingUp(false), onRetry: () => setMenuTry((n) => n + 1) }} />
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
     start.show ? null : <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} error={firstAlertsFailed ? ALERTS_FAILED : null} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
-    <NoKitchen address={address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
+    <NoKitchen address={isHere(where) ? where?.near ?? "" : address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
-    <AreaScreen area={area} busy={looking} error={areaError} onRetry={readAgain}   // story 1528: no typed place; a kitchen that could not be read is read again
-      onMap={(at) => setPinMap({ center: at })} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null }, fromAsk: true }); }} />
+    <AreaScreen busy={looking || openingMenu} error={areaError ?? hereError} onRetry={() => (hereError && hereAt.current ? void openMenuAt(hereAt.current.at, hereAt.current.hit) : readAgain())}   // story 1528: no typed place; a kitchen that could not be read is read again
+      onHere={(at) => void openMenuAt(at)} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null }, fromAsk: true }); }} />
   ) : (
     <>
         {step === "menu" && (
@@ -1350,7 +1381,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         )}
     </>
   );
-  const customerView = <>{customerScreen}{wall && start.show && <StartScreen first={firstOpen} leaving={start.leaving} stalled={start.stalled} onRetry={retryStart} />}</>;
+  const customerView = <>{customerScreen}{wall && start.show && <Opening key={startTry} film={film} ready={!!customerScreen && !waitingForAddresses} stalled={start.stalled} onRetry={retryStart} onPlay={markIntroSeen} onDone={start.done} />}</>;
 
   // Story 1548: the box shows over the menu only, never with an order on its way, and waits until the open has looked for an order in progress.
   const boxOn = ask && lock === "customer" && resumed && !openOrderNow && step === "menu" && !pinMap && !needArea && !farPick && !settingUp;

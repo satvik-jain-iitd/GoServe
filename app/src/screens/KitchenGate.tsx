@@ -39,7 +39,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
   if (kitchenId === undefined) return <><header className="ui-head"><h1>Your kitchen</h1><span className="meta">Loading…</span></header><Waiting /></>;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
-    anonymous ? <GoogleWelcome kicker="Kitchen app · tickets in, food out" title="Sign in to cook" sub="Then: new orders ring on this phone." art={<KadhaiIcon />} error={error} /> : (
+    anonymous ? <GoogleWelcome title="Kitchen" sub="New orders ring on this phone." food="tadka" error={error} /> : (
     <StaffLanding kicker="Kitchen app · tickets in, food out" app="Kitchen" right="Signed in" label="Not kitchen staff" error={error}>
             <>
               <h2 className="ui-slip-title">Not kitchen staff yet</h2>

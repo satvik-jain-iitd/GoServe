@@ -4,7 +4,7 @@
 // id: the saved address row this place is, or null (a place whose save failed, or a place that is not saved).
 import { forgetArea, isPin, savePin } from "./area";
 
-export type StoredPlace = { address: string; pin: string; lat: number | null; lng: number | null; house: string; landmark: string; confirmed: boolean; id: string | null };
+export type StoredPlace = { address: string; pin: string; lat: number | null; lng: number | null; house: string; landmark: string; confirmed: boolean; id: string | null; near?: string };   // near (CR-0081): the words of the point the phone gave, for the line under "Where you are now"
 
 const KEY = "gs-place";
 const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -14,7 +14,7 @@ export function loadPlace(store: Storage = window.localStorage): StoredPlace | n
     const raw = JSON.parse(store.getItem(KEY) ?? "null");
     if (raw && typeof raw === "object" && isPin(text(raw.pin))) {
       const has = Number.isFinite(raw.lat) && Number.isFinite(raw.lng);
-      return { address: text(raw.address), pin: raw.pin, lat: has ? raw.lat : null, lng: has ? raw.lng : null, house: text(raw.house), landmark: text(raw.landmark), confirmed: has && raw.confirmed === true, id: text(raw.id) || null };
+      return { address: text(raw.address), pin: raw.pin, lat: has ? raw.lat : null, lng: has ? raw.lng : null, house: text(raw.house), landmark: text(raw.landmark), confirmed: has && raw.confirmed === true, id: text(raw.id) || null, ...(text(raw.near) ? { near: text(raw.near) } : {}) };
     }
   } catch { /* storage blocked or damaged: no place */ }
   // Story 1994: an older build kept only the postal code (gs-pin), for ever, with no point. It may be another city's, so it is dropped with its kitchen.

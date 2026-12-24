@@ -58,7 +58,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
   if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><Waiting /></>;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
-    anonymous ? <GoogleWelcome kicker="Rider app · one delivery at a time" title="Sign in to ride" sub="Then: your next delivery shows here." art={<ScooterIcon />} error={error} /> : (
+    anonymous ? <GoogleWelcome title="Rider" sub="Your next delivery shows here." food="tray" error={error} /> : (
     <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right="Signed in" label="Not a rider" error={error}>
             <>
               <h2 className="ui-slip-title">Not a rider yet</h2>

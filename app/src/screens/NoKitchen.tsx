@@ -1,13 +1,16 @@
-// Story #1049 part 3 (board NK-A, replaces the old pin-code screen S-NoKitchen): no kitchen serves this pin. The place in the customer's own words, Change location (back to the map),
-// and Tell me when you come here (one stored ask per person and pin).
-import { Lockup } from "../ui";
+// Story #1049 part 3 and CUSTOMER-011, 012: no kitchen serves this place yet. CR-0078 (24 Dec 2026): the menu's shape, the place on the coloured top, the kitchen photos in
+// the middle and one bar at the thumb: Change (back to the map) and Tell me (one stored ask per person and place), with Saved for a customer who has a saved address.
+// After Tell me the co-founder's letter shows (story 1129, CR-0093).
 import { useEffect, useRef, useState } from "react";
 import { cardWords } from "../lib/pinMap";
 import { KICKER, MOTTO, RULE, SIGN, SITE, TITLE, letterParas, letterText } from "../lib/founderLetter";
+import { Icon } from "../ui/icons";
+import { Pair, type Part } from "../ui/Pair";
+import { Reel, type Slide } from "../ui/Reel";
 
 const LINKEDIN = "https://www.linkedin.com/in/satvik-jain-iitd/";
 
-type Props = { address: string; ask: "idle" | "busy" | "done"; error: string | null; offerPaise: number | null; onChange: () => void; onTell: () => void;
+type Props = { address: string; ask: "idle" | "busy" | "done"; error: string | null; offerPaise: number | null; slides?: Slide[]; onChange: () => void; onTell: () => void;
   onSaved?: () => void };   // story 1529 (board LF-NOKITCHEN-Away): a customer with saved addresses can go to one from here
 
 // Story 1129 (board NK-L2): the co-founder's letter. Its words live in lib/founderLetter.ts, one list for the screen and for the shared text.
@@ -15,7 +18,7 @@ type Props = { address: string; ask: "idle" | "busy" | "done"; error: string | n
 function canShareFile() {
   try { return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [new File([], "goserve-note.png", { type: "image/png" })] }); } catch { return false; }
 }
-/** The whole letter as one PNG at 2x, in the letter's own width. In the picture only: no buttons and no links line (a picture cannot be tapped),
+/** The whole letter as one PNG at 2x, in the letter's own width. In the picture only: no links line (a picture cannot be tapped),
  *  the site's address printed 24 px under the signature, and the picture ends 24 px under that line. The drawing code is fetched only here. */
 async function letterPicture(node: HTMLElement) {
   const { domToBlob } = await import("modern-screenshot");
@@ -26,10 +29,10 @@ async function letterPicture(node: HTMLElement) {
     scale: 2,
     height: Math.ceil(sign.getBoundingClientRect().bottom - node.getBoundingClientRect().top + 24 + parseFloat(getComputedStyle(foot).lineHeight) + 24),   // measured, not the slip's height on the screen
     filter: (n) => !(n instanceof HTMLButtonElement || (n instanceof HTMLElement && n.classList.contains("ui-founder-links"))),
-    onCloneEachNode: (n) => {   // the copy carries each part's size on the screen: the address line is shown, and the two boxes that lost a child fit their content again
+    onCloneEachNode: (n) => {   // the copy carries each part's size on the screen: the address line is shown, and the box that lost a child fits its content again
       if (!(n instanceof HTMLElement)) return;
       if (n.classList.contains("ui-founder-foot")) n.style.display = "block";
-      if (n.classList.contains("ui-slip-body") || n.classList.contains("ui-founder-by")) n.style.height = "auto";
+      if (n.classList.contains("ui-founder-by")) n.style.height = "auto";
     },
   });
   return new File([png], "goserve-note.png", { type: "image/png" });
@@ -72,61 +75,47 @@ function FounderNote({ place, offerPaise, onChange }: { place: string; offerPais
     finally { setBusy(false); }
   }
   return (
-    <section className="ui-landing">
-      <header className="ui-landing-head">
-        <h1><Lockup /></h1>
-        <div className="ui-zigzag" aria-hidden="true" />
-      </header>
-      <div ref={letter} className="ui-slip ui-founder" role="group" aria-label={KICKER}>
-        <div className="ui-slip-body">
-          <div className="ui-slip-head"><span>{KICKER}</span></div>
+    <main className="ui-page ui-letter-page">
+      <div className="ui-page-top" aria-hidden="true" style={{ height: 210 }} />
+      <div className="ui-letter-scroll">
+        <div ref={letter} className="ui-letter" role="group" aria-label={KICKER}>
+          <p className="ui-letter-kicker">{KICKER}</p>
           <div className="ui-founder-top">
-            <svg role="img" aria-label="Photo of Satvik (placeholder)" width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="26" fill="var(--md-surface-variant)" /><circle cx="26" cy="21" r="9" fill="var(--gs-text-muted)" /><path d="M9 45c3-9 10-13 17-13s14 4 17 13" fill="var(--gs-text-muted)" /></svg>
-            <h2><span>{TITLE[0]}</span> <span>{TITLE[1]}</span></h2>
+            <i className="ui-letter-pin"><img src="/brand/pin-mark-day.png" alt="" width={25} height={36} /></i>   {/* the GoServe pin, the app's own file in its own green; on white in Night too */}
+            <h1><span>{TITLE[0]}</span> <span>{TITLE[1]}</span></h1>
           </div>
           <div className="ui-founder-text">
-            {paras.map((p) => off && p.includes(off) ? <p key={p}>{p.split(off)[0]}<b>{off}</b>{p.split(off)[1]}</p> : <p key={p}>{p}</p>)}
+            {paras.map((p) => p.includes(off) ? <p key={p}>{p.split(off)[0]}<b>{off}</b>{p.split(off)[1]}</p> : <p key={p}>{p}</p>)}
             <div className="ui-founder-pause" aria-hidden="true" />
             <p>{RULE}</p>
             <p className="ui-founder-motto"><b>{MOTTO[0]}</b><br />{MOTTO[1]}</p>
           </div>
           <div className="ui-founder-by">
             <p className="ui-founder-sign">{SIGN}</p>
-            <p className="ui-founder-links"><a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a> · <a href={SITE} target="_blank" rel="noreferrer">letsdwelo.in</a></p>
+            <p className="ui-founder-links"><a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a> · <a href={SITE} target="_blank" rel="noreferrer">justgoserve.com</a></p>
           </div>
-          <p className="ui-founder-foot" hidden>letsdwelo.in</p>   {/* story 1563: printed on the shared picture only */}
-          <button type="button" className="ui-btn big ui-founder-share" disabled={busy} aria-live="polite" onClick={() => void share()}>{busy ? "Preparing…" : again ? "Tap again to share" : "Share this note"}</button>
-          {copied && <p role="status" className="ui-note">Copied. Paste it anywhere.</p>}
-          <button type="button" className="ui-btn ghost big" onClick={onChange}>Change location</button>
+          <p className="ui-founder-foot" hidden>justgoserve.com</p>   {/* story 1563: printed on the shared picture only */}
         </div>
       </div>
-    </section>
+      <div className="ui-page-foot">
+        {(copied || again) && <p role="status" className="ui-ask-line">{again ? "Could not share. Tap Share again." : "Copied. Paste it anywhere."}</p>}
+        <Pair label="Your letter" parts={[{ icon: "pin", word: "Change", say: "Change location", onClick: onChange }, { icon: "share", word: "Share", say: "Share this note", kind: "main", busy, onClick: () => void share() }]} />
+      </div>
+    </main>
   );
 }
 
-export function NoKitchen({ address, ask, error, offerPaise, onChange, onTell, onSaved }: Props) {
+export function NoKitchen({ address, ask, error, offerPaise, slides, onChange, onTell, onSaved }: Props) {
   const place = cardWords(address.trim() || null);
   if (ask === "done") return <FounderNote place={place.name} offerPaise={offerPaise} onChange={onChange} />;
+  const change: Part = { icon: "pin", word: "Change", say: "Change location", onClick: onChange };
+  const tell: Part = { icon: "bell", word: "Tell me", say: "Tell me when you come here", kind: "main", busy: ask === "busy", onClick: onTell };
   return (
-    <section className="ui-landing">
-      <header className="ui-landing-head">
-        <h1><Lockup /></h1>
-        <div className="ui-zigzag" aria-hidden="true" />
-        <p className="ui-kicker">Hot meals from our kitchen for you in 20 mins</p>
-      </header>
-      <div className="ui-slip" role="group" aria-label="No kitchen here">
-        <div className="ui-slip-body">
-          <h2 className="ui-slip-title">We don't reach here yet</h2>
-          <div className="ui-nkplace">
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
-            <span><b>{place.name}</b>{place.rest && <span>{place.rest}</span>}</span>
-          </div>
-          <button type="button" className="ui-btn ghost big" disabled={ask === "busy"} onClick={onTell}>Tell me when you come here</button>
-          {onSaved && <button type="button" className="ui-btn ghost big" onClick={onSaved}>Deliver to a saved address</button>}
-          <button type="button" className="ui-btn big" onClick={onChange}>Change location</button>   {/* board LF12: the filled button is last */}
-          {error && <p role="alert" className="ui-field-error">{error}</p>}
-        </div>
-      </div>
-    </section>
+    <main className="ui-page ui-nk">
+      <section className="ui-nk-place" aria-label="Your place"><p><Icon name="pin" />{place.name}</p>{place.rest && <small>{place.rest}</small>}</section>
+      <div className="ui-nk-photo"><div className="ui-nk-top" aria-hidden="true" data-open-top="" /><Reel slides={slides} cap={<h1 className="ui-nk-cap">We don't reach here yet</h1>} /></div>
+      <p role={error ? "alert" : undefined} className="ui-nk-line">{error}</p>
+      <Pair label="What now" parts={onSaved ? [{ icon: "book", word: "Saved", say: "Deliver to a saved address", onClick: onSaved }, tell, change] : [change, tell]} />
+    </main>
   );
 }

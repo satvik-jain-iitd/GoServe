@@ -11,11 +11,12 @@ export const OWNER_JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "old
 export const SIGNED_IN = { access_token: OWNER_JWT, token_type: "bearer", expires_in: 3600, refresh_token: "r2",
   user: { id: "old-user", aud: "authenticated", role: "authenticated", is_anonymous: false, app_metadata: {}, user_metadata: {}, created_at: "2026-12-01T00:00:00Z" } };
 
-export async function signinSetup(context: BrowserContext, page: Page, o: { email?: boolean; mobile?: boolean; size?: { width: number; height: number }; intro?: boolean } = {}, initial: Partial<Calls> = {}) {
+export async function signinSetup(context: BrowserContext, page: Page, o: { email?: boolean; mobile?: boolean; google?: boolean; size?: { width: number; height: number }; intro?: boolean } = {}, initial: Partial<Calls> = {}) {
   await page.setViewportSize(o.size ?? { width: 390, height: 844 });
   const net = await setup(context, page, [], { guest: true, intro: o.intro ?? false });
   net.state.emailLogin = o.email ?? true;
   net.state.otpLogin = o.mobile ?? true;
+  net.state.googleLogin = o.google ?? true;   // CR-0052: Google has its own switch; these steps are tested with every way on
   const c: Calls = { sends: [], verifies: [], claims: [], emails: [], signups: [], passwords: [], sessions: [],
     send: { status: 200, body: { ok: true, expires_in_s: 600 } }, verify: { status: 200, body: { ok: true, linked: true, phone: "919876543210", user_id: SESSION } },
     claim: { status: 200, body: { ok: true, moved: 1 } }, email: { status: 200, body: { ok: true, state: "new" } },

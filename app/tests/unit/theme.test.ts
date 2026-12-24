@@ -24,10 +24,10 @@ describe("pin", () => {
     const s = memory(), d = doc();
     expect(applyTheme(s, d)).toBe("day");   // no pin: Day (#225)
     expect(d.documentElement.dataset.theme).toBe("day");
-    expect(d.meta.v).toBe("#e4e6d9");
+    expect(d.meta.v).toBe("#45654e");
     expect(pinTheme(s, d, "night")).toBe("night");
     expect(s.m.get(THEME_KEY)).toBe("night");
-    expect(d.meta.v).toBe("#0b1220");
+    expect(d.meta.v).toBe("#1c2740");
     expect(pinTheme(s, d, null)).toBe("day");   // the pin removed: Day again
     expect(s.m.has(THEME_KEY)).toBe(false);
   });

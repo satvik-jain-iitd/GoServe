@@ -5,7 +5,7 @@ import { getClient } from "./supabase";
 import { claimDevice, GUEST_KEY } from "./deviceOwner";
 
 type Session = { access_token: string; refresh_token: string };
-export type OtpResult = { ok: true; phone?: string; session?: Session } | { ok: false; error: string; message: string };
+export type OtpResult = { ok: true; phone?: string; session?: Session; sent?: boolean } | { ok: false; error: string; message: string };
 const NETWORK: OtpResult = { ok: false, error: "network", message: "Could not reach GoServe. Try again." };
 const FAULTS: Record<string, string> = { otp_unavailable: "Codes are down for a moment. Try again in a minute." };
 const FAULT = "Something went wrong on our side. Try again in a minute.";
@@ -36,7 +36,7 @@ async function call(route: "send" | "verify" | "claim" | "email-signup", body: o
   try {
     const res = await otpFetch(route, body, token);
     const a = await res.json().catch(() => null);
-    if (res.ok && a?.ok) return { ok: true, phone: typeof a.phone === "string" ? a.phone : undefined, session: a.signed_in && a.session?.access_token ? a.session : undefined };
+    if (res.ok && a?.ok) return { ok: true, phone: typeof a.phone === "string" ? a.phone : undefined, session: a.signed_in && a.session?.access_token ? a.session : undefined, sent: typeof a.sent === "boolean" ? a.sent : undefined };
     if (a?.ok === false && typeof a.error === "string") return { ok: false, error: a.error, message: typeof a.message === "string" ? a.message : FAULTS[a.error] ?? FAULT };
     return NETWORK;   // not JSON, or JSON outside the contract: the line says we could not reach the server
   } catch {
@@ -44,7 +44,8 @@ async function call(route: "send" | "verify" | "claim" | "email-signup", body: o
   }
 }
 
-export const sendCode = (phone: string) => call("send", { phone });
+// CR-0066: by a phone call when the SMS did not come. CR-0052: `sent` false says that no SMS company is set yet, so nothing was sent (the test code is asked for).
+export const sendCode = (phone: string, byCall = false) => call("send", byCall ? { phone, by: "call" } : { phone });
 // Story 1586: /otp/verify links the number to the guest's own user on the server and the server then answers is_anonymous false (proved on dev, 16 Nov 2026). The user object kept in the phone's
 // storage still says true until the session is read again, so it is read again at once, and the phone's owner mark says a real user holds the phone. A failed read changes nothing.
 // Story #1959: a number that already has an account. The server checks the code, signs the guest in as the number's owner and sends back only that session.

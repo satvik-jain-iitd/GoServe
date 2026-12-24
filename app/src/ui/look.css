@@ -1,0 +1,170 @@
+/* The look of the locked design (design review CR-0054, 0077, 0079, 0083, 0094, 0095, 0102, 0105; owner, 24 Dec 2026). One coloured top on every screen, a white
+   page, one bar for two answers, one shape for every question, one filled button. Sizes are the approved boards'; tests/e2e/locked holds each screen to them. */
+
+/* The joined bar */
+.ui-pair { display: flex; flex: none; width: 100%; height: 56px; box-sizing: border-box; border: 1px solid var(--md-outline); border-radius: 6px; overflow: hidden; }
+.ui-pair > button { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: transparent; color: var(--gs-quiet); font: inherit; font-size: 16px; font-weight: 700; line-height: 20px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ui-pair > button + button { border-left: 1px solid var(--md-outline); }
+.ui-pair > button > svg { flex: none; }
+.ui-pair > button.main { background: var(--md-primary); color: var(--md-on-primary); }
+.ui-pair > button.warn { color: var(--md-error); }
+.ui-pair > button.danger { background: var(--md-error-fill); color: #fff; }
+.ui-pair > button:not(:disabled, [aria-disabled="true"]):active { opacity: 0.86; }
+.ui-pair > button:focus-visible { outline: 3px solid var(--gs-warm-yellow); outline-offset: -4px; }
+.ui-pair > button:disabled { cursor: not-allowed; -webkit-tap-highlight-color: transparent; }
+.ui-pair > button:disabled > * { opacity: 0.45; }
+.ui-pair > button.main:disabled { background: transparent; color: var(--gs-quiet); }
+.ui-pair > button.rests { color: var(--gs-rest); cursor: default; }
+.ui-pair.quiet { height: 52px; }   /* two ways that only help (Resend code, Get a call): one step lighter */
+.ui-pair.quiet > button { font-weight: 600; }
+
+/* The moving line (CR-0095): yellow on a dark button, Day and Night. In Night the yellow button turns blue while it works. */
+.ui-busy-bar { height: 4px; background: var(--gs-warm-yellow); }
+[data-theme="night"] .is-busy:not(.danger, .danger-fill) { background: var(--gs-busy) !important; color: #fff !important; }
+
+/* One shape for every question on the way in */
+.ui-ask { position: fixed; inset: 0; z-index: 1; max-width: 32rem; margin: 0 auto; background: var(--md-background); color: var(--md-on-background); overflow: hidden; }
+.ui-ask > form { height: 100%; }
+.ui-ask-in { position: relative; isolation: isolate; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; padding: 44px 20px max(20px, env(safe-area-inset-bottom)); }
+.ui-ask-top { position: absolute; left: 0; right: 0; top: 0; z-index: -1; height: 128px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
+.ui-ask h1 { flex: none; margin: 0; color: #fff; font-family: var(--gs-font-display); font-weight: 800; font-size: 24px; line-height: 28px; letter-spacing: -0.02em; }
+.ui-ask-sub { flex: none; display: block; min-height: 19px; margin: 4px 0 0; font-size: 14px; line-height: 19px; color: rgb(255 255 255 / 0.9); text-wrap: balance; }
+.ui-ask-sub .ui-link { position: relative; min-height: 0; margin-left: 14px; font-weight: 700; color: var(--gs-warm-yellow); text-underline-offset: 2px; }
+.ui-ask-sub .ui-link::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 48px; transform: translateY(-50%); }
+.ui-reel { container: ui-reel / size; }
+.ui-ask.welcome .ui-ask-top { height: calc(40px + 32.7%); }
+.ui-ask.staff .ui-ask-in { padding-top: 40px; }
+.ui-ask.staff .ui-ask-top { height: 181px; }
+.ui-ask.staff h1 { font-size: 26px; line-height: 32px; }
+.ui-ask.staff .ui-ask-sub { margin-top: 2px; font-size: 15px; line-height: 20px; }
+.ui-food, .ui-reel { position: relative; flex: 1 1 0; min-height: 0; margin: 14px 0; border-radius: 10px; overflow: hidden; background: #1b1a17; box-shadow: var(--gs-shadow-photo); }
+.ui-food > img { position: absolute; left: 0; top: 0; width: 100%; height: 716px; object-fit: cover; }
+.ui-food-shade { position: absolute; inset: 0; }
+.ui-ask-answer { flex: none; display: flex; flex-direction: column; }
+.ui-ask-gap { flex: none; height: 14px; }
+.ui-ask-room { height: 56px; }   /* the place of the button that is not there yet, so nothing moves */
+.ui-ask-gap.wide { height: 24px; }
+.ui-ask-line { flex: none; margin: 10px 0; text-align: center; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--md-on-background); }   /* one short line, right above the button that helps (CR-0149): walnut when what was typed is wrong, plain when it is the network */
+.ui-ask-answer > .ui-ask-line:first-child { margin-top: 0; }
+.ui-ask-answer > .ui-ask-line.news { margin: 0 0 8px; }
+.ui-ask-line.wrong { color: var(--md-error); }
+.ui-ask-small { flex: none; margin: 0 0 14px; text-align: center; font-size: 13px; line-height: 18px; color: var(--gs-text-muted); }
+.ui-ask-small a { position: relative; color: var(--md-on-background); text-decoration: underline; text-underline-offset: 2px; }
+.ui-ask-small a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
+.ui-ask .ui-field label { line-height: 17px; }
+.ui-label-row { display: flex; align-items: baseline; justify-content: space-between; }
+.ui-label-row > span { font-size: 14px; line-height: 20px; color: var(--gs-text-muted); }
+.ui-one-google { color: var(--gs-quiet); }
+.ui-91 { position: relative; }
+.ui-91 > span { position: absolute; left: 0; top: 10px; bottom: 10px; width: 51px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--md-outline); font-family: var(--gs-font-mono); font-size: 16px; color: var(--gs-text-muted); }
+body .ui-ask .otp-phone.otp-box.ui-91 input, body .ui-ask .otp-phone.otp-box.ui-91 input:focus-visible { padding-left: 64px; }
+.ui-ask .otp-phone.otp-box, .ui-ask .otp-boxes input { background: var(--md-background); }
+.ui-ask .otp-boxes { margin: 0; }
+.ui-ask .otp-boxes input[aria-invalid="true"] { border: 2px solid var(--md-error); }
+body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error); }
+.ui-ask-zone { flex: none; height: 52px; margin: 14px 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--md-on-background); }
+.ui-ask-line + .ui-ask-zone { margin-top: 0; }
+/* What stands on the photo: one sample alert (CR-0067), the rider on his line (CR-0082) */
+.ui-ask-alert { position: absolute; left: 14px; right: 14px; top: 14px; box-sizing: border-box; height: 72px; padding: 0 14px; display: flex; align-items: center; gap: 14px; border-radius: 10px; background: #fff; color: #263528; box-shadow: 0 6px 18px rgb(0 0 0 / 0.32); animation: ui-alert-drop 520ms cubic-bezier(.2,.9,.3,1.1) 350ms both; }
+.ui-ask-alert > i { flex: none; width: 44px; height: 44px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #45654e; color: #fff; }
+.ui-ask-alert b { display: block; font-size: 17px; font-weight: 700; line-height: 22px; }
+.ui-ask-alert small { display: block; font-size: 13px; line-height: 16px; color: #5b6b60; }
+[data-theme="night"] .ui-ask-alert { background: #1c2740; color: #e8ecf5; border: 1px solid #3a4766; }
+[data-theme="night"] .ui-ask-alert > i { background: var(--gs-warm-yellow); color: #263528; }
+[data-theme="night"] .ui-ask-alert small { color: #aeb8d0; }
+@keyframes ui-alert-drop { from { transform: translateY(-110px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ui-road { position: absolute; left: 0; right: 0; top: 0; height: 260px; color: #fff; }
+.ui-road-line { position: absolute; left: 0; top: 152px; }
+.ui-road-rider { position: absolute; left: calc(50% - 45px); top: 86px; line-height: 0; }
+.ui-road-rider.in { animation: ui-ride-in 900ms cubic-bezier(.2,.8,.2,1) both; }
+.ui-road-rider.on { transform: translateX(74px); transition: transform 600ms ease; }
+.ui-road-rider.out { animation: ui-ride-away 800ms cubic-bezier(.5,0,.9,.6) both; }
+.ui-road-rider .ui-wheel { transform-box: fill-box; transform-origin: center; animation: ui-wheel-turn 700ms linear infinite; }
+@keyframes ui-ride-in { from { transform: translateX(-70vw); } to { transform: none; } }
+@keyframes ui-ride-away { from { transform: translateX(74px); } to { transform: translateX(80vw); } }
+@keyframes ui-wheel-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ui-ask-alert, .ui-road-rider, .ui-road-rider .ui-wheel { animation: none !important; transition: none !important; } }
+@media (max-height: 699px) {
+  .ui-road { top: -46px; }
+  .ui-ask-in { padding-top: 34px; }
+  .ui-ask.staff .ui-ask-in { padding-top: 40px; }
+  .ui-food > img { height: 100%; }
+  .ui-food.deep > img { height: max(100%, 440px); }
+}
+
+/* CR-0045: a small button takes a tap 48 px tall; nothing of it is seen */
+.ui-touch48 { position: relative; }
+.ui-touch48::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%); }
+
+/* The kitchen photos */
+.ui-reel > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 60%; opacity: 0; z-index: 0; }
+.ui-reel > img.was { opacity: 1; z-index: 1; transform: scale(1.08); }
+.ui-reel > img.on { opacity: 1; z-index: 2; }
+.ui-reel[data-moves] > img.on { animation: ui-reel-push 3900ms linear both; }
+.ui-reel[data-turned] > img.on { animation: ui-reel-push 3900ms linear both, ui-reel-in 700ms ease both; }   /* the first photo stands already: only a change fades */
+.ui-reel-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; margin: 0; padding: 48px 16px 28px; color: #fff; font-family: var(--gs-font-display); font-weight: 700; font-size: 20px; line-height: 24px; text-wrap: balance; background: linear-gradient(to top, rgb(20 16 10 / 0.78), rgb(20 16 10 / 0)); }
+.ui-reel-cap small { display: block; margin-top: 4px; font-family: var(--gs-font); font-weight: 500; font-size: 13px; line-height: 17px; opacity: 0.9; }
+.ui-reel[data-turned] .ui-reel-cap { animation: ui-reel-in 700ms ease both; }
+.ui-reel-bars { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; display: flex; gap: 6px; }
+.ui-reel-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
+.ui-reel-bars b { display: block; height: 100%; background: var(--gs-warm-yellow); transform-origin: left; transform: scaleX(0); }
+.ui-reel-bars .past b { transform: none; }
+.ui-reel[data-moves] .ui-reel-bars .on b { animation: ui-reel-bar 3200ms linear both; }
+@keyframes ui-reel-push { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes ui-reel-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-reel-bar { from { transform: scaleX(0); } to { transform: none; } }
+@container ui-reel (max-height: 169px) { .ui-reel-cap { padding: 26px 12px 22px; font-size: 15px; line-height: 18px; } .ui-reel-cap small { display: none; } }
+
+/* A whole page that is not a question: the coloured top behind it, the content, the bar at the thumb */
+.ui-page { position: fixed; inset: 0; z-index: 1; isolation: isolate; max-width: 32rem; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; background: var(--md-background); color: var(--md-on-background); overflow: hidden; }
+.ui-page-top { position: absolute; left: 0; right: 0; top: 0; z-index: -1; background: var(--gs-top); border-radius: 0 0 20px 20px; }
+.ui-page-foot { flex: none; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); }
+
+/* We don't reach here yet (CR-0078) */
+.ui-nk { padding: 38px 20px max(20px, env(safe-area-inset-bottom)); }
+.ui-nk-place { flex: none; color: #fff; }
+.ui-nk-place p { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--gs-font-display); font-size: 21px; font-weight: 700; line-height: 26px; }
+.ui-nk-place p svg { flex: none; color: var(--gs-warm-yellow); }
+.ui-nk-place small { margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 19px; color: rgb(255 255 255 / 0.86); }
+.ui-nk-photo { position: relative; flex: 1; min-height: 0; margin-top: 14px; display: flex; flex-direction: column; }
+.ui-nk-top { position: absolute; z-index: -1; left: -20px; right: -20px; top: -200px; height: calc(200px + min(36%, 210px)); background: var(--gs-top); border-radius: 0 0 20px 20px; }
+.ui-nk-photo .ui-reel { margin: 0; }
+.ui-nk-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; margin: 0; padding: 90px 20px 30px; color: #fff; font-family: var(--gs-font-display); font-weight: 700; font-size: 30px; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; background: linear-gradient(to top, rgb(16 13 8 / 0.88), rgb(16 13 8 / 0.62) 46%, rgb(16 13 8 / 0)); }
+.ui-nk-line { flex: none; height: 36px; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 14px; font-weight: 600; }
+
+/* The co-founder's letter (CR-0093) */
+.ui-letter-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 44px 20px 24px; }
+.ui-letter { box-sizing: border-box; padding: 18px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--gs-raised); color: var(--md-on-background); box-shadow: 0 10px 28px rgb(38 53 40 / 0.16); display: flex; flex-direction: column; gap: 12px; }
+.ui-letter-kicker { margin: 0; font-family: var(--gs-font-mono); font-size: 12px; line-height: 18px; color: var(--gs-text-muted); }
+.ui-letter-pin { flex: none; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #edf2e9; }
+[data-theme="night"] .ui-letter-pin { background: #fff; }
+.ui-letter h1 { margin: 0; color: inherit; font-family: var(--gs-font-display); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: -0.02em; }
+.ui-letter h1 span { display: inline-block; }
+
+/* The opening (CR-0080). The film's numbers are in lib/opening.ts; here is only what does not move */
+.ui-open { position: fixed; inset: 0; z-index: 60; max-width: 32rem; margin: 0 auto; overflow: hidden; }
+.ui-open > * { position: absolute; }
+.ui-open-top { z-index: 2; display: none; }
+.ui-open-shadow { z-index: 1; border-radius: 50%; background: #0c140e; filter: blur(26px); opacity: 0; }
+.ui-open-pin { z-index: 3; display: none; overflow: visible; }
+.ui-open-photo { z-index: 4; overflow: hidden; background: #1b1a17; opacity: 0; }
+.ui-open-photo img, .ui-open-floor img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ui-open-ring { z-index: 4; box-sizing: content-box; border: 0 solid #fff; opacity: 0; pointer-events: none; }
+.ui-open-scene { inset: 0; z-index: 3; display: none; perspective: 1000px; }
+.ui-open-box { position: absolute; transform-style: preserve-3d; }
+.ui-open-box > * { position: absolute; }
+.ui-open-floor { inset: 0; overflow: hidden; background: #1b1a17; }
+.ui-open-floor i { position: absolute; inset: 0; background: #0d120e; }
+.ui-open-box .wb { left: 2px; right: 2px; top: 0; transform-origin: 50% 0; transform: rotateX(-90deg); }
+.ui-open-box .wf { left: 0; right: 0; top: 100%; transform-origin: 50% 0; transform: rotateX(-90deg); }
+.ui-open-box .wl { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
+.ui-open-box .wr { left: 100%; transform-origin: 0 50%; transform: rotateY(90deg); }
+.ui-open-lid { inset: 0; transform-origin: 50% 0; transform-style: preserve-3d; }
+.ui-open-lid > div { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ui-open-lid > .in { transform: rotateX(180deg); }
+.ui-open-steam { inset: 0; z-index: 5; pointer-events: none; }
+.ui-open-steam i { position: absolute; width: 70px; height: 120px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0)); filter: blur(9px); opacity: 0; }
+.ui-open-logo { z-index: 8; opacity: 0; }
+.ui-open-logo.letters { clip-path: inset(-1px 11.300% -1px 0); }
+.ui-open-logo.pin { clip-path: inset(-1px -1px -1px 88.700%); }
+.ui-open-more { left: 0; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }

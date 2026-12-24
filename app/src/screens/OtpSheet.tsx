@@ -1,79 +1,54 @@
-// Epic #1953: the customer's welcome with three ways to sign in (email, Google, mobile), the number and email steps, the code step (option A), and the
-// password step of the email way (owner, 6 Dec 2026: option B, two steps). Built from the approved frames in canvas-work/signin-frames (a.html,
-// num_after.html, pb1.html, pb2.html, c1.html). Stories #1954 to #1958.
-// The welcome is the one caller (story 1417: checkout opens no sheet), so the old sheet and its "Or, Google" welcome are gone.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { introWanted, runIntro } from "../lib/intro";
+// Epic #1953: the customer's way in: the welcome with the ways to sign in, the number, the email, the password and the code. The logic is the epic's (stories #1954 to
+// #1958) and the review's (CR-0006 to CR-0023); the look is the locked design's (CR-0051, 0052, 0065, 0066, 0079, 0148, 0149; 24 Dec 2026): the title on the
+// coloured top, a photo of the food, the field at the thumb and one bar. No logo here: it shows once, in the opening (CR-0080).
+import { useEffect, useRef, useState } from "react";
 import { useBackCloses } from "../lib/back";
-import { Lockup } from "../ui";
 import { capture } from "../lib/analytics";
+import { waysShown, type Way, type Ways } from "../lib/otpGate";
 import { cleanCode, cleanEmail, cleanPhone, emailSignIn, emailSignUp, emailState, isEmail, isMobile, sendCode, showPhone, verifyCode, type EmailState, type OtpResult } from "../lib/otp";
-import { Thali } from "../ui/Thali";
-import { SignIn, type SignInLine } from "./SignIn";
+import { Ask, FoodPhoto, type Food } from "../ui/Ask";
+import { Go, Pair, type Part } from "../ui/Pair";
+import { Reel, type Slide } from "../ui/Reel";
+import { SignIn, useGoogle, type SignInLine } from "./SignIn";
 
 const RESEND_S = 30;
 
-// The welcome page shell (the lockup, the zigzag, a tagline over one paper slip), shared with the kitchen and rider sign-in (item 17, 1 Dec).
-function WelcomeFrame({ kicker = "Hot meals from our kitchen for you in 20 mins", children, onBlank, busy }: { kicker?: string; children: ReactNode; onBlank?: (e: React.PointerEvent) => void; busy?: boolean }) {
-  // Design review, SCREEN-001, card CR-0003 (owner, 9 Dec 2026): on the first open of a phone the welcome with the thali plays its intro, once.
-  const root = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { const el = root.current; if (!el || !el.querySelector(".ui-thali") || !introWanted()) return; return runIntro(el); }, []);
-  return (
-    <main className="ui-welcome" ref={root} onPointerDown={onBlank} data-busy={busy ? "" : undefined}>
-      <header>
-        <h1><Lockup /></h1>
-        <div className="ui-zigzag" aria-hidden="true" />
-        <p className="ui-welcome-kicker">{kicker}</p>
-      </header>
-      <section className="ui-slip" aria-label="Welcome"><div className="ui-slip-body">
-        {children}
-      </div></section>
-    </main>
-  );
-}
-
-// Design review, SCREEN-002 (owner, 10 Dec 2026). Card CR-0006: Terms and Privacy keep their look and get a 48 px touch area (ui.css).
-const TERMS = <p className="ui-welcome-terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
-// Card CR-0008: one line of the welcome, centred above the Terms line, so no button moves. An error in the error style; news (card CR-0009) in the colour of body text.
-function WelcomeLine({ line }: { line: SignInLine }) {
-  if (!line) return null;
-  return line.error ? <p role="alert" className="ui-field-error">{line.text}</p> : <p role="status" className="ui-welcome-note">{line.text}</p>;
+// Card CR-0006: Terms and Privacy keep their look and have a 48 px touch area (look.css).
+const TERMS = <p className="ui-ask-small terms">By continuing you agree to GoServe's <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
+const STAFF_TERMS = <p className="ui-ask-small terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
+// Card CR-0149: one short line, always right above what helps. Walnut when what was typed is wrong, plain ink for the network and for news.
+function Line({ text, wrong, news }: { text: string | null | undefined; wrong?: boolean; news?: boolean }) {
+  return text ? <p role={news ? "status" : "alert"} className={`ui-ask-line${wrong ? " wrong" : ""}`}>{text}</p> : null;
 }
 // Card CR-0009: the wall after a lost sign-in says why, and that the bill is kept.
-export const LOST_NOTE = "You were signed out. Sign in to place your order. Your bill is kept.";
+export const LOST_NOTE = "You were signed out. Your bill is kept.";
 
-// The one-tap Google welcome: title, a line, a picture in the middle, the Terms line, the Google button. The customer gives the thali; the kitchen and rider give a line icon.
-export function GoogleWelcome({ kicker, title, sub, art, error, note }: { kicker?: string; title: string; sub: string; art: ReactNode; error?: string | null; note?: string | null }) {
+// The door of the kitchen, rider and admin apps (CR-0106, 0115, 0125): one title, one line, one photo, one button. The app cannot be used without the person's Google account.
+export function GoogleWelcome({ title, sub, food, error }: { title: string; sub: string; food: Food; error?: string | null }) {
   const [line, setLine] = useState<SignInLine>(null);
-  const [busy, setBusy] = useState(false);
   return (
-    <WelcomeFrame kicker={kicker} busy={busy}>
-      <h2 className="ui-welcome-title">{title}</h2>
-      <p className="ui-welcome-sub">{sub}</p>
-      <div className="ui-welcome-thali">{art}</div>   {/* stories 1374, board O0g-F: 123 px under the slip top */}
-      <WelcomeLine line={line ?? (error ? { text: error, error: true } : note ? { text: note, error: false } : null)} />
-      {TERMS}
-      <SignIn mode="signin" big filled mark onLine={setLine} onBusy={setBusy} />
-    </WelcomeFrame>
+    <Ask look="staff" label="Welcome" title={title} sub={sub} photo={<FoodPhoto food={food} />}>
+      <Line text={line?.text ?? error} wrong={line?.error} />
+      {STAFF_TERMS}
+      <SignIn mode="signin" big filled mark onLine={setLine} />
+    </Ask>
   );
 }
 
-const Ico = ({ d }: { d: ReactNode }) => <span className="ui-way-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{d}</svg></span>;
-const MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></>;
-const PHONE = <><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M11 18.3h2" /></>;
-
-export type Ways = { email: boolean; mobile: boolean };
 type Step = "ways" | "mobile" | "email" | "password" | "code";
 const MIN_PW = 8;
-const GOOGLE_EMAIL = { ok: false as const, error: "google", message: "This email signs in with Google. Tap Other ways to sign in, then Google." };
+const GOOGLE_EMAIL = { ok: false as const, error: "google", message: "This email signs in with Google. Tap Other ways." };
+// CR-0149: the words of a refusal on these screens. The server names the case; a case that is not here keeps the server's own line.
+const WORDS: Record<string, string> = { wrong_code: "That code is not right. Type it again.", code_expired: "This code is too old. Get a new one.", wrong_password: "Wrong password. Forgot it? Tap Other ways." };
+const wordsOf = (e: { error: string; message: string }) => WORDS[e.error] ?? e.message;
 const blurField = () => { const a = document.activeElement; if (a instanceof HTMLElement && a.matches("input")) a.blur(); };
 
 // Story #1958 (S5): a tap on any place that is not a field or a button closes the keyboard and presses nothing.
 const closeKeyboardOnBlank = (e: React.PointerEvent) => { if (!(e.target as HTMLElement).closest("input, button, a, label")) blurField(); };
 
-export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void; note?: string | null }) {
-  const [gLine, setGLine] = useState<SignInLine>(null);
-  const [gBusy, setGBusy] = useState(false);
+export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, from }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void; note?: string | null; slides?: Slide[]; still?: boolean; from?: Food }) {   // still: the opening is on, the photos wait for its end. from: the photo the opening ended on
+  const google = useGoogle({ mode: "signin", orMobile: ways.mobile });
+  const [noSms, setNoSms] = useState(false);   // CR-0052: until the SMS company is set the server sends nothing, and the code step says so
   const [step, setStep] = useState<Step>("ways");
   const [phone, setPhone] = useState(isMobile(start) ? start : "");
   const [email, setEmail] = useState("");
@@ -85,6 +60,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   const putDigits = (next: string[]) => { latest.current = next; setDigits(next); };
   const [error, setError] = useState<(OtpResult & { ok: false }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<"send" | "sms" | "call" | null>(null);   // which button the wait belongs to
   const [checking, setChecking] = useState(false);   // CR-0016: busy because the code is checked (not because a new code is sent)
   const [shape, setShape] = useState(false);   // CR-0018: the email field was left (or Next pressed) with something typed that is not a complete email
   const [until, setUntil] = useState(0);   // the time the resend opens
@@ -119,13 +95,13 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
   // CR-0019 (review 10 Dec): leaving a step drops the answer it waits for, so a late answer never opens the next step
   function back() {
     setError(null);
-    inFlight.current++; setBusy(false); setChecking(false);
+    inFlight.current++; setBusy(false); setSending(null); setChecking(false);
     if (step === "code" || step === "password") { setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
   }
   // CR-0023: Other ways to sign in, from any step, goes to the welcome; the email stays kept for Continue with email, the password is cleared
   function toWays() {
     setError(null);
-    inFlight.current++; setBusy(false); setChecking(false); setPassword(""); setShown(false); setStep("ways");
+    inFlight.current++; setBusy(false); setSending(null); setChecking(false); setPassword(""); setShown(false); setStep("ways");
   }
   async function checkEmail() {
     if (busy) return;
@@ -155,16 +131,19 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     if (r.ok) { capture("code_ok"); onVerified(null); return; }
     setError(r);
   }
-  async function send() {
+  async function send(how: "send" | "sms" | "call" = "send") {   // CR-0066: Get a call is the same code, read out by a phone call
     if (busy) return;   // edge 13: a double tap sends one code
     const me = ++inFlight.current;
     setBusy(true);
     setError(null);
     blurField();
-    const r = await sendCode(phone);
+    setSending(how);
+    const r = await sendCode(phone, how === "call");
     if (me !== inFlight.current) return;
     setBusy(false);
+    setSending(null);
     if (!r.ok) { setError(r); return; }
+    setNoSms(r.sent === false);
     putDigits(Array(6).fill(""));
     setStep("code");
     setNow(Date.now());
@@ -198,131 +177,120 @@ export function OtpSheet({ phone: start, ways, onVerified, note }: { phone: stri
     if (filled) void verify(next.join(""));   // CR-0014 (review 10 Dec): the sixth digit, typed, pasted or filled from the SMS, checks the code at once, as a tap on Verify would
   }
 
-  const listed = [ways.email && "email", "google", ways.mobile && "mobile"].filter(Boolean) as ("email" | "google" | "mobile")[];
-  if (step === "ways" && listed.length === 1) return <GoogleWelcome title="Sign in to start" sub="Then: order alerts and your address." art={<Thali />} note={note} />;
-
-  const frame = (inner: ReactNode) => <WelcomeFrame onBlank={closeKeyboardOnBlank}>{inner}</WelcomeFrame>;
-  // CR-0011 (review 10 Dec): while the code is sent, Send code keeps its words and shows the bar of CR-0007; Other ways and the field rest at 50% and do not react
-  const sending = busy && step === "mobile";
-  // CR-0019 and CR-0022: the same busy look while the email or the password is checked; the button keeps its word, the field and the links rest
-  const held = busy && (step === "mobile" || step === "email" || step === "password");
+  const listed = waysShown(ways);
+  const one = listed.length === 1;
+  const held = busy && step !== "code";   // CR-0011, CR-0019, CR-0022: the button keeps its words and shows the moving line; what was typed stays readable (CR-0095)
   const heard = !held ? "" : step === "mobile" ? "Sending code" : step === "email" ? "Checking email" : "Signing in";
-  const others = <button type="button" className="ui-btn ghost big" aria-disabled={held || undefined} onClick={() => { if (!held) toWays(); }}>Other ways to sign in</button>;
+  const photo = <FoodPhoto food="roti" />;
+  const wrong = !!error && error.error !== "network" && !error.error.endsWith("_unavailable");
 
   if (step === "ways") {
-    const last = listed[listed.length - 1];
-    const way = (k: "email" | "mobile", text: string, d: ReactNode) => (
-      <button key={k} type="button" className={k === last ? "ui-btn big" : "ui-btn ghost big"} onClick={() => { setError(null); setStep(k); }}>
-        <Ico d={d} /><span>{text}</span>
-      </button>
-    );
+    const line = google.line ?? (note ? { text: note, error: false } : null);
+    const part = (k: Way): Part => k === "google"
+      ? { id: "way-google", word: null, say: "Continue with Google", mark: <img src="/brand/google-g.svg" width={28} height={28} alt="" />, busy: google.busy, onClick: () => void google.go(), kind: undefined }
+      : { id: `way-${k}`, word: null, say: k === "email" ? "Continue with email" : "Continue with mobile", icon: k === "email" ? "mail" : "phone", kind: k === "mobile" ? "main" : undefined, onClick: () => { setError(null); setStep(k); } };
+    // CR-0052: one way is a full button with its words; two or three share one bar of icons, the mobile filled: on the right of two, in the middle of three.
+    const order: Way[] = listed.length === 2 && listed.includes("google") ? ["google", listed.find((k) => k !== "google")!] : listed;
     return (
-      <WelcomeFrame onBlank={closeKeyboardOnBlank} busy={gBusy}>
-        <h2 className="ui-welcome-title">Sign in to start</h2>
-        <p className="ui-welcome-sub">Then: order alerts and your address.</p>
-        <div className="ui-welcome-thali"><Thali /></div>
-        <WelcomeLine line={gLine ?? (note ? { text: note, error: false } : null)} />
+      <Ask look="welcome" label="Welcome" title="Sign in to start" sub="Hot meals from our kitchen for you in 20 mins" photo={<Reel slides={slides} run={!still} from={from} />} busy={google.busy}>
+        {line && <p role={line.error ? "alert" : "status"} className="ui-ask-line news">{line.text}</p>}
         {TERMS}
-        <div className="ui-ways">
-          {listed.map((k) => k === "google" ? <SignIn key={k} mode="signin" big filled={last === "google"} mark orMobile={listed.includes("mobile")} onLine={setGLine} onBusy={setGBusy} /> : k === "email" ? way("email", "Continue with email", MAIL) : way("mobile", "Continue with mobile", PHONE))}
-        </div>
-      </WelcomeFrame>
+        {!one ? <Pair label="Ways to sign in" className="ways" parts={order.map(part)} />
+          : listed[0] === "google" ? <button type="button" className={`ui-btn ghost big ui-one-google${google.busy ? " is-busy" : ""}`} aria-busy={google.busy || undefined} data-testid="google-signin" onClick={() => void google.go()}><img src="/brand/google-g.svg" width={20} height={20} alt="" /><span>Continue with Google</span>{google.busy && <span className="ui-busy-bar" aria-hidden="true" />}</button>
+          : <Go icon={listed[0] === "email" ? "mail" : "phone"} onClick={() => { setError(null); setStep(listed[0] as "email" | "mobile"); }}>{listed[0] === "email" ? "Continue with email" : "Continue with mobile"}</Go>}
+        <span className="sr-only" role="status">{google.busy ? "Opening Google" : ""}</span>
+      </Ask>
     );
   }
 
-  if (step === "mobile" || step === "email") {
-    const ok = step === "mobile" ? isMobile(phone) : isEmail(email1);
-    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void (step === "mobile" ? send() : checkEmail()); else if (step === "email" && email1) setShape(true); };   // S5: the keyboard's Go or Enter key sends, as a tap on the button; CR-0018: Next on a part email says what is missing
-    return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={held ? "" : undefined}>
-        <h2 className="ui-welcome-title">{step === "mobile" ? "Where do we reach you?" : "What is your email?"}</h2>
+  // The bar of a typed step: Other ways on the left, only when there is another way; the way on is on the right and filled.
+  const bar = (word: string, icon: "next" | "check", ok: boolean, forward = false) => one
+    ? <Go submit busy={held} off={!ok}>{word}</Go>
+    : <Pair parts={[{ icon: "more", word: "Other ways", say: "Other ways to sign in", kind: forward ? "main" : undefined, onClick: toWays }, { icon, word, submit: true, kind: "main", busy: held, off: !ok }]} />;
+  const gap = <div className={one ? "ui-ask-gap" : "ui-ask-gap wide"} />;
+
+  if (step === "mobile") {
+    const ok = isMobile(phone);
+    return (
+      <Ask label="Welcome" title="Where do we reach you?" photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void send(); }}>
         <div className="ui-field">
-          {step === "mobile" ? (
-            <>
-              <label htmlFor="otp-phone">Mobile</label>
-              <div className="otp-phone otp-box">
-                <input id="otp-phone" className="mono-input" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10 digit number" value={phone} readOnly={sending}
-                  onChange={(e) => { const d = cleanPhone(e.target.value); setPhone(d); setError(null); if (d.length === 10) blurField(); }} />
-              </div>
-            </>
-          ) : (
-            <>
-              <label htmlFor="otp-email">Email</label>
-              <div className="otp-phone otp-box">
-                <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" placeholder="name@example.com" value={email} readOnly={held}
-                  onChange={(e) => { setEmail(e.target.value); setError(null); }} onBlur={() => { if (email1 && !isEmail(email1)) setShape(true); }}
-                  onKeyDown={(e) => { if (e.key === "Enter" && email1 && !isEmail(email1)) setShape(true); }} />   {/* the keypad's Next: a disabled Continue sends no form, so the key itself says what is missing */}
-              </div>
-            </>
-          )}
+          <label htmlFor="otp-phone">Mobile</label>
+          <div className="otp-phone otp-box ui-91">
+            <span>+91</span>
+            <input id="otp-phone" className="mono-input" type="tel" inputMode="numeric" autoComplete="tel-national" enterKeyHint="go" placeholder="10 digit number" value={phone} readOnly={held}
+              onChange={(e) => { const d = cleanPhone(e.target.value); setPhone(d); setError(null); if (d.length === 10) blurField(); }} />
+          </div>
         </div>
-        <p role={error ? "alert" : "status"} className={error ? "ui-field-error ui-signin-line" : "ui-reason ui-signin-line"}>
-          {error ? error.message : ok ? "" : step === "mobile" ? "Enter your 10 digit number." : email1 && shape ? "Enter your full email, like name@example.com." : "Enter your email."}
-        </p>
+        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : gap}
         <span className="sr-only" role="status">{heard}</span>
-        <div className="ui-ways ui-ways-end">
-          {others}
-          {step === "mobile"
-            ? <button type="submit" className={sending ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={sending || undefined} disabled={!ok || error?.error === "too_many_sends"}>Send code{sending && <span className="ui-busy-bar" aria-hidden="true" />}</button>
-            : <button type="submit" className={held ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={held || undefined} disabled={!ok}>Continue{held && <span className="ui-busy-bar" aria-hidden="true" />}</button>}
+        {bar("Send code", "next", ok && error?.error !== "too_many_sends")}
+      </Ask>
+    );
+  }
+
+  if (step === "email") {
+    const ok = isEmail(email1);
+    const short = !ok && !!email1 && shape;
+    return (
+      <Ask label="Welcome" title="What is your email?" photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void checkEmail(); else if (email1) setShape(true); }}>
+        <div className="ui-field">
+          <label htmlFor="otp-email">Email</label>
+          <div className="otp-phone otp-box">
+            <input id="otp-email" className="mono-input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" placeholder="name@example.com" value={email} readOnly={held}
+              onChange={(e) => { setEmail(e.target.value); setError(null); }} onBlur={() => { if (email1 && !isEmail(email1)) setShape(true); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && email1 && !isEmail(email1)) setShape(true); }} />   {/* CR-0018: a sleeping button sends no form, so the key itself says what is missing */}
+          </div>
         </div>
-      </form>
+        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : short ? <Line text="Enter your full email, like name@example.com." wrong /> : gap}
+        <span className="sr-only" role="status">{heard}</span>
+        {bar("Continue", "next", ok && error?.error !== "google", error?.error === "google")}
+      </Ask>
     );
   }
 
   if (step === "password") {
     const ok = password.length >= (has === "new" ? MIN_PW : 1);
-    const submit = (e: FormEvent) => { e.preventDefault(); if (ok) void enter(); };
-    return frame(
-      <form className="ui-signin-step" onSubmit={submit} noValidate data-busy={held ? "" : undefined}>
-        <h2 className="ui-welcome-title">{has === "new" ? "Set a password" : "Enter your password"}</h2>
-        <p className="ui-welcome-sub">For {email1}</p>
+    return (
+      <Ask label="Welcome" title={has === "new" ? "Set a password" : "Enter your password"} sub={<>For {email1}<button type="button" className="ui-link" aria-label="Change email" onClick={back}>Change</button></>} photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void enter(); }}>
         <input type="email" name="username" autoComplete="username" value={email1} readOnly hidden />   {/* a password manager saves the pair */}
         <div className="ui-field">
-          <label htmlFor="otp-password">Password</label>
-          <div className="otp-phone otp-box ui-pw">
+          <span className="ui-label-row"><label htmlFor="otp-password">Password</label>{has === "new" && <span>8 characters or more</span>}</span>
+          <div className="otp-phone otp-box ui-pw" data-wrong={error?.error === "wrong_password" ? "" : undefined}>
             <input id="otp-password" className="mono-input" type={shown ? "text" : "password"} autoComplete={has === "new" ? "new-password" : "current-password"} autoCapitalize="none"
-              enterKeyHint="go" value={password} readOnly={held} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
+              enterKeyHint="go" value={password} readOnly={held} aria-invalid={error?.error === "wrong_password" || undefined} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
             <button type="button" className="ui-link ui-pw-show" onClick={() => setShown((v) => !v)}>{shown ? "Hide" : "Show"}</button>
           </div>
         </div>
-        <div className="ui-code-row">
-          <button type="button" className="ui-link" onClick={back}>Change email</button>
-          {has === "new" && <span className="ui-code-wait">8 characters or more</span>}
-        </div>
-        <p role={error ? "alert" : "status"} className="ui-field-error ui-signin-line">{error?.message ?? ""}</p>   {/* rule 23: the line keeps its room */}
+        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : gap}
         <span className="sr-only" role="status">{heard}</span>
-        <div className="ui-ways ui-ways-end">
-          {others}   {/* CR-0023 (review 10 Dec): the password step has the same way out as the email and number steps, always there (rule 2) */}
-          <button type="submit" className={held ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={held || undefined} disabled={!ok}>Continue{held && <span className="ui-busy-bar" aria-hidden="true" />}</button>
-        </div>
-      </form>
+        {bar(has === "new" ? "Continue" : "Sign in", "check", ok)}
+      </Ask>
     );
   }
 
-  // CR-0016 (review 10 Dec): while the code is checked, Verify keeps its word and its fill and shows the bar of CR-0007; the boxes and the row rest at 50% and do not react
-  return frame(
-    <>
-      <h2 className="ui-welcome-title">Enter the 6 digit code</h2>
-      <p className="ui-welcome-sub">Sent to {showPhone(phone)}</p>
-      <div className="otp-boxes" data-busy={checking ? "" : undefined}>
+  // The code (CR-0066, CR-0149): under the boxes one thing at a time, first the 30 seconds, then two ways that help. In the test phase nothing is sent, so nothing is offered.
+  const change = <button type="button" className="ui-link" aria-label="Change number" onClick={back}>Change</button>;
+  const bad = error?.error === "wrong_code" || error?.error === "code_expired" || error?.error === "no_code" || error?.error === "too_many_attempts";
+  return (
+    <Ask label="Welcome" title="Enter the 6 digit code" photo={photo} busy={checking} onBlank={closeKeyboardOnBlank}
+      sub={noSms ? <>Test phase: no SMS is sent to {showPhone(phone)}.<br />Enter the test code.{change}</> : <>Sent to {showPhone(phone)}{change}</>}>
+      <div className="otp-boxes">
         {digits.map((d, i) => (
-          <input key={i} ref={(el) => { boxes.current[i] = el; }} aria-label={`Digit ${i + 1}`} className="mono-input" type="text" inputMode="numeric"
-            autoComplete={i === 0 ? "one-time-code" : "off"} value={d} disabled={busy}
+          <input key={i} ref={(el) => { boxes.current[i] = el; }} aria-label={`Digit ${i + 1}`} aria-invalid={bad || undefined} className="mono-input" type="text" inputMode="numeric"
+            autoComplete={i === 0 ? "one-time-code" : "off"} value={d} readOnly={busy}
             onChange={(e) => { const v = e.target.value; typeAt(i, d && v.length === 2 ? (v.startsWith(d) ? v.slice(1) : v.slice(0, 1)) : v); }}   /* edge 12: a digit typed in a full box replaces it */
             onKeyDown={(e) => { if (e.key === "Backspace" && !d && i > 0) boxes.current[i - 1]?.focus(); }} />
         ))}
       </div>
-      <div className="ui-code-row" data-busy={checking ? "" : undefined}>
-        <button type="button" className="ui-link" onClick={back}>Change number</button>
-        {wait > 0 ? <span role="timer" className="ui-code-wait">Resend code in {wait} sec</span>
-          : <button type="button" className="ui-link" disabled={busy || error?.error === "too_many_sends"} onClick={() => void send()}>Resend code</button>}
-      </div>
-      <p role={error ? "alert" : "status"} className="ui-field-error ui-signin-line">{error?.message ?? ""}</p>   {/* rule 23: the line keeps its room, nothing moves */}
+      <Line text={error && wordsOf(error)} wrong={wrong} />
+      {noSms ? !error && <div className="ui-ask-gap" /> : (
+        <div className="ui-ask-zone">
+          {wait > 0 ? <span role="timer" className="ui-code-wait">Resend code in <b>{wait} sec</b></span>
+            : <Pair className="quiet" label="No code yet" parts={[{ icon: "sms", word: "Resend code", busy: sending === "sms", off: checking || error?.error === "too_many_sends", onClick: () => void send("sms") }, { icon: "call", word: "Get a call", busy: sending === "call", off: checking || error?.error === "too_many_sends", onClick: () => void send("call") }]} />}
+        </div>
+      )}
       <span className="sr-only" role="status">{checking ? "Checking code" : ""}</span>
-      <div className="ui-ways ui-ways-end">
-        <button type="button" className={checking ? "ui-btn big is-busy" : "ui-btn big"} aria-busy={checking || undefined} disabled={code.length !== 6 || (busy && !checking)} onClick={() => void verify()}>Verify{checking && <span className="ui-busy-bar" aria-hidden="true" />}</button>
-      </div>
-    </>
+      <Go busy={checking} off={code.length !== 6 || (busy && !checking)} onClick={() => void verify()}>Verify</Go>
+    </Ask>
   );
 }

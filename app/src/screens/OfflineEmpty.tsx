@@ -1,4 +1,4 @@
-// Story 1785: the one no-internet screen. The menu and the Bill both show it; it is never copied.
+// CUSTOMER-016 and, on a phone with no saved sign-in and no network, CUSTOMER-001 (CR-0049). Story 1785: the one no-internet screen. The menu and the Bill both show it; it is never copied.
 // Board M6: no connection and no saved menu. The whole screen, no header, no tabs.
 export function OfflineEmpty({ onRetry }: { onRetry: () => void }) {
   return (
@@ -21,7 +21,7 @@ export function OfflineEmpty({ onRetry }: { onRetry: () => void }) {
         <p className="ui-offline-title">Could not connect to the internet.</p>
         <p className="ui-offline-line">Check your network, then try again.</p>
       </div>
-      <button type="button" className="ui-btn ghost" onClick={onRetry}>Try again</button>
+      <button type="button" className="ui-btn ui-touch48" onClick={onRetry}>Try again</button>   {/* CR-0045: a 48 px touch area, unseen. CR-0086: the only way on, so it is filled */}
     </div>
   );
 }

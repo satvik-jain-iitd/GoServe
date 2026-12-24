@@ -43,7 +43,7 @@ describe("story #1044: the removed texts stay removed", () => {
     expect(showPhone("9876543210")).toBe("+91 9876543210");
   });
 
-  it("the onboarding tagline is the one sentence, in the header", () => {
-    expect(hits("Hot meals from our kitchen for you in 20 mins").sort()).toEqual(["src/screens/AlertsAsk.tsx", "src/screens/AreaScreen.tsx", "src/screens/NoKitchen.tsx", "src/screens/OtpSheet.tsx"]);
+  it("the tagline is the one sentence, on the welcome only (CR-0079: every other step says what it asks)", () => {
+    expect(hits("Hot meals from our kitchen for you in 20 mins").sort()).toEqual(["src/screens/OtpSheet.tsx"]);
   });
 });
