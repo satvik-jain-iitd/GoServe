@@ -20,14 +20,14 @@ async function toBill(c: Phone, names: string[]) {
 
 test("the cook runs out of a dish while it stands on a bill: the customer is asked, and all four see the order he chose", async ({ browser }) => {
   const c = await customer(browser), p = c.page; await toBill(c, ["Dal Makhani", "Aloo Paratha"]);
-  await button(k.page, /^Today/).click(); await button(k.page, "Mark Dal Makhani sold out").click(); await expect(button(k.page, "Put Dal Makhani back in stock")).toBeVisible();
+  await button(k.page, /^Today/).click(); const plate = k.page.getByRole("switch", { name: "Dal Makhani" }); await plate.click(); await expect(plate).not.toBeChecked(); await expect(k.page.getByText("Sold out today. Back tomorrow.")).toBeVisible();
   await expect(p.getByRole("heading", { name: "Dal Makhani is sold out" })).toBeVisible({ timeout: 15_000 }); await expect(button(p, "Place order ›")).toHaveCount(0);
   await picture("Sold out on the bill", [c, k, r, a]);
   const words = (await button(p, /^Take it out: Dal Makhani/).getAttribute("aria-label"))!, says = Number(words.match(/To pay ₹(\d+)/)![1]) * 100;
   await button(p, /^Take it out: Dal Makhani/).click(); await expect(p.getByTestId("bill-total")).toContainText(`₹${says / 100}`);
   await button(p, "Place order ›").click(); await expect(p.getByRole("heading", { name: "Order placed" })).toBeVisible();
   const o = latest(); expect([o.total_paise, dishes(o.id)], "the money and the food are what the button said").toEqual([says, [{ name: "Aloo Paratha", qty: 1 }]]);
-  await button(k.page, /^New/).click(); const ticket = button(k.page, `Open ticket ${o.id.slice(0, 8)}`); await expect(ticket).toBeVisible(); await ticket.click();
+  await button(k.page, /^New/).click(); await expect(button(k.page, `Accept ${o.id.slice(0, 4)}`)).toBeVisible();
   await expect(k.page.getByText("Aloo Paratha").first()).toBeVisible(); await expect(k.page.getByText("Dal Makhani")).toHaveCount(0);
   await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 45_000 });   // the owner's page asks every 30 seconds until stage 7 gives it the live line
   expect((await until(() => told(k), (m) => m.length > 0, "the kitchen is rung"))[0].body).toBe("1 Aloo Paratha.");
@@ -54,7 +54,7 @@ test("the owner opens paying in the app; the customer pays on the company's page
   // He pays: the company's message is lost on the way, his own app's question brings the news.
   await edge.pay(said.order); await theirs.getByRole("button", { name: "I paid" }).click();
   await until(() => latest().at, (at) => at !== null, "the server found the money"); await expect(p.getByText("Paid online")).toBeVisible({ timeout: 15_000 });
-  await until(() => told(k), (m) => m.length > 0, "now the kitchen is rung"); await expect(button(k.page, `Open ticket ${o.id.slice(0, 8)}`)).toBeVisible();
+  await until(() => told(k), (m) => m.length > 0, "now the kitchen is rung"); await expect(button(k.page, `Accept ${o.id.slice(0, 4)}`)).toBeVisible();
   await hook("payment.captured", await edge.pay(said.order)).catch(() => undefined); tick();   // and if the message comes late after all, nothing happens twice
   expect(new Set((await told(k)).filter((m) => m.kind === "kitchen_ring" && !m.stop).map((m) => m.send)).size).toBe(1);
   expect(statusOf(o.id)).toBe("placed"); expect(await books()).toBe(0); await picture("Paid online", [c, k, r, a]); await fair();

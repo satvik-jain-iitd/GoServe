@@ -31,9 +31,9 @@ export const older = (order: string, minutes: number) => db(`update orders set c
 export const KITCHEN = "11111111-1111-1111-1111-111111111111", HOME = { latitude: 28.5494, longitude: 77.2001 }, FAR = { latitude: 28.556, longitude: 77.206 };
 export function clean(): void {
   db(`do $$ begin perform set_config('goserve.reset', 'on', true); truncate orders, notices, notice_devices, order_events, run_log, order_trace, otp_asks, otp_codes, admin_log, money_log cascade; delete from riders; delete from kitchen_staff; delete from admins; delete from auth.users; end $$`);
-  db(`update kitchens set name = 'Hauz Khas Kitchen', open = true, active = true, opens_at = null, closes_at = null, lat = 28.5494, lng = 77.2001, radius_m = 5000, prep_minutes = 12, pin_codes = '{110016}', phone = '9876500099', synthetic = false where id = '${KITCHEN}'`);
-  db(`update menu_items set available = true, category = coalesce(category, 'Mains'), description = 'Made fresh for you.' where kitchen_id = '${KITCHEN}'`);
-  db(`delete from job_runs`); db(`update settings set value = 'true' where name = 'otp_login_on'`); db(`update settings set value = 'false' where name in ('orders_paused', 'live_customers', 'drop_code_on', 'pickup_code_on')`); db(`update settings set value = '[]' where name = 'pay_online_ways'`);
+  db(`update kitchens set name = 'Hauz Khas Kitchen', open = true, active = true, opens_at = null, closes_at = null, lat = 28.5494, lng = 77.2001, radius_m = 5000, prep_minutes = 12, pin_codes = '{110016}', phone = '9876500099', synthetic = false, busy_until = null where id = '${KITCHEN}'`);
+  db(`update menu_items set available = true, ran_out_at = null, category = coalesce(category, 'Mains'), description = 'Made fresh for you.' where kitchen_id = '${KITCHEN}'`);
+  db(`delete from kitchen_day_photos`); db(`delete from job_runs`); db(`update settings set value = 'true' where name = 'otp_login_on'`); db(`update settings set value = 'false' where name in ('orders_paused', 'live_customers', 'drop_code_on', 'pickup_code_on')`); db(`update settings set value = '[]' where name = 'pay_online_ways'`);
   db(`update settings set value = '{"amount_paise": 2000}' where name = 'delivery_fee'`);
 }
 

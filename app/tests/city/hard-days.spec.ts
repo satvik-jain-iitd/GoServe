@@ -52,7 +52,7 @@ test("the message service is down, hangs, and forgets a phone: nothing is lost, 
   await until(() => db("select 1 as x from notice_devices where app = 'kitchen'"), (r) => r.length === 2, "two phones in the kitchen");
   await edge.set({ push: "down" });
   const id = await orders(c, ["Dal Makhani"]);
-  await expect(k.page.getByRole("button", { name: `Open ticket ${id.slice(0, 8)}` })).toBeVisible();   // the open page does not need the message
+  await expect(k.page.getByRole("button", { name: `Accept ${id.slice(0, 4)}` })).toBeVisible();   // the open page does not need the message
   await until(() => db("select tries from notice_sends s join notices n on n.id = s.notice_id where n.app = 'kitchen'"), (r) => r.length > 0 && r.every((x) => Number(x.tries) >= 1), "it was tried");
   await edge.set({ push: "ok", dead: [k2.id] });
   await round();

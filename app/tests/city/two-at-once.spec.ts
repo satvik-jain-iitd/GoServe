@@ -12,7 +12,7 @@ const events = (id: string, event: string) => db(`select 1 as x from order_event
 test("the rider knows where to go and whom to call; the cook sees neither the number nor the house", async ({ browser }) => {
   const r = await phone(browser, "rider", { who: rahul }), k = await phone(browser, "kitchen", { who: cook }), c = await customer(browser);
   const id = await orders(c, ["Dal Makhani"]);
-  await k.page.getByRole("button", { name: `Open ticket ${id.slice(0, 8)}` }).click(); await expect(k.page.getByText("Dal Makhani").first()).toBeVisible();
+  await expect(k.page.getByText("Dal Makhani").first()).toBeVisible();
   for (const secret of ["9876500009", "Flat 4", "Blue gate"]) expect(await k.page.locator("body").innerText()).not.toContain(secret);
   await ready(id);
   const page = r.page.locator("body");
@@ -107,9 +107,9 @@ test("two phones in one kitchen: both ring, one says yes, both are quiet, and th
   const meena = await staff("Meena", "kitchen"), k1 = await phone(browser, "kitchen", { who: cook }), k2 = await phone(browser, "kitchen", { who: meena }), c = await customer(browser);
   await until(() => db("select 1 as x from notice_devices where app = 'kitchen'"), (r) => r.length === 2, "both phones are known");
   const id = await orders(c, ["Dal Makhani"]), no = id.slice(0, 8);
-  for (const k of [k1, k2]) { await until(() => told(k), (m) => m.length > 0, "it rings"); await expect(k.page.getByRole("button", { name: `Open ticket ${no}` })).toBeVisible(); }
+  for (const k of [k1, k2]) { await until(() => told(k), (m) => m.length > 0, "it rings"); await expect(k.page.getByRole("button", { name: `Accept ${no.slice(0, 4)}` })).toBeVisible(); }
   expect(await go(cook, id, "accept")).toMatchObject({ ok: true });
-  for (const k of [k1, k2]) { await until(() => told(k), (m) => m.at(-1)?.stop === true, "it is quiet"); await expect(k.page.getByRole("button", { name: `Open ticket ${no}` })).toBeHidden({ timeout: 35_000 }); }
+  for (const k of [k1, k2]) { await until(() => told(k), (m) => m.at(-1)?.stop === true, "it is quiet"); await expect(k.page.getByRole("button", { name: `Accept ${no.slice(0, 4)}` })).toBeHidden({ timeout: 35_000 }); }
   expect((await go(meena, id, "accept")).error).toBe("already_done");
   await fair();
 });
@@ -119,7 +119,7 @@ test("the live line is cut and alerts are off: the cook's open page and the owne
   const k = await phone(browser, "kitchen", { who: cook, alerts: false }), a = await phone(browser, "admin", { who: owner, alerts: false }); await cut(k); await cut(a);
   await expect(k.page.locator("body")).toContainText(/Hauz Khas Kitchen|No orders|New/);
   const id = (await placeByCall(await guest("Asha"), "Dal Makhani")).body.order.id as string;
-  await expect(k.page.getByRole("button", { name: `Open ticket ${id.slice(0, 8)}` })).toBeVisible({ timeout: 35_000 });
+  await expect(k.page.getByRole("button", { name: `Accept ${id.slice(0, 4)}` })).toBeVisible({ timeout: 35_000 });
   await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 35_000 });
   await fair();
 });

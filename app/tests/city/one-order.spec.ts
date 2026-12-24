@@ -9,10 +9,10 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   await r.page.getByRole("button", { name: "Go online" }).click();
   await until(() => db<{ online: boolean }>("select online from riders")[0].online, (v) => v === true, "the rider is online");
   const c = await customer(browser);
-  const id = await orders(c, ["Dal Makhani", "Aloo Paratha"], { note: "Less spicy" }), no = id.slice(0, 8);
+  const id = await orders(c, ["Dal Makhani", "Aloo Paratha"], { note: "Less spicy" }), no = id.slice(0, 8), four = id.slice(0, 4);
 
   // Placed: the kitchen's page and its alert, the owner's list, the customer's own word.
-  await expect(k.page.getByRole("button", { name: `Open ticket ${no}` })).toBeVisible();
+  await expect(k.page.getByRole("button", { name: `Accept ${four}` })).toBeVisible();
   await expect(k.page.getByText("Less spicy")).toBeVisible();
   await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 45_000 });   // the owner's page asks every 30 seconds until stage 7 gives it the live line
   const ring = (await until(() => told(k), (m) => m.length > 0, "the kitchen is rung"))[0];
@@ -23,18 +23,18 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   const all = [c, k, r, a]; await picture("Order placed", all);
 
   // The kitchen says yes.
-  await k.page.getByRole("button", { name: `Open ticket ${no}` }).click();
-  await k.page.getByRole("button", { name: new RegExp(`^Accept`) }).click();
+  await k.page.getByRole("button", { name: `Accept ${four}` }).click();
   await until(() => statusOf(id), (s) => s === "accepted", "accepted on the server");
   await sees(c, /Accepted/);
   expect((await until(() => told(k), (m) => m.some((x) => x.stop), "the ring is taken back")).at(-1).stop).toBe(true);
   await until(() => told(c), (m) => m.some((x) => /Accepted$/.test(x.title)), "the customer hears the yes");
 
   // Cooked and ready: the rider is named and hears it with his app in the pocket.
-  await k.page.getByRole("button", { name: /Cooking/ }).first().click();
-  await k.page.getByRole("button", { name: new RegExp(`${no}`) }).filter({ hasNotText: "No." }).first().click();
+  await k.page.getByRole("button", { name: "Cooking", exact: true }).click();
+  await expect(k.page.getByRole("region", { name: `Order ${four}` })).toContainText(/\d+ min left/);   // the server's own promise, counted down
+  await k.page.getByRole("button", { name: `Start ${four}` }).click();
   await until(() => statusOf(id), (s) => s === "preparing", "cooking on the server");
-  await k.page.getByRole("button", { name: new RegExp(`${no}`) }).filter({ hasNotText: "No." }).first().click();
+  await k.page.getByRole("button", { name: `Ready ${four}` }).click();
   await until(() => statusOf(id), (s) => s === "ready", "ready on the server");
   expect((await until(() => told(r), (m) => m.length > 0, "the rider is told"))[0]).toMatchObject({ kind: "delivery", title: `New delivery · No. ${id.slice(0, 4)}`, body: "1 packet is ready at the kitchen." });
   await sees(c, /Ready/);
@@ -68,9 +68,9 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   const books = async () => Object.fromEntries((await ask(owner, "money_balances_v1")).map((b: { acct: string; paise: number }) => [b.acct, b.paise]));
   expect(await books()).toEqual({ customer: 0, [`rider:${rahul.id}`]: 33000, sales: -33000 });
   await k.page.getByRole("button", { name: /^Today/ }).click();
-  await expect(k.page.getByRole("region", { name: "Cash from riders" })).toContainText(/Rahul\s*₹330 in hand/);
-  await k.page.getByRole("button", { name: "Confirm hand-over Rahul" }).click();
-  await k.page.getByRole("dialog").getByRole("button").last().click();
+  await expect(k.page.getByRole("button", { name: /Cash from Rahul/ })).toContainText("₹330 to hand over");
+  await k.page.getByRole("button", { name: /Cash from Rahul/ }).click();
+  await k.page.getByRole("dialog").getByRole("button", { name: "I have it" }).click();
   await until(() => db<{ at: string | null }>(`select cash_handed_at as at from orders where id = '${id}'`)[0].at, (v) => v !== null, "the cash is in the drawer");
   const after = await books();
   expect([after[`rider:${rahul.id}`] ?? 0, after.sales, Object.values(after).reduce((x, y) => Number(x) + Number(y), 0)]).toEqual([0, -33000, 0]);
