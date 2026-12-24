@@ -63,7 +63,7 @@ test("the message service is down, hangs, and forgets a phone: nothing is lost, 
   expect((await told(k2)).length).toBe(before);
   // It hangs: twenty at once wait three seconds each, and the call still ends.
   await edge.set({ push: "hang" }); await round();
-  await until(() => db("select error from notice_sends order by id desc limit 1"), () => true, "asked");
+  await until(() => db<{ tries: number }>("select tries from notice_sends where sent_at is null and not stop and error is null order by id desc limit 1"), (r) => r.length === 1 && Number(r[0].tries) >= 1, "it was tried, given up after three seconds, and stays in the line");
   await edge.set({ push: "ok" });
   expect(await ask(cook, "act_on_order", { p_order: id, p_action: "accept", p_arg: null })).toMatchObject({ ok: true });
   await sees(c, /Accepted/);
@@ -106,7 +106,7 @@ test("the rider's app is closed: named, he hears it three times; without a sign 
   await fair();
 });
 
-test("the customer's tap is sent twice, the page is closed and opened again, and he orders the same once more: one order", async ({ browser }) => {
+test("the customer's page is closed and opened again: the order is still there, and the cook's second tap changes nothing", async ({ browser }) => {
   const c = await customer(browser), id = await orders(c, ["Dal Makhani"]);
   await c.page.reload();
   await sees(c, /Placed/);

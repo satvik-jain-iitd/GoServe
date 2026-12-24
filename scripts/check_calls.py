@@ -6,6 +6,8 @@ import os, re, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 DB = os.environ.get("GOSERVE_LOCAL_DB") or os.environ.get("GS_DB_URL") or "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+FROM = re.compile(r"""\.from\(\s*["'`]([a-z_]+)["'`]\s*\)([\s\S]{0,260}?)\.select\(\s*(?:["'`]([^"'`]*)["'`]|([A-Z_]+))""")
+LIVE = re.compile(r"""table:\s*["']([a-z_]+)["']\s*,\s*filter:\s*`([a-z_]+)=""")
 CALL = re.compile(r"""(?:\b(?:rpc|gsCall)\(\s*["'`]|rpc/)([a-z][a-z0-9_]{3,})["'`]?\s*(?:,\s*\{([^{}]*)\})?""")
 
 
@@ -23,6 +25,35 @@ def calls(folder):
                 args = tuple(sorted(set(re.findall(r"\b(p_[a-z0-9_]+)\s*(?=[:,}]|$)", m[2] or (body[1] if body else "")))))
                 out.setdefault(m[1], set()).add((os.path.relpath(os.path.join(d, f), folder) + ":" + str(s[: m.start()].count("\n") + 1), args))
     return out
+
+
+def columns_asked(folder):
+    """{(table, column): where} of every read of a table and every live line in a folder. A list of columns that stands in a constant is looked up in the same file; what cannot be read here is left out."""
+    out = {}
+    for d, ds, fs in os.walk(folder):
+        ds[:] = [x for x in ds if x not in ("node_modules", "dist", "build", ".git", "__tests__", "tests")]
+        for f in fs:
+            if not f.endswith((".ts", ".tsx")) or ".test." in f or f == "fixture.ts":
+                continue
+            s = open(os.path.join(d, f), errors="ignore").read()
+            at = lambda m: os.path.relpath(os.path.join(d, f), folder) + ":" + str(s[: m.start()].count("\n") + 1)
+            for m in FROM.finditer(s):
+                if ".from(" in m[2]: continue
+                cols = m[3]
+                if m[4]:
+                    c = re.search(rf"\b{m[4]}\s*=\s*[\"'`]([^\"'`]*)[\"'`]", s)
+                    cols = c[1] if c else ""
+                if "(" in cols or "$" in cols: continue   # a table inside a table, or put together while it runs
+                for c in (x.strip().split(":")[-1].split("::")[0] for x in cols.split(",")):
+                    if c and c != "*": out.setdefault((m[1], c), at(m))
+            for m in LIVE.finditer(s):
+                out.setdefault((m[1], m[2]), at(m))
+    return out
+
+
+def columns(db=DB):
+    q = "select table_name || '|' || column_name from information_schema.columns where table_schema = 'public'"
+    return {tuple(x.split("|")) for x in subprocess.run(["psql", db, "-XAtc", q], capture_output=True, text=True, check=True).stdout.split()}
 
 
 def functions(db=DB):
@@ -54,7 +85,9 @@ def main(argv):
     for folder in argv or [os.path.join(ROOT, "app", "src"), os.path.join(ROOT, "supabase", "functions")]:
         found = calls(folder)
         w = wrong(found, have, app="functions" not in os.path.basename(os.path.normpath(folder)))
-        print(f"{folder}: {len(found)} functions called, {len(w)} wrong")
+        cols, real = columns_asked(folder), columns()
+        w += [f"{t}.{c}: no such column ({where})" for (t, c), where in sorted(cols.items()) if (t, c) not in real]
+        print(f"{folder}: {len(found)} functions called, {len(cols)} columns read, {len(w)} wrong")
         bad += w
     print("\n".join(bad))
     return 1 if bad else 0
