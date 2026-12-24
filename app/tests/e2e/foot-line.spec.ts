@@ -23,12 +23,6 @@ const OFF = { id: "k-1", name: "Tau Ka Dhaba", address: "C-4, Hauz Khas", phone:
 
 const APPS: Record<string, (context: BrowserContext, page: Page) => Promise<void>> = {
   customer: async (context, page) => { await setup(context, page, [order("placed")]); await page.goto("/customer/"); await expect(page.getByRole("button", { name: "Cancel order" })).toBeVisible(); },
-  rider: async (context, page) => {
-    const net = await setup(context, page, [{ ...order("ready", new Date().toISOString(), new Date().toISOString()), id: ID, rider_id: SESSION, customer_name: "Customer 1", address: "House 1, Lajpat Nagar II" }]);
-    net.state.kitchens = KITCHEN;
-    await page.goto("/rider/");
-    await expect(page.locator(".ui-bottom button")).toHaveText(["Picked up"]);
-  },
   admin: async (context, page) => {
     const net = await setup(context, page);
     net.state.admin = true;

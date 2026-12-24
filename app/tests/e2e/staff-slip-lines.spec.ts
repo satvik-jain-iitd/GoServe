@@ -11,8 +11,8 @@ test("L1 rider: Pick up (board RP3, story 1441) lists the dishes without prices 
   net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "10:00:00", closes_at: "22:00:00" }];
   await page.goto("/rider/");
   const slip = page.locator(".ui-slip").first();
-  await expect(slip).toContainText("2 × Butter Chicken");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹540");
+  await expect(slip).toContainText("2Butter Chicken");
+  await expect(slip.locator(".ks-sum b")).toHaveText("₹540");
 });
 
 test("L3 admin: the order slip lists the gift and the lines add up to Cash at door", async ({ page, context }) => {
@@ -34,8 +34,8 @@ test("L5 rider: Pick up (board RP3, story 1441) with a paid option: the dish lin
   net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "10:00:00", closes_at: "22:00:00" }];
   await page.goto("/rider/");
   const slip = page.locator(".ui-slip").first();
-  await expect(slip).toContainText("2 × Butter Chicken");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹640");   // 740 − 100
+  await expect(slip).toContainText("2Butter Chicken");
+  await expect(slip.locator(".ks-sum b")).toHaveText("₹640");   // 740 − 100
 });
 
 test("L6 admin: delivery, packaging and exclusive tax get a line when above zero, and the lines add up", async ({ page, context }) => {

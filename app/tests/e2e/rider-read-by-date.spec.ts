@@ -43,11 +43,11 @@ test("PD-1496 a rider with 1,100+ rows: every day in range is full, old cash is 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByTestId("older-cash")).toContainText("₹450");
   await page.getByRole("button", { name: /^Pichhle din/ }).click();
-  const days = page.getByTestId("past-day");
+  const days = page.locator(".ks-card.days .ks-row");
   await expect(days).toHaveCount(7);
   for (let i = 0; i < 7; i++) {
     const d = 13 - i;
-    await expect(days.nth(i)).toContainText(`${PER_DAY} delivery`);
-    await expect(days.nth(i)).toContainText(`Cash ₹${cashOf(d) / 100}`);
+    await expect(days.nth(i)).toContainText(`${PER_DAY} deliver`);
+    await expect(days.nth(i)).toContainText(`₹${cashOf(d) / 100}`);
   }
 });

@@ -20,30 +20,30 @@ const deliver = async (context: BrowserContext, page: Page, orders: object[], ho
   Object.assign(net.state, state);
   if (typeof state.clockAt === "number") await page.clock.install({ time: state.clockAt });
   await page.goto("/rider/");
-  await page.getByRole("button", { name: `Arriving ${ID.slice(0, 8)}` }).click();
+  await page.getByRole("button", { name: `Arriving ${ID.slice(0, 4)}` }).click();
   await page.getByRole("button", { name: "Collect", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(`^${how}`) }).click();
-  await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Delivered" })).toBeVisible();
   return net;
 };
 
 test("DV1 a delivery just marked delivered and one more order waiting: the button says Next delivery", async ({ page, context }) => {
   await deliver(context, page, [onTheWay(), waiting()]);
-  await expect(page.locator(".ui-bottom button")).toHaveText(["Next delivery"]);
+  await expect(page.locator(".ks-foot button")).toHaveText(["Next delivery"]);
   await expect(page.getByText("Koi order nahin · kitchen par lautein")).toHaveCount(0);
 });
 
 test("DV2 a delivery just marked delivered and no order waiting: the line Koi order nahin and the button Done, which opens the waiting screen", async ({ page, context }) => {
   await deliver(context, page, [onTheWay()]);
   await expect(page.getByText("Koi order nahin · kitchen par lautein")).toBeVisible();
-  await expect(page.locator(".ui-bottom button")).toHaveText(["Done"]);
+  await expect(page.locator(".ks-foot button")).toHaveText(["Done"]);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Waiting for a delivery" })).toBeVisible();
 });
 
 test("DV3 the Delivered slip names the customer and not the kitchen", async ({ page, context }) => {
   await deliver(context, page, [onTheWay()]);
-  const slip = page.getByRole("region", { name: `Order ${ID.slice(0, 8)}` });
+  const slip = page.getByRole("region", { name: `Order ${ID.slice(0, 4)}` });
   await expect(slip).toContainText("Rahul Verma");
   await expect(slip).not.toContainText("Tau Ka Dhaba");
 });
@@ -82,11 +82,11 @@ test("TC2a a delivered order from today and cash not handed over: its row on Tod
   await page.clock.install({ time: MIDDAY });
   await page.goto("/rider/");
   await tab(page, "Today").click();
-  const row = page.getByRole("button", { name: /No\. 0f0f0f0f/ });
+  const row = page.getByRole("button", { name: /^Order 0f0f/ });
   await expect(row).toContainText("Cash");
   await expect(row).toContainText("›");
   await row.click();
-  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 8)}` })).toContainText("Cash collected");
+  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 4)}` })).toContainText("Cash collected");
   await expect(page.getByRole("button", { name: "Change", exact: true })).toBeVisible();
 });
 
@@ -96,8 +96,8 @@ test("TC2b the night's cash is handed over: the slip has no Change", async ({ pa
   await page.clock.install({ time: MIDDAY });
   await page.goto("/rider/");
   await tab(page, "Today").click();
-  await page.getByRole("button", { name: /No\. 0f0f0f0f/ }).click();
-  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 8)}` })).toContainText("Cash collected");
+  await page.getByRole("button", { name: /^Order 0f0f/ }).click();
+  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 4)}` })).toContainText("Cash collected");
   await expect(page.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
 });
 
@@ -105,7 +105,7 @@ test("CP1 the Collect payment screen: the line under the QR reads Pehle paisa, p
   const net = await setup(context, page, [onTheWay()]);
   net.state.qrObject = "qr-0a1b2c3d-0000-4000-8000-0123456789ab.png";
   await page.goto("/rider/");
-  await page.getByRole("button", { name: `Arriving ${ID.slice(0, 8)}` }).click();
+  await page.getByRole("button", { name: `Arriving ${ID.slice(0, 4)}` }).click();
   await page.getByRole("button", { name: "Collect", exact: true }).click();
   await expect(page.getByText("Pehle paisa, phir button.", { exact: true })).toBeVisible();
 });
@@ -118,10 +118,10 @@ test("DV7 a delivery at one time, then changed or handed over later: the slip an
   await page.clock.setFixedTime(new Date(at(0, 3)));
   await page.goto("/rider/");
   await tab(page, "Today").click();
-  const row = page.getByRole("button", { name: /No\. 0f0f0f0f/ });
-  await expect(row).toContainText("00:01");
+  const row = page.getByRole("button", { name: /^Order 0f0f/ });
+  await expect(row).toContainText("12:01 am");
   await row.click();
-  await expect(page.getByText("At the door 00:01")).toBeVisible();
+  await expect(page.getByText("At the door 12:01 am")).toBeVisible();
 });
 
 test("DV8 a UPI order delivered before tonight's hand-over of another cash order: its slip has no Change", async ({ page, context }) => {
@@ -132,8 +132,8 @@ test("DV8 a UPI order delivered before tonight's hand-over of another cash order
   await page.clock.setFixedTime(new Date(at(0, 5)));
   await page.goto("/rider/");
   await tab(page, "Today").click();
-  await page.getByRole("button", { name: /No\. 0f0f0f0f/ }).click();
-  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 8)}` })).toContainText("Paid by UPI");
+  await page.getByRole("button", { name: /^Order 0f0f/ }).click();
+  await expect(page.getByRole("region", { name: `Order ${ID.slice(0, 4)}` })).toContainText("Paid by UPI");
   await expect(page.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
 });
 

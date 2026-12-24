@@ -40,7 +40,7 @@ describe("the waiting screen (story 1999)", () => {
   });
 
   it("Given a part of a screen loads, when the rest is shown, then that part keeps its skeleton (owner's cut, 6 Dec)", () => {
-    expect(src("screens/RiderScreen.tsx")).toMatch(/<Skeleton \/>/);       // the past days, under the open day
+    expect(src("screens/RiderToday.tsx")).toMatch(/<Skeleton \/>/);       // the past days, under the open day
     expect(src("screens/AdminSim.tsx")).toMatch(/<Skeleton lines=\{1\} \/>/);   // one count line on the sim screen
   });
 });

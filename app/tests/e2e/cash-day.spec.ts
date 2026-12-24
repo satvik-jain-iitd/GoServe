@@ -14,8 +14,8 @@ test("S1 a delivery at 23:30 is still in Cash in hand at 00:10 when the kitchen 
   await tab(page, "Today").click();
   await expect(page.getByText("1 delivered")).toBeVisible();
   await expect(page.getByTestId("cash")).toContainText("₹640");
-  await expect(page.getByTestId("cash")).toContainText("02:00 tak");
-  await expect(page.getByText(/No\. 0f0f0f0f/)).toBeVisible();
+  await expect(page.getByTestId("cash")).toContainText("2:00 am tak");
+  await expect(page.getByRole("button", { name: /^Order 0f0f/ })).toBeVisible();
 });
 
 test("S1 the same delivery is yesterday's when the kitchen closes at 23:00", async ({ page, context }) => {
@@ -24,7 +24,7 @@ test("S1 the same delivery is yesterday's when the kitchen closes at 23:00", asy
   Object.assign(net.state.kitchens[0], { opens_at: "10:00", closes_at: "23:00" });
   await page.goto("/rider/");
   await tab(page, "Today").click();
-  await expect(page.getByText("No deliveries yet today")).toBeVisible();
+  await expect(page.getByText("No deliveries yet")).toBeVisible();
   await expect(page.getByTestId("cash")).toContainText("₹0");
 });
 
@@ -50,7 +50,7 @@ test("S2 the kitchen confirms the hand-over and both screens show the same cash"
   await rider.reload();
   await tab(rider, "Today").click();
   await expect(rider.getByTestId("cash")).toContainText("₹0");
-  await expect(rider.getByText("₹640 handed over")).toBeVisible();
+  await expect(rider.locator(".ks-row", { hasText: "Handed over" })).toContainText("₹640");
 });
 
 test("S3 cash from an older day that was never handed over is in the sum the cook counts", async ({ page, context }) => {

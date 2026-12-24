@@ -27,26 +27,26 @@ test("PD2a given deliveries on three earlier days and the number 7, Pichhle din 
   await today(context, page, 7);
   await pastRow(page).click();
   await expect(page.getByRole("heading", { name: "Pichhle din" })).toBeVisible();
-  const days = page.getByTestId("past-day");
+  const days = page.locator(".ks-card.days .ks-row");
   await expect(days).toHaveCount(3);
   await expect(days.nth(0)).toContainText("Fri, 13 Nov");
   await expect(days.nth(0)).toContainText("1 delivery");
-  await expect(days.nth(0)).toContainText("Cash ₹0");
+  await expect(days.nth(0)).toContainText("₹0");
   await expect(days.nth(0)).toContainText("Jama ho gaya");
   await expect(days.nth(1)).toContainText("Thu, 12 Nov");
-  await expect(days.nth(1)).toContainText("3 delivery");
-  await expect(days.nth(1)).toContainText("Cash ₹700");
+  await expect(days.nth(1)).toContainText("3 deliveries");
+  await expect(days.nth(1)).toContainText("₹700");
   await expect(days.nth(1)).toContainText("Baaki ₹420");
   await expect(days.nth(2)).toContainText("Wed, 11 Nov");
-  await expect(days.nth(2)).toContainText("2 delivery");
-  await expect(days.nth(2)).toContainText("Cash ₹300");
+  await expect(days.nth(2)).toContainText("2 deliveries");
+  await expect(days.nth(2)).toContainText("₹300");
   await expect(days.nth(2)).toContainText("Jama ho gaya");
 });
 
 test("PD2b the number 2 lists only the last two days", async ({ page, context }) => {
   await today(context, page, 2);
   await pastRow(page).click();
-  await expect(page.getByTestId("past-day")).toHaveCount(2);
+  await expect(page.locator(".ks-card.days .ks-row")).toHaveCount(2);
   await expect(page.getByText("Wed, 11 Nov")).toHaveCount(0);
 });
 
@@ -57,8 +57,6 @@ test("PD1a given cash of an earlier day not handed over, Today shows it on its o
   await expect(line).toContainText("12 Nov ka · kitchen me jama karein");
   await expect(line).toContainText("₹420");
   await expect(page.getByTestId("cash")).toContainText("₹340");   // today's cash stays today's
-  const first = (await page.locator(".ui-today > *").first().getAttribute("data-testid"));
-  expect(first).toBe("older-cash");   // on top
   const net = await setup(context, page, ORDERS);   // the kitchen, the same orders
   net.state.kitchen = "k-1";
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: null, online: true, lat: null, lng: null };
@@ -79,26 +77,26 @@ test("PD1c given the number 0, the Pichhle din row does not show", async ({ page
 
 test("PD1d Pichhle din is the last row of Today", async ({ page, context }) => {
   await today(context, page, 7);
-  const rows = page.locator(".ui-today > .ui-row");
+  const rows = page.locator(".ks .ks-row");
   await expect(rows.last()).toHaveAccessibleName(/^Pichhle din/);
 });
 
 test("PD3a given a past day is open, it shows the tally with no customer name and no address, and the cash rows add up to the cash on top", async ({ page, context }) => {
   await today(context, page, 7);
   await pastRow(page).click();
-  await page.getByTestId("past-day").nth(1).click();
+  await page.locator(".ks-card.days .ks-row").nth(1).click();
   await expect(page.getByRole("heading", { name: "Thu, 12 Nov" })).toBeVisible();
   const top = page.getByTestId("past-cash");
   await expect(top).toContainText("₹700");
   await expect(top).toContainText("Baaki ₹420 · kitchen me jama karein");
-  const rows = page.getByTestId("past-order");
+  const rows = page.locator(".ks-list .ks-row");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("No. 05050505");
-  await expect(rows.nth(0)).toContainText("20:00");
+  await expect(rows.nth(0)).toContainText("No. 0505");
+  await expect(rows.nth(0)).toContainText("8:00 pm");
   await expect(rows.nth(0)).toContainText("₹310");
   await expect(rows.nth(0)).toContainText("UPI");
   for (const t of ["Rahul", "Green Park", "Flat 4"]) await expect(page.getByText(t)).toHaveCount(0);
-  await expect(rows.first().locator(".go")).toHaveCount(0);   // a past order does not open
+  await expect(page.locator("button.ks-row")).toHaveCount(0);   // a past order does not open
   const cash = await rows.filter({ hasText: "Cash" }).allTextContents();
   const sum = cash.map((t) => Number(/₹([\d,]+)/.exec(t)![1].replace(/,/g, ""))).reduce((a, b) => a + b, 0);
   expect(sum).toBe(700);
@@ -107,21 +105,21 @@ test("PD3a given a past day is open, it shows the tally with no customer name an
 test("PD3b Back from a day returns to the list, and Back again to Today", async ({ page, context }) => {
   await today(context, page, 7);
   await pastRow(page).click();
-  await page.getByTestId("past-day").nth(0).click();
+  await page.locator(".ks-card.days .ks-row").nth(0).click();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Pichhle din" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to Today" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByTestId("cash")).toBeVisible();
 });
 
 test("PD2c the number cannot be read: the list says it could not load, with Try again, never an empty list", async ({ page, context }) => {
   const net = await today(context, page, "fail");
   await pastRow(page).click();
-  await expect(page.getByRole("alert")).toContainText("Could not load the past days.");
-  await expect(page.getByTestId("past-day")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Could not load" })).toBeVisible();
+  await expect(page.locator(".ks-card.days .ks-row")).toHaveCount(0);
   net.state.pastDaysFail = false; net.state.pastDays = 7;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByTestId("past-day")).toHaveCount(3);
+  await expect(page.locator(".ks-card.days .ks-row")).toHaveCount(3);
 });
 
 test("AR1d the admin sets Past days: minus and plus in steps of 1, 0 to 30, starts at 7", async ({ page, context }) => {

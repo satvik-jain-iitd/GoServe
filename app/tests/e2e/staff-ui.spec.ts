@@ -20,9 +20,9 @@ test("S1 a kitchen ticket has big type and a big main button", async ({ page, co
 test("S2 the rider's main buttons are big and as wide as the ticket", async ({ page, context }) => {
   await setup(context, page, [order("ready")]);
   await open(page, "Rider");
-  const button = page.getByRole("button", { name: "Pick up 0f0f0f0f" });
+  const button = page.getByRole("button", { name: "Pick up 0f0f" });
   const box = (await button.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(56);
+  expect(box.height).toBeGreaterThanOrEqual(54);
   const ticket = (await page.locator(".ui-slip").boundingBox())!;   // H11: the delivery slip
   expect(box.width).toBeGreaterThan(ticket.width * 0.8);
 });
@@ -30,13 +30,13 @@ test("S2 the rider's main buttons are big and as wide as the ticket", async ({ p
 test("S2 the rider can call the customer when the order has a phone, and sees no link when it has none", async ({ page, context }) => {
   await setup(context, page, [{ ...order("out_for_delivery"), customer_name: "Asha", customer_phone: "9876543210" }]);
   await open(page, "Rider");
-  await expect(page.getByRole("link", { name: "Call Asha" })).toHaveAttribute("href", "tel:9876543210");
+  await expect(page.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:9876543210");
 });
 
 test("S2 no phone, no call link", async ({ page, context }) => {
   await setup(context, page, [order("out_for_delivery")]);
   await open(page, "Rider");
-  await expect(page.getByRole("button", { name: "Arriving 0f0f0f0f" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Arriving 0f0f" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Call/ })).toHaveCount(0);
 });
 

@@ -37,9 +37,10 @@ test("RT5 across midnight India: Could not deliver? at the second door marks onl
   await crossMidnight(page);
   await expect(page.getByText("Customer 2")).toBeVisible();
   await page.getByRole("button", { name: "Could not deliver?" }).click();
+  await page.getByRole("button", { name: "Nobody at the door" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Not delivered", exact: true }).click();
   await expect(page.getByText("Customer 3")).toBeVisible();
-  expect(net.calls.rpc.filter((c) => c.name === "rider_refused").map((c) => c.body)).toEqual([{ p_order: IDS[1] }]);
+  expect(net.calls.rpc.filter((c) => c.name === "rider_refused_v2").map((c) => c.body)).toEqual([{ p_order: IDS[1], p_code: "nobody", p_note: null }]);
   expect(net.calls.status).toEqual([]);
 });
 
@@ -49,11 +50,11 @@ test("Story 229 at midnight India: a cash delivery of 23:59 leaves Today and sho
   net.state.kitchens = [KITCHEN];
   await page.goto("/rider/");
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(page.getByRole("button", { name: /No\. 0f0f0f0f/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Order 0f0f/ })).toBeVisible();
   await expect(page.getByTestId("cash")).toContainText("₹640");
   await expect(page.getByTestId("older-cash")).toHaveCount(0);
   await crossMidnight(page);
-  await expect(page.getByRole("button", { name: /No\. 0f0f0f0f/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Order 0f0f/ })).toHaveCount(0);
   await expect(page.getByTestId("older-cash")).toContainText("Purana cash baaki");
   await expect(page.getByTestId("older-cash")).toContainText("₹640");
 });

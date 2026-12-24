@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const dir = resolve(import.meta.dirname, "../e2e/locked");
-const BUILT = /^(an-|v3-|mm-0(0|1|2)|so-02|zp-01|zp-02|zp-03[0-3]|ph-c-(002|food|foot)|ai-c-(why|cancel|feedback|love|photo|you|data)|kd-|mm-04[01]|ai-k-said)/;   // stages 2 to 5: from the opening to what is asked after the meal, and the kitchen
+const BUILT = /^(an-|v3-|mm-0(0|1|2)|so-02|zp-01|zp-02|zp-03[0-3]|ph-c-(002|food|foot)|ai-c-(why|cancel|feedback|love|photo|you|data)|kd-|mm-04|mm-05[01]|ai-k-said|ph-k-veg|rd-|ph-r-loc)/;   // stages 2 to 6: from the opening to what is asked after the meal, the kitchen, the rider
 const REASON: [RegExp, string][] = [
   [/^an-/, "stills of the opening film; tests/unit/start.test.ts holds its numbers"],
 ];

@@ -13,9 +13,9 @@ test("TC R5.1 on a small phone, older cash due is on top of Today, Pichhle din o
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByTestId("older-cash")).toContainText("₹420");
   await page.getByRole("button", { name: /^Pichhle din/ }).click();
-  await page.getByTestId("past-day").first().click();
+  await page.locator(".ks-card.days .ks-row").first().click();
   await expect(page.getByTestId("past-cash")).toContainText("Baaki ₹420");
   for (const t of ["Rahul", "Green Park"]) await expect(page.getByText(t)).toHaveCount(0);
-  const b = (await page.getByTestId("past-order").first().boundingBox())!;
+  const b = (await page.locator(".ks-list .ks-row").first().boundingBox())!;
   expect(b.y + b.height).toBeLessThanOrEqual(640);
 });

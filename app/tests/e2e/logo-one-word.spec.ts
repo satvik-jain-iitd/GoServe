@@ -23,13 +23,3 @@ test("L2 the admin landing is centred too", async ({ page, context }) => {
   expect(Math.abs(m.textGap)).toBeLessThan(2);
 });
 
-test("L4 the rider landing (a signed-in phone that is not a rider) is centred too", async ({ page, context }) => {
-  const net = await setup(context, page, []);
-  net.state.rider = null;
-  await page.goto("/rider/");
-  await expect(page.locator("img.ui-lockup")).toBeVisible();
-  const m = await centre(page, "Rider app · one delivery at a time");
-  expect(m.natural).toEqual([1477, 246]);
-  expect(Math.abs(m.logoGap)).toBeLessThan(2);
-  expect(Math.abs(m.textGap)).toBeLessThan(2);
-});

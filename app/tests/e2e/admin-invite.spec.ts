@@ -248,7 +248,7 @@ test("S12 (#968) with no invite waiting the admin screen still says Not an admin
 const HAS_PASSWORD = "This account also has a GoServe password. Staff sign in with Google only. Ask the owner.";
 for (const [app, path, old] of [
   ["kitchen", "/kitchen/", "Ask the admin to add this account."],
-  ["rider", "/rider/", "This Google account is not on the rider list."],
+  ["rider", "/rider/", "Ask the admin to add this account."],
   ["admin", "/admin/", "This Google account is not on the admin list."],
 ] as const) {
   test(`S14 the ${app} app says the account has a password when the claim is refused for it, in the not-staff line's place`, async ({ page, context }) => {
@@ -257,7 +257,7 @@ for (const [app, path, old] of [
     if (app === "rider") net.state.rider = null;
     net.state.claimGrant = "password";
     await page.goto(path);
-    const line = app === "kitchen" ? page.locator(".ui-ask-sub") : page.getByRole("status").filter({ hasText: /GoServe password|not on the/ });
+    const line = app !== "admin" ? page.locator(".ui-ask-sub") : page.getByRole("status").filter({ hasText: /GoServe password|not on the/ });
     await expect(line).toHaveText(HAS_PASSWORD);
     await expect(page.getByText(old)).toHaveCount(0);
   });

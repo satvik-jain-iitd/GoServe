@@ -71,7 +71,7 @@ test("AC-4 Rider Collect payment: To collect 200; an order placed at fee 0 colle
     const net = await setup(context, page, [{ ...withFee(order("out_for_delivery", new Date().toISOString(), new Date().toISOString()), fee), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9000000000" }]);
     net.state.qrObject = null;
     await page.goto("/rider/");
-    await page.getByRole("button", { name: "Arriving 0f0f0f0f" }).click();
+    await page.getByRole("button", { name: "Arriving 0f0f" }).click();
     await page.getByRole("button", { name: "Collect", exact: true }).click();
     await expect(page.getByTestId("collect-total")).toHaveText(want);
   }

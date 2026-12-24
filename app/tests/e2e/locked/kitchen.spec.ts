@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { order, setup } from "../helpers";
 import { NINE } from "../screensSteps";
-import { locked, type Options } from "./locked";
+import { locked, ref, type Options } from "./locked";
 import { phoneOf } from "./moment";
 
 type Net = Awaited<ReturnType<typeof setup>>;
@@ -54,7 +54,7 @@ for (const v of V) test(`kd-035c-${v}: this phone will not ring`, async ({ conte
   await context.addInitScript(() => { (window as unknown as { __p: string }).__p = "default"; });
   await open(context, page, `kd-035c-${v}`, [NEW1, NEW2]); await expect(page.getByText("This phone will not ring")).toBeVisible(); await still(page); await locked(page, `kd-035c-${v}`, { known: KNOWN });
 });
-for (const v of V) test(`kd-035d-${v}: no internet`, async ({ context, page }) => { await open(context, page, `kd-035d-${v}`, [NEW1]); await expect(page.getByText("Less spicy")).toBeVisible(); await context.setOffline(true); await expect(page.getByRole("status").getByText("No internet")).toBeVisible(); await still(page); await locked(page, `kd-035d-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-035d-${v}: no internet`, async ({ context, page }) => { await open(context, page, `kd-035d-${v}`, [NEW1]); await expect(page.getByText("Less spicy")).toBeVisible(); await still(page); await context.setOffline(true); await expect(page.getByRole("status").getByText("No internet")).toBeVisible(); await still(page); await locked(page, `kd-035d-${v}`, { known: KNOWN }); });
 for (const v of V) test(`kd-037-${v}: why not`, async ({ context, page }) => {
   await open(context, page, `kd-037-${v}`, [NEW1]); await page.getByRole("button", { name: "Decline 7c41" }).click(); await page.getByRole("button", { name: "A dish is sold out" }).click(); await page.getByRole("button", { name: "Rajma chawal" }).click();
   await expect(page.getByText("The customer reads")).toBeVisible(); await onSheet(page, `kd-037-${v}`);
@@ -87,3 +87,10 @@ for (const v of V) test(`kd-041b-${v}: Today, busy`, async ({ context, page }) =
 for (const v of V) test(`kd-042-${v}: the rider's cash`, async ({ context, page }) => { await open(context, page, `kd-042-${v}`, DONE); await tab(page, "Today"); await page.getByRole("button", { name: /Cash from Rahul/ }).click(); await onSheet(page, `kd-042-${v}`); });
 for (const v of ["d", "n"]) test(`mm-041e-${v}: the kitchen could not be loaded`, async ({ context, page }) => { await open(context, page, `mm-041e-${v}`, [], (n) => { n.state.kitchensDown = true; }); await tab(page, "Today"); await expect(page.getByText("Could not load")).toBeVisible(); await still(page); await locked(page, `mm-041e-${v}`, { known: KNOWN, alias: { "Hauz Khas Kitchen": "Your kitchen" } }); });
 for (const v of V) test(`ai-k-said-${v}: what customers said`, async ({ context, page }) => { await open(context, page, `ai-k-said-${v}`, DONE); await tab(page, "Today"); await page.getByRole("button", { name: /What customers said/ }).click(); await expect(page.getByText("They loved")).toBeAttached(); await still(page); await locked(page, `ai-k-said-${v}`, { known: KNOWN, alias: { "Khichdi · Better packing · Monday": "Khichdi · Better packing · yesterday", "Veg thali · Taste · Monday": "Veg thali · Taste · yesterday" } }); });
+
+// ph-k-veg is a picture of kd-035 with the marks laid over it: only the marks can be measured, the rest is held above.
+for (const v of ["d", "n"]) test(`ph-k-veg-${v}: the green or brown mark before each dish`, async ({ context, page }) => {
+  await open(context, page, `ph-k-veg-${v}`, [NEW1, NEW2], (n) => { n.state.oldDishes = ["Veg thali", "Rajma chawal"].map((id) => ({ id, veg: true })).concat([{ id: "Chhole chawal", veg: false }]); }); await expect(page.getByRole("img", { name: "Veg", exact: true })).toHaveCount(2); await expect(page.getByRole("img", { name: "Non-veg" })).toHaveCount(1); await still(page);
+  const boxes = await page.locator(".ks-dish .ui-mark").evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width]; })), want = ref(`ph-k-veg-${v}`)!.boxes.filter((b) => b.bd).map((b) => b.b);
+  expect(want).toHaveLength(3); boxes.forEach((b, i) => { expect(Math.abs(b[0] - want[i][0]), "x").toBeLessThanOrEqual(4); expect(Math.abs(b[1] - want[i][1]), "y").toBeLessThanOrEqual(4); expect(Math.abs(b[2] - 18), "size").toBeLessThanOrEqual(2); });
+});

@@ -109,7 +109,7 @@ test("KD14 the rider's cash: exactly the orders and the sum on the sheet are tak
   const b = sent(net, "kitchen_handover_v2").at(-1); expect(b.p_total_paise).toBe(31000); expect([...b.p_orders].sort()).toEqual([id("8a01aaaa"), id("8a02aaaa")]);
 });
 test("KD15 no stars yet; sign out asks first; feedback opens", async ({ context, page }) => {
-  await open(context, page, []); await tab(page, "Today"); await page.getByRole("button", { name: /What customers said.*No stars yet this week/ }).click(); await expect(page.getByRole("dialog", { name: "What customers said" })).toContainText("They come after the food is delivered."); await page.getByRole("button", { name: "Back", exact: true }).click();
+  await open(context, page, []); await tab(page, "Today"); await page.getByRole("button", { name: /What customers said.*No stars yet/ }).click(); await expect(page.getByRole("dialog", { name: "What customers said" })).toContainText("They come after the food is delivered."); await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: /Signed in/ }).click(); await expect(page.getByRole("dialog", { name: "Sign out of this phone?" })).toContainText("New orders will not ring on this phone any more."); await page.getByRole("button", { name: "Stay signed in" }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /Send feedback/ }).click(); await expect(page.getByRole("dialog")).toBeVisible();
 });

@@ -106,13 +106,6 @@ test("The no-kitchen screen keeps its button words: Deliver to a saved address",
   if (await b.count()) await expect(b).toBeVisible();
 });
 
-test("The rider app keeps its label: Deliver to", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...order("ready"), rider_id: SESSION, customer_name: "Rahul Verma", customer_phone: "9876543210", drop_lat: 28.5677, drop_lng: 77.2432 }]);
-  net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "10:00:00", closes_at: "22:00:00" }];
-  await page.goto("/rider/");
-  await expect(page.getByText("Deliver to", { exact: true })).toBeVisible();
-});
-
 for (const size of SIZES) {
   const at = `${size.width}x${size.height}`;
   test(`Nothing moves with the new words, ${at}: the menu top line`, async ({ page, context }) => {

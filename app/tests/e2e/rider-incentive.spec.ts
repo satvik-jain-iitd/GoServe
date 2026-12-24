@@ -16,7 +16,7 @@ const rider = async (context: BrowserContext, page: Page, incentive: object) => 
   await expect(page.getByTestId("cash")).toContainText("₹400");
   return net;
 };
-const row = (page: Page) => page.getByTestId("incentive");
+const row = (page: Page) => page.locator(".ks-row", { hasText: "Aaj ka incentive" });
 
 test("TI1a the incentive is on at ₹10 and 4 deliveries today: Aaj ka incentive ₹40 and 4 delivery × ₹10", async ({ page, context }) => {
   await rider(context, page, { on: true, amount_paise: 1000, log: [{ at: ago(120), on: true, amount_paise: 1000 }] });

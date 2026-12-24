@@ -75,8 +75,8 @@ test("TC A14.7 Rider Pick up (board RP3, story 1441): a first order with the gif
   net.state.kitchens = [{ id: "k", name: "Tau Ka Dhaba", address: "C-4, Lajpat Nagar II", phone: "9876500000", pin_codes: ["110016"], open: true, active: true, opens_at: "10:00:00", closes_at: "22:00:00" }];
   await page.goto("/rider/");
   const slip = page.locator(".ui-slip").first();
-  await expect(slip).toContainText("2 × Butter Chicken");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹540");   // 640 − 100
+  await expect(slip).toContainText("2Butter Chicken");
+  await expect(slip.locator(".ks-sum b")).toHaveText("₹540");   // 640 − 100
 });
 
 test("TC A14.8 Kitchen, New and Cooking: the dishes show, no gift, price or amount", async ({ page, context }) => {
