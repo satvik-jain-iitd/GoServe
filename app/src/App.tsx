@@ -68,7 +68,7 @@ import { Sheet, Waiting } from "./ui";
 import { introSeen, markIntroSeen, useStart } from "./lib/start";
 import { OfflineEmpty } from "./screens/OfflineEmpty";
 import { emailLoginOn, googleLoginOn, otpLoginOn, rememberEmailSetting, rememberGoogleSetting, rememberOtpSetting } from "./lib/otpGate";
-import { watchEmailSwitch, watchGoogleSwitch, watchOtpSwitch } from "./lib/otpSwitch";
+import { watchStatus } from "./lib/appStatus";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
 import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
@@ -164,22 +164,17 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   useEffect(() => {
     if (lock !== "customer") return;
     const giveUp = setTimeout(() => setOtpSetting((cur) => (cur === undefined ? null : cur)), 4000);   // a slow network never holds the first screen
-    const stop = watchOtpSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberOtpSetting(v); setOtpSetting(v); });   // story #1106: the last read is kept for offline
+    const stop = watchStatus(getClient(), "customer", (a) => {   // story #1106: the last read is kept for offline
+      if (a) { rememberOtpSetting(a.login.otp); rememberEmailSetting(a.login.email); rememberGoogleSetting(a.login.google); setEmailSetting(a.login.email); setGoogleSetting(a.login.google); }
+      setOtpSetting((cur) => a?.login.otp ?? (cur === undefined ? null : cur));
+    });
     return () => { clearTimeout(giveUp); stop(); };
   }, [lock, startTry]);
   // Story #1961: the email sign-in switch (settings row email_login_on). It never holds the first screen: until it is read, the last value this phone read stands in.
   const [emailSetting, setEmailSetting] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (lock !== "customer") return;
-    return watchEmailSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberEmailSetting(v); setEmailSetting(v); });
-  }, [lock]);
   const emailWay = lock === "customer" && emailLoginOn(emailSetting, window.localStorage);
   // CR-0052: Google has its own switch (settings row google_login_on, off by default). Read the same way; with no other way ready the welcome shows Google all the same.
   const [googleSetting, setGoogleSetting] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (lock !== "customer") return;
-    return watchGoogleSwitch(getClient(), (v) => { if (typeof v === "boolean") rememberGoogleSetting(v); setGoogleSetting(v); });
-  }, [lock]);
   const googleWay = lock === "customer" && googleLoginOn(googleSetting, window.localStorage);
   const wall = lock === "customer";   // the customer app's front door: a signed-out customer meets Google (or the phone code) before the menu
   const gate = lock === "customer" && otpSetting !== undefined && otpLoginOn(otpSetting, import.meta.env, window.localStorage);

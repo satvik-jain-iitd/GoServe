@@ -82,6 +82,10 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         if (state.swapDelayMs) await new Promise((r) => setTimeout(r, state.swapDelayMs));   // a slow load
         return json(route, 200, { pct, updated_by: "owner@goserve.test", updated_at: "2026-10-29T14:10:00Z" });   // #619 layer d, board A9
       }
+      if (name === "app_status_v1") {   // 24 Dec 2026: the ways to sign in, one answer; "down" on any of them: the server did not answer
+        if ([state.otpLogin, state.emailLogin, state.googleLogin].includes("down" as never)) return json(route, 500, { message: "down" });
+        return json(route, 200, { ok: true, at: 0, level: 1, login: { otp: state.otpLogin === true, email: state.emailLogin === true, google: state.googleLogin === true }, pay_online: false, paused: false, too_old: false });
+      }
       if (name === "device_save_v1") return json(route, 200, state.phoneSaved);   // CR-0175: this phone, for this app
       if (name === "device_forget_v1") return json(route, 200, { ok: true, left: 0 });
       if (name === "support_phone_get_v2") return json(route, 200, { phone: "9000000000", updated_by: "owner@goserve.test", updated_at: "2026-11-19T03:40:00Z" });   // #1659 layer 2
@@ -201,12 +205,6 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       if (name === "rate_my_order_v1") return state.rateDown ? route.abort("internetdisconnected") : json(route, 200, { ok: true });   // story #1680: one star saved
       if (name === "order_rider") return json(route, 200, state.riderCard ? [state.riderCard] : []);   // D2: the rider card
       return json(route, 200, null);
-    }
-    if (req.url().includes("/rest/v1/settings")) {   // story 829: the public read of the phone code switch (one row, name = otp_login_on)
-      const v = req.url().includes("google_login_on") ? state.googleLogin : req.url().includes("email_login_on") ? state.emailLogin : state.otpLogin;   // story #1961: the email switch is its own row
-      if (v === "down") return json(route, 500, { message: "down" });
-      if (v === null) return json(route, 406, { code: "PGRST116", message: "no rows" });
-      return json(route, 200, { value: v });
     }
     if (req.url().includes("/rest/v1/riders")) {   // A5: the rider's own row (online, location)
       if (req.method() === "GET") {

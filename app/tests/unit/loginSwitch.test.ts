@@ -1,41 +1,7 @@
-// Story #1961 (S8 of epic #1953): the email sign-in switch reads like the phone code switch, from its own settings row.
-import { describe, expect, it, vi } from "vitest";
+// Story #1961 (S8 of epic #1953): the email sign-in switch has its own row; the app hears it with the others (appStatus.test.ts).
+import { describe, expect, it } from "vitest";
 import { emailLoginOn, EMAIL_LAST_KEY } from "../../src/lib/otpGate";
-import { readEmailSwitch, readEmailSwitchAdmin, saveEmailSwitch, watchEmailSwitch } from "../../src/lib/otpSwitch";
-
-const asked: string[] = [];
-const client = (answer: { data: unknown; error: unknown }) => ({
-  from: () => ({ select: () => ({ eq: (_k: string, name: string) => { asked.push(name); return { maybeSingle: async () => answer }; } }) }),
-}) as never;
-
-describe("readEmailSwitch", () => {
-  it("reads the email_login_on row, true or false", async () => {
-    expect(await readEmailSwitch(client({ data: { value: true }, error: null }))).toBe(true);
-    expect(await readEmailSwitch(client({ data: { value: false }, error: null }))).toBe(false);
-    expect(asked.at(-1)).toBe("email_login_on");
-  });
-  it("is null when the row is missing, not a boolean, or the read fails", async () => {
-    expect(await readEmailSwitch(client({ data: null, error: null }))).toBeNull();
-    expect(await readEmailSwitch(client({ data: { value: "yes" }, error: null }))).toBeNull();
-    expect(await readEmailSwitch(client({ data: null, error: { message: "offline" } }))).toBeNull();
-  });
-});
-
-describe("watchEmailSwitch", () => {
-  it("listens on the email row only, and stops cleanly", async () => {
-    let filter = "";
-    const ch = { on: (_e: string, f: { filter: string }) => { filter = f.filter; return ch; }, subscribe: () => ch };
-    const removeChannel = vi.fn();
-    const c = { from: (client({ data: { value: true }, error: null }) as { from: unknown }).from, channel: () => ch, removeChannel } as never;
-    const seen: (boolean | null)[] = [];
-    const stop = watchEmailSwitch(c, (v) => seen.push(v), { pollMs: 0 });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(filter).toBe("name=eq.email_login_on");
-    expect(seen).toEqual([true]);
-    stop();
-    expect(removeChannel).toHaveBeenCalled();
-  });
-});
+import { readEmailSwitchAdmin, saveEmailSwitch } from "../../src/lib/otpSwitch";
 
 describe("emailLoginOn", () => {
   const store = (v: Record<string, string>) => ({ getItem: (k: string) => v[k] ?? null });
