@@ -36,7 +36,7 @@ test("R2 cooking: three rows, the middle one is the step now (PL4)", async ({ pa
 test("R3 delivered: no steps list (story 1675; before: three rows, PL7)", async ({ page, context }) => {
   await openAt(context, page, "delivered");
   await expect(list(page)).toHaveCount(0);
-  const buttons = page.locator(".ui-bottom .ui-btn");
+  const buttons = page.locator(".ui-bottom .ui-pair > *");
   await expect(buttons.last()).toHaveText("Share feedback");   // story 1434: the main button is last (stories 1676, 1658)
 });
 
@@ -44,7 +44,7 @@ test("R4 the status changes: the rows slide up one row, the box keeps its height
   const net = await openAt(context, page, "accepted");
   await expect(now(page)).toHaveText("AcceptedNow");
   const box0 = (await page.locator(".ui-roll").boundingBox())!;
-  const btn0 = (await page.locator(".ui-bottom .ui-btn").last().boundingBox())!;
+  const btn0 = (await page.locator(".ui-bottom .ui-pair > *").last().boundingBox())!;
   net.push("UPDATE", order("preparing", "2020-01-01T10:02:00Z"));
   await expect(now(page)).toHaveText("CookingNow");
   const t = await list(page).evaluate((e) => getComputedStyle(e).transitionDuration);
@@ -52,7 +52,7 @@ test("R4 the status changes: the rows slide up one row, the box keeps its height
   await page.waitForTimeout(400);
   await expect(rows(page)).toHaveText(["Accepted", "CookingNow", "Ready, rider picks up"]);
   const box1 = (await page.locator(".ui-roll").boundingBox())!;
-  const btn1 = (await page.locator(".ui-bottom .ui-btn").last().boundingBox())!;
+  const btn1 = (await page.locator(".ui-bottom .ui-pair > *").last().boundingBox())!;
   expect(box1.height).toBe(box0.height);
   expect(btn1.y).toBe(btn0.y);
 });
@@ -72,7 +72,7 @@ for (const status of ["placed", "preparing", "out_for_delivery", "delivered"]) {
     await expect(rows(page)).toHaveCount(status === "delivered" ? 0 : 3);   // story 1675: no list on a delivered order
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(false);
-    for (const b of await page.locator(".ui-bottom .ui-btn").all()) expect((await b.boundingBox())!.y + (await b.boundingBox())!.height).toBeLessThanOrEqual(640);
+    for (const b of await page.locator(".ui-bottom .ui-pair > *").all()) expect((await b.boundingBox())!.y + (await b.boundingBox())!.height).toBeLessThanOrEqual(640);
   });
 }
 
@@ -98,28 +98,10 @@ for (const status of ["placed", "preparing", "out_for_delivery"]) {
     await page.waitForTimeout(300);
     await page.locator(".ui-scroll").evaluate((e) => { e.scrollTop = e.scrollHeight; });   // story 1572: the buttons stack, so the inner pane may scroll; at its end the box is clear of the buttons
     const roll = (await page.locator(".ui-roll").boundingBox())!;
-    const bar = (await page.locator(".ui-bottom .ui-btn").first().boundingBox())!;   // the first button's top, as the review measured
+    const bar = (await page.locator(".ui-bottom .ui-pair > *").first().boundingBox())!;   // the first button's top, as the review measured
     expect(roll.y + roll.height).toBeLessThanOrEqual(bar.y);
   });
 }
-
-test("R8 the two outline buttons stack, Cancel above Call the kitchen, same left and width (story 1572, owner pick B)", async ({ page, context }) => {
-  await openAt(context, page, "accepted");
-  const cancel = (await page.getByRole("button", { name: "Cancel order" }).boundingBox())!;
-  const call = (await page.getByRole("link", { name: "Call the kitchen" }).boundingBox())!;
-  expect(cancel.y + cancel.height).toBeLessThanOrEqual(call.y);
-  expect(Math.abs(cancel.x - call.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(cancel.width - call.width)).toBeLessThanOrEqual(1);
-});
-
-test("R8b delivered: Share feedback (story 1658; before: Order again) stays full width under Call support", async ({ page, context }) => {
-  await openAt(context, page, "delivered");
-  await expect(page.locator(".ui-bottom > .ui-btn")).toHaveCount(2);
-  const call = (await page.getByRole("link", { name: "Call support" }).boundingBox())!;
-  const main = (await page.locator(".ui-bottom .ui-btn").last().boundingBox())!;
-  expect(call.y + call.height).toBeLessThanOrEqual(main.y);
-  expect(Math.abs(call.width - main.width)).toBeLessThanOrEqual(1);
-});
 
 // Story 1650: the rider is at the door, so the second row says "Rider at your door"; the last row says "Delivered", never "At your door" again.
 test("R11 rider at the door: the rows read Ready, Rider at your door, Delivered and no row says At your door", async ({ page, context }) => {

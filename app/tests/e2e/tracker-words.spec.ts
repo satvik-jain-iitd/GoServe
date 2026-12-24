@@ -21,7 +21,7 @@ test("S2 a cancelled order says there is nothing to pay once and offers Share fe
   net.push("UPDATE", order("cancelled", "2020-01-01T10:01:00Z"));
   await expect(page.locator(".ui-stamp", { hasText: "Cancelled" })).toBeVisible({ timeout: 5000 });
   await expect(page.getByText("Nothing to pay")).toHaveCount(1);
-  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();
 });
 
 test("S3 a refused cancel (cannot_cancel) tells the customer the kitchen has started cooking", async ({ page, context }) => {
@@ -30,7 +30,7 @@ test("S3 a refused cancel (cannot_cancel) tells the customer the kitchen has sta
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Cancel order" }).click();
   await page.getByRole("dialog", { name: "Cancel this order?" }).getByRole("button", { name: "Yes, cancel" }).click();
-  await expect(page.getByText("The kitchen has started cooking, so this order cannot be cancelled now. Call the kitchen if you need to.")).toBeVisible();
+  await expect(page.getByText("Cooking has started, so it cannot be cancelled now.")).toBeVisible();
 });
 
 test("S4 Orders shows the time in 12-hour form", async ({ page, context }) => {

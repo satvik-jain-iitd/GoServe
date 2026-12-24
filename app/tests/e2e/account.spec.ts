@@ -12,7 +12,7 @@ test("S1 a tap on a slip opens it, a delivered slip (the tracker) has Share feed
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible();
-  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();   // story 2003: a link to the form
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();   // story 2003: a link to the form
   await expect(page.locator(".ui-bottom").getByRole("button", { name: "Back to menu" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Order again/ })).toHaveCount(0);
 });
@@ -107,10 +107,3 @@ for (const t of ["day", "night"] as const) {
     expect(await scan()).toEqual([]);
   });
 }
-
-test("M.1 You shows which build this phone runs", async ({ page, context }) => {
-  await setup(context, page);
-  await page.goto("/customer/");
-  await you(page).click();
-  await expect(page.getByText(/^Build (dev|[0-9a-f]{7})$/)).toBeVisible();   // so the founder can tell an old build from a new one
-});

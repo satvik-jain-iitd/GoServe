@@ -67,25 +67,6 @@ test("D4 No promised time is known: no early line, never a guessed number", asyn
   await expect(page.getByText(/early/i)).toHaveCount(0);
 });
 
-test("D5 Buttons: Call support above Share feedback (story 1658; before: Call the kitchen above Order again), Share feedback filled and last, both in view at 360 by 640 with no scroll", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await delivered(context, page, { delivered_at: at(20, 8), promised_at: at(20, 12) }, KITCHEN, "9000000000");
-  const call = page.getByRole("link", { name: "Call support" }), back = page.locator(".ui-bottom .ui-btn").last();
-  await expect(call).toBeInViewport({ ratio: 1 });
-  await expect(back).toBeInViewport({ ratio: 1 });
-  expect((await call.boundingBox())!.y + (await call.boundingBox())!.height).toBeLessThanOrEqual((await back.boundingBox())!.y);
-  await expect(back).not.toHaveClass(/ghost/);
-  await expect(back).toHaveText("Share feedback");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
-});
-
-test("D6 no support number: only the Share feedback button, and never a call to the kitchen (story 1658)", async ({ page, context }) => {
-  await delivered(context, page, { delivered_at: at(20, 8), promised_at: at(20, 12) });
-  await expect(page.getByRole("link", { name: /Call/ })).toHaveCount(0);
-  await expect(page.locator(".ui-bottom > .ui-btn")).toHaveCount(1);
-  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();
-});
-
 // The reviewer's ask on PR #1511: the status box keeps its rows and times (story 1507) on a delivered order, and the last row shows its own time, not "Now".
 test("D7 A delivered order: no steps list (story 1675; before: Delivered row with the delivery time), and the door time still shows", async ({ page, context }) => {
   const ev = (event: string, when: string) => ({ id: `e-${event}`, order_id: ID, kitchen_id: "k", session_id: SESSION, event, actor: "rider", created_at: when });

@@ -16,7 +16,7 @@ type Net = Awaited<ReturnType<typeof setup>>;
 const saves = (net: Net) => net.calls.rpc.filter((c) => c.name === "device_save_v1").map((c) => c.body.p);
 const toYou = async (page: Page) => { await page.goto("/customer/"); await page.getByRole("button", { name: "You" }).click(); };
 
-test("S1 the row says Tap to turn on, a tap saves the web push and the row says On for this phone", async ({ page, context }) => {
+test("S1 the row says Tap to turn on, a tap saves the web push and the switch is on", async ({ page, context }) => {
   await stubWebPush(context);
   const net = await setup(context, page);
   await toYou(page);
@@ -26,7 +26,7 @@ test("S1 the row says Tap to turn on, a tap saves the web push and the row says 
   await row.click();
   await expect.poll(() => saves(net).length).toBe(1);
   expect(saves(net)[0]).toMatchObject({ app: "customer", kind: "web", address: "https://push.example/abc", p256dh: "PKEY", auth: "AKEY" });
-  await expect(page.getByText("On for this phone")).toBeVisible();
+  await expect(page.locator("#alerts")).toBeChecked();
   await expect(row).toBeChecked();
 });
 
@@ -38,7 +38,7 @@ test("S2 a phone wrapper that hands over a device token is registered with its p
   await page.getByRole("switch", { name: /Order alerts/ }).click();
   await expect.poll(() => saves(net).length).toBe(1);
   expect(saves(net)[0]).toEqual({ app: "customer", kind: "android", address: "tok-a" });
-  await expect(page.getByText("On for this phone")).toBeVisible();
+  await expect(page.locator("#alerts")).toBeChecked();
 });
 
 test("S2b a phone app with a token but notifications blocked: alerts stay off, nothing is registered, the web subscription is kept (story 1846, review of the train)", async ({ page, context }) => {
@@ -96,17 +96,17 @@ async function stubGranted(context: BrowserContext) {
   });
 }
 
-test("S5 alerts on can be turned off: the server row goes, the phone unsubscribes, the row says Off for this phone; on again needs no prompt (U3)", async ({ page, context }) => {
+test("S5 alerts on can be turned off: the server row goes, the phone unsubscribes, the switch is off; on again needs no prompt (U3)", async ({ page, context }) => {
   await stubGranted(context);
   const net = await setup(context, page);
   const gone = () => net.calls.rpc.filter((c) => c.name === "device_forget_v1").map((c) => c.body);
   await toYou(page);
   const row = page.getByRole("switch", { name: /Order alerts/ });
-  await expect(page.getByText("On for this phone")).toBeVisible();
+  await expect(page.locator("#alerts")).toBeChecked();
   await expect(row).toBeChecked();
   await expect(row).toBeEnabled();
   await row.click();
-  await expect(page.getByText("Off for this phone", { exact: true })).toBeVisible();
+  await expect(page.locator("#alerts")).not.toBeChecked();
   await expect(row).not.toBeChecked();
   await expect(row).toBeEnabled();
   expect(gone()).toEqual([{ p_address: "https://push.example/abc", p_app: "customer" }]);
@@ -114,10 +114,10 @@ test("S5 alerts on can be turned off: the server row goes, the phone unsubscribe
   const before = saves(net).length;
   await page.reload();
   await page.getByRole("button", { name: "You" }).click();
-  await expect(page.getByText("Off for this phone", { exact: true })).toBeVisible();   // remembered
+  await expect(page.locator("#alerts")).not.toBeChecked();   // remembered
   expect(saves(net)).toHaveLength(before);                                                     // and the start-up re-save did not bring it back
   await page.getByRole("switch", { name: /Order alerts/ }).click();
-  await expect(page.getByText("On for this phone")).toBeVisible();
+  await expect(page.locator("#alerts")).toBeChecked();
   await expect.poll(() => saves(net).length).toBe(before + 1);
   expect(await page.evaluate(() => (window as unknown as { __asked?: boolean }).__asked ?? false)).toBe(false);
 });
@@ -130,7 +130,7 @@ for (const t of ["day", "night"] as const) {
     await toYou(page);
     expect(await axeScan(page)).toEqual([]);
     await page.getByRole("switch", { name: /Order alerts/ }).click();
-    await expect(page.getByText("On for this phone")).toBeVisible();
+    await expect(page.locator("#alerts")).toBeChecked();
     expect(await axeScan(page)).toEqual([]);
   });
 }

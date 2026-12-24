@@ -13,7 +13,7 @@ test("S1 the rider taps Arriving: the step and the rider card change within 3 se
   net.state.events = [arriving];   // the row exists when the event arrives, as in the database
   net.push("INSERT", arriving, "order_events");
   await expect(page.getByText("Rider at your door")).toBeVisible({ timeout: 3000 });
-  await expect(page.getByTestId("rider-card")).toContainText("Ravi is at your door");
+  await expect(page.getByTestId("rider-card")).toContainText("Ravi is bringing your order");   // CR-0091: at the door the card keeps its words; the step and the yellow code say it
   await expect(page.getByRole("link", { name: "Call the rider" })).toBeVisible();   // story 1657: the call is in the foot, always with these words
 });
 

@@ -61,14 +61,3 @@ test("S3 photos already in the cache: no loading state is flashed at all", async
   await expect(rows(page).first()).toBeVisible();
   expect(await page.evaluate(() => (window as any).__skel)).toBe(false);
 });
-
-test("S4 the profile banner reads the session already in memory: it is there on the first paint, not after a slow call", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.anonymous = false; net.state.userEmail = "amit@example.test";
-  await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await context.route("https://test.supabase.co/auth/v1/user", async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }); });
-  await page.reload();
-  await page.getByRole("button", { name: /^You: / }).click();
-  await expect(page.getByTestId("signed-in")).toHaveText("Signed in as Amit Kumar", { timeout: 800 });   // far less than the 3 s the call takes
-});

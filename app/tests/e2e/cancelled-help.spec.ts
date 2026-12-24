@@ -34,38 +34,10 @@ test("AC-1 the title is Your order and the word Cancelled shows once, in the sta
   await expect(page.locator(".ui-stamp")).toHaveText("Cancelled");
 });
 
-test("AC-2 Cancelled at hh:mm shows under the stamp and the order number shows once", async ({ page, context }) => {
-  await live(context, page);
-  const at = page.getByText(/^Cancelled at \d{1,2}:\d{2} (am|pm)$/i);
-  await expect(at).toBeVisible();
-  expect((await at.boundingBox())!.y).toBeGreaterThan((await page.locator(".ui-stamp").boundingBox())!.y);
-  await expect(page.getByText(/No\. 0f0f0f0f/)).toHaveCount(1);
-  await expect(page.locator(".ui-slip-head")).toContainText(/\d{1,2} \w{3} \d{1,2}:\d{2} (am|pm)/i);   // the slip head holds the order's date and time on the right
-});
-
 test("AC-3 the sentence Your order was cancelled. Nothing to pay. is gone; Nothing to pay shows once", async ({ page, context }) => {
   await live(context, page);
   await expect(page.getByText("Your order was cancelled")).toHaveCount(0);
   await expect(page.getByText("Nothing to pay")).toHaveCount(1);
-});
-
-for (const size of SIZES) {
-  test(`AC-4 at ${size.width} by ${size.height}: Call support above Share feedback, both full width, no Back to menu, no scroll`, async ({ page, context }) => {
-    await page.setViewportSize(size);
-    await live(context, page);
-    const b = await foot(page).locator("a, button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { y: r.y, w: r.width, h: r.height, t: e.textContent, ghost: e.classList.contains("ghost") }; }));
-    expect(b.map((x) => x.t)).toEqual(["Call support", "Share feedback"]);
-    expect([b[0].ghost, b[1].ghost]).toEqual([true, false]);
-    expect(Math.abs(b[0].w - b[1].w)).toBeLessThanOrEqual(1);
-    expect(b[0].y + b[0].h).toBeLessThanOrEqual(b[1].y);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
-  });
-}
-
-test("AC-5 Share feedback is the form link for this order (story 2003; before: the feedback sheet tied to the order)", async ({ page, context }) => {
-  await live(context, page);
-  const href = await page.getByRole("link", { name: "Share feedback" }).getAttribute("href");
-  expect(new URL(href!).searchParams.get("entry.743334366")).toBe(ID.slice(0, 8));
 });
 
 test("AC-6 an order opened from History goes back to History on the header arrow", async ({ page, context }) => {

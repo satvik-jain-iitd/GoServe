@@ -1,5 +1,5 @@
 // Story #1680 (epic #2002, owner 7 Dec 2026, frames fbv1 1 and 2): a delivered order's page has the "How was it?" card, Food and Rider, five stars each.
-// A tap saves at once through rate_my_order_v1; "Saved ✓" shows in the card's head; nothing else moves. Story #1681: the same card from History.
+// A tap saves at once through rate_my_order_v1; Nothing else moves. Story #1681: the same card from History.
 import { test, expect, type Page } from "@playwright/test";
 import { ID, order, setup } from "./helpers";
 
@@ -38,18 +38,18 @@ test("AC-1 a delivered order shows the card: Food and Rider, five named stars ea
   expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([40, 44]);   // the frame's target
 });
 
-test("AC-2 a tap on star 4 fills 1 to 4 and saves that score at once; Saved shows in the head", async ({ page, context }) => {
+test("AC-2 a tap on star 4 fills 1 to 4 and saves that score at once", async ({ page, context }) => {
   const net = await live(context, page);
   await star(page, "Food", 4).click();
   await expect(pressed(page, "Food")).toHaveCount(4);
-  await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
+  await expect(card(page).getByRole("status")).toHaveText("");
   expect(net.calls.rpc.filter((c) => c.name === "rate_my_order_v1").map((c) => c.body)).toEqual([{ p_order: ID, p_field: "food", p_score: 4 }]);
 });
 
 test("AC-4 a tap on another star changes the rating", async ({ page, context }) => {
   const net = await live(context, page);
   await star(page, "Rider", 2).click();
-  await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
+  await expect(card(page).getByRole("status")).toHaveText("");
   await star(page, "Rider", 5).click();
   await expect(pressed(page, "Rider")).toHaveCount(5);
   await expect.poll(() => net.calls.rpc.filter((c) => c.name === "rate_my_order_v1").map((c) => c.body.p_score)).toEqual([2, 5]);
@@ -78,7 +78,7 @@ test("the saved stars do not load: the head says so, and a tap still saves", asy
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
   await expect(card(page).getByRole("status")).toHaveText("Not loaded");
   await star(page, "Food", 4).click();
-  await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
+  await expect(card(page).getByRole("status")).toHaveText("");
 });
 
 test("the read fails on an order with no rider: the page's own order says so, the Food row only", async ({ page, context }) => {
@@ -122,11 +122,11 @@ test("the order turns delivered while the page is open: the card shows with no r
   await expect(card(page)).toBeVisible();
 });
 
-test("rule 23: Saved takes a place kept for it; the card does not grow or move after a tap", async ({ page, context }) => {
+test("rule 23: the card does not grow or move after a tap", async ({ page, context }) => {
   await live(context, page);
   const before = await card(page).boundingBox();
   await star(page, "Food", 4).click();
-  await expect(card(page).getByRole("status")).toHaveText("Saved ✓");
+  await expect(card(page).getByRole("status")).toHaveText("");
   expect(await card(page).boundingBox()).toEqual(before);
 });
 

@@ -41,8 +41,8 @@ test("CR-0024 the tracker on a short phone: the shadow and See below sit on the 
   expect(Math.round(sh.y + sh.height)).toBe(Math.round(s.y));   // the shadow sits on top of the strip
   expect(Math.round(sh.height)).toBe(12);
   await expect(list).toHaveAttribute("data-cue-strip", "");
-  // the code is below the edge: nothing else points to it
-  expect((await box(page.getByTestId("delivery-code"))).y).toBeGreaterThan(edge);
+  // CR-0091: the code comes first now, so it is in sight at once; the steps are what lies below the edge
+  expect((await box(page.getByTestId("delivery-code"))).y).toBeLessThan(edge); expect((await box(page.locator(".ui-roll"))).y).toBeGreaterThan(edge - 60);
 });
 
 test("CR-0024 after the first scroll the strip goes and the shadow stays; at the end nothing shows", async ({ page, context }) => {

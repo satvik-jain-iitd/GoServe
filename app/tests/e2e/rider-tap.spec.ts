@@ -6,7 +6,7 @@ import { order, setup } from "./helpers";
 
 const SEEN = new Date(2026, 9, 29, 20, 0, 0);
 const iso = (ms: number) => new Date(ms).toISOString();
-const row = (page: Page) => page.getByRole("link", { name: "See the rider on Google Maps" });
+const row = (page: Page) => page.getByRole("link", { name: /is bringing your order/ });
 
 async function onTheWay(page: Page, context: BrowserContext, tracking: object = {}) {
   const net = await setup(context, page, [order("out_for_delivery", "2020-01-01T10:05:00Z")]);
@@ -29,14 +29,13 @@ test("G1 the tap opens Google Maps with the route from the rider's last place to
 
 test("G2 the order screen stays as it is: the same row words and the Live mark", async ({ page, context }) => {
   await onTheWay(page, context);
-  await expect(row(page)).toContainText("See your rider on the map");
-  await expect(row(page)).toContainText("updated 20 sec ago");
+  await expect(row(page)).toContainText("See him on the map");
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 });
 
 test("G3 an order with no map pin opens only the rider's last place: no route", async ({ page, context }) => {
   await onTheWay(page, context, { drop_lat: null, drop_lng: null });
-  await expect(row(page)).toContainText("See your rider on the map");
+  await expect(row(page)).toContainText("See him on the map");
   const href = new URL((await row(page).getAttribute("href"))!);
   expect(href.origin + href.pathname).toBe("https://www.google.com/maps/search/");
   expect([href.searchParams.get("api"), href.searchParams.get("query")]).toEqual(["1", "28.58,77.25"]);

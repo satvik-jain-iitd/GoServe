@@ -25,7 +25,7 @@ test("S2 the page fills the viewport on the page background, with no strip of th
   const vp = page.viewportSize()!;
   const box = (await pageOf(page).boundingBox())!;
   expect([Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, vp.width, vp.height]);
-  expect(await pageOf(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(238, 239, 230)");
+  expect(await pageOf(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
   for (const y of [2, vp.height - 2]) expect(await page.evaluate(([x, yy]) => !!document.elementFromPoint(x, yy)?.closest(".ui-you-page"), [vp.width / 2, y])).toBe(true);
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeHidden();   // nothing of the menu is reachable behind it
 });
@@ -63,8 +63,8 @@ test("S5 Look has two chips only; a fresh install is Day, and a saved By the clo
   await expect(page.getByRole("button", { name: /By the clock/ })).toHaveCount(0);
 });
 
-// Story #1173 (QA run 1, follow-up F314): in Night the You page background follows the night token; Day stays #EEEFE6.
-for (const [theme, want] of [["day", "rgb(238, 239, 230)"], ["night", "rgb(11, 18, 32)"]] as const) {
+// Story #1173 (QA run 1, follow-up F314): in Night the You page background follows the night token; Day is white, as every page (24 Dec 2026).
+for (const [theme, want] of [["day", "rgb(255, 255, 255)"], ["night", "rgb(11, 18, 32)"]] as const) {
   test(`S6 ${theme}: the You page background is ${want}`, async ({ page, context }) => {
     await context.addInitScript((t) => { try { localStorage.setItem("gs-theme", t); } catch { /* default */ } }, theme);
     await open(page, context);

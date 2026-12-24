@@ -6,12 +6,13 @@ import { ID, SESSION, order, setup } from "./helpers";
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 type Box = { x: number; y: number; w: number; h: number };
 // The boxes of the foot's buttons measured on the OLD css (before this story), key = "<app> <width>".
+// customer, 24 Dec 2026: his answers stand inside one bar with a 1 px edge, 20 px above the end of the screen (CR-0083)
 const BEFORE: Record<string, Box[]> = {
-  "customer 360": [{ x: 20, y: 560, w: 320, h: 56 }],
+  "customer 360": [{ x: 21, y: 565, w: 318, h: 54 }],
   "kitchen 360": [{ x: 20, y: 560, w: 320, h: 56 }],
   "rider 360": [{ x: 20, y: 495, w: 320, h: 56 }],
   "admin 360": [{ x: 20, y: 496, w: 320, h: 56 }, { x: 20, y: 560, w: 320, h: 56 }],
-  "customer 390": [{ x: 20, y: 764, w: 350, h: 56 }],
+  "customer 390": [{ x: 21, y: 769, w: 348, h: 54 }],
   "kitchen 390": [{ x: 20, y: 764, w: 350, h: 56 }],
   "rider 390": [{ x: 20, y: 699, w: 350, h: 56 }],
   "admin 390": [{ x: 20, y: 700, w: 350, h: 56 }, { x: 20, y: 764, w: 350, h: 56 }],

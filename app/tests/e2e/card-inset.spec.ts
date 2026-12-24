@@ -27,7 +27,7 @@ for (const s of [...screens, ...EXTRA]) {
         });
         if (!leaves.length) continue;
         // What is seen: a part with no fill of its own begins where its words or its typing begin, after its own padding.
-        const seen = (k: HTMLElement) => { const kr = k.getBoundingClientRect(), c = getComputedStyle(k), bare = c.backgroundColor === "rgba(0, 0, 0, 0)" && parseFloat(c.borderLeftWidth) === 0; return { left: kr.left + (bare ? parseFloat(c.paddingLeft) : 0), right: kr.right - (bare ? parseFloat(c.paddingRight) : 0) }; };
+        const seen = (k: HTMLElement) => { const kr = k.getBoundingClientRect(), c = getComputedStyle(k), bare = (c.backgroundColor === "rgba(0, 0, 0, 0)" || c.backgroundColor === card) && parseFloat(c.borderLeftWidth) === 0; return { left: kr.left + (bare ? parseFloat(c.paddingLeft) : 0), right: kr.right - (bare ? parseFloat(c.paddingRight) : 0) }; };
         const left = Math.min(...leaves.map((k) => seen(k).left)) - r.left, right = r.right - Math.max(...leaves.map((k) => seen(k).right));
         if (left < min || right < min) { const edge = leaves.find((k) => seen(k).left - r.left < min || r.right - seen(k).right < min)!; out.push(`${el.tagName.toLowerCase()}.${el.className} left ${Math.round(left)} right ${Math.round(right)} via ${edge.tagName.toLowerCase()}.${edge.className} "${(edge.textContent ?? "").trim().slice(0, 20)}"`); }
       }
