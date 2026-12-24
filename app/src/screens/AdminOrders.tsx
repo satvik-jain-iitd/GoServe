@@ -1,4 +1,5 @@
 // Orders of the admin app on the Ink v3 boards A3 and A4 (story H12, #195; story A4): today's orders, live then done, and one order with its slip, the calls, the timeline and a cancel with a reason.
+import { onWorkerWord } from "../lib/phone";
 import { useCallback, useEffect, useState } from "react";
 import { cancelOrder, doneOrders, listAlarms, listTodayOrders, liveOrders, type AdminAlarm, type AdminOrder, type KitchenRow } from "../lib/admin";
 import { dueLine, hhmm, shortId, staffLabel, trackerSteps } from "../lib/kitchen";
@@ -32,7 +33,8 @@ export function AdminOrders({ kitchens, onError, open, onOpen, onCount }: Props)
     const t = setInterval(() => void load(), POLL_MS);
     const back = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", back);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
+    const word = onWorkerWord(() => void load(), () => undefined);   // an alert came to this phone: read at once
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); word(); };
   }, [load]);
   const live = liveOrders(orders), done = doneOrders(orders);
   useEffect(() => { onCount?.(live.length, orders.length); }, [live.length, orders.length, onCount]);

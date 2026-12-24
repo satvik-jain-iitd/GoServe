@@ -137,7 +137,8 @@ const service = () => serverKey();
 const rpc = async (fn: string, body: Record<string, unknown>) => {
   const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
-  return await res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;   // a function that answers nothing (otp_grant_sweep_v1) is not a failure: this line logged one at every sign-in until 24 Dec 2026
 };
 const identify = async (token: string) => {
   const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });

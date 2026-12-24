@@ -573,7 +573,7 @@ begin
   perform set_config('request.jwt.claims', coalesce(v_was, ''), true);
   if coalesce((v ->> 'ok')::boolean, false) then
     update notices set acted_at = now(), action = p_do where id = n.id;
-    if n.kind in ('delivery', 'delivery_over', 'not_ready', 'no_answer', 'how') then perform notice_close(n.person, n.app, n.tag, 'answered'); end if;
+    if n.kind in ('delivery', 'delivery_over', 'not_ready', 'no_answer', 'how') then perform notice_close(n.person, n.app, n.tag, 'answered'); perform notice_call(); end if;
   end if;
   return v - 'order';   -- a phone key never reads an order
 exception when others then
@@ -606,6 +606,7 @@ begin
   if not is_admin() then return jsonb_build_object('ok', false, 'error', 'not_allowed', 'message', 'Only an admin can do this.'); end if;
   insert into order_claims (order_id, by_user) select o.id, auth.uid() from orders o where o.kitchen_id = p_kitchen and o.status = 'placed' and kitchen_can_accept(o) on conflict do nothing;
   perform notice_close(x, 'admin', 'no_answer:' || p_kitchen, 'on_it') from notice_admin_people() x;
+  perform notice_call();   -- the other phones fall silent now, not with the next step of the clock
   return jsonb_build_object('ok', true);
 end $$;
 create function how_was_it_v1(p_order uuid, p_good boolean) returns jsonb   -- Good is five stars for the food, Not good is two; the page asks what went wrong

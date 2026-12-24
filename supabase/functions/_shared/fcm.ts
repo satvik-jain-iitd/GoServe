@@ -5,7 +5,6 @@ type ServiceAccount = {
   project_id: string;
   client_email: string;
   private_key: string;
-  token_uri?: string;   // stands in Google's own file; a test points it at its own server
 };
 
 const b64url = (bytes: Uint8Array): string => {
@@ -65,7 +64,7 @@ export const noticeAndroid = ({ message: m, ttl }: Row): { priority: "HIGH" | "N
   ...(m.level === "ring" || m.stop ? {} : { collapse_key: m.tag }),
 });
 
-export const fcm = (): Push => {
+export const fcm = (get: typeof fetch = fetch): Push => {
   const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
   if (!raw) throw new Error("FCM_SERVICE_ACCOUNT is not set");
   const sa = JSON.parse(raw) as ServiceAccount;
@@ -83,7 +82,7 @@ export const fcm = (): Push => {
   };
   const login = async (): Promise<string> => {
     const now = Math.floor(Date.now() / 1000);
-    const tokenUrl = sa.token_uri ?? "https://oauth2.googleapis.com/token";
+    const tokenUrl = "https://oauth2.googleapis.com/token";
 
     const enc = new TextEncoder();
     const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
@@ -109,7 +108,7 @@ export const fcm = (): Push => {
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(signingInput));
     const jwt = `${signingInput}.${b64url(new Uint8Array(sig))}`;
 
-    const res = await fetch(tokenUrl, {
+    const res = await get(tokenUrl, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -124,10 +123,9 @@ export const fcm = (): Push => {
     return cachedToken;
   };
 
-  const base = Deno.env.get("FCM_BASE") ?? "https://fcm.googleapis.com";   // a test points it at its own server
   const post = async (message: Record<string, unknown>): Promise<{ gone: boolean }> => {
     const accessToken = await getAccessToken();
-    const res = await fetch(`${base}/v1/projects/${sa.project_id}/messages:send`, {
+    const res = await get(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: "POST",
       headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
       body: JSON.stringify({ message }),

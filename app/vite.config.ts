@@ -69,7 +69,7 @@ const headers = (): Plugin => ({
   } },
   // The tests run on `vite preview`, which knows nothing of Cloudflare's file: it sends the same headers, so every browser test runs under the real rules.
   configurePreviewServer(server) {
-    const file = resolve(__dirname, "dist/_headers");
+    const file = resolve(server.config.root, server.config.build.outDir, "_headers");
     const all = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("  ")).map((l) => { const at = l.indexOf(":"); return [l.slice(2, at), l.slice(at + 1).trim()] as const; }) : [];
     server.middlewares.use((_req, res, next) => { for (const [k, v] of all) if (k !== "Strict-Transport-Security") res.setHeader(k, v); next(); });
   },

@@ -54,37 +54,30 @@ Deno.test("noticeAndroid: a ring is never folded into another; words without a s
   assertEquals(noticeAndroid(row({ level: "silent", stop: true })), { priority: "HIGH", ttl: "3600s" });
 });
 
-// A small Google of our own: the login and the send, on this machine only.
+// A small Google of our own: the login and the send.
 const google = (answer: (n: number) => Response) => {
-  const seen = { logins: 0, sends: 0 };
-  const srv = Deno.serve({ port: 0, onListen: () => {} }, async (req) => {
-    await req.body?.cancel();
-    if (new URL(req.url).pathname === "/token") { seen.logins++; await new Promise((r) => setTimeout(r, 20)); return Response.json({ access_token: `t${seen.logins}`, expires_in: 3600 }); }
+  const seen = { logins: 0, sends: 0, urls: new Set<string>() };
+  const get = (async (url: string) => {
+    seen.urls.add(url);
+    if (url.endsWith("/token")) { seen.logins++; await new Promise((r) => setTimeout(r, 20)); return Response.json({ access_token: `t${seen.logins}`, expires_in: 3600 }); }
     return answer(++seen.sends);
-  });
-  return { seen, base: `http://127.0.0.1:${(srv.addr as Deno.NetAddr).port}`, stop: () => srv.shutdown() };
+  }) as unknown as typeof fetch;
+  return { seen, get };
 };
 const head = (w: string) => `-----${w} PRIVATE ${"KEY"}-----`;   // made fresh in every run, never a real key
-const withKey = async (base: string, run: () => Promise<void>) => {
+const free = Deno.permissions.querySync({ name: "env" }).state === "granted";   // the plain check run may not set a variable; the full suite may
+Deno.test({ name: "fcm: twenty at once ask Google for one login; a dead phone is gone; a login taken back is asked for again", ignore: !free, fn: async () => {
   const k = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
   const pem = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("pkcs8", k.privateKey))));
-  Deno.env.set("FCM_SERVICE_ACCOUNT", JSON.stringify({ project_id: "p", client_email: "e@test", private_key: [head("BEGIN"), pem, head("END"), ""].join("\n"), token_uri: `${base}/token` }));
-  Deno.env.set("FCM_BASE", base);
-  try { await run(); } finally { Deno.env.delete("FCM_SERVICE_ACCOUNT"); Deno.env.delete("FCM_BASE"); }
-};
-
-const free = ["env", "net"].every((name) => Deno.permissions.querySync({ name } as Deno.PermissionDescriptor).state === "granted");   // the plain check run has neither; the full suite has both
-Deno.test({ name: "fcm: twenty at once ask Google for one login; a dead phone is gone; a login taken back is asked for again", ignore: !free, fn: async () => {
+  Deno.env.set("FCM_SERVICE_ACCOUNT", JSON.stringify({ project_id: "p", client_email: "e@test", private_key: [head("BEGIN"), pem, head("END"), ""].join("\n") }));
   const g = google((n) => n === 21 ? Response.json({ error: { status: "NOT_FOUND" } }, { status: 404 }) : n === 22 ? Response.json({ error: {} }, { status: 401 }) : Response.json({ name: "x" }));
   try {
-    await withKey(g.base, async () => {
-      const f = fcm();
-      const all = await Promise.all(Array.from({ length: 20 }, () => f.notice!(row())));
-      assertEquals([all.every((a) => !a.gone), g.seen.logins, g.seen.sends], [true, 1, 20]);
-      assertEquals(await f.notice!(row()), { gone: true });
-      await assertRejects(() => f.notice!(row()), Error, "401");
-      assertEquals(await f.notice!(row()), { gone: false });
-      assertEquals(g.seen.logins, 2);
-    });
-  } finally { await g.stop(); }
+    const f = fcm(g.get);
+    const all = await Promise.all(Array.from({ length: 20 }, () => f.notice!(row())));
+    assertEquals([all.every((a) => !a.gone), g.seen.logins, g.seen.sends], [true, 1, 20]);
+    assertEquals(await f.notice!(row()), { gone: true });
+    await assertRejects(() => f.notice!(row()), Error, "401");
+    assertEquals(await f.notice!(row()), { gone: false });
+    assertEquals([g.seen.logins, [...g.seen.urls].sort()], [2, ["https://fcm.googleapis.com/v1/projects/p/messages:send", "https://oauth2.googleapis.com/token"]]);
+  } finally { Deno.env.delete("FCM_SERVICE_ACCOUNT"); }
 } });
