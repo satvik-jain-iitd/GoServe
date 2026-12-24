@@ -36,7 +36,8 @@ test("A2 turning UPI at the door on saves, is still on after a reload, and the c
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Add Butter Chicken" }).click();
   await page.getByRole("button", { name: /View bill/ }).click();
-  await expect(page.getByRole("radio", { name: /^UPI at the door/ })).toBeVisible();   // the customer's bill offers it
+  await page.getByRole("button", { name: /^Pay using/ }).click();
+  await expect(page.getByRole("dialog", { name: "Pay using" }).getByRole("radio", { name: /^UPI/ })).toBeVisible();   // the customer's bill offers it
 });
 
 test("A2b turning UPI at the door off saves and the customer's bill no longer offers it", async ({ page, context }) => {

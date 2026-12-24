@@ -10,18 +10,18 @@ const MENU = [
   { id: "d3", name: "Gulab Jamun", price_paise: 9000, image_url: null, image_credit: null, veg: true, category: "Sweet" },
 ];
 
-test("S1 the hero shows the veg and non-veg thali, the sections hold the other dishes, and Add turns into a stepper", async ({ page, context }) => {
+test("S1 today's thalis stand first, the sections hold the other dishes, and Add turns into a stepper", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = MENU;
   await page.goto("/customer/");
-  const hero = page.getByRole("region", { name: "Today's thali" });
-  await expect(hero.getByRole("button", { name: "Add Veg Thali" })).toBeVisible();
-  await expect(hero.getByRole("link", { name: "Non-veg thali" })).toBeVisible();
+  const today = page.getByRole("region", { name: "Today's thali" });
+  await expect(today).toHaveCount(2);
+  await expect(today.first().getByRole("button", { name: "Add Veg Thali" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Main" })).toBeVisible();
   await page.getByRole("button", { name: "Add Dal Makhani" }).click();
   await expect(page.getByRole("button", { name: "Add Dal Makhani" })).toHaveCount(0);
   await page.getByRole("button", { name: "More Dal Makhani" }).click();
-  await expect(page.getByRole("button", { name: /View bill \(2\)/ })).toContainText("₹440");
+  await expect(page.getByRole("button", { name: /^2 items, ₹440\. View bill/ })).toBeVisible();
   await page.getByRole("button", { name: "Less Dal Makhani" }).click();
   await page.getByRole("button", { name: "Less Dal Makhani" }).click();
   await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);
@@ -46,7 +46,7 @@ test("S3 tapping a dish photo opens the Dish sheet; Add puts the chosen number i
   await expect(sheet.locator(".ui-dish-price")).toHaveText("₹640");   // story 1694: the head carries price x count
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /View bill \(2\)/ })).toContainText("₹640");
+  await expect(page.getByRole("button", { name: /^2 items, ₹640\. View bill/ })).toBeVisible();
 });
 
 test("S4 the Filter sheet filters by ticked categories and closes with Show dishes (story 972: the jump list is gone)", async ({ page, context }) => {
@@ -68,7 +68,7 @@ test("S5 a closed kitchen shows its menu with Add switched off and says when it 
   net.state.kitchens = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: false, active: true, lat: null, lng: null, opens_at: "10:00:00" }];
   await page.goto("/customer/");
   await typePlace(page, "110016");
-  await expect(page.getByText("Kitchen closed. Opens at 10:00 am.")).toBeVisible();
+  await expect(page.getByText("You can look at the menu. Ordering starts at 10 am.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
 });
 

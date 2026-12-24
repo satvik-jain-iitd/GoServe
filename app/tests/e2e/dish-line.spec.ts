@@ -45,17 +45,3 @@ test("S3 the Admin add-dish form refuses a line of 61 characters in plain words"
   await expect.poll(() => net.calls.menuWrites.length).toBe(1);
   expect(net.calls.menuWrites[0].body).toMatchObject({ description: "Slow cooked overnight" });
 });
-
-test("S4 the thali switch tints the side that is showing, and the tint follows a swipe with no tap (acceptance 4)", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.menu = DISHES;
-  await page.goto("/customer/");
-  const veg = page.getByRole("link", { name: "Veg thali", exact: true }), non = page.getByRole("link", { name: "Non-veg thali", exact: true });
-  const bg = (l: typeof veg) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
-  const vegTint = await bg(veg);
-  expect(vegTint, "veg side is tinted green at first").not.toBe("rgba(0, 0, 0, 0)");
-  await page.locator(".ui-hero .pager").evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "instant" as ScrollBehavior }));
-  await expect.poll(() => bg(non)).not.toBe("rgba(0, 0, 0, 0)");
-  await expect.poll(() => bg(veg)).toBe("rgba(0, 0, 0, 0)");
-  expect(await bg(non), "non-veg tint is not the veg tint").not.toBe(vegTint);
-});

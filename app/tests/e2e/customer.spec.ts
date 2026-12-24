@@ -6,7 +6,7 @@ import { placeAt } from "./helpers";
 const SESSION = "7e57ab1e-0000-4000-8000-0000000000a1";
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: SESSION, role: "authenticated", is_anonymous: true, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+const JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: SESSION, role: "authenticated", is_anonymous: false, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 const MENU = [
   { id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: "https://img.test/a.jpg", image_credit: "File:A.jpg, CC BY-SA 4.0, Wikimedia Commons" },
   { id: "d2", name: "Samosa (2 pieces)", price_paise: 6050, image_url: "https://img.test/b.jpg", image_credit: "File:B.jpg, CC0, Wikimedia Commons" },

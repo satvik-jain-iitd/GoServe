@@ -51,7 +51,7 @@ export function sheetOnlyWithNoPlace() {
   test("No place at all, a new phone of a customer with saved addresses: the sheet shows, as today", async ({ page, context }) => {
     await open(context, page, { perm: "prompt", pos: "never" }, { chosen: false });
     await expect(sheet(page)).toBeVisible();
-    await expect(sheet(page).getByRole("button", { name: /^Home\b/ })).toHaveAttribute("aria-current", "true");   // the address used last is offered, ticked
+    await expect(sheet(page).getByRole("button", { name: "Serve at Home" })).toHaveAttribute("aria-current", "true");   // the address used last is offered, ticked
   });
 
   test("I ask for it: with a chosen place, I tap the place at the top, and the place chooser opens", async ({ page, context }) => {

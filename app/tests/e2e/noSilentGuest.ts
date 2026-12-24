@@ -31,7 +31,7 @@ async function guestSignups(context: BrowserContext, net: Awaited<ReturnType<typ
 }
 const dropLogin = (page: Page) => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("sb-")) localStorage.removeItem(k); });
 const bag = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("gs-draft") ?? "{}").cart);
-const wall = (page: Page) => expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+const wall = (page: Page) => expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
 
 export function noSilentGuest() {
   test("G1 the app opens with the stored login gone and a real owner on the phone: the wall shows, no order is sent, the bag stays", async ({ page, context }) => {

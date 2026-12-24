@@ -11,7 +11,7 @@ const JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: SESSION, role: "a
 export const ID = "0f0f0f0f-1111-4222-8333-444444444444";
 export const order = (status: string, updated = "2020-01-01T10:00:00Z", created = "2020-01-01T10:00:00Z") => ({
   id: ID, session_id: SESSION, kitchen_id: "k-1", client_order_key: "k1", status, address: "Flat 4, Green Park",
-  items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 2, price_paise: 32000 }], total_paise: 64000, created_at: created, updated_at: updated,
+  items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 2, price_paise: 32000 }], total_paise: 64000, created_at: created, updated_at: updated, ...(status === "delivered" ? { paid_by: "cash" } : {}),   // the server writes down how it was paid the moment it is given
 });
 
 export const decisionOf = (over: object = {}) => ({
@@ -32,7 +32,7 @@ export async function shownHours(page: Page, kitchen: object) {
   await page.clock.install({ time: NOON_INDIA });
   Object.assign(kitchen, { opens_at: "00:00:00", closes_at: "23:59:00" });
 }
-export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true, intro = false } = {}) {
+export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true, intro = false, alerts = false } = {}) {
   // Design review card CR-0003: the welcome's intro plays on the first open of a phone and holds the buttons back for about 5 s. A spec gets a phone that
   // has seen it, unless it asks for the intro (intro: true).
   // CR-0080: the opening plays on every open. A spec that is not about it does what a person in a hurry does: one tap, which goes straight on.
@@ -41,6 +41,8 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     const tap = () => { const o = document.querySelector(".ui-open:not([data-tapped])"); if (o) { o.setAttribute("data-tapped", ""); o.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); o.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); } };
     new MutationObserver(tap).observe(document, { childList: true, subtree: true });
   });
+  // CR-0107: a phone with no answer about alerts is asked before anything else. A spec that is not about it gets a phone that has answered (alerts: true asks).
+  if (!alerts) await context.addInitScript(() => { try { window.localStorage.setItem("gs_alerts_asked", "1"); } catch { /* blocked */ } });
   // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.
   if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) { window.localStorage.setItem("gs-pin", p.pin); window.localStorage.setItem("gs-place", JSON.stringify(p)); } } catch { /* blocked */ } }, placeAt(pin));
   const calls: Calls = { place: [], riderWrites: [], customerWrites: [], menuReads: [], menuWrites: [], uploads: [], uploadMeta: [], kitchenWrites: [], signups: 0, status: [], decide: [], health: [], feedback: [], confirm: [], rpc: [], orderReads: [], staffReads: [], riderReads: [], sim: [], geocode: [], places: [], serve: [], addressWrites: [], recentWrites: [], engine: [] };
@@ -57,8 +59,8 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (req.url().includes("/functions/v1/otp/ready")) return state.otpReady === null ? json(route, 502, { ok: false }) : json(route, 200, { ok: true, ready: state.otpReady });   // story #1959
-    if (req.url().includes("/auth/v1/signup")) {
-      calls.signups++;
+    if (req.url().includes("/auth/v1/signup") || req.url().includes("grant_type=refresh_token")) {   // a refresh gives the same user as the server knows him now
+      if (req.url().includes("/signup")) calls.signups++;
       return json(route, 200, { access_token: JWT, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r",
         user: { id: SESSION, aud: "authenticated", role: "authenticated", is_anonymous: state.anonymous, app_metadata: {}, email: state.userEmail ?? undefined, user_metadata: state.anonymous || state.phoneUser ? {} : { full_name: "Amit Kumar" }, created_at: new Date().toISOString() } });
     }
@@ -243,7 +245,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     if (req.url().includes("/rest/v1/addresses")) {   // story #976: the customer's saved addresses (row level security shows only their own rows)
       const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
       calls.addressWrites.push({ method: req.method(), body: req.postData() ? JSON.parse(req.postData()!) : null });
-      if (req.method() === "GET") return json(route, 200, [...state.addresses].sort((a, b) => b.last_used_at.localeCompare(a.last_used_at)));
+      if (req.method() === "GET") return json(route, 200, [...state.addresses].map((a) => ("house" in a ? a : { ...a, house: String((a as { address?: string }).address ?? "").split(",")[0] || null })).sort((a, b) => b.last_used_at.localeCompare(a.last_used_at)));   // a row of a spec that says nothing of the house line has one, as every row saved since story 1421; house: null is an old one
       if (req.method() === "POST") {
         const row = { id: `a${state.addresses.length + 1}`, lat: null, lng: null, last_used_at: new Date().toISOString(), ...JSON.parse(req.postData() ?? "{}") };
         state.addresses.push(row);

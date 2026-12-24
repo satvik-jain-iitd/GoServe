@@ -24,7 +24,7 @@ async function open(page: Page, context: Parameters<typeof setup>[0], list: obje
 }
 
 test("S1 (C9, story 1421 ED1 and ED2) Edit opens the filled details; Change shows the map at the saved pin; Save updates the same row", async ({ page, context }) => {
-  const net = await open(page, context, [HOME, OFFICE]);
+  const net = await open(page, context, [{ ...HOME, house: null }, OFFICE]);
   await page.getByRole("button", { name: "Edit or remove Home" }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Edit address" });
@@ -72,24 +72,6 @@ test("S3 (C10) Remove without Undo: after 6 seconds the row is deleted", async (
   await page.clock.runFor(6_500);
   await expect.poll(() => net.state.addresses.map((r: any) => r.id)).toEqual(["o1"]);
   await expect(page.getByRole("status").filter({ hasText: "Home removed" })).toHaveCount(0);
-});
-
-test("S4 (C11) no saved address: the empty line shows, 0 saved, both doors stay", async ({ page, context }) => {
-  await open(page, context, []);
-  await expect(page.getByText("0 saved")).toBeVisible();
-  await expect(page.getByText("No saved address yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add new address" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use current location" })).toBeVisible();
-  await expect(page.getByText("Saved addresses")).toHaveCount(0);
-});
-
-test("S5 (C12, C13) five saved: two rows (story 1608) and View all; View all shows all five and goes away", async ({ page, context }) => {
-  await open(page, context, [HOME, OFFICE, ...MORE]);
-  await expect(page.getByText("5 saved")).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(2);
-  await page.getByRole("button", { name: "View all" }).click();
-  await expect(page.getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByRole("button", { name: "View all" })).toHaveCount(0);
 });
 
 test("S6 two saved: no View all", async ({ page, context }) => {

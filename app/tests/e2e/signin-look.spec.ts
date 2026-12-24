@@ -34,7 +34,7 @@ test("A2 the longest email (254 characters) stays inside its box and the page do
   expect(w.box).toBeLessThanOrEqual(320);
   await slip(page).getByRole("button", { name: "Continue" }).click();
   await expect(slip(page).getByRole("heading", { name: "Set a password" })).toBeVisible();   // the "For <email>" line of the password step
-  const sent = await page.evaluate(() => { const e = document.querySelector<HTMLElement>(".ui-welcome-sub")!; return { right: e.getBoundingClientRect().right, doc: document.scrollingElement!.scrollWidth - innerWidth }; });
+  const sent = await page.evaluate(() => { const e = document.querySelector<HTMLElement>("h1 + p")!; return { right: e.getBoundingClientRect().right, doc: document.scrollingElement!.scrollWidth - innerWidth }; });
   expect(sent.doc).toBeLessThanOrEqual(0);
   expect(sent.right).toBeLessThanOrEqual(320);
 });

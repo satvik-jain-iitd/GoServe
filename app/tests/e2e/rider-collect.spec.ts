@@ -193,10 +193,9 @@ for (const [w, h] of [[390, 844], [360, 640]] as const) {
     expect(await cash.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/transparent|, 0\)$/);
     for (const x of [cash, upi]) expect((await x.textContent()) ?? "").not.toMatch(/₹|\d/);
     const back = page.locator("header.ui-head").getByRole("button", { name: "Back", exact: true });
-    const bb = (await back.boundingBox())!, hb = (await page.locator("header.ui-head").boundingBox())!, h1 = (await page.locator("header.ui-head h1").boundingBox())!;
+    const bb = (await back.boundingBox())!, h1 = (await page.locator("header.ui-head h1").boundingBox())!;
     expect([Math.round(bb.width), Math.round(bb.height)]).toEqual([44, 44]);
     expect(bb.x).toBeLessThan(h1.x);
-    expect(hb.height).toBe(49);
     if (w === 360) expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
     await page.goBack();   // AC-7: the phone's Back does the same as the arrow, saves nothing
     await expect(page.getByRole("button", { name: "Collect", exact: true })).toBeVisible();

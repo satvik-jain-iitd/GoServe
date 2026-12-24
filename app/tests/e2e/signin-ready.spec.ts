@@ -12,6 +12,7 @@ async function open(page: Page, context: BrowserContext, answers: Answer[]) {
   const net = await setup(context, page, [], { guest: true });
   net.state.emailLogin = true;
   net.state.otpLogin = true;
+  net.state.googleLogin = true;
   const asked: number[] = [];
   await page.route("https://test.supabase.co/functions/v1/otp/ready", async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
@@ -24,8 +25,8 @@ async function open(page: Page, context: BrowserContext, answers: Answer[]) {
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible({ timeout: 8000 });
   return asked;
 }
-const names = (page: Page) => page.locator(".ui-ways .ui-btn").evaluateAll((bs) => bs.map((b) => b.textContent!.trim()));
-const tops = (page: Page) => page.locator(".ui-ways .ui-btn").evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+const names = (page: Page) => page.getByRole("group", { name: "Ways to sign in" }).getByRole("button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
+const tops = (page: Page) => page.getByRole("group", { name: "Ways to sign in" }).getByRole("button").evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().left)));
 const flip = (page: Page, state: "hidden" | "visible") => page.evaluate((s) => {
   Object.defineProperty(document, "visibilityState", { value: s, configurable: true });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -39,10 +40,10 @@ test("R1 a ready call that fails at once is asked again inside the wait, and the
 
 test("R2 a slow first answer: two ways show, nothing moves while the page is looked at, the mobile way comes when the page is back in front", async ({ page, context }) => {
   await open(page, context, [{ status: 200, delayMs: 6000 }, { status: 200 }]);
-  expect(await names(page)).toEqual(["Continue with email", "Continue with Google"]);
+  expect(await names(page)).toEqual(["Continue with Google", "Continue with email"]);
   const before = await tops(page);
   await page.waitForTimeout(3500);   // the slow answer lands while the welcome is on screen
-  expect(await names(page)).toEqual(["Continue with email", "Continue with Google"]);
+  expect(await names(page)).toEqual(["Continue with Google", "Continue with email"]);
   expect(await tops(page)).toEqual(before);
   await flip(page, "hidden");
   await flip(page, "visible");

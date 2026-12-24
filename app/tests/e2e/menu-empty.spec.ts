@@ -14,9 +14,9 @@ test("S1 zero dishes and the network on: the menu shows the empty box, not the o
   const net = await setup(context, page);
   net.state.menu = [];
   await page.goto("/customer/");
-  await expect(page.getByText("No dishes on the menu yet.")).toBeVisible();
-  await expect(page.getByText("Hauz Khas Kitchen is still adding its dishes. Nothing to order right now.")).toBeVisible();
-  await expect(page.getByText("Nothing listed yet.")).toBeVisible();
+  await expect(page.getByText("The menu is on its way")).toBeVisible();
+  await expect(page.getByText("The kitchen is still adding its dishes.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tell me when the menu is ready" })).toBeVisible();
   await expect(page.getByText("Could not connect to the internet.")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();   // the header and tabs stay
   await expect(page.getByRole("button", { name: /^(Home|Serving at)\b/ })).toBeVisible();
@@ -27,7 +27,7 @@ test("S2 no network and nothing saved: the offline screen still shows", async ({
   net.state.menuUp = false;
   await page.goto("/customer/");
   await expect(page.getByText("Could not connect to the internet.")).toBeVisible();
-  await expect(page.getByText("No dishes on the menu yet.")).toHaveCount(0);
+  await expect(page.getByText("The menu is on its way")).toHaveCount(0);
 });
 
 test("S3 the server fails twice and a menu is saved: the saved menu shows, with the true line (story #930: slow, not no connection)", async ({ page, context }) => {
@@ -40,7 +40,7 @@ test("S3 the server fails twice and a menu is saved: the saved menu shows, with 
   await expect(page.getByText("Butter Chicken").first()).toBeVisible();
   await expect(page.getByText("GoServe is slow right now. Showing the menu you saw last.")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("No connection. Showing the menu you saw last.")).toHaveCount(0);
-  await expect(page.getByText("No dishes on the menu yet.")).toHaveCount(0);
+  await expect(page.getByText("The menu is on its way")).toHaveCount(0);
 });
 
 test("S4 Tell me when the menu is ready asks once and answers We will tell you", async ({ page, context }) => {
@@ -53,10 +53,10 @@ test("S4 Tell me when the menu is ready asks once and answers We will tell you",
   expect(net.calls.rpc.filter((c) => c.name === "open_alert_add_v2")).toHaveLength(1);
 });
 
-test("S5 Try another pin code goes to the pin screen", async ({ page, context }) => {
+test("S5 Change goes to his addresses", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = [];
   await page.goto("/customer/");
-  await page.getByRole("button", { name: "Try another pin code" }).click();
-  await expect(page.getByText("No dishes on the menu yet.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Change location" }).click();
+  await expect(page.getByRole("heading", { name: "Serving at", exact: true, level: 1 })).toBeVisible();
 });

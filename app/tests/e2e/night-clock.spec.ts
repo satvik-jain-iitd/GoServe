@@ -5,7 +5,7 @@ import { ID, SESSION, order, setup } from "./helpers";
 const NIGHT = new Date("2026-10-24T18:29:30Z");   // 23:59:30 India on a past day, so the test session is still valid
 const T = NIGHT.toISOString();
 const ago = (s: number) => new Date(NIGHT.getTime() - s * 1000).toISOString();
-const crossMidnight = (page: Page) => page.clock.runFor(40_000);   // 00:00:10 the next day
+const crossMidnight = async (page: Page) => { for (let s = 0; s < 40; s++) { await page.clock.runFor(1_000); await page.waitForTimeout(25); } };   // 00:00:10 the next day, second by second: a read has an end (10 s), so the answers get time to come
 const atNight = async (context: BrowserContext, page: Page, orders: object[]) => {
   const net = await setup(context, page, orders);
   net.state.clockAt = NIGHT.getTime();

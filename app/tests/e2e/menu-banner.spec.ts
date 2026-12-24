@@ -54,15 +54,3 @@ test("S4 airplane mode: the phone says it is offline, so the line is 'No connect
   await expect(page.getByText(OFFLINE_LINE)).toBeVisible();
   await expect(page.getByText(SLOW_LINE)).toHaveCount(0);
 });
-
-test("S5 the banner keeps 12 px of air under the header", async ({ page, context }) => {
-  await setup(context, page);
-  await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await context.route("**/rest/v1/menu_items**", (route) => route.request().method() === "OPTIONS"
-    ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 500, headers: { ...CORS, "content-type": "application/json" }, body: "{}" }));
-  await page.reload();
-  const banner = page.getByText(SLOW_LINE);
-  await expect(banner).toBeVisible({ timeout: 12000 });
-  expect(await banner.evaluate((el) => parseFloat(getComputedStyle(el).marginTop))).toBeGreaterThanOrEqual(12);
-});

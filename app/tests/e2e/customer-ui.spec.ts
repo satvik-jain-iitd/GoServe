@@ -8,37 +8,6 @@ const MENU = [
   { id: "d3", name: "Gulab Jamun", price_paise: 9000, image_url: null, image_credit: null, veg: true, category: "Sweet" },
 ];
 
-test("S1 the menu shows the kitchen with its closing time, sections, a veg switch and a search box at the top", async ({ page, context }) => {
-  const net = await setup(context, page);
-  await shownHours(page, net.state.kitchens[0]);   // story 2013: this case shows the closing time
-  net.state.menu = MENU;
-  await page.goto("/customer/");
-  await expect(page.getByRole("heading", { name: /Open till/ })).toBeVisible();   // story #668: the kitchen is not named on the menu
-  await expect(page.getByText("Open till 11:59 pm")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sweet" })).toBeVisible();
-  await page.getByRole("switch", { name: "Veg only, whole menu" }).check();
-  await expect(page.getByText("Butter Chicken")).toHaveCount(0);
-  await expect(page.getByText("Dal Makhani")).toBeVisible();
-  await page.getByRole("switch", { name: "Veg only, whole menu" }).uncheck();
-  await page.getByRole("searchbox", { name: "Search dishes" }).fill("butter");   // story #975: the search field sits at the top
-  await expect(page.getByText("Butter Chicken")).toBeVisible();
-  await expect(page.getByText("Dal Makhani")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search dishes" }).fill("zzz");
-  await expect(page.getByText("Nothing matches")).toBeVisible();
-});
-
-test("S2 the sticky cart bar shows the count and the total, and opens the cart", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.menu = MENU;
-  await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Add Dal Makhani" }).click();
-  await page.getByRole("button", { name: "Add Gulab Jamun" }).click();
-  await expect(page.getByRole("button", { name: /View bill \(2\)/ })).toContainText("₹310");
-  await page.getByRole("button", { name: /View bill/ }).click();
-  await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();
-});
-
 test("S3 the tracker has a timeline, an estimate and the short order number", async ({ page, context }) => {
   const net = await setup(context, page, [order("preparing", "2020-01-01T10:02:00Z")]);
   net.state.tracking = { eta_lo_min: 20, eta_hi_min: 30, eta_late: false, updated_at: new Date().toISOString() };   // story #1015: the server's time

@@ -62,10 +62,10 @@ test("Confirm makes exactly one Ola call", async ({ page, context }) => {
 test("A no is said only after the lookup", async ({ page, context }) => {
   const net = await toMap(page, context, { serve: NO });
   await expect(screen(page).getByText("Pin on the map")).toBeVisible();
-  await expect(page.getByText("Not in our area yet")).toHaveCount(0);
+  await expect(page.getByText("We don't reach here yet")).toHaveCount(0);
   await confirm(page).click();
-  await expect(page.getByText("Not in our area yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeVisible();
+  await expect(page.getByText("We don't reach here yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tell me when you come here" })).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
   expect(net.calls.geocode).toHaveLength(1);
   expect(net.calls.serve.at(-1)).toContain("pin=110016");   // the no is the answer with Ola's postal code

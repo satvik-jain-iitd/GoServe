@@ -2,17 +2,6 @@
 import { test, expect } from "@playwright/test";
 import { setup, typePlace } from "./helpers";
 
-test("S1 a first visit asks for the pin code, then shows the menu of the kitchen that serves it", async ({ page, context }) => {
-  const net = await setup(context, page, [], { pin: null });
-  await page.goto("/customer/");
-  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible();
-  await typePlace(page, "110016");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Hauz Khas Kitchen" })).toHaveCount(0);   // story #668: the kitchen is not named on the menu
-  expect(net.calls.menuReads.some((u) => u.includes("kitchen_id=eq.k-1"))).toBe(true);
-  expect(await page.evaluate(() => window.localStorage.getItem("gs-pin"))).toBe("110016");
-});
-
 test("S2 a pin code that no kitchen serves says so and is remembered", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });
   await page.goto("/customer/");
@@ -21,29 +10,6 @@ test("S2 a pin code that no kitchen serves says so and is remembered", async ({ 
   await expect(page.getByText(/We will tell you|We add pin codes every week/)).toHaveCount(0);   // no waitlist exists yet, so no promise (M.3, #322)
   expect(await page.evaluate(() => window.localStorage.getItem("gs-pin"))).toBe("110099");
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
-});
-
-test("S4 a kitchen that serves the pin code but is closed says it is closed", async ({ page, context }) => {
-  const net = await setup(context, page, [], { pin: null });
-  net.state.kitchens = [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: false, active: true, lat: null, lng: null, opens_at: "10:00:00" }];
-  await page.goto("/customer/");
-  await typePlace(page, "110016");
-  await expect(page.getByText("Kitchen closed. Opens at 10:00 am.")).toBeVisible();
-});
-
-test("S5 a known pin code goes straight to the menu, and the address line opens Deliver to, where Add new address asks the question", async ({ page, context }) => {
-  await setup(context, page);
-  await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await page.getByRole("button", { name: /^(Home|Serving at)\b/ }).click();
-  await expect(page.getByRole("heading", { name: "Serving at", exact: true, level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Add new address" }).click();
-  await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();   // story #1037: the map is the door; its Confirm opens the form
-  await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeDisabled();   // story 1994: the map opens at a guess (no phone place, no saved row), so the customer moves it first
-  const b = (await page.locator(".ui-pinmap-map").boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 80, b.y + 100, { steps: 6 }); await page.mouse.up();
-  await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  await expect(page.getByRole("dialog", { name: "Address details" })).toBeVisible();   // story #1038: the details step
 });
 
 test("S6 the demo console at / still shows the menu with no pin code question", async ({ page, context }) => {

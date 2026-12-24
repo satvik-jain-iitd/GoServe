@@ -37,7 +37,7 @@ city() { app_ready
   step city rush node city/crowd/crowd.mjs "${RUSH:-40}" 3 120
   cp "${CITY_RUN:-/tmp/goserve-city}/crowd/report.json" "$SUITE_OUT/crowd.json" 2>/dev/null; return 0; }
 
-browser() { app_ready; step browser "part-${SHARD%/*}" pw "browser-${SHARD%/*}" --grep-invert 'screens\.spec\.ts' --shard="$SHARD"; }
+browser() { app_ready; step browser "part-${SHARD%/*}" pw "browser-${SHARD%/*}" --shard="$SHARD"; }
 
 looks() { app_ready
   step looks locked pw locked -c playwright.locked.config.ts

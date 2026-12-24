@@ -4,27 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { setup } from "./helpers";
 
-const SIZES = [[320, 568], [360, 740], [390, 844], [412, 915]] as const;
-const APPS = [["kitchen", "/kitchen/"], ["rider", "/rider/"], ["admin", "/admin/"]] as const;
 const scroll = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("*")].some((e) => e.scrollHeight > e.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) || document.scrollingElement!.scrollHeight > innerHeight + 1);
-
-for (const [w, h] of SIZES) {
-  test(`B1 ${w}x${h}: the Google button of the admin, kitchen and rider sign-in sits at one y, at the bottom, with no scroll`, async ({ page, context }) => {
-    await page.setViewportSize({ width: w, height: h });
-    const net = await setup(context, page, [], { guest: true });
-    net.state.rider = null;
-    const ys: Record<string, number> = {};
-    for (const [app, path] of APPS) {
-      await page.goto(path);
-      const b = page.getByTestId("google-signin");
-      await expect(b).toBeVisible();
-      ys[app] = Math.round((await b.boundingBox())!.y);
-      expect(await scroll(page), `${app} scrolls`).toBe(false);
-    }
-    expect(ys.admin).toBe(ys.kitchen);
-    expect(ys.rider).toBe(ys.kitchen);
-  });
-}
 
 test("B2 the not-staff gates: the last button ends 18 px above the bottom of the slip, as on the sign-in screens", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });

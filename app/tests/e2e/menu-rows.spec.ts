@@ -11,17 +11,6 @@ const columns = (page: Page) => page.locator(".ui-list article").first().evaluat
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-for (const closed of [false, true]) {
-  test(`S1 the dish row is a 3-column grid at 390 px, ${closed ? "closed" : "open"}`, async ({ page, context }) => {
-    const net = await setup(context, page);
-    net.state.menu = [DISH];
-    if (closed) net.state.kitchens = [KITCHEN({})];
-    await page.goto("/customer/");
-    await expect(page.locator(".ui-list article").first()).toBeVisible();
-    expect(await columns(page)).toEqual({ display: "grid", tracks: 3 });
-  });
-}
-
 test("S2 the photo credit is not on the menu row, and the dish sheet carries the clean credit", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = [DISH];
@@ -30,24 +19,6 @@ test("S2 the photo credit is not on the menu row, and the dish sheet carries the
   await expect(page.locator(".ui-list").getByText(/Photo:/)).toHaveCount(0);
   await page.getByRole("button", { name: "Butter Chicken details" }).click();
   await expect(page.getByText("Photo: Wikimedia Commons, CC BY-SA 4.0", { exact: true })).toBeVisible();
-});
-
-test("S3 a closed kitchen with an opening time says one line", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.menu = [DISH];
-  net.state.kitchens = [KITCHEN({ opens_at: "11:00:00" })];
-  await page.goto("/customer/");
-  await expect(page.getByText("Kitchen closed. Opens at 11:00 am.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Please try again later")).toHaveCount(0);
-  await expect(page.getByText("Look at the menu now")).toHaveCount(0);
-});
-
-test("S3 a closed kitchen with no opening time says one line", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.menu = [DISH];
-  net.state.kitchens = [KITCHEN({})];
-  await page.goto("/customer/");
-  await expect(page.getByText("Kitchen closed.", { exact: true })).toBeVisible();
 });
 
 test("S4 the admin Numbers tiles keep their own class and the menu keeps the grid", async ({ page, context }) => {

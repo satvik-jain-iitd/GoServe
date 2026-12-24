@@ -8,5 +8,5 @@ test("story 2013: at 23:59 India the shared test kitchen is open and the menu sh
   await setup(context, page);
   await page.goto("/customer/");
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await expect(page.getByText("Kitchen closed")).toHaveCount(0);
+  await expect(page.getByText("The kitchen is closed", { exact: true })).toHaveCount(0);
 });

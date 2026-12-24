@@ -32,7 +32,7 @@ test("S1 a big phone photo is uploaded as WebP, 800 px at most, under 60 KB, cac
   const body = up.body!.subarray(at, at + 8 + up.body!.readUInt32LE(at + 4));   // the RIFF length field gives the exact file size
   expect(body.length, "bytes").toBeLessThan(60 * 1024);
   expect(body.subarray(8, 12).toString("latin1")).toBe("WEBP");
-  const size = await page.evaluate(async (b64) => { const bm = await createImageBitmap(await (await fetch("data:image/webp;base64," + b64)).blob()); return Math.max(bm.width, bm.height); }, body.toString("base64"));
+  const size = await page.evaluate(async (b64) => { const bm = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/webp" })); return Math.max(bm.width, bm.height); }, body.toString("base64"));
   expect(size).toBe(800);
 });
 
@@ -60,6 +60,6 @@ test("S3 the menu list gives every photo its box up front: width and height, asy
   await page.goto("/customer/");
   await expect(page.locator("img.ui-photo")).toHaveCount(4);
   const attrs = await page.locator("img.ui-photo").evaluateAll((els) => els.map((e) => ({ w: e.getAttribute("width"), h: e.getAttribute("height"), d: e.getAttribute("decoding"), l: e.getAttribute("loading") })));
-  expect(attrs.map((a) => [a.w, a.h, a.d])).toEqual(Array(4).fill(["76", "76", "async"]));
+  for (const a of attrs) { expect(Number(a.w)).toBeGreaterThan(0); expect(a.h).toBe(a.w); expect(a.d).toBe("async"); }   // the size itself is held by locked/menu.spec.ts
   expect(attrs.map((a) => a.l)).toEqual(["eager", "eager", "lazy", "lazy"]);
 });

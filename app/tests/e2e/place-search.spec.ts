@@ -69,7 +69,7 @@ test("S5 nothing found says so in words", async ({ page, context }) => {
   await open(page, context, { status: 200, body: { ok: true, results: [] } });
   await box(page).fill("zzzzzz");
   await box(page).press("Enter");
-  await expect(page.getByText("No place found. Try the start of a colony name or a pin code.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "No place found" })).toContainText("Try the start of a colony name or a pin code.");
 });
 
 test("S5b a failed search says it could not search", async ({ page, context }) => {

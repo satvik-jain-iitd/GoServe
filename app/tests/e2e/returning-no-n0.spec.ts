@@ -6,7 +6,7 @@ import { setup } from "./helpers";
 const HOME = { id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" };
 
 test("TC 1.6 returning customer never sees N0 while the saved addresses load (#1112)", async ({ page, context }) => {
-  const net = await setup(context, page, [], { pin: null });
+  const net = await setup(context, page, [], { pin: null, alerts: true });
   net.state.addresses = [HOME];
   await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });   // alerts not decided yet: N0 would show
   await context.route("**/rest/v1/addresses**", async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.fallback(); });   // the read is slow
@@ -21,7 +21,7 @@ test("TC 1.6 returning customer never sees N0 while the saved addresses load (#1
 });
 
 test("TC 1.6b a first open (no saved address, no pin) still gets N0", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });
   await page.goto("/customer/");
   await expect(page.getByRole("heading", { name: "Get order alerts" })).toBeVisible();

@@ -33,7 +33,7 @@ test("TC 17.1 the kitchen is closed: the Closed stamp, Kitchen closed. Opens at 
   Object.assign(net.state.kitchens[0], { open: false, opens_at: "18:00:00" });
   await page.goto("/customer/");
   await expect(closedStamp(page)).toHaveText("Closed");
-  await expect(page.getByText("Kitchen closed. Opens at 6:00 pm.")).toBeVisible();
+  await expect(page.getByText("You can look at the menu. Ordering starts at 6 pm.")).toBeVisible();
   await expect(page.getByText("Order from 6:00 pm.")).toBeVisible();
   await expect(tell(page)).toBeVisible();
 });

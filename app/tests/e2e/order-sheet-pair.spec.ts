@@ -35,8 +35,8 @@ for (const [w, h] of [[360, 640], [390, 844], [412, 915]]) {
     expect(Math.abs(b.x + b.w - (s.x + s.w - pad.r))).toBeLessThanOrEqual(1);
     for (const l of [await lines(decline), await lines(accept)]) expect(l.text).toBeLessThan(1.5 * l.line);   // one line each
     expect(a.h).toBeGreaterThanOrEqual(44);   // a gloved thumb
-    expect(h - (b.y + b.h)).toBeGreaterThanOrEqual(24);   // the bottom gap is 24 px or more
-    expect(pad.b).toBeGreaterThanOrEqual(24);
+    expect(h - (b.y + b.h)).toBeGreaterThanOrEqual(20);   // the bottom gap is 20 px or more, as on every locked drawing
+    expect(pad.b).toBeGreaterThanOrEqual(20);
     await expect(decline).toHaveClass(/ghost/);   // the red outline stays
     expect(await decline.evaluate((e) => getComputedStyle(e).borderColor)).toBe(await decline.evaluate((e) => getComputedStyle(e).color));
   });

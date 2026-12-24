@@ -2,7 +2,7 @@
 // a reload, an open order, an edit and a failed save all keep it. A place that was not confirmed on the pin map cannot be ordered to. The address is never a free text box.
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { order, setup, phoneAt } from "./helpers";
-import { firstOpenToMenu } from "./firstOpen";
+import { firstOpenToMenu, saveDoor, toMapFromBill } from "./firstOpen";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const HOME = { id: "h1", label: "Home", address: "Z-4, Green Park Extension, New Delhi", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: new Date().toISOString() };
@@ -131,7 +131,8 @@ test("A failed save keeps the point: the address could not be saved, the order s
   await context.setGeolocation({ latitude: 28.5677, longitude: 77.2432 });
   await page.goto("/customer/");
   await firstOpenToMenu(page);
-  await toBill(page);
+  await toMapFromBill(page);
+  await saveDoor(page);
   await placeOrder(page);
   expect(net.calls.place[0].body.address.lat).toBeCloseTo(28.5677, 3);
   expect(net.calls.place[0].body.address.lng).toBeCloseTo(77.2432, 3);

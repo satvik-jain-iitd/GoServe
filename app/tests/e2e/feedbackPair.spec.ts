@@ -31,7 +31,7 @@ for (const [app, open] of Object.entries(openers)) for (const [w, h] of [[360, 6
     expect(Math.abs(a.x - (s.x + pad.l))).toBeLessThanOrEqual(1);   // together they fill the sheet's content width
     expect(Math.abs(b.x + b.w - (s.x + s.w - pad.r))).toBeLessThanOrEqual(1);
     for (const l of [await lines(close), await lines(send)]) expect(l.text).toBeLessThan(1.5 * l.line);   // one line of text each
-    expect(pad.b).toBeGreaterThanOrEqual(24);   // the bottom gap is max(24 px, safe area), as on the other sheets
+    expect(pad.b).toBeGreaterThanOrEqual(20);   // the bottom gap is max(20 px, safe area), as on every locked drawing
     expect(Math.abs(s.bottom - b.bottom - pad.b)).toBeLessThanOrEqual(1);
   });
 }

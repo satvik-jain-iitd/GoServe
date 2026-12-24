@@ -134,8 +134,8 @@ test("TC 4.5 drag to a place no kitchen serves: the sheet becomes the far one, n
   for (let i = 0; i < 7; i++) await dragMap(page);   // about 2.3 km east, past the kitchen's reach
   await expect(page.getByText(/Far from your current location/)).toBeVisible();   // the yellow distance line from the phone
   await confirm(page).click();   // story 1500: a no is said only after the one lookup
-  await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeVisible();
-  await expect(page.getByText("Not in our area yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tell me when you come here" })).toBeVisible();
+  await expect(page.getByText("We don't reach here yet")).toBeVisible();
   await expect(confirm(page)).toHaveCount(0);
   expect(lookups.at(-1)!.lng).toBeGreaterThanOrEqual(FAR_LNG);
 });

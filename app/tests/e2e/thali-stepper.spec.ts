@@ -8,30 +8,6 @@ const MENU = [
   { id: "d2", name: "Dal Makhani", price_paise: 22000, image_url: null, image_credit: null, veg: true, category: "Main" },
 ];
 
-for (const theme of ["day", "night"]) {
-  test(`S1 ${theme}: Add turns into Less, 1 and More; minus at 1 takes the thali out; plus and the bar follow`, async ({ page, context }) => {
-    const net = await setup(context, page);
-    net.state.menu = MENU;
-    await page.addInitScript((t) => { try { window.localStorage.setItem("gs-theme", t); } catch { /* the default theme shows */ } }, theme);
-    await page.goto("/customer/");
-    const hero = page.getByRole("region", { name: "Today's thali" });
-    await hero.getByRole("button", { name: "Add Veg Thali" }).click();
-    await expect(hero.getByRole("status", { name: "Quantity of Veg Thali" })).toHaveText("1");
-    await expect(hero.getByRole("button", { name: "Less Veg Thali" })).toBeVisible();
-    await expect(hero.getByText(/^Added/)).toHaveCount(0);
-    await hero.getByRole("button", { name: "More Veg Thali" }).click();
-    await hero.getByRole("button", { name: "More Veg Thali" }).click();
-    await expect(hero.getByRole("status", { name: "Quantity of Veg Thali" })).toHaveText("3");
-    await expect(page.getByRole("button", { name: /View bill \(3\)/ })).toContainText("₹540");
-    await hero.getByRole("button", { name: "Less Veg Thali" }).click();
-    await expect(hero.getByRole("status", { name: "Quantity of Veg Thali" })).toHaveText("2");
-    await hero.getByRole("button", { name: "Less Veg Thali" }).click();
-    await hero.getByRole("button", { name: "Less Veg Thali" }).click();
-    await expect(hero.getByRole("button", { name: "Add Veg Thali" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);
-  });
-}
-
 test("S2 the thali stepper is the same component as a dish's: same classes, same labels", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = MENU;

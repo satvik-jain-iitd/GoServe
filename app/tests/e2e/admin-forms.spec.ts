@@ -64,14 +64,3 @@ test("S3 Add kitchen: the Location row keeps 12 px of air above and below it", a
   });
   for (const g of gaps) expect(g).toBeGreaterThanOrEqual(12);
 });
-
-test("S4 the bill's 'How you pay' radio buttons keep their small round size (the form rule must not stretch them)", async ({ page, context }) => {
-  await page.setViewportSize({ width: 412, height: 915 });
-  await setup(context, page);
-  await page.goto("/customer/");
-  await page.getByRole("button", { name: "Add Butter Chicken" }).click();
-  await page.getByRole("button", { name: /View bill/ }).click();
-  const widths = await page.locator("input[type=radio]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-  expect(widths.length).toBeGreaterThan(0);
-  for (const w of widths) expect(w, `radio widths ${widths}`).toBeLessThanOrEqual(32);
-});

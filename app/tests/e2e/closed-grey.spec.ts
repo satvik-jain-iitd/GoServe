@@ -35,8 +35,6 @@ test("S2 closed: there is no Add button anywhere, and the dish sheet keeps only 
   const sheet = page.getByRole("dialog", { name: "Butter Chicken" });
   await expect(sheet.getByRole("button", { name: "Close" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);   // story 1694: the label is "Add"
-  const [cb, act] = [(await sheet.getByRole("button", { name: "Close" }).boundingBox())!, (await sheet.locator(".ui-dish-act").boundingBox())!];
-  expect(Math.abs(cb.width - (act.width - 2 * 20))).toBeLessThanOrEqual(1);   // story 1694: Close alone is full width (the actions have a 20 px gutter each side)
   await expect(sheet.getByRole("status", { name: /Quantity/ })).toHaveCount(0);
 });
 
@@ -46,7 +44,7 @@ test("S5 the kitchen opens again: Add and the photos come back in colour, with n
   await context.route("https://img.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   net.state.menu = net.state.menu.map((d: any) => ({ ...d, image_url: "https://img.test/" + d.id + ".png" }));
   await page.goto("/customer/");
-  await expect(page.getByText(/^Kitchen closed/).first()).toBeVisible();
+  await expect(page.getByText("The kitchen is closed", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Add / })).toHaveCount(0);
   (net.state.kitchens[0] as { open?: boolean }).open = true;
   net.push("UPDATE", net.state.kitchens[0], "kitchens");

@@ -1,5 +1,6 @@
 // The screens of docs/screens.txt and the steps that reach them. Shared by screens.spec.ts (pictures) and overflow.webkit.spec.ts (iPhone width gate, story #999).
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { firstOpenToMenu, toMapFromBill } from "./firstOpen";
 import { signinSetup, toCode, toEmail, toMobile } from "./signin-steps";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -180,7 +181,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
   "first-open-ask": async (context, page, path) => {   // board A1
     await setup(context, page, [], { pin: null }); await page.goto(path); await expect(page.getByRole("button", { name: "Use my current location" })).toBeVisible(); },
   "alerts-ask": async (context, page, path) => {   // story #1049 part 2, board N0: order alerts, step 2 of 4
-    await setup(context, page, [], { pin: null });
+    await setup(context, page, [], { pin: null, alerts: true });
     await context.addInitScript(() => { if (typeof Notification === "undefined") (window as unknown as { Notification: unknown }).Notification = function () {}; Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });   // an iPhone tab has no Notification: the picture needs one
     await page.goto(path); await expect(page.getByRole("heading", { name: "Get order alerts" })).toBeVisible(); },
   "no-kitchen": async (context, page, path) => {   // story #1049 part 3, board NK-A: no kitchen near this pin
@@ -192,13 +193,12 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await typePlace(page, "110099", "Sector 62, Noida, Uttar Pradesh 201301");
  await page.getByRole("button", { name: "Tell me when you come here" }).click();
     await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toBeVisible(); await page.evaluate(() => document.fonts.ready); },
-  "first-open-pin": async (context, page, path) => {   // board A1p: after Use my location, the full map, the same screen as C6
+  "first-open-pin": async (context, page, path) => {   // board A1p: the map at the phone; since CR-0109 it opens from the bill, not on the first open
     const net = await setup(context, page, [], { pin: null });
     net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
     await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.5377, longitude: 77.2532 });
-    await page.goto(path); await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
+    await page.goto(path); await firstOpenToMenu(page); await toMapFromBill(page); await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
   "location-off": async (context, page, path) => {   // story #1056, board SW3: the sheet over the menu (bug 1526, board LF-SHEET-Blocked)
     const net = await setup(context, page, [], { pin: null });
     net.state.addresses = BOARD_ROWS;   // CR-0096: the two last used, then View all 5
@@ -264,13 +264,13 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await deliverFrom(context, page, path, 3);
     await page.getByRole("button", { name: "Edit or remove Home" }).click(); await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Edit address" }).getByRole("button", { name: "Save changes" })).toBeVisible(); },
-  "pin-map-far": async (context, page, path) => {   // board C6b: the pin far from the phone and outside our area, both strips
+  "pin-map-far": async (context, page, path) => {   // board C6b: the pin far from the phone and outside our area; the no stands alone (v3-009)
     await deliverFrom(context, page, path, 3, { serve: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await expect(page.locator(".gs-here-dot")).toBeVisible();   // story 1502: the map follows the phone's first place; the phone moves only after that
     await context.setGeolocation({ latitude: 29.5677, longitude: 77.2432 });   // the phone moves away after the map opened: the pin is now far from it
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("We don't reach here yet")).toBeVisible(); await expect(page.getByText(/^You are far from this address$/)).toBeVisible(); },
+    await expect(page.getByText("We don't reach here yet")).toBeVisible(); },
   "pin-map-far-off": async (context, page, path) => {   // board C6d-off: the pin far outside our area, the phone's location off, so no distance line
     await deliverFrom(context, page, path, 3, { serve: false, locate: false });
     await page.getByRole("button", { name: "Add new address" }).click();

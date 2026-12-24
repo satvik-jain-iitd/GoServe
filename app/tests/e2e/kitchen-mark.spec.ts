@@ -26,24 +26,22 @@ const mark = (page: Page) => page.locator(".gs-kitchen-mark");
 test("S1 a kitchen near the view shows as the plate, fork and spoon with its tag, not interactive", async ({ page, context }) => {
   await toMap(page, context, [kitchen(PHONE.latitude + 0.0009, PHONE.longitude)]);
   await expect(mark(page).locator(".gs-kitchen-in")).toBeVisible({ timeout: 8_000 });
-  await expect(mark(page).locator('svg circle[r="12"]')).toHaveCount(1);   // the #937 plate: the one component, drawn with a white halo here
-  await expect(mark(page).locator('svg path[d^="M8 10v9"]').last()).toBeAttached();   // and its fork
+  await expect(mark(page).locator("img")).toHaveJSProperty("complete", true);
   await expect(mark(page)).toContainText("GoServe Kitchen");
   expect(await mark(page).evaluate((e) => getComputedStyle(e).pointerEvents)).toBe("none");   // not a button, nothing to tap
-  expect((await mark(page).locator("svg").boundingBox())!.width).toBeGreaterThanOrEqual(24);
-  expect((await mark(page).locator("svg").boundingBox())!.width).toBeLessThanOrEqual(32);
+  expect((await mark(page).locator("img").boundingBox())!.width).toBe(44);   // as drawn on the board (CR-0069)
 });
 
 test("S2 it never covers the customer's pin: a kitchen at the pin leaves no mark under it", async ({ page, context }) => {
   await toMap(page, context, [kitchen(PHONE.latitude, PHONE.longitude)]);
   await expect(page.getByText(/We deliver here/)).toBeVisible();
-  await expect(mark(page).locator("svg")).toHaveCount(0);   // hidden while it would sit under the pin
+  await expect(mark(page).locator("img")).toHaveCount(0);   // hidden while it would sit under the pin
 });
 
-test("S3 a kitchen close to the pin is drawn clear of it: its art never touches the pin", async ({ page, context }) => {
-  await toMap(page, context, [kitchen(PHONE.latitude + 0.00063, PHONE.longitude)]);   // about 70 m: close
-  await expect(mark(page).locator("svg")).toBeVisible({ timeout: 8_000 });
-  const pin = (await page.getByTestId("map-pin").boundingBox())!, art = (await mark(page).locator("svg").boundingBox())!;
+test("S3 a kitchen whose art would touch the pin is taken off the map; one a little further stays, clear of the pin", async ({ page, context }) => {
+  await toMap(page, context, [kitchen(PHONE.latitude + 0.0003, PHONE.longitude), { ...kitchen(PHONE.latitude + 0.0012, PHONE.longitude), id: "k-2" }]);   // about 35 m and 130 m from the pin
+  await expect(mark(page).locator("img")).toHaveCount(1, { timeout: 8_000 });
+  const pin = (await page.getByTestId("map-pin").boundingBox())!, art = (await mark(page).locator("img").boundingBox())!;
   const apart = art.y + art.height <= pin.y || art.y >= pin.y + pin.height || art.x + art.width <= pin.x || art.x >= pin.x + pin.width;
   expect(apart).toBe(true);
 });

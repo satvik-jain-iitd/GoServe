@@ -31,16 +31,13 @@ test("S3 on a short phone the document does not move; the list scrolls inside it
   expect((await tabs.boundingBox())!.y).toBe(before!.y);
 });
 
-test("S4 the welcome screen on a short phone scrolls inside its own box, so its Google button can still be reached", async ({ page, context }) => {
+test("S4 the welcome screen on a very short window gives way in its photo, so its button is still there", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 360 });
   await setup(context, page, [], { guest: true });
-  await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   await page.goto("/customer/");
-  const welcome = page.locator(".ui-welcome");
-  await expect(welcome).toBeVisible();
-  expect(await welcome.evaluate((e) => ({ over: getComputedStyle(e).overflowY, scrolls: e.scrollHeight > e.clientHeight }))).toEqual({ over: "auto", scrolls: true });
-  await welcome.evaluate((e) => e.scrollTo(0, e.scrollHeight));
-  await expect(page.getByTestId("google-signin")).toBeInViewport();
+  await expect(page.locator(".ui-open")).toHaveCount(0);
+  await expect(page.getByTestId("google-signin")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(false);
 });
 
 test("S5 the demo console and the ops page, which are not framed phone screens, scroll inside their own box", async ({ page, context }) => {

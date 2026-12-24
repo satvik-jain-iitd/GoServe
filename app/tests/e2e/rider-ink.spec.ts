@@ -95,7 +95,7 @@ for (const theme of ["day", "night"] as const) {
     await scan();   // R3 offline
     net.state.rider = null;
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Sign in to ride" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Rider", exact: true })).toBeVisible();
     await scan();   // R1 gate
     net.state.anonymous = false;
     await page.reload();
@@ -104,12 +104,12 @@ for (const theme of ["day", "night"] as const) {
   });
 }
 
-test("S7 a phone with no Google sign-in sees Sign in to ride", async ({ page, context }) => {
+test("S7 a phone with no Google sign-in sees the rider's welcome", async ({ page, context }) => {
   const net = await setup(context, page, [], { guest: true });
   net.state.rider = null;
   await page.goto("/rider/");
-  await expect(page.getByRole("heading", { name: "Sign in to ride" })).toBeVisible();
-  await expect(page.getByTestId("google-signin")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rider", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 });
 
 test("S8 when the kitchen row cannot be read, the pick-up card still shows (board RP3 names no kitchen)", async ({ page, context }) => {

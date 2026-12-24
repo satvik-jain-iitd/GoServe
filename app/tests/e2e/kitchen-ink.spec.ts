@@ -67,11 +67,11 @@ test("S5 an account that is not kitchen staff sees the gate with Check again", a
   await expect(page.getByRole("button", { name: "Accept 0f0f0f0f" })).toHaveCount(0);
 });
 
-test("S6 a phone with no Google sign-in sees Sign in to cook", async ({ page, context }) => {
+test("S6 a phone with no Google sign-in sees the kitchen's welcome", async ({ page, context }) => {
   await setup(context, page, [], { guest: true });
   await page.goto("/kitchen/");
-  await expect(page.getByRole("heading", { name: "Sign in to cook" })).toBeVisible();
-  await expect(page.getByTestId("google-signin")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kitchen", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 });
 
 for (const theme of ["day", "night"] as const) {
@@ -100,7 +100,7 @@ for (const theme of ["day", "night"] as const) {
     await tab(page, "Today").click(); await scan();   // K5
     net.state.kitchen = null;
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Sign in to cook" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Kitchen", exact: true })).toBeVisible();
     await scan();   // K1
     net.state.anonymous = false;
     await page.reload();

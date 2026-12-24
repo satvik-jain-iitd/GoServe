@@ -20,18 +20,18 @@ test("S1 the letter says sorry for the place, makes the Rs 100 promise, gives th
   await expect(slip(page)).toContainText("People first, business after.");
   await expect(slip(page).getByText("Satvik", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/satvik-jain-iitd/");
-  await expect(page.getByRole("link", { name: "letsdwelo.in" })).toHaveAttribute("href", "https://letsdwelo.in/");
+  await expect(page.getByRole("link", { name: "justgoserve.com" })).toHaveAttribute("href", "https://justgoserve.com/");
   await expect(page.getByRole("button", { name: "Share this note" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Tell me when you come here" })).toHaveCount(0);
 });
 
-test("S2 no promise on the stored row means no promise in the letter", async ({ page, context }) => {
+test("S2 no amount on the stored row: the letter promises only the message", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });
   net.state.areaRequest = { ok: true };
   await toNote(page);
   await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toBeVisible();
   await expect(slip(page)).not.toContainText("₹100");
-  await expect(slip(page)).not.toContainText("promise");
+  await expect(slip(page)).toContainText("we will message you first");   // CR-0093: the promise is always there and always true
   await expect(slip(page)).toContainText("Pahle banda, phir dhanda.");
 });
 
@@ -41,7 +41,7 @@ test("S3 Share this note opens the phone share sheet with the letter's words and
   await toNote(page);
   await page.getByRole("button", { name: "Share this note" }).click();
   const d = await page.evaluate(() => (window as any).__shared);
-  expect(d.text.endsWith("\n\nhttps://letsdwelo.in/")).toBe(true);
+  expect(d.text.endsWith("\n\nhttps://justgoserve.com/")).toBe(true);
   expect(d.text).toContain("Pahle banda, phir dhanda");
 });
 
@@ -57,7 +57,6 @@ test("S4 where the phone cannot share, the text is copied and the screen says so
 test("S5 Change location stays at the bottom, so the letter is never a dead end", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });
   await toNote(page);
-  await expect(slip(page).getByRole("button", { name: "Change location" })).toBeVisible();
   await page.getByRole("button", { name: "Change location" }).click();
   await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
 });

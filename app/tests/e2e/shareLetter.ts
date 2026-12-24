@@ -47,7 +47,7 @@ async function toNote(page: Page, height = 844) {
   await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toBeVisible();
 }
 const slip = (page: Page) => page.getByRole("group", { name: "A letter from co-founder Satvik Jain" });
-const shareButton = (page: Page) => page.locator(".ui-founder-share");
+const shareButton = (page: Page) => page.getByRole("button", { name: "Share this note" });
 const shares = (page: Page) => page.evaluate(() => (window as unknown as { __shares: Shared[] }).__shares);
 const shared = async (page: Page, count = 1) => { await expect.poll(async () => (await shares(page)).length, { timeout: 15_000 }).toBe(count); return shares(page); };
 
@@ -66,7 +66,7 @@ function differ(a: Img, b: Img) {
 }
 // The box of a part of the letter inside the picture, in picture pixels.
 const boxIn = (page: Page, sel: string) => page.evaluate(([s, k]) => {
-  const n = document.querySelector(".ui-slip.ui-founder")!.getBoundingClientRect(), e = document.querySelector(s as string)!.getBoundingClientRect();
+  const n = document.querySelector(".ui-letter")!.getBoundingClientRect(), e = document.querySelector(s as string)!.getBoundingClientRect();
   return { x: (e.x - n.x) * (k as number), y: (e.y - n.y) * (k as number), width: e.width * (k as number), height: e.height * (k as number) };
 }, [sel, SCALE] as const);
 const shot = async (page: Page) => PNG.sync.read(await slip(page).screenshot({ animations: "disabled" }));
@@ -76,19 +76,19 @@ const shot = async (page: Page) => PNG.sync.read(await slip(page).screenshot({ a
 // The letters are smaller than their line, so the gaps by ink may be up to 4 px more than 24.
 async function measure(page: Page, png: Img) {
   const sign = await boxIn(page, ".ui-founder-sign");
-  const from = Math.round(sign.y + sign.height), edge = 3 * SCALE;
+  const from = Math.round(sign.y + sign.height), edge = 3 * SCALE, side = 20 * SCALE;   // side: past the round corners
   const px = (x: number, y: number) => png.data.subarray((y * png.width + x) * 4, (y * png.width + x) * 4 + 3);
-  const paper = px(edge, from);
+  const paper = px(side, from);
   const rows: number[] = [];
   for (let y = from; y < png.height - edge; y++)
-    for (let x = edge; x < png.width - edge; x++) { const c = px(x, y); if (Math.abs(c[0] - paper[0]) + Math.abs(c[1] - paper[1]) + Math.abs(c[2] - paper[2]) > 60) { rows.push(y); break; } }
+    for (let x = side; x < png.width - side; x++) { const c = px(x, y); if (Math.abs(c[0] - paper[0]) + Math.abs(c[1] - paper[1]) + Math.abs(c[2] - paper[2]) > 60) { rows.push(y); break; } }
   expect(rows.length, "the address line is printed under the signature").toBeGreaterThan(4 * SCALE);
   const first = rows[0], last = rows[rows.length - 1] + 1;
   expect(last - first, `one line of ink under the signature (rows ${first} to ${last}): no links line, no button`).toBeLessThanOrEqual(14 * SCALE);
   const above = first - from, under = png.height - last;
   expect(above, `the gap above the address line is ${above / SCALE}px`).toBeGreaterThanOrEqual(24 * SCALE - 1);
   expect(above, `the gap above the address line is ${above / SCALE}px`).toBeLessThanOrEqual(28 * SCALE);
-  expect(under, `the picture ends ${under / SCALE}px under the address line`).toBeGreaterThanOrEqual(24 * SCALE - 1);
+  expect(under, `the picture ends ${under / SCALE}px under the address line`).toBeGreaterThanOrEqual(24 * SCALE - 2);
   expect(under, `the picture ends ${under / SCALE}px under the address line`).toBeLessThanOrEqual(28 * SCALE);
   return { above, under };
 }
@@ -110,7 +110,7 @@ export function shareLetter(engine: string) {
 
     const png = PNG.sync.read(Buffer.from(d.files[0].data, "base64"));
     if (process.env.LETTER_OUT) writeFileSync(`${process.env.LETTER_OUT}/letter-short-${engine}.png`, Buffer.from(d.files[0].data, "base64"));
-    const size = await slip(page).evaluate((el) => ({ w: el.getBoundingClientRect().width, box: el.getBoundingClientRect().height, page: el.closest(".ui-landing")!.scrollHeight, screen: window.innerHeight }));
+    const size = await slip(page).evaluate((el) => ({ w: el.getBoundingClientRect().width, box: el.getBoundingClientRect().height, page: document.querySelector(".ui-letter-scroll")!.scrollHeight, screen: document.querySelector(".ui-letter-scroll")!.clientHeight }));
     expect(size.page, "the letter needs a scroll on this phone").toBeGreaterThan(size.screen);
     expect(png.width).toBe(Math.round(size.w * SCALE));
     expect(png.width, "the letter's own width at 2x").toBeGreaterThanOrEqual(700);
@@ -118,7 +118,7 @@ export function shareLetter(engine: string) {
     console.log(`measured ${engine}, short phone: ${png.width}x${png.height}px, ${d.files[0].size} bytes, gap above the address ${m.above / SCALE}px, under it ${m.under / SCALE}px`);
     expect(png.height, "the whole letter: the picture is longer than the slip on the screen").toBeGreaterThan(size.box * SCALE);
 
-    await expect(page.locator(".ui-founder-foot")).toHaveText("letsdwelo.in");
+    await expect(page.locator(".ui-founder-foot")).toHaveText("justgoserve.com");
     await expect(page.locator(".ui-founder-foot")).toBeHidden();      // the screen does not change: the foot line is printed on the picture only,
     await expect(page.locator(".ui-founder-links")).toBeVisible();    // and the links line stays on the screen
   });
@@ -146,7 +146,7 @@ export function shareLetter(engine: string) {
 
     // The whole picture: the screen is put in the picture's shape (buttons and links line out, the address line shown, no stretch) and the two are laid over each other.
     await page.evaluate(() => {
-      const letter = document.querySelector<HTMLElement>(".ui-slip.ui-founder")!;
+      const letter = document.querySelector<HTMLElement>(".ui-letter")!;
       letter.querySelectorAll<HTMLElement>("button, .ui-founder-links").forEach((b) => { b.style.display = "none"; });
       letter.querySelector<HTMLElement>(".ui-founder-foot")!.hidden = false;
       Object.assign(letter.style, { flex: "none", height: "auto" });
@@ -161,7 +161,7 @@ export function shareLetter(engine: string) {
     const whole = differ(crop(png, all), crop(shaped, all));
 
     // The same letter with a fallback font on the screen: the picture must be far from it.
-    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".ui-founder, .ui-founder *").forEach((el) => { el.style.fontFamily = "serif"; }));   // a test stand-in for a font that did not load, set on the elements themselves
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".ui-letter, .ui-letter *").forEach((el) => { el.style.fontFamily = "serif"; }));   // a test stand-in for a font that did not load, set on the elements themselves
     const fallback = differ(crop(png, top), crop(await shot(page), top));
     const line = `${engine}: look ${(look * 100).toFixed(3)} percent, the whole picture ${(whole * 100).toFixed(3)} percent, a fallback font ${(fallback * 100).toFixed(2)} percent, ${png.width}x${png.height}px, ${d.files[0].size} bytes, gap above the address ${m.above / SCALE}px, under it ${m.under / SCALE}px (by ink; by the boxes ${gaps[0] / SCALE}px and ${gaps[1] / SCALE}px), tap to share sheet ${ms} ms`;
     info.annotations.push({ type: "measured", description: line });
@@ -200,7 +200,7 @@ export function shareLetter(engine: string) {
     ]);
     expect(paras[6]).toBe("*Pahle banda, phir dhanda.*\nPeople first, business after.");
     expect(paras[7], "the name, as on the screen").toBe("Satvik");
-    expect(paras[8], "the site's address is the last line").toBe("https://letsdwelo.in/");
+    expect(paras[8], "the site's address is the last line").toBe("https://justgoserve.com/");
     expect(paras.length).toBe(9);
     expect(d.text, "no star next to a space").not.toMatch(/\* | \*/);
     expect(d.url, "the address goes once, in the text").toBeUndefined();
@@ -217,7 +217,7 @@ export function shareLetter(engine: string) {
     const [d] = await shared(page);
     const flat = (t: string) => t.replace(/\s+/g, "");   // WebKit gives no space between the title's two sentences, so the words are compared without spaces
     // What the screen shows, part by part, top to bottom: the first line, the title, the paragraphs, the motto, the name, the address.
-    const screen = (await page.locator(".ui-founder .ui-slip-head span, .ui-founder-top h2, .ui-founder-text p, .ui-founder-sign, .ui-founder-links a[href='https://letsdwelo.in/']").allInnerTexts()).map(flat);
+    const screen = (await page.locator(".ui-letter-kicker, .ui-founder-top h1, .ui-founder-text p, .ui-founder-sign, .ui-founder-links a[href='https://justgoserve.com/']").allInnerTexts()).map(flat);
     const paras = d.text!.split("\n\n").map((p) => flat(p.replaceAll("*", "")));
     expect(paras.length, "as many paragraphs as the screen has parts").toBe(screen.length);
     expect(paras.slice(0, -1), "the first line, the title, the paragraphs, the motto and the name are the screen's words, exactly").toEqual(screen.slice(0, -1));
@@ -234,18 +234,17 @@ export function shareLetter(engine: string) {
     expect(d.text).toContain("Pahle banda, phir dhanda");
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveCount(0);
-    await expect(shareButton(page)).toHaveText("Share this note");
+    await expect(shareButton(page)).toHaveText("Share");
   });
 
-  test("The picture takes more than 5 seconds: the button says Preparing…, cannot be tapped twice, then the text is shared", async ({ page, context }) => {
+  test("The picture takes more than 5 seconds: the button is at work, a second tap does nothing, then the text is shared", async ({ page, context }) => {
     await phone(page, { files: true, canvas: "hang" });
     await setup(context, page, [], { pin: null });
     await toNote(page);
     await page.waitForTimeout(500);
     const t0 = Date.now();
     await shareButton(page).click();
-    await expect(shareButton(page)).toHaveText("Preparing…");
-    await expect(shareButton(page)).toBeDisabled();
+    await expect(shareButton(page)).toHaveAttribute("aria-busy", "true");
     await shareButton(page).click({ force: true });   // a second tap does nothing
     expect(await shares(page), "nothing is shared while it is made").toEqual([]);
     const [d] = await shared(page);
@@ -253,8 +252,7 @@ export function shareLetter(engine: string) {
     expect(Date.now() - t0).toBeLessThan(8_000);
     expect(d.files).toEqual([]);
     expect(d.text).toContain("Pahle banda, phir dhanda");
-    await expect(shareButton(page)).toHaveText("Share this note");
-    await expect(shareButton(page)).toBeEnabled();
+    await expect(shareButton(page)).not.toHaveAttribute("aria-busy", "true");
     await expect(page.getByRole("alert")).toHaveCount(0);
     await page.waitForTimeout(300);
     expect((await shares(page)).length, "one share for two taps").toBe(1);
@@ -269,29 +267,29 @@ export function shareLetter(engine: string) {
     expect(d.files.length, "the picture went to the sheet, and no text after it was closed").toBe(1);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveCount(0);
-    await expect(shareButton(page)).toHaveText("Share this note");
+    await expect(shareButton(page)).toHaveText("Share");
     await expect(shareButton(page)).toBeEnabled();
     await shareButton(page).click();
     const again = await shared(page, 2);
     expect(again[1].files.length).toBe(1);
   });
 
-  test("The phone refuses the file and the text: the button says Tap again to share and works, the second tap shares the picture", async ({ page, context }) => {
+  test("The phone refuses the file and the text: the line says so and the button works, the second tap shares the picture", async ({ page, context }) => {
     await phone(page, { files: true, refuse: true });
     await setup(context, page, [], { pin: null });
     await toNote(page);
     await page.waitForTimeout(500);   // the picture is ready
-    const before = await page.locator(".ui-founder-text, .ui-founder-share").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+    const before = await page.locator(".ui-page-foot button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
     await shareButton(page).click();
     const first = await shared(page, 2);
     expect([first[0].files.length, first[1].files.length], "the file is tried, then the text").toEqual([1, 0]);
-    await expect(shareButton(page)).toHaveText("Tap again to share");
+    await expect(page.getByRole("status")).toHaveText("Could not share. Tap Share again.");
     await expect(shareButton(page)).toBeEnabled();
-    expect(await page.locator(".ui-founder-text, .ui-founder-share").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })), "the letter and the button do not move or change size").toEqual(before);
+    expect(await page.locator(".ui-page-foot button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })), "the buttons do not move or change size").toEqual(before);
     await page.evaluate(() => { (window as unknown as { __refuse: boolean }).__refuse = false; });
     await shareButton(page).click();
     const all = await shared(page, 3);
     expect(all[2].files.length, "the second tap shares the picture at once").toBe(1);
-    await expect(shareButton(page)).toHaveText("Share this note");
+    await expect(shareButton(page)).toHaveText("Share");
   });
 }

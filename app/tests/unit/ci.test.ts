@@ -22,7 +22,6 @@ describe("ci.yml (story #895)", () => {
     expect(jobs.browser).toContain("playwright test -c playwright.locked.config.ts");
     expect(text).not.toContain("test:e2e -- ");
     expect(jobs.app).not.toContain("test:e2e");
-    expect(jobs.app).toContain("screens.sh --check");
     const suite = readFileSync(new URL("../../../.github/workflows/release-suite.yml", import.meta.url), "utf8"), script = readFileSync(new URL("../../../scripts/suite.sh", import.meta.url), "utf8");
     expect(suite).toMatch(/^on:\n  workflow_dispatch:\n/m);
     expect(suite).not.toMatch(/^  (?:schedule|push|pull_request|workflow_run)\b/m);
@@ -70,7 +69,7 @@ describe("ci.yml (story #895)", () => {
   it("a PR with base train/x skips the look and the App job's browser steps (story 1891)", () => {
     for (const name of ["browser"]) expect(jobs[name], name).toContain(`\n    ${TRAIN_ONLY}`);
     const step = (title: string) => jobs.app.split(/^      - /m).find((s) => s.includes(title)) ?? "";
-    for (const title of ["The Bill with offers off", "Screens (the render gate, once)"]) expect(step(title), title).toContain(TRAIN_ONLY);
+    for (const title of ["The Bill with offers off"]) expect(step(title), title).toContain(TRAIN_ONLY);
     for (const title of ["Type check", "Unit tests"]) expect(step(title), title).not.toContain("'train/'");
     for (const name of ["site", "guard", "db"]) expect(jobs[name], name).not.toContain("'train/'");
   });

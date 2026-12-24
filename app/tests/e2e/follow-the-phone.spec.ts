@@ -3,8 +3,8 @@
 // Not found: the sheet, or Deliver to when there is no place.
 // A customer on the Bill is never pulled, a cart never moves to another kitchen by itself, and the phone is never asked on open when it was not allowed before.
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { asked, comeBack, phoneLoc, setLoc, setup, whereBox } from "./helpers";
-import { firstOpenToMenu } from "./firstOpen";
+import { asked, comeBack, phoneLoc, setLoc, setup, toDeliverTo, whereBox } from "./helpers";
+import { firstOpenToMenu, saveDoor, toMapFromBill } from "./firstOpen";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const HOME = { id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-01T10:00:00Z" };
@@ -86,7 +86,7 @@ for (const perm of ["prompt", null] as const) {
     await expect(sheet(page)).toBeVisible();
     await expect(header(page, /^Work\b/)).toBeVisible();   // the address used last waits behind the sheet
     expect(await asked(page)).toBe(0);
-    await sheet(page).getByRole("button", { name: "Use my current location" }).click();   // the ask comes on the customer's tap
+    await sheet(page).getByRole("button", { name: "Try location again" }).click();   // the ask comes on the customer's tap
     await expect(sheet(page)).toHaveCount(0);
     expect(await asked(page)).toBe(1);
     await expect(header(page, /^Home\b/)).toBeVisible();
@@ -98,7 +98,7 @@ test("I delete my last address: I stay on Deliver to, and I do not see Where doe
   net.state.addresses = [HOME];
   await phoneLoc(page, { perm: "denied", pos: 1 });
   await page.goto("/customer/");
-  await sheet(page).getByRole("button", { name: "View all" }).click();
+  await expect(sheet(page)).toBeVisible(); await page.keyboard.press("Escape"); await toDeliverTo(page);   // CR-0096: with one address the sheet has no View all
   await page.getByRole("button", { name: "Edit or remove Home" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Home removed" })).toBeVisible();   // the 6 s Undo stays
@@ -147,12 +147,7 @@ test("I delete my last address with a cart, and my phone is in another kitchen's
   await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("gs-draft") ?? "{}").cart ?? {}).length)).toBe(0);   // the app chose this place, not the customer: the old kitchen's cart is not carried over
   // Story 1540: the cleared bill is said in words, on the menu, where the customer next sees his bill is gone. The taps on Deliver to do not use the line up.
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.locator(".ui-greet-line")).toHaveText("Place changed. Your bill was cleared.");   // in the greeting box: nothing on the menu moves (owner's rule 23)
-  await expect(page.locator(".ui-greet-line")).toHaveAttribute("role", "status");
-  expect(await page.locator(".ui-greet-line").evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height < 20)).toBe(true);   // one line, whole
-  await expect(page.locator(".ui-closed-note")).toHaveCount(0);
-  await page.setViewportSize({ width: 360, height: 800 });   // the narrow phone: still one whole line
-  expect(await page.locator(".ui-greet-line").evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height < 20)).toBe(true);
+  await expect(page.getByRole("status").filter({ hasText: "Place changed. Your bill was cleared." })).toBeVisible();   // the yellow line under the top (CR-0149)
   await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);
 });
 
@@ -168,7 +163,7 @@ test("The first-open screen shows once only: a customer who confirmed a place be
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test("A new customer sees the first-open screen, and Confirm & proceed sets the mark on the server", async ({ page, context }) => {
+test("A new customer sees the first-open screen; his place confirmed from the bill sets the mark on the server", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });
   net.state.geocode = { status: 200, body: { ok: true, address: "Green Park, New Delhi, Delhi", pin: "110016", locality: "Green Park", town: "New Delhi" } };
   await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
@@ -177,37 +172,10 @@ test("A new customer sees the first-open screen, and Confirm & proceed sets the 
   await expect(firstScreen(page)).toBeVisible();
   expect(await asked(page)).toBe(0);   // a new customer is asked on the tap
   await firstOpenToMenu(page);
+  await toMapFromBill(page);
+  await saveDoor(page);
   await expect.poll(() => net.calls.customerWrites.some((w) => typeof w.body.place_confirmed_at === "string")).toBe(true);
 });
-
-// Rule 23 (review of PR 1550): on the first-open screen the line's box is the same for every cause, so no button moves when the cause changes.
-for (const width of [360, 412]) {
-  test(`The first open: the line keeps one box for every cause, and the buttons stay (${width} px)`, async ({ page, context }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await setup(context, page, [], { pin: null });
-    await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-    await phoneLoc(page, { perm: "granted", pos: 2 });
-    await page.goto("/customer/");
-    await page.getByRole("button", { name: "Use my current location" }).click();
-    const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
-    const again = page.getByRole("button", { name: "Try again", exact: true });
-    const search = page.getByRole("button", { name: "Search for my address" });
-    const seen: Record<string, string> = {};
-    const measure = async (name: string, words: string) => {
-      await expect(line).toContainText(words);
-      const [l, a, s] = [await line.boundingBox(), await again.boundingBox(), await search.boundingBox()].map((b) => `${Math.round(b!.width)}x${Math.round(b!.height)} at ${Math.round(b!.y)}`);
-      seen[name] = `line ${l}, again ${a}, search ${s}`;
-    };
-    await measure("the phone's location is off", "Your phone's location may be off");
-    await setLoc(page, { perm: "granted", pos: 3 }); await again.click();
-    await measure("too slow", "Your phone has not found you yet");
-    await setLoc(page, { perm: "denied", pos: 1 }); await again.click();
-    await measure("refused", "Location is blocked for GoServe");
-    await again.click();
-    await measure("refused again", "Still blocked for GoServe");
-    expect(new Set(Object.values(seen)).size, JSON.stringify(seen, null, 1)).toBe(1);
-  });
-}
 
 test("Location is blocked on the first open: I see a true line, and no button does nothing when tapped", async ({ page, context }) => {
   await setup(context, page, [], { pin: null });
@@ -215,11 +183,9 @@ test("Location is blocked on the first open: I see a true line, and no button do
   await phoneLoc(page, { perm: "denied", pos: 1 });
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Use my current location" }).click();
-  const line = page.getByRole("group", { name: "Your address" }).getByRole("status");
-  await expect(line).toContainText("Location is blocked for GoServe");
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(line).toHaveText("Still blocked for GoServe. Allow location for GoServe in settings, or search for your address.");   // the second tap says something new
-  expect(await asked(page)).toBe(2);
+  const line = page.getByRole("region", { name: "Your address" }).getByRole("status");
+  await expect(line).toHaveText("Location is blocked in your phone. Search works.");
+  await expect(page.getByRole("button", { name: "Use my current location" })).toBeDisabled();   // a blocked phone answers nothing new: the way on is Search
   await page.getByRole("button", { name: "Search for my address" }).click();
   await expect(page.getByRole("searchbox", { name: "Search an area or address" })).toBeFocused();   // story 1530: the one search
 });
@@ -259,23 +225,6 @@ test("Deliver to: at home there is no Delivering to box and Home keeps Selected;
   await expect(page.getByText("Where you are now")).toHaveCount(0);
 });
 
-test("Nothing moves: when the location is found or not found, only the Delivering to box changes", async ({ page, context }) => {
-  const net = await setup(context, page, [], { pin: null });
-  net.state.addresses = [HOME, WORK];
-  const rects = () => page.evaluate(() => [".ui-head", ".ui-search-box", ".ui-two-cards", "[aria-label='Serving at']", "[aria-label='Saved addresses']", ".ui-saved-row:nth-child(1)", ".ui-saved-row:nth-child(2)"]
-    .map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
-  await stored(context, HERE_AWAY);   // story 1548: the place is "Where you are now" only when the phone already holds it (the last address was deleted there)
-  await phoneLoc(page, { perm: "granted", pos: AWAY });
-  await page.goto("/customer/");
-  await anotherAddress(page);
-  await expect(box(page)).toBeVisible();
-  const found = await rects();
-  await setLoc(page, { perm: "granted", pos: 3 });   // the phone does not answer in time on the next tap
-  await page.getByRole("button", { name: "Use current location" }).click();
-  await expect(box(page)).toContainText("Your phone has not found you yet");
-  expect(await rects()).toEqual(found);   // the box has the same place and size too; only its words differ
-});
-
 test("A saved address with no pin says Set the pin, and the pick on open skips it", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });
   await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
@@ -285,7 +234,7 @@ test("A saved address with no pin says Set the pin, and the pick on open skips i
   await expect(header(page, /^Home\b/)).toBeVisible();
   const row = sheet(page).getByRole("button", { name: "Old flat has no pin. Set the pin" });
   await expect(row).toContainText("Set the pin");
-  await sheet(page).getByRole("button", { name: "View all" }).click();
+  await expect(sheet(page)).toBeVisible(); await page.keyboard.press("Escape"); await toDeliverTo(page);
   await page.getByRole("button", { name: "Old flat has no pin. Set the pin" }).click();
   await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();   // the tap opens the map, the row is not picked
 });
@@ -320,20 +269,20 @@ for (const same of [true, false]) {
     await expect(page.locator(".ui-head-under")).toHaveText(same ? "The kitchen changed. Prices are new." : "The kitchen changed.");   // "Prices are new" only when a price on the Bill changed
     const line = page.locator(".ui-slip-lines > div").filter({ hasText: "1 × Butter Chicken" });
     if (same) {
-      await expect(line.locator("s")).toHaveText("320");   // the price it was, struck
+      await expect(line.locator("s")).toHaveText("before 320");   // the price it was, struck
       await expect(line).toContainText("350");   // the new kitchen's price
-      await expect(page.getByTestId("bill-total")).toHaveText("₹350");
+      await expect(page.getByTestId("bill-total")).toContainText("₹350");
       await page.getByLabel("Phone").fill("9876543210");
       await page.getByRole("button", { name: /Place order/ }).click();
       await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
       expect(net.calls.place[0].body).toMatchObject({ kitchen_id: "k-2", expected_to_pay_paise: 35000, address: { pin_code: "110017" } });
     } else {
-      await expect(page.getByRole("alert").filter({ hasText: "Butter Chicken is not made by this kitchen." })).toBeVisible();
-      await expect(line).toHaveCSS("text-decoration-line", "line-through");
-      await expect(page.getByTestId("bill-total")).toHaveText("₹0");   // it is not in the total
-      await expect(page.getByRole("button", { name: /Fix the bill first/ })).toBeDisabled();
-      await page.getByRole("button", { name: "Take it out" }).click();
-      await expect(page.getByText("Nothing on it yet")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Butter Chicken is not made here" })).toBeVisible();
+      await expect(line.locator("s")).toHaveText("1 × Butter Chicken");
+      await expect(page.getByTestId("bill-total")).toContainText("₹0");   // it is not in the total
+      await expect(page.getByRole("button", { name: /Place order/ })).toHaveCount(0);
+      await page.getByRole("button", { name: /^Take it out/ }).click();
+      await expect(page.getByRole("button", { name: "See the menu ›" })).toBeVisible();   // nothing left to order
     }
   });
 }

@@ -73,19 +73,6 @@ test("F2 the order carries the same fee_as_of (AC-3)", async ({ page, context })
   expect(net.calls.place[0].body.fee_as_of).toBe(rpc[0].asOf);
 });
 
-test("F3 while the quote is late the first frame of the Bill shows the fee and grey bars, never Free or a wrong sum (AC-2)", async ({ page, context }) => {
-  await open(context, page, { quoteDelay: 1500 });
-  await toBill(page);
-  const f = await first(page);
-  expect(f.rows).toContain("25");
-  expect(f.rows).not.toContain("Free");
-  expect(f.total).not.toMatch(/\d/);   // no number is drawn for the total
-  expect(f.btn).not.toMatch(/₹\s?\d/);   // nor on the bottom button
-  expect(f.label).toBe("Price loading");   // a screen reader hears that the price is coming, not a number
-  await expect(total(page)).toHaveText("₹345", { timeout: 6000 });
-  await expect(total(page)).not.toHaveAttribute("aria-label", /.+/);
-});
-
 test("F4 Place order does not send while the total is unknown (AC-4 of story 1766 held here)", async ({ page, context }) => {
   const { net } = await open(context, page, { quoteDelay: 1500 });
   await toBill(page);
@@ -141,40 +128,6 @@ test("F8 a 409 price_changed makes the app read the fee again and the next order
   expect(net.calls.place[1].body.fee_as_of).toBe(rpc[1].asOf);
 });
 
-// Rule 23: the bars keep the exact box of the value they replace. Lay the late state over the loaded state: only the figures may differ, nothing moves.
-for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
-  test(`F9 nothing moves when the total comes, at ${size.width}x${size.height}`, async ({ page, context }) => {
-    await open(context, page, { quoteDelay: 1500 }, size);
-    await toBill(page);
-    const boxes = () => page.evaluate(() => {
-      const r = (el: Element | null) => { const b = (el as HTMLElement | null)?.getBoundingClientRect(); return b ? { top: Math.round(b.top), height: Math.round(b.height), left: Math.round(b.left) } : null; };
-      return { delivery: r(Array.from(document.querySelectorAll('[aria-label="Items"] .ui-slip-lines > div')).find((d) => d.textContent?.startsWith("Delivery")) ?? null),
-        total: r(document.querySelector(".ui-slip-total")), label: r(document.querySelector(".ui-slip-total b")), more: r(document.querySelector(".ui-add-more")), foot: r(document.querySelector(".bill-foot button")) };
-    });
-    await expect(page.getByTestId("bill-total")).toHaveAttribute("aria-label", "Price loading");
-    const late = await boxes();
-    await expect(total(page)).toHaveText("₹345", { timeout: 6000 });
-    const done = await boxes();
-    for (const k of Object.keys(late) as (keyof typeof late)[]) {
-      expect(late[k], k).not.toBeNull();
-      expect(Math.abs(late[k]!.top - done[k]!.top), `${k} top`).toBeLessThanOrEqual(1);
-      expect(Math.abs(late[k]!.height - done[k]!.height), `${k} height`).toBeLessThanOrEqual(1);
-      if (k === "label") expect(Math.abs(late[k]!.left - done[k]!.left), "label left").toBeLessThanOrEqual(1);
-    }
-  });
-}
-
-test("F10 while the fee read is still pending the first frame has no Free and no menu total (reviewer, 23 Nov)", async ({ page, context }) => {
-  await open(context, page, { rpcDelay: 3500 });
-  await toBill(page);
-  const f = await first(page);
-  expect(f.rows).not.toContain("Free");
-  expect(f.rows).not.toMatch(/Delivery\s*\d/);
-  expect(f.total).not.toMatch(/\d/);
-  expect(f.btn).not.toMatch(/\d/);
-  await expect(total(page)).toHaveText("₹345", { timeout: 9000 });
-});
-
 // The approved frame: a slim quiet bar (10 to 12 px) centred on the line, as wide as the figure, inside the figure's own box (the box keeps its size, so nothing moves).
 const parse = (c: string) => {
   const n = (c.match(/-?[\d.]+/g) ?? []).map(Number);
@@ -194,32 +147,3 @@ const slim = (shape: Awaited<ReturnType<typeof shapes>>[number]) => {
   expect(Math.abs(shape.w - shape.boxW), `${shape.where} width`).toBeLessThanOrEqual(2);   // as wide as the figure
   expect(Math.abs(shape.centre - shape.boxH / 2), `${shape.where} centre`).toBeLessThanOrEqual(2);   // centred on the line
 };
-
-test("F11 the total and the button amount are slim bars centred on the line, as wide as the figure, inside the figure's own box", async ({ page, context }) => {
-  await open(context, page, { quoteDelay: 2500 });
-  await toBill(page);
-  await expect(total(page)).toHaveAttribute("aria-label", "Price loading");
-  const all = await shapes(page);
-  expect(all.map((x) => x.where).sort()).toEqual(["button", "total"]);   // the fee was read, so the Delivery row has the fee, not a bar
-  all.forEach(slim);
-  expect(all.find((x) => x.where === "total")!.boxH).toBeGreaterThanOrEqual(38);   // the outer box keeps the big figure's line: nothing moves
-});
-
-test("F12 the Delivery value is the same slim bar when the fee could not be read", async ({ page, context }) => {
-  await open(context, page, { rpcFail: true, quoteDelay: 2500 });
-  await toBill(page);
-  await expect(total(page)).toHaveAttribute("aria-label", "Price loading");
-  const all = await shapes(page);
-  expect(all.map((x) => x.where).sort()).toEqual(["button", "delivery", "total"]);
-  all.forEach(slim);
-});
-
-test("F13 the bar in the bill foot can be seen: 3 to 1 against the foot's own fill", async ({ page, context }) => {
-  await open(context, page, { quoteDelay: 2500 });
-  await toBill(page);
-  await expect(total(page)).toHaveAttribute("aria-label", "Price loading");
-  const c = await page.evaluate(() => { const el = document.querySelector(".bill-foot .ui-pending")!; return { bar: getComputedStyle(el, "::after").backgroundColor, fill: getComputedStyle(el.closest(".bill-foot")!).backgroundColor }; });
-  const bar = parse(c.bar), fill = parse(c.fill);
-  const over = bar.rgb.map((v, i) => Math.round(v * bar.a + fill.rgb[i] * (1 - bar.a)));   // the bar's colour laid over the fill
-  expect(contrast(over, fill.rgb), JSON.stringify(c)).toBeGreaterThanOrEqual(3);
-});

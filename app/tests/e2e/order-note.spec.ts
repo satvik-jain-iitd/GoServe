@@ -10,11 +10,12 @@ const toBill = async (page: import("@playwright/test").Page) => {
   await page.getByLabel("Phone").fill("9876543210");
 };
 
-test("S1 the Bill has an optional note box that holds 200 characters, and the note goes with the order", async ({ page, context }) => {
+test("S1 the Bill has a folded note (CR-0055); its box holds 200 characters, and the note goes with the order", async ({ page, context }) => {
   const net = await setup(context, page);
   await toBill(page);
+  await page.getByRole("button", { name: "Add a note for the kitchen" }).click();
   const box = page.getByLabel("Note for the kitchen (optional)");
-  await expect(box).toBeVisible();
+  await expect(box).toBeFocused();
   await expect(box).toHaveAttribute("maxlength", "200");
   await expect(page.getByRole("button", { name: /Place order/ })).toBeEnabled();   // optional: empty is fine
   await box.fill(NOTE);
@@ -37,6 +38,7 @@ test("S3 the server's plain line for a too long note shows on the Bill", async (
   const net = await setup(context, page);
   net.state.reply = { status: 422, body: { ok: false, error: "instructions_too_long", message: "Keep the note to 200 characters." } };
   await toBill(page);
+  await page.getByRole("button", { name: "Add a note for the kitchen" }).click();
   await page.getByLabel("Note for the kitchen (optional)").fill("x");
   await page.getByRole("button", { name: /Place order/ }).click();
   await expect(page.getByText("Keep the note to 200 characters.")).toBeVisible();

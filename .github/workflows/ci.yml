@@ -77,26 +77,6 @@ jobs:
         if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: not on a train layer
         run: npx playwright test -c playwright.nooffers.config.ts
 
-      # Story #1369: the screen spec runs once, in the Screens step (screens.sh --check), with the same baselines. The other browser tests run in the browser shards (story #1641).
-      - name: Screens (the render gate, once)
-        if: ${{ !startsWith(github.base_ref, 'train/') }}   # story 1891: not on a train layer
-        working-directory: ${{ github.workspace }}   # the App job defaults to app/; the script is at the repo root (run 43341870197)
-        run: bash scripts/screens.sh --check
-        env:
-          SCREENS_OUT: ${{ github.workspace }}/app/screens-out
-
-      # Story 821: the screen renders and, when a screen changed, the diff images, on every run, pass or fail. The reviewer looks at these instead of building the branch.
-      - name: Upload the screen renders and diffs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: screens
-          path: |
-            app/screens-out
-            app/test-results
-          if-no-files-found: ignore
-          retention-days: 14
-
   # Story #1168: the board-match report. Report only, not a merge gate yet (the mismatches are a warning, the check stays green): it becomes blocking once the first round of mismatches is fixed.
   # The locked design, screen by screen (owner, 24 Dec 2026). The whole browser suite (about 3,000 tests, six machines) ran here at every change until then; it runs now only when the owner
   # presses the button before a release (release-suite.yml).

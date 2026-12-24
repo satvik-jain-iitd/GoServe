@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { setup } from "./helpers";
 
 test("TC 1.15 a second account never sees the first account's address (#1115)", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });
   // the phone holds account A's state; the signed-in session is account B's
   await page.addInitScript(() => {
@@ -22,7 +22,7 @@ test("TC 1.15 a second account never sees the first account's address (#1115)", 
 });
 
 test("TC 1.16 a sign-in as another account with no reload never shows the first account's address (#1139)", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });
   await page.addInitScript(() => {
     if (sessionStorage.getItem("seeded")) return;

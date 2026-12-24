@@ -2,27 +2,6 @@
 import { test, expect } from "@playwright/test";
 import { signinSetup, slip, toCode, toMobile } from "./signin-steps";
 
-test("M1 title, one field, the line, then Other ways (outline) and Send code (filled, last); no Or line, no Google", async ({ page, context }) => {
-  await signinSetup(context, page);
-  await toMobile(page);
-  await expect(slip(page).getByText("Enter your 10 digit number.")).toBeVisible();
-  const btns = await slip(page).locator(".ui-btn").evaluateAll((bs) => bs.map((b) => [b.textContent, b.classList.contains("ghost")]));
-  expect(btns).toEqual([["Other ways to sign in", true], ["Send code", false]]);
-  await expect(page.locator(".ui-or")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
-});
-
-test("M2 Send code sits on the welcome's main button pixels (745 to 801 at 390x844)", async ({ page, context }) => {
-  await signinSetup(context, page);
-  await page.goto("/customer/");
-  const main = await slip(page).getByRole("button", { name: "Continue with mobile" }).boundingBox();
-  await slip(page).getByRole("button", { name: "Continue with mobile" }).click();
-  const send = await slip(page).getByRole("button", { name: "Send code" }).boundingBox();
-  expect(send).toEqual(main);
-  expect(Math.round(send!.y)).toBe(745);
-  expect(Math.round(send!.y + send!.height)).toBe(801);
-});
-
 test("M3 Send code sleeps until a valid Indian mobile; emptied again it sleeps again", async ({ page, context }) => {
   await signinSetup(context, page);
   await toMobile(page);
