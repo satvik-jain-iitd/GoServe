@@ -18,6 +18,7 @@ describe.skipIf(!isDev || !anon || !service)("rider_change_paid on goserve-dev",
     const client = createClient(url!, anon!, { auth: { persistSession: false } });
     const { data } = await client.auth.signInAnonymously();
     users.push(data.user!.id);
+    expect((await admin.from("riders").insert({ user_id: data.user!.id, name: "Test rider" })).error).toBeNull();   // an order names only a rider who exists (since 25 Dec 2026)
     return { client, id: data.user!.id };
   };
   const delivered = async (riderId: string, extra: Record<string, unknown> = {}): Promise<string> => {

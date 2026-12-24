@@ -1,7 +1,7 @@
 // The people and the phones of the city. Everything goes through the real server on this machine: real logins, real rules, real functions, real messages; only Google, the push services and
 // Razorpay are played by the city's edge (city/gate.mjs). Names, numbers and places are made up.
 import { execFileSync } from "node:child_process";
-import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { createECDH, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
@@ -24,7 +24,7 @@ export const edge = {
 };
 /** The clock of the server moves one step (every 15 seconds in real life). */
 export const STEP = "call tick_run()";
-export const tick = () => db(STEP);
+export const tick = () => { db("update job_runs set ran_at = clock_timestamp() where name = 'tick'"); return db(STEP); };   // in a test the clock never stood still, so the calm three minutes after a standstill do not begin
 /** The order gets older: a test never sleeps. */
 export const older = (order: string, minutes: number) => db(`update orders set created_at = created_at - interval '${minutes} minutes' where id = '${order}'`);
 
@@ -33,7 +33,7 @@ export function clean(): void {
   db(`do $$ begin perform set_config('goserve.reset', 'on', true); truncate orders, notices, notice_devices, order_events, run_log, order_trace, otp_asks, otp_codes, admin_log, money_log cascade; delete from riders; delete from kitchen_staff; delete from admins; delete from auth.users; end $$`);
   db(`update kitchens set name = 'Hauz Khas Kitchen', open = true, active = true, opens_at = null, closes_at = null, lat = 28.5494, lng = 77.2001, radius_m = 5000, prep_minutes = 12, pin_codes = '{110016}', phone = '9876500099', synthetic = false where id = '${KITCHEN}'`);
   db(`update menu_items set available = true, category = coalesce(category, 'Mains'), description = 'Made fresh for you.' where kitchen_id = '${KITCHEN}'`);
-  db(`update settings set value = 'true' where name = 'otp_login_on'`); db(`update settings set value = 'false' where name in ('orders_paused', 'pay_online_on', 'live_customers', 'drop_code_on', 'pickup_code_on')`);
+  db(`delete from job_runs`); db(`update settings set value = 'true' where name = 'otp_login_on'`); db(`update settings set value = 'false' where name in ('orders_paused', 'pay_online_on', 'live_customers', 'drop_code_on', 'pickup_code_on')`);
   db(`update settings set value = '{"amount_paise": 2000}' where name = 'delivery_fee'`);
 }
 
@@ -135,6 +135,15 @@ export async function placeByCall(who: Person, dish: string, o: { method?: "cod"
   const bill = await fn(who, "quote", ask);
   return await fn(who, "orders", { ...ask, method: o.method ?? "cod", app: { platform: "android", version: "city" }, idempotency_key: o.key ?? randomUUID(), expected_to_pay_paise: bill.body.to_pay_paise });
 }
+/** The payment company's message to us, signed as theirs are. A wrong secret plays a stranger. */
+export async function hook(event: string, entity: object, secret = "city-hook-secret"): Promise<{ status: number; body: any }> {
+  const raw = JSON.stringify({ event, payload: { [event.startsWith("refund") ? "refund" : "payment"]: { entity } } });
+  const r = await fetch(`${DOOR}/functions/v1/payments/webhook`, { method: "POST", headers: { apikey: KEYS.anon, "content-type": "application/json", "x-razorpay-signature": createHmac("sha256", secret).update(raw).digest("hex") }, body: raw });
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+/** An installed app on this person's phone, for alerts; what was sent to it. */
+export const app = (who: Person, name: string) => db(`insert into notice_devices (person, app, kind, address) values ('${who.id}', '${name}', 'android', 'city-${name}-${who.id}')`);
+export const heard = async (who: Person, name: string): Promise<any[]> => (await edge.seen()).filter((s) => s.kind === "fcm" && s.to === `city-${name}-${who.id}`).map((s) => s.message);
 /** What must hold after every story, whatever happened in it. */
 export async function fair(): Promise<void> {
   tick();

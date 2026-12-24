@@ -36,6 +36,7 @@ describe.skipIf(!isDev || !anon || !service)("rider incentive on goserve-dev", (
   it("a cash delivery keeps its own rate after a real Change and a real kitchen hand-over", async () => {
     const r = await session();
     const k = await session();
+    expect((await admin.from("riders").insert({ user_id: r.id, name: "Test rider" })).error).toBeNull();   // an order names only a rider who exists (since 25 Dec 2026)
     expect((await admin.from("kitchen_staff").insert({ kitchen_id: KITCHEN, user_id: k.id })).error).toBeNull();
     const key = `inc-${crypto.randomUUID()}`;
     keys.push(key);
