@@ -45,8 +45,8 @@ describe("customerLine", () => {
 // Story #904: the line matches the error. The cooking line only for cannot_cancel; a connection line for everything else.
 describe("cancelLine", () => {
   it("says the kitchen has started cooking only when the database says cannot_cancel", () => {
-    expect(cancelLine("cannot_cancel: preparing")).toBe("The kitchen has started cooking, so this order cannot be cancelled now. Call the kitchen if you need to.");
-    expect(cancelLine("cannot_cancel")).toContain("started cooking");
+    expect(cancelLine("cannot_cancel: preparing")).toBe("Cooking has started, so it cannot be cancelled now.");
+    expect(cancelLine("cannot_cancel")).toContain("Cooking has started");
   });
   it("says the connection line for a dead network, an expired session or any other error", () => {
     const line = "Could not reach GoServe. Check your connection and try again.";

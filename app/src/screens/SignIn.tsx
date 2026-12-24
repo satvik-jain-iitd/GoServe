@@ -56,6 +56,7 @@ export function useGoogle({ mode = "link", returnTo = "menu", onGivenName, orMob
 export function SignIn({ big, filled, mark, help, onLine, ...g }: Google & { big?: boolean; filled?: boolean; mark?: boolean; help?: string; onLine?: (line: SignInLine) => void }) {
   const { name, busy, line, go } = useGoogle(g);
   useEffect(() => { onLine?.(line); }, [line?.text]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (name && g.returnTo === "account") return null;   // CR-0143: You has its own Sign out of this phone; a second one beside the saved places went
   if (name) return (
     <p className="notice"><span data-testid="signed-in">Signed in as {name}</span>{" "}
       <Button variant="ghost" onClick={async () => { await forgetNative(window); await signOutHere(); reloadPage(); }}>Sign out</Button>   {/* story 1991: this phone's alert row goes first, best effort */}

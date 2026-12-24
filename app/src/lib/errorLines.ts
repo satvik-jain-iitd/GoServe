@@ -48,5 +48,5 @@ export const cancelLine = (message?: string): string => {
   const now = message.split(":")[1]?.trim();
   if (now === "cancelled") return "This order is already cancelled.";
   if (now === "delivered") return "This order was already delivered.";
-  return "The kitchen has started cooking, so this order cannot be cancelled now. Call the kitchen if you need to.";
+  return "Cooking has started, so it cannot be cancelled now.";
 };

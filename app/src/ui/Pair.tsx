@@ -7,8 +7,9 @@ export type Part = {
   icon?: IconName; mark?: ReactNode;   // mark: a picture in place of an icon (Google's own letter)
   word: string | null;                 // null: the icon alone (three ways to sign in, CR-0052)
   say?: string;                        // what a screen reader hears, when the word on the button is shorter than the thought
-  kind?: "main" | "warn" | "takes" | "danger";   // main: filled. warn: walnut words, it only asks. takes: the tap does it and it can be undone. danger: walnut ground, the tap does it
+  kind?: "main" | "warn" | "takes" | "danger" | "asleep";   // main: filled. warn: walnut words, it only asks. takes: the tap does it and it can be undone. danger: walnut ground, the tap does it. asleep: it will be the main one, when something else on the page is done first
   busy?: boolean; off?: boolean; onClick?: () => void; submit?: boolean; id?: string; ref?: Ref<HTMLButtonElement>; expanded?: boolean;
+  href?: string;   // a call: a link, so the phone dials
 };
 export function Pair({ parts, label, className }: { parts: Part[]; label?: string; className?: string }) {
   const working = parts.some((p) => p.busy);
@@ -16,14 +17,16 @@ export function Pair({ parts, label, className }: { parts: Part[]; label?: strin
     <div className={`ui-pair${className ? ` ${className}` : ""}`} role="group" aria-label={label}>
       {parts.map((p, i) => {
         const rests = working && !p.busy;
-        return (
-          <button key={p.id ?? p.say ?? p.word ?? i} ref={p.ref} id={p.id} type={p.submit ? "submit" : "button"} aria-label={p.say && p.say !== p.word ? p.say : undefined} aria-busy={p.busy || undefined}
-            aria-disabled={rests || undefined} aria-expanded={p.expanded} disabled={p.off} className={[p.kind, p.busy && "is-busy", rests && "rests"].filter(Boolean).join(" ") || undefined}
-            onClick={() => { if (!working) p.onClick?.(); }}>
+        const inner = <>
             {p.mark ?? (p.icon && <Icon name={p.icon} size={p.word === null ? 28 : 22} />)}
             {p.word !== null && <span>{p.word}</span>}
             {p.busy && <span className="ui-busy-bar" aria-hidden="true" />}
-          </button>
+          </>;
+        if (p.href && !rests) return <a key={p.id ?? p.word ?? i} id={p.id} href={p.href} className={p.kind} onClick={p.onClick}>{inner}</a>;
+        return (
+          <button key={p.id ?? p.say ?? p.word ?? i} ref={p.ref} id={p.id} type={p.submit ? "submit" : "button"} aria-label={p.say && p.say !== p.word ? p.say : undefined} aria-busy={p.busy || undefined}
+            aria-disabled={rests || undefined} aria-expanded={p.expanded} disabled={p.off} className={[p.kind, p.busy && "is-busy", rests && "rests"].filter(Boolean).join(" ") || undefined}
+            onClick={() => { if (!working) p.onClick?.(); }}>{inner}</button>
         );
       })}
     </div>

@@ -1,0 +1,41 @@
+// Stage 4 of the locked design: History, You, Your data and their sheets (CUSTOMER-028 to 033).
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { NINE } from "../screensSteps";
+import { order } from "../helpers";
+import { locked, type Options } from "./locked";
+import { menu12 } from "./menu12";
+import { phoneOf } from "./moment";
+
+const ITEMS = [{ menu_item_id: "d0", name: "Veg thali", qty: 1, price_paise: 12500 }, { menu_item_id: "d1", name: "Rajma chawal", qty: 2, price_paise: 11000 }];
+const iso = (ms: number) => new Date(NINE.getTime() + ms).toISOString(), DAY = 86_400_000, id = (n: number) => `0a1a0a1a-1111-4222-8333-44444444444${n}`;
+const past = (n: number, d: number, items: object[], t: number, st = "delivered") => ({ ...order(st, iso(-d * DAY), iso(-d * DAY - 2_400_000)), id: id(n), items, total_paise: t });
+const TOP = /box extra: 0,101 (412|360)×64/;   // the lower half of the coloured top: the drawing painted it with a pseudo element, which cannot be measured; the picture shows it
+async function open(context: BrowserContext, page: Page, name: string, o: { orders?: object[]; known?: boolean; ratings?: object } = {}) {
+  await page.clock.install({ time: NINE });
+  const net = await menu12(context, page, {}, o.orders ?? []);
+  if (o.known ?? true) net.state.customer = { user_id: "u", name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" } as never;
+  net.state.ratings = o.ratings ?? {};
+  await phoneOf(context, page, name); await page.goto("/customer/"); await expect(page.locator(".ui-open")).toHaveCount(0); await expect(page.getByRole("button", { name: "Add Rajma chawal" })).toBeVisible();
+  return net;
+}
+const still = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(600); };
+const you = async (page: Page) => { await page.getByRole("button", { name: /^You/ }).click(); await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); await still(page); };
+const onSheet = async (page: Page, name: string, o: Options = {}) => { await still(page); const below = Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; await locked(page, name, { below, ...o }); };
+
+for (const v of ["d", "n"]) test(`zp-028-${v}: the past orders, their stars, and the way to give them`, async ({ context, page }) => {
+  await open(context, page, `zp-028-${v}`, { orders: [past(1, 1, ITEMS, 34500), past(2, 3, [ITEMS[1]], 22000), past(3, 6, [ITEMS[0]], 12500, "cancelled"), past(4, 9, [ITEMS[0]], 12500)], ratings: { [id(1)]: { food: null, rider: null, has_rider: true }, [id(2)]: { food: 4, rider: 5, has_rider: true } } });
+  await page.getByRole("button", { name: "History" }).click(); await expect(page.getByText("Rate this order")).toBeVisible(); await still(page); await locked(page, `zp-028-${v}`);
+});
+for (const v of ["d", "n"]) test(`mm-028b-${v}: no orders yet`, async ({ context, page }) => { await open(context, page, `mm-028b-${v}`); await page.getByRole("button", { name: "History" }).click(); await still(page); await locked(page, `mm-028b-${v}`); });
+for (const v of ["d", "n", "s"]) test(`ai-c-you-${v}: You`, async ({ context, page }) => { await open(context, page, `ai-c-you-${v}`); await you(page); await locked(page, `ai-c-you-${v}`, { known: [TOP] }); });
+for (const v of ["d", "n"]) test(`mm-029a-${v}: You, nothing saved yet`, async ({ context, page }) => { await open(context, page, `mm-029a-${v}`, { known: false }); await you(page); await locked(page, `mm-029a-${v}`, { known: [TOP] }); });
+for (const v of ["d", "n", "s"]) test(`ai-c-data-${v}: Your data`, async ({ context, page }) => { await open(context, page, `ai-c-data-${v}`); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await expect(page.getByRole("switch", { name: /Learn from/ })).toBeChecked(); await still(page); await locked(page, `ai-c-data-${v}`, { known: [TOP] }); });
+test("ai-c-dataoff-d: Learn from my orders is off", async ({ context, page }) => {
+  const net = await open(context, page, "ai-c-dataoff-d"); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await page.getByRole("switch", { name: /Learn from/ }).click(); await expect(page.getByText("Off. Your orders are left out from today.")).toBeVisible();
+  expect(net.state.consents).toEqual([{ p_purpose: "P4", p_given: false, p_notice_version: "your-data@1" }]); await still(page); await locked(page, "ai-c-dataoff-d", { known: [TOP] });
+});
+const BEFORE = [TOP, /“Your data”|“What we keep, and your choices\.”|“›” at|box (missing|extra): 20,727|button extra: “(Your data|Help us)|words moved: “(Help us improve|Tell us)/];   // drawn a day before the row Your data came into its card
+test("zp-030-d: You, the details are open", async ({ context, page }) => { await open(context, page, "zp-030-d"); await you(page); await page.getByRole("button", { name: "Edit delivery details" }).click(); await still(page); await locked(page, "zp-030-d", { known: BEFORE }); });
+test("zp-031-d: Sign out of this phone?", async ({ context, page }) => { await open(context, page, "zp-031-d"); await you(page); await page.getByRole("button", { name: "Sign out of this phone" }).click(); await onSheet(page, "zp-031-d"); });
+test("zp-032-d: Delete your account?", async ({ context, page }) => { await open(context, page, "zp-032-d"); await you(page); await page.getByRole("button", { name: "Delete my account" }).click(); await onSheet(page, "zp-032-d"); });
+test("zp-033-d: Help us improve", async ({ context, page }) => { await open(context, page, "zp-033-d"); await you(page); await page.getByRole("button", { name: /Help us improve/ }).click(); await onSheet(page, "zp-033-d"); });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useBackCloses } from "../lib/back";
 import { useSheetFit } from "../ui";
+import { Pair } from "../ui/Pair";
 import { buildPayload, CUSTOMER_MAX, defaultTopic, flushQueue, queueReport, SAVED_CARD, SENT_CARD, TEXT_MAX, topicsFor, type Doing, type Report } from "../lib/feedback";
 import { PlaceError } from "../lib/orders";
 import { readTrail } from "../lib/trail";
@@ -97,10 +98,7 @@ export function FeedbackSheet({ role, screen, order, getSession, send, button = 
                 </select>
               </div>}
               {error && <p role="alert" className="ui-field-error">{error}</p>}
-              <div className="ui-row-pair">   {/* story 1701: Close left, Send last (right), equal halves */}
-                <button type="button" className="ui-btn ghost" onClick={() => setOpen(false)}>Close</button>
-                <button type="button" className="ui-btn" disabled={busy} onClick={submit}>{busy ? "Sending…" : "Send"}</button>
-              </div>
+              <Pair parts={[{ icon: "close", word: "Close", onClick: () => setOpen(false) }, { icon: "send", word: "Send", kind: "main", busy, onClick: () => void submit() }]} />
             </div>
           </div>
         </div>

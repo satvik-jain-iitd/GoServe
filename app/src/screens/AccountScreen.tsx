@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { alertsLine } from "../lib/alerts";
 import { useBackCloses } from "../lib/back";
 import { DEFAULT_THEME, readPin, pinTheme, type Theme } from "../lib/theme";
-import { buildLabel } from "../lib/updates";
 import { useSheetFit } from "../ui";
 import { SignIn } from "./SignIn";
+import { Icon } from "../ui/icons";
+import { Pair } from "../ui/Pair";
 import { PlaceRow } from "./BillScreen";
+import { YourData } from "./YourData";
 
 type Props = {
   name: string; phone: string; address: string; far: boolean; pin: string | null; photo: string | null; email: string | null;
@@ -39,12 +41,13 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [signingOut]);
+  const [data, setData] = useState(false);   // CR-0143: Your data, a page over this one
   const pick = (t: Theme) => { pinTheme(store(), document, t === DEFAULT_THEME ? null : t); setLook(t); };   // Day is the default, not a pin (#225)
-  const row = (label: string, value: string, mono = false) => (<><dt className="mono">{label}</dt><dd className={mono ? "mono" : undefined}>{value || "Not saved yet"}</dd></>);
   const arrow = <span className="go" aria-hidden="true">›</span>;
   return (
     <>
     <section ref={sheetRef} className="ui-you-page" role="dialog" aria-modal="true" aria-label="You">   {/* story #1118 (board Y4b): a full page, not a sheet */}
+      <div className="ui-under" aria-hidden="true" />
       <header className="ui-you-top">
         <button type="button" className="ui-pinmap-back" aria-label="Back" onClick={onMenu}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
@@ -66,70 +69,59 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
           )}
           <PlaceRow words={address} onChange={onAddresses} far={far} />   {/* story 1532: the place's words; Change opens Deliver to */}
         </section>
-        <div className="ui-google"><SignIn returnTo="account" onGivenName={onGivenName} /></div>
+        <div className="ui-google ui-you-google"><SignIn returnTo="account" onGivenName={onGivenName} /></div>
         <div className="ui-you-card">
           <button type="button" className="ui-row" onClick={onAddresses}><span>Saved addresses</span>{arrow}</button>
           <button type="button" className="ui-row" onClick={onOrders}><span>Your orders</span>{arrow}</button>
         </div>
         <div className="ui-you-card">
           <div className="ui-row ui-row-static">
-            <label htmlFor="alerts" className="ui-row-label"><span>Order alerts</span><span className="ui-row-sub">{alertsLine(alerts)}</span></label>
+            <label htmlFor="alerts" className="ui-row-label"><span>Order alerts</span>{alerts === "none" && <span className="ui-row-sub">{alertsLine(alerts)}</span>}</label>
             <input id="alerts" className="ui-switch" type="checkbox" role="switch" checked={alerts === "on"} disabled={alerts === "none"} onChange={onAlerts} />
           </div>
           {alertsError && <p role="alert" className="ui-field-error">{alertsError}</p>}
           <section aria-label="Look" className="ui-look">
             <h2 className="mono">Look</h2>
-            <div className="ui-chips">
-              <button type="button" className={look === "day" ? "ui-chip on" : "ui-chip"} aria-pressed={look === "day"} onClick={() => pick("day")}>Day</button>
-              <button type="button" className={look === "night" ? "ui-chip on" : "ui-chip"} aria-pressed={look === "night"} onClick={() => pick("night")}>Night</button>
+            <div className="ui-pair ui-look-pair" role="group" aria-label="Look">
+              <button type="button" aria-pressed={look === "day"} onClick={() => pick("day")}><Icon name="sun" size={20} /><span>Day</span></button>
+              <button type="button" aria-pressed={look === "night"} onClick={() => pick("night")}><Icon name="moon" size={20} /><span>Night</span></button>
             </div>
           </section>
         </div>
         <div className="ui-you-card">
           <button type="button" className="ui-row" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}><span className="ui-row-label"><span>Help us improve</span><span className="ui-row-sub">Tell us what to fix or add. We read every note.</span></span>{arrow}</button>
+          {phone && <button type="button" className="ui-row" onClick={() => setData(true)}><span className="ui-row-label"><span>Your data</span><span className="ui-row-sub">What we keep, and your choices.</span></span>{arrow}</button>}
         </div>
         <div className="ui-you-card risky">
           <button type="button" className="ui-row" onClick={() => setSigningOut(true)}><span>Sign out of this phone</span></button>
           <button type="button" className="ui-row" onClick={() => setDeleting({ busy: false, error: null })}><span>Delete my account</span></button>
         </div>
         <p className="mono ui-legal"><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p>
-        <p className="mono ui-legal">{buildLabel(import.meta.env.VITE_BUILD)}</p>
       </div>
       {editing && (   /* story 1693: the answers sit in a bar at the bottom of the page, Cancel left and Save last, right */
         <div className="ui-edit-bar">
-          <div className="ui-row-pair">
-            <button type="button" className="ui-btn ghost big" onClick={() => setEditing(false)}>Cancel</button>
-            <button type="button" className="ui-btn big" onClick={() => { onName(draft.name); onPhone(draft.phone); setEditing(false); }}>Save</button>
-          </div>
+          <Pair parts={[{ icon: "close", word: "Cancel", onClick: () => setEditing(false) }, { icon: "check", word: "Save", kind: "main", onClick: () => { onName(draft.name); onPhone(draft.phone); setEditing(false); } }]} />
         </div>
       )}
     </section>
+      {data && <YourData onBack={() => setData(false)} />}
       {signingOut && (
         <div ref={fit} className="ui-sheet-back" onClick={() => setSigningOut(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Sign out of this phone?" className="ui-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ui-sheet-head"><h2>Sign out of this phone?</h2></div>
+          <div role="dialog" aria-modal="true" aria-label="Sign out of this phone?" className="ui-sheet ui-ask-sheet page" onClick={(e) => e.stopPropagation()}>
+            <h2>Sign out of this phone?</h2>
             <p>This phone forgets your details. Your orders stay in your account.</p>
-            <div className="ui-sheet-acts">
-              <div className="ui-row-pair">
-                <button ref={stay} type="button" className="ui-btn ghost big" onClick={() => setSigningOut(false)}>Stay signed in</button>
-                <button type="button" className="ui-btn big" onClick={onForget}>Sign out</button>
-              </div>
-            </div>
+            <Pair parts={[{ icon: "stay", word: "Stay", say: "Stay signed in", ref: stay, onClick: () => setSigningOut(false) }, { icon: "out", word: "Sign out", kind: "main", onClick: onForget }]} />
           </div>
         </div>
       )}
       {deleting && (
         <div ref={fit} className="ui-sheet-back">
-          <div role="dialog" aria-modal="true" aria-label="Delete your account?" className="ui-sheet">
-            <div className="ui-sheet-head"><h2>Delete your account?</h2></div>
-            <p>Your orders, saved details and Google link are deleted. This cannot be undone.</p>
+          <div role="dialog" aria-modal="true" aria-label="Delete your account?" className="ui-sheet ui-ask-sheet page">
+            <h2>Delete your account?</h2>
+            <p>Your orders and saved details are deleted. This cannot be undone.</p>
             {deleting.error && <p role="alert" className="ui-field-error">{deleting.error}</p>}
-            <div className="ui-sheet-acts">   {/* story 1705: the same pair as the sign-out sheet: equal halves, 56 px, red Delete left, Keep it last on the right */}
-              <div className="ui-row-pair">
-                <button type="button" className="ui-btn danger big" disabled={deleting.busy} onClick={async () => { setDeleting({ busy: true, error: null }); const err = await onDeleteAccount(); if (err) setDeleting({ busy: false, error: err }); }}>{deleting.busy ? "Deleting…" : "Delete"}</button>
-                <button type="button" className="ui-btn ghost big" disabled={deleting.busy} onClick={() => setDeleting(null)}>Keep it</button>
-              </div>
-            </div>
+            <Pair parts={[{ icon: "bin", word: "Delete", kind: "danger", busy: deleting.busy, onClick: async () => { setDeleting({ busy: true, error: null }); const err = await onDeleteAccount(); if (err) setDeleting({ busy: false, error: err }); } },
+              { icon: "check", word: "Keep it", onClick: () => setDeleting(null) }]} />
           </div>
         </div>
       )}

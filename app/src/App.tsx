@@ -218,12 +218,11 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const [wayLast, setWayLast] = useState<Way | null>(lastWay);
   const way = chosen(ways, wayPick, wayLast);
   const readWays = () => void fetchWays(getClient()).then((w) => { if (w) setWays(w); });
-  useEffect(() => { if (step === "bill" && lock === "customer") readWays(); }, [step, lock]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((step === "bill" || step === "placed") && lock === "customer") readWays(); }, [step, lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pickWay = (w: Way) => { setWayPick(w); if (isOnline(w)) readyGateway(w); };
   // CR-0075: paying for an order that stands. The run opens the app or the payment page and asks our server; "paid" is only ever the order's own word.
   const [payState, setPayState] = useState<PayState | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
-  const [payStart, setPayStart] = useState<string | null>(null);
   const payRun = useRef<PayRun | null>(null);
   useEffect(() => {
     if (lock === "customer") saveDraft({ step: step === "account" || step === "deliver" ? "menu" : step, cart, address, name, phone });
@@ -1070,14 +1069,20 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // Story 1738: Order again on a History row. The veg marks of the dishes today's menu does not hold by id are read now, at the tap (a failed read: no marks, so those dishes are left out).
   // Nothing made today: the menu opens. The kitchen closed: the button is disabled.
   const [againBusy, setAgainBusy] = useState(false);
+  // The dishes of the open order once each, with the photo the menu has now: the questions after the meal show them.
+  const placedDishes = useMemo(() => {
+    const own = placedOrder && "items" in placedOrder ? placedOrder.items : [];
+    return [...new Map(own.map((i) => [i.menu_item_id, { id: i.menu_item_id, name: i.name, photo: menu?.dishes.find((d) => d.id === i.menu_item_id)?.image_url ?? null }])).values()];
+  }, [placedOrder, menu]);
   async function orderAgain(o: Order) {
     if (againBusy) return;
+    const from = stepNow.current;   // History, or the page of a finished order
     setAgainBusy(true);
     const dishes = menu?.dishes ?? [];
     const unknown = o.items.map((i) => i.menu_item_id).filter((id) => !dishes.some((d) => d.id === id));
     const marks = unknown.length ? await fetchDishVeg(unknown).catch(() => ({})) : {};
     setAgainBusy(false);
-    if (stepNow.current !== "orders") return;   // the customer left History while the marks were read: he stays where he went, the bag is untouched
+    if (stepNow.current !== from) return;   // the customer went elsewhere while the marks were read: he stays where he went, the bag is untouched
     const { cart: next } = reorderCart(o.items, dishes, marks);
     setError(null);
     if (Object.keys(next).length === 0) return void setStep("menu");
@@ -1217,7 +1222,6 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       setPayState(null);
       if (lock === "customer" && way) { usedWay(way); setWayLast(way); setWayPick(null); }
       if (lock === "customer" && way && isOnline(way)) void payFor(order.id, way);   // CR-0076: the app opens at once, without a second tap
-      setPayStart(new Date().toISOString());
       setPayError(null);
       setCart({});
       setAnswers({});
@@ -1406,14 +1410,15 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         )}
         {step === "placed" && placed && (
           <PlacedScreen order={placed} status={tracked?.status ?? placed.status} paidBy={tracked?.paid_by ?? null} bill={tracked && "bill" in tracked ? tracked.bill : placed.bill}
-            placedAt={tracked?.created_at ?? placedAt} kitchenName={nameOf(placedOrder)} headWait={nameWait(placedOrder)} pin={pin} kitchenPhone={area?.kind === "ok" ? area.kitchen.phone ?? null : null}
+            placedAt={tracked?.created_at ?? placedAt} kitchenName={nameOf(placedOrder)} headWait={nameWait(placedOrder)} kitchenPhone={area?.kind === "ok" ? area.kitchen.phone ?? null : null}
             lines={tracked && "items" in tracked ? tracked.items.map((i) => ({ name: i.name, qty: i.qty, paise: i.price_paise * i.qty })) : placedLines}
             address={tracked && "address" in tracked ? tracked.address ?? address.trim() : address.trim()}
             confirmedAt={tracked && tracked.status === "delivered" ? deliveredAt(tracked) : null}
             declined={tracked && cancelKind(tracked) === "declined" ? { reason: (tracked as Order).cancel_reason ?? "", at: tracked.updated_at, by: (tracked as Order).cancelled_by } : null}
-            error={cancelError} pay={paidNow || payState || resumedOnline ? { state: paidNow ? "paid" : payState ?? "ready", way: payWay, startedAt: payState ? payStart : null, error: payError, onPay: payNow, onCash: payCash} : undefined}
+            error={cancelError} pay={paidNow || payState || resumedOnline ? { state: paidNow ? "paid" : payState ?? "ready", way: payWay, ways, error: payError, onPay: payNow, onCash: () => void payCash(), onWay: pickWay} : undefined}
             onBack={fromHistory ? () => window.history.back() : () => setStep("menu")} backLabel={fromHistory ? "Back to History" : undefined} cancelledAt={tracked?.status === "cancelled" ? tracked.updated_at : null} onMenu={() => { setPlaced(null); setCart({}); setStep("menu"); }}
-            supportPhone={orderSupport} onCancel={cancelOrder} cancelling={cancelling} rider={rider} atDoor={atDoor} times={stepTimes && placed && stepTimes.id === placed.id ? stepTimes.at : undefined} track={riderTrack} eta={eta} onCall={() => void tapCall(getClient(), placed.id)} who={{ name, phone: savedPhone ?? phone }} hadRider={tracked && "rider_id" in tracked ? !!tracked.rider_id : undefined} />
+            supportPhone={orderSupport} onCancel={cancelOrder} cancelling={cancelling} rider={rider} atDoor={atDoor} times={stepTimes && placed && stepTimes.id === placed.id ? stepTimes.at : undefined} track={riderTrack} eta={eta} onCall={() => void tapCall(getClient(), placed.id)} fssai={kitchenPage.food?.fssai ?? null}
+            dishes={placedDishes} onAgain={() => { const o = placedOrder as Order | null | undefined; if (o && "items" in o) void orderAgain(o); else setStep("menu"); }} hadRider={tracked && "rider_id" in tracked ? !!tracked.rider_id : undefined} />
         )}
     </>
   );

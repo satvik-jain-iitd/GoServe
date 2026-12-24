@@ -6,15 +6,12 @@ import { join, resolve } from "node:path";
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 const files = walk(resolve(__dirname, "../../src")).filter((f) => /\.(ts|tsx)$/.test(f));
 
+// CR-0103 (24 Dec 2026): after the words of a finished order are sent, the bar offers Order again beside Call support; it is the same one function as the History row's.
 describe("one way to order", () => {
-  it("no Order again text, no orderAgain code, no reorder button anywhere in the app source", () => {
-    const ALLOWED = ["App.tsx", "OrdersScreen.tsx", "cart.ts", "area.ts"];   // story #977: the one function behind it (App.tsx: a comment about reading an order again; story 1676: the order page has no Order again; story 1738 puts the button on the History list); story #1162: area.ts holds the sentence "Order again from 6:00 pm." on a closed menu (owner's words, a line, not a button)
+  it("one function puts an old order on the bill: the History row and the end of an order use it, nothing else", () => {
+    const ALLOWED = ["App.tsx", "OrdersScreen.tsx", "PlacedScreen.tsx", "cart.ts", "area.ts"];
     for (const f of files.filter((f) => !ALLOWED.some((a) => f.endsWith(a)))) expect(readFileSync(f, "utf8"), f).not.toMatch(/order again|orderAgain|reorder/i);
-    expect(readFileSync(resolve(__dirname, "../../src/screens/OrdersScreen.tsx"), "utf8")).toMatch(/Order again/);   // story 1738: the one place for the button is the History row
-  });
-  it("stories 1658, 1745: the placed screen's main button for a delivered or cancelled order reads Share feedback (story 2003: a link to the form); the slip has no Order again", () => {
-    const placed = readFileSync(resolve(__dirname, "../../src/screens/PlacedScreen.tsx"), "utf8");
-    expect(placed).toMatch(/>Share feedback<\/a>/);
-    expect(placed).not.toMatch(/order again|See the menu/i);
+    const app = readFileSync(resolve(__dirname, "../../src/App.tsx"), "utf8");
+    expect(app.match(/async function orderAgain/g)).toHaveLength(1);
   });
 });

@@ -1,6 +1,7 @@
 // The customer's side after placing, to the Ink v3 boards 05, 06 and 07 (story H10c, #193; stories #48 and S-C): the slip with its stamp, the tracker, the delivery question and the cash line.
-import { RateCard } from "./RateCard";
-import { formLink, formTapped } from "../lib/feedbackForm";
+import { RateCard, useOrderEnd } from "./RateCard";
+import { SaySheet, type SayDish } from "./SaySheet";
+import { WhyCancel } from "./WhyCancel";
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { shortId, statusLabel, trackerSteps } from "../lib/kitchen";
@@ -8,10 +9,12 @@ import { etaView, holdView, type Eta } from "../lib/eta";
 import type { OrderBill, PlacedOrder } from "../lib/orders";
 import type { RiderCard } from "../lib/supabase";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PAY_WINDOW_S } from "../lib/payments";
-import { WAY, type Way } from "../lib/payWays";
+import { isOnline, type Way, type Ways } from "../lib/payWays";
 import { Timeline, TornTop } from "../ui";
 import { AdjustLines } from "../ui/AdjustLines";
+import { Rider } from "../ui/icons";
+import { Go, Pair, type Part } from "../ui/Pair";
+import { PayLine, PaySheet } from "../ui/PayUsing";
 import { BackChevron } from "./BillScreen";
 import { CancelSheet } from "./CancelSheet";
 import { riderShortName } from "../lib/riderName";
@@ -30,7 +33,6 @@ type Props = {
   lines: { name: string; qty: number; paise: number }[];
   kitchenName: string;
   headWait?: boolean;   // the kitchen's name is not known yet: the header line stays empty
-  pin: string | null;
   kitchenPhone: string | null;
   address: string;
   error: string | null;         // the cancel line
@@ -49,52 +51,40 @@ type Props = {
   track?: Track;                // story #691: On the way, with the rider's place known
   eta?: Eta | null;             // story #1015: the server's delivery time
   declined?: { reason: string; at: string; by?: string | null } | null;   // story #934: the kitchen said no, in its own words
-  who?: { name?: string | null; phone?: string | null };
-  hadRider?: boolean;   // story 1680: the order had a rider (its rider_id), for the stars card when its own read fails   // story 2003: filled into the feedback form when known
+  dishes?: SayDish[]; fssai?: string | null; onAgain?: () => void;   // the dishes with their photos, for the questions; the kitchen's licence; the same order once more
+  hadRider?: boolean;   // story 1680: the order had a rider (its rider_id), for the stars card when its own read fails
 };
 export type Track = { you: LatLng | null; rider: Point; name: string; phone: string | null };   // story 1497: `you` is the order's own drop point; null when the order has none
 export type Pay = {
   state: "ready" | "starting" | "waiting" | "failed" | "paid";
   way: Way;
-  startedAt: string | null;     // when the order was placed, for the 15 minute countdown (null after a refresh)
+  ways: Ways | null;            // CR-0075: another way is one tap on the line away, also cash
   error: string | null;
-  onPay: () => void; onCash: () => void;
+  onPay: () => void; onCash: () => void; onWay: (w: Way) => void;
 };
 
-// Story 1053 (boards T4, T5; before: #691 T2, T3): one rider row, no map in the page. A tap opens the full-screen map. The words refresh every 10 s; with no connection the row says when the rider was last seen.
-const MAP_ICON = <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></svg>;
-const GO = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>;
-// Story 1498 (owner, 14 Nov 2026): the row looks as before; the tap opens Google Maps, the route from the rider to the order's pin.
-function RiderRow({ t }: { t: Track }) {
+// CR-0089: one card for the rider: his drawing, his name, and the way to the map (Google Maps, from him to the order's pin) when his place is known; else that he can be called.
+function RiderCardRow({ name, track }: { name: string; track: Track | null }) {
   const { now, online } = useNowOnline();
+  const words = (sub: string) => <><Rider width={58} /><span className="w"><b><i>{name}</i>{" is bringing your order"}</b><span>{sub}</span></span></>;
+  if (!track) return <div className="ui-ridercard" data-testid="rider-card">{words("You can call him any time")}</div>;
   return (
-    <a className="ui-locrow ui-riderrow" aria-label="See the rider on Google Maps" href={riderLink(t.rider, t.you)} target="_blank" rel="noopener noreferrer">
-      <span className="ui-locrow-icon">{MAP_ICON}</span>
-      <span className="ui-locrow-words">
-        <span className="ui-locrow-title">See your rider on the map</span>
-        <span className="ui-locrow-sub mono">{online ? `updated ${agoText(t.rider.at, now)}` : `No connection · ${lastSeenText(t.rider.at, now)}`}</span>
-      </span>
-      <span className="ui-locrow-go">{GO}</span>
+    <a className="ui-ridercard" data-testid="rider-card" href={riderLink(track.rider, track.you)} target="_blank" rel="noopener noreferrer">
+      {words(online ? (now - Date.parse(track.rider.at) > 60_000 ? `See him on the map · updated ${agoText(track.rider.at, now)}` : "See him on the map") : lastSeenText(track.rider.at, now))}<span className="go" aria-hidden="true">›</span>
     </a>
   );
-}
-
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-function Countdown({ startedAt }: { startedAt: string | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  if (!startedAt) return <p className="ui-wait">Waiting for payment</p>;
-  return <p className="ui-wait">Waiting for payment · {mmss(Math.max(0, PAY_WINDOW_S - Math.floor((now - new Date(startedAt).getTime()) / 1000)))}</p>;
 }
 
 // The customer says it in his words: the kitchen's "Ready" is "Ready, rider picks up", the last step is "Delivered".
 const STEP_WORDS: Record<string, string> = { ready: "Ready, rider picks up", delivered: "Delivered" };
 const STAMP: Record<string, string> = { placed: "placed", accepted: "accepted", preparing: "cooking", ready: "ready", out_for_delivery: "out", delivered: "delivered", cancelled: "cancelled" };
 
-export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedAt, lines, kitchenName, headWait, pin, kitchenPhone, address, error, onMenu, onBack, backLabel, cancelledAt, supportPhone, onCancel, cancelling, rider, onCall, pay, track, atDoor, times, declined, eta, who, hadRider }: Props) {
+export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedAt, lines, kitchenName, headWait, kitchenPhone, address, error, onMenu, onBack, backLabel, cancelledAt, supportPhone, onCancel, cancelling, rider, onCall, pay, track, atDoor, times, declined, eta, hadRider, dishes, fssai, onAgain }: Props) {
   const dropCode = useDeliveryCode(order.id, status);   // story 1668: null unless the server answers a code
   const riderPhone = (status === "out_for_delivery" ? track?.phone ?? rider?.phone : status === "ready" ? rider?.phone : null) || null;   // the track exists only on the way; the rider card is there from ready
-  const [askCancel, setAskCancel] = useState(false);   // story #1227: the cancel sheet
+  const [askCancel, setAskCancel] = useState(false), [choosing, setChoosing] = useState(false);   // story #1227: the cancel sheet. CR-0075: the sheet with the ways to pay
+  const wasCancelling = useRef(false);
+  useEffect(() => { if (wasCancelling.current && !cancelling) setAskCancel(false); wasCancelling.current = cancelling; }, [cancelling]);   // the answer is here: the sheet goes, the page says what it was
   const steps = trackerSteps(status);
   const { now, online } = useNowOnline();
   const lastShown = useRef<{ id: string; min?: number }>({ id: order.id });   // item 33b: the last minute shown for this order
@@ -107,7 +97,24 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const refund = cancelled && pay?.state === "paid";   // story #1793: money was taken online, so it is coming back
   const gone = cancelled && !declined;   // story 1745: the customer's own cancel; a declined order keeps its own page
   const title = status === "placed" ? "Order placed" : cancelled ? (declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : "Your order") : "Your order";
-  const head = headWait ? "" : [kitchenName, pin].filter(Boolean).join(" · ");
+  const mayCancel = status === "placed" || status === "accepted";
+  const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null;
+  const riderName = rider?.name ?? track?.name ?? null, onMap = status === "out_for_delivery" && !atDoor ? track ?? null : null;
+  const end = useOrderEnd(order.id, delivered || gone, hadRider), [saying, setSaying] = useState(false);
+  const saidDish = dishes?.find((d) => (end.saved?.said.food?.dishes.length ? end.saved.said.food.dishes.includes(d.id) : dishes.length === 1)) ?? dishes?.find((d) => d.photo);
+  const support: Part[] = supportPhone ? [{ icon: "call", word: "Call support", href: `tel:${supportPhone}` }] : [], again: Part = { icon: "bag", word: "Order again", onClick: onAgain ?? onMenu };
+  const mainIs = (p: Part): Part => ({ ...p, kind: "main" });
+  const cancelPart: Part = { icon: "close", word: "Cancel", say: "Cancel order", kind: "warn", onClick: () => setAskCancel(true) };
+  const foot: Part[] =
+    unpaid ? [cancelPart, { icon: unpaid.state === "waiting" ? "out" : unpaid.state === "failed" ? "retry" : "check", word: unpaid.state === "waiting" ? "Open the app" : unpaid.state === "failed" ? "Try again" : "Pay now", kind: "main", busy: unpaid.state === "starting", onClick: unpaid.onPay }]
+    : declined ? []
+    : gone ? [...support, { icon: "chat", word: "Share feedback", kind: "main", onClick: () => window.dispatchEvent(new Event("gs-feedback")) }]
+    : delivered ? (end.paidBack !== null ? [...support, mainIs(again)] : end.low ? (supportPhone ? [again, mainIs(support[0])] : [mainIs(again)]) : end.sent ? [...support, mainIs(again)]
+      : [...support, { icon: "chat", word: "Share feedback", kind: end.starred ? "main" : "asleep", off: !end.starred, onClick: () => setSaying(true) }])
+    : [...(mayCancel ? [cancelPart] : []),
+       ...(riderPhone ? [{ icon: "call", word: "Call the rider", href: `tel:${riderPhone}`, onClick: onCall } as Part] : kitchenPhone && status !== "ready" && status !== "out_for_delivery" ? [{ icon: "call", word: "Call the kitchen", href: `tel:${kitchenPhone}` } as Part] : [])];
+  const line = error ?? (unpaid && unpaid.state !== "failed" ? unpaid.error : null);   // failed says itself: Not paid yet, Nothing was charged, Try again
+  const dayMonth = placed.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   return (
     <>
       <header className="ui-head">
@@ -116,42 +123,19 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
         {!delivered && !cancelled && status !== "placed" ? online ? <span className="meta ui-livemark"><span aria-hidden="true" className="ui-live-dot" />Live</span> : <span className="meta">Offline</span> : null}
         {supportPhone && <a href={`tel:${supportPhone}`} className="ui-link ui-help">Help</a>}   {/* story 1660: one door for help, right of the Live mark */}
       </header>
-      <div className="ui-scroll">
+      <div className="ui-scroll ui-order">
+        <div className="ui-under" aria-hidden="true" />
         {!online && <p role="status" className="ui-offline">No connection. This page shows your last update and catches up when you are back online.</p>}   {/* bug #1228 */}
-        {pay && status === "placed" && pay.state !== "paid" && (
-          <div className="ui-paybox">
-            {(pay.state === "ready" || pay.state === "starting") && (
-              <button type="button" className="ui-btn bar" disabled={pay.state === "starting"} onClick={pay.onPay}>
-                <span className="mono">{WAY[pay.way].line} · {formatRupees(order.total_paise)}</span><span className="verb">{pay.state === "starting" ? "Starting…" : "Pay now ›"}</span>
-              </button>
-            )}
-            {pay.state === "waiting" && (
-              <>
-                <p role="status" className="ui-wait">Waiting for your payment</p>
-                <button type="button" className="ui-btn" onClick={pay.onPay}>Open the app</button>
-                <button type="button" className="ui-btn ghost" onClick={pay.onCash}>Pay cash instead</button>
-              </>
-            )}
-            {pay.state === "failed" && (
-              <>
-                <p><strong>Nothing was charged.</strong></p>
-                <button type="button" className="ui-btn" onClick={pay.onPay}>Try again</button>
-                <button type="button" className="ui-btn ghost" onClick={pay.onCash}>Pay cash</button>
-              </>
-            )}
-            {pay.error && <p role="alert" className="ui-field-error">{pay.error}</p>}
-          </div>
-        )}
-        <section className="ui-slip ui-slip-pad" aria-label={delivered ? "Order, delivered" : "Order"}>
+        <section className="ui-slip ui-slip-pad" data-theme="day" aria-label={delivered ? "Order, delivered" : "Order"}>
           <TornTop />
           <div className="ui-slip-body">
-            <div className="ui-slip-head"><span>{head}</span><span>{delivered || gone ? `${placed.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${clock12(placed)} · ` : ""}{`No. ${shortId(order.id)}`}</span></div>
+            <div className="ui-slip-head"><span>{headWait ? "" : kitchenName}</span><span>{`No. ${shortId(order.id)}`}</span></div>
             <div className="ui-slip-stamp"><span className={`ui-stamp ${STAMP[status] ?? "placed"}`}>{declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
-            {pay && status === "placed" && (pay.state === "ready" || pay.state === "starting" || pay.state === "waiting") && <Countdown startedAt={pay.startedAt} />}
-            {!cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={view.line === "On time" ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{view.line !== "On time" && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
-            {!cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
-            {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b></p>}
-            {delivered && confirmedAt && <p className="ui-clock">At your door <b>{clock12(new Date(confirmedAt))}</b></p>}
+            {unpaid && <p className="ui-clock ui-eta-by" role="status">{unpaid.state === "failed" ? "Not paid yet" : "Waiting for payment"}</p>}
+            {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={view.line === "On time" ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{view.line !== "On time" && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
+            {!unpaid && !cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
+            {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b> · {dayMonth}</p>}
+            {delivered && confirmedAt && <p className="ui-clock">At your door <b>{clock12(new Date(confirmedAt))}</b> · {dayMonth}</p>}
             <div className="ui-slip-rule" />
             <div className="ui-slip-lines">
               {lines.map((l) => <div key={l.name}><span>{l.qty} × {l.name}</span><span>{formatRupees(l.paise).replace("₹", "")}</span></div>)}
@@ -159,20 +143,23 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
               <AdjustLines bill={bill} plain />
             </div>
             <div className="ui-slip-rule" />
-            <div className="ui-slip-total"><b>{refund ? "Coming back to you" : declined || cancelled ? "Nothing to pay" : pay?.state === "paid" ? "Paid online" : pay ? "To pay online" : delivered && paidBy === "cash" ? "Cash paid" : delivered && paidBy === "upi_door" ? "Paid by UPI at the door" : delivered ? "Paid at the door" : "To pay at door"}</b><span>{declined || cancelled ? formatRupees(refund ? order.total_paise : 0) : formatRupees(order.total_paise)}</span></div>
+            <div className="ui-slip-total"><b>{delivered && end.paidBack !== null ? "Paid back" : refund ? "Coming back to you" : declined || cancelled ? "Nothing to pay" : pay?.state === "paid" ? "Paid online" : pay ? "To pay online" : delivered && paidBy === "cash" ? "Cash paid" : delivered && paidBy === "upi_door" ? "Paid by UPI at the door" : delivered ? "Paid at the door" : "To pay at door"}</b><span>{declined || cancelled ? formatRupees(refund ? order.total_paise : 0) : formatRupees(order.total_paise)}</span></div>
+            {fssai && <div className="ui-slip-licence"><span>FSSAI {fssai}</span><span>Food licence</span></div>}   {/* CR-0157: the licence of the kitchen that cooks stands on every bill */}
           </div>
         </section>
         <div className="ui-after">
-          {delivered && <RateCard orderId={order.id} hadRider={hadRider} />}   {/* story 1680: Food and Rider stars, saved on the tap */}
-          {track && status === "out_for_delivery" && <RiderRow t={track} />}   {/* board T4: the row sits under the slip, above the timeline */}
+          {dropCode && (
+            <section className="ui-dropcode" data-testid="delivery-code">   {/* CR-0091: at the door the code comes first, on yellow */}
+              <div><h2>Delivery code</h2><p>Tell it to the rider when the food is in your hands.</p></div>
+              <span className="mono ui-dropcode-digits">{dropCode}</span>
+            </section>
+          )}
+          {riderName && (status === "ready" || status === "out_for_delivery") && <RiderCardRow name={riderShortName(riderName)} track={onMap} />}
           {!cancelled && !delivered && <Timeline rows={3} steps={steps.map((x) => (atDoor && x.status === "out_for_delivery" ? "Rider at your door" : STEP_WORDS[x.status] ?? x.label))} current={steps.findIndex((x) => x.state === "current")} label="Order progress"
             right={steps.map((x) => (x.state === "current" ? "Now" : x.state !== "todo" && times?.[x.status] ? clock12(new Date(times[x.status])) : null))} />}   {/* story 1324 (PL6, PL4): three rows; story 1675: none on a delivered order, the stamp says it */}
           {!delivered && !cancelled && address && <p className="mono ui-addr ph-no-capture">{address}</p>}
-          {rider && !(track && status === "out_for_delivery") && (
-            <div className="notice ui-ridercard" data-testid="rider-card">   {/* story 1657: one line, the name cut with dots, no button: the call is in the foot */}
-              <strong>{riderShortName(rider.name)}</strong>{" "}<span>{atDoor ? "is at your door." : "is bringing your order."}</span>
-            </div>
-          )}
+          {delivered && <RateCard end={end} photo={saidDish?.photo ?? null} />}
+          {gone && <WhyCancel end={end} />}
           {declined ? (
             <>
               <div role="status" className="ui-declined">
@@ -184,23 +171,16 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
               {!refund && <p className="ui-meta">{pay ? "Your money is not taken. If you paid online, it comes back in 5 to 7 days." : "Nothing was charged."}</p>}   {/* story #1261: a pay-at-door order never talks about paying online */}
             </>
           ) : null}
-          {dropCode && (
-            <section className="ui-dropcode" data-testid="delivery-code" data-cue-target="">   {/* story 1668: fills the empty room above the foot; the digits are real text */}
-              <div><h2>Delivery code</h2><p>Tell it to the rider when the food is in your hands.</p></div>
-              <span className="mono ui-dropcode-digits">{dropCode}</span>
-            </section>
-          )}
-          {error && <p role="alert" className="ui-field-error">{error}</p>}
         </div>
       </div>
-      {(status === "placed" || status === "accepted") && askCancel && <CancelSheet lines={lines} kitchenName={kitchenName || "the kitchen"} paidOnline={pay?.state === "paid"} onKeep={() => setAskCancel(false)} onYes={() => { setAskCancel(false); onCancel(); }} />}
-      <div className="ui-bottom">   {/* story 1572: one button per line, full width, never side by side */}
-        {(status === "placed" || status === "accepted") && <button type="button" className="ui-btn ghost big danger" disabled={cancelling} onClick={() => setAskCancel(true)}>Cancel order</button>}
-        {riderPhone && <a href={`tel:${riderPhone}`} className="ui-btn ghost big" onClick={onCall}>Call the rider</a>}   {/* stories 1656, 1657: one call button by stage; the name is never in a button */}
-        {!riderPhone && kitchenPhone && (status === "placed" || status === "accepted" || status === "preparing" || !!declined) && !delivered && !gone && <a href={`tel:${kitchenPhone}`} className="ui-btn ghost big">Call the kitchen</a>}
-        {declined && <button type="button" className="ui-btn big" onClick={onMenu}>Order something else</button>}   {/* story 1458 (board T2b): the main button last, as on every end slip */}
-        {(delivered || gone) && supportPhone && <a href={`tel:${supportPhone}`} className="ui-btn ghost big">Call support</a>}   {/* story 1658: a finished order has one door for help */}
-        {(delivered || gone) && <a className="ui-btn big" href={formLink({ no: shortId(order.id), name: who?.name, phone: who?.phone })} target="_blank" rel="noopener noreferrer" onClick={() => formTapped()}>Share feedback</a>}   {/* story 2003: the owner's Google Form, opened outside the app */}
+      {mayCancel && askCancel && <CancelSheet paid={pay?.state === "paid" ? order.total_paise : null} onKeep={() => setAskCancel(false)} busy={cancelling} onYes={onCancel} />}
+      {choosing && unpaid?.ways && <PaySheet ways={unpaid.ways} value={unpaid.way} last={null} total={order.total_paise} onPick={(w) => { setChoosing(false); if (isOnline(w)) unpaid.onWay(w); else unpaid.onCash(); }} onClose={() => setChoosing(false)} />}
+      {saying && delivered && <SaySheet stars={end.stars} hasRider={end.hasRider} riderName={end.saved?.rider_name ?? null} dishes={dishes ?? []} said={end.saved?.said ?? {}} onSay={end.say} onPhoto={end.photo} onClose={() => setSaying(false)} />}
+      <div className="ui-bottom">   {/* CR-0089, 0090: one bar, at most two answers */}
+        {line && <p role="alert" className="ui-foot-line">{line}</p>}
+        {unpaid && <PayLine way={unpaid.way} label={unpaid.state === "waiting" ? "Finish in" : unpaid.state === "failed" ? "Nothing was charged" : "Pay using"} amount={formatRupees(order.total_paise)} rests={unpaid.state === "starting"} onOpen={unpaid.ways ? () => setChoosing(true) : undefined} />}
+        {foot.length > 0 && <Pair parts={foot} />}
+        {declined && <Go onClick={onMenu}>Order something else</Go>}
       </div>
     </>
   );

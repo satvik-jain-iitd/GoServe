@@ -1197,7 +1197,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
     --gs-elev-up: 0 -1px 2px color-mix(in srgb, var(--gs-ink-green) 8%, transparent), 0 -8px 20px -10px color-mix(in srgb, var(--gs-ink-green) 26%, transparent);
   }
   /* !important only on the surface colour: a layered rule loses to the unlayered background it replaces, an important layered one wins. */
-  .ui-slip, .ui-sheet, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-dish-line, .ui-ticket { background-color: var(--gs-card) !important; }
+  .ui-slip, .ui-sheet, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode:not(.ui-order *), .ui-dish-line, .ui-ticket { background-color: var(--gs-card) !important; }
   .ui-slip::before { background-color: var(--gs-card) !important; }   /* the torn top edge is the slip's own paper */
   .ui-slip, .ui-pay-row, .ui-mapcard, .ui-locrow, .ui-card-btn, .ui-dropcode, .ui-declined, .ui-ticket { box-shadow: var(--gs-elev-1); }
   /* Menu (owner, 1 Dec: option B1): one white card per category. The only layout change in this layer, owner-approved, menu only:
