@@ -596,7 +596,7 @@ paths:
     post:
       operationId: postPaymentsWebhook
       summary: The gateway tells us a payment was made
-      description: "No login: the signature is the proof. signature = hex HMAC-SHA256 over provider_order_id|provider_payment_id with our own secret (PAYMENTS_WEBHOOK_SECRET), the Razorpay shape. A bad signature is 400 and writes nothing. A repeat answers 200."
+      description: "No login: the signature is the proof. With Razorpay it stands in the header X-Razorpay-Signature, hex HMAC-SHA256 over the raw body with PAYMENTS_WEBHOOK_SECRET, and the body is Razorpay's own. The body below is the FakeGateway's (test project only): signature = hex HMAC-SHA256 over provider_order_id|provider_payment_id. A bad signature is 400 and writes nothing. A repeat answers 200."
       x-handler: ../supabase/functions/payments/index.ts
       x-contract-handler: ../supabase/functions/payments/fixture.ts
       requestBody:
@@ -644,6 +644,104 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /payments/check:
+    post:
+      operationId: postPaymentsCheck
+      summary: Is this order paid? The gateway's own books are asked now
+      description: "The app calls this when the customer is back from the UPI app, so nobody waits for a message that is late or lost. paid is false while no money is there."
+      x-handler: ../supabase/functions/payments/index.ts
+      x-contract-handler: ../supabase/functions/payments/fixture.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [order_id]
+              properties:
+                order_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paid, or not yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, paid]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  paid: { type: boolean }
+        "400":
+          description: The request is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no login.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          description: The order was not found (also for an order that is not the caller's).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "409":
+          description: The order cannot be paid any more (order_not_payable).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "502":
+          description: The database or the gateway could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /payments/tend:
+    post:
+      operationId: postPaymentsTend
+      summary: The database's own call when there is money work
+      description: "Sends what is owed back, asks the gateway about open payments and about refunds it never spoke of again. Only with our own secret in x-money-secret (MONEY_SECRET); no app calls it."
+      x-handler: ../supabase/functions/payments/index.ts
+      x-contract-handler: ../supabase/functions/payments/fixture.ts
+      responses:
+        "200":
+          description: What was done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, sent, failed, found]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  sent: { type: integer }
+                  failed: { type: integer }
+                  found: { type: integer }
+        "401":
+          description: The secret is wrong or missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The secret is not set.
           content:
             application/json:
               schema:

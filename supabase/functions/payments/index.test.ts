@@ -2,8 +2,8 @@
 // The webhook checks an HMAC-SHA256 signature over `provider_order_id|provider_payment_id` with OUR secret (the Razorpay shape): a bad one is 400 and writes
 // nothing. The state is in the database (scripts/test_payments.py); the gateway is an injected dep. Everything is in process, no network.
 import { assertEquals } from "jsr:@std/assert@1";
-import { makeHandler, sign, type Deps } from "./index.ts";
-import { FakeGateway } from "../_shared/gateway.ts";
+import { makeHandler, sign, type Deps, type Due } from "./index.ts";
+import { fakeAllowed, FakeGateway, GatewayError } from "../_shared/gateway.ts";
 
 const O = "7e57ab1e-0000-4000-8000-0000000000f1";
 const SECRET = "test-webhook-secret";
@@ -63,7 +63,7 @@ Deno.test("webhook: a good signature marks the order paid (the scenario)", async
   paidCalls.length = 0;
   const res = await post(makeHandler(deps()), "webhook", await hook(), { token: null });
   assertEquals([res.status, await res.json()], [200, { ok: true, order_id: O }]);
-  assertEquals(paidCalls, [["fake", "fake_order_1", "fake_pay_1"]]);
+  assertEquals(paidCalls, [["fake", "fake_order_1", "fake_pay_1", null, null]]);
 });
 
 Deno.test("webhook: a bad, missing or wrong-field signature is 400 and writes nothing", async () => {
@@ -117,4 +117,59 @@ Deno.test("the FakeGateway records a refund and answers an id", async () => {
 Deno.test("anything but POST is 405, an unknown route is 404", async () => {
   assertEquals((await post(makeHandler(deps()), "create", null, { method: "GET" })).headers.get("allow"), "POST");
   assertEquals((await post(makeHandler(deps()), "other", {})).status, 404);
+});
+
+// 24 Dec 2026: the gateway's own books are asked, not only its messages waited for; and what is owed back is sent by the database's own call.
+Deno.test("check: back from the UPI app, money the gateway has pays the order at once; none yet is a plain no; a paid order is a yes", async () => {
+  const seen: unknown[][] = [];
+  const with_ = (c: unknown, o: Partial<Deps> = {}) => makeHandler(deps({ gateway: Object.assign(new FakeGateway(), { captured: async () => c }), prepare: async () => ({ ok: true, amount_paise: 28000, existing: "fake_order_1" }), markPaid: async (...a) => { seen.push(a); return { ok: true, order_id: O }; }, ...o }));
+  const money = { provider_payment_id: "p9", amount_paise: 28000, currency: "INR" };
+  assertEquals(await (await post(with_(money), "check", { order_id: O })).json(), { ok: true, paid: true });
+  assertEquals(seen, [["fake", "fake_order_1", "p9", 28000, "INR"]]);
+  assertEquals(await (await post(with_(null), "check", { order_id: O })).json(), { ok: true, paid: false });
+  assertEquals(await (await post(with_(null, { prepare: async () => ({ ok: false, error: "already_paid", message: "m" }) }), "check", { order_id: O })).json(), { ok: true, paid: true });
+  assertEquals(await (await post(with_(money, { markPaid: async () => ({ ok: true, order_id: O, held: true }) }), "check", { order_id: O })).json(), { ok: true, paid: false });   // another amount: a person looks, the order is not paid
+  assertEquals((await post(with_(money), "check", { order_id: O }, { token: null })).status, 401);
+  assertEquals((await post(with_(null, { prepare: async () => ({ ok: false, error: "order_not_payable", message: "m" }) }), "check", { order_id: O })).status, 409);
+});
+
+const MONEY = "money-secret";
+const tendWith = (o: { due?: Due[]; open?: { provider: string; provider_order_id: string }[]; unsure?: { id: number; provider_payment_id: string; provider_refund_id: string }[]; gateway?: object }) => {
+  const log: unknown[][] = [];
+  const h = makeHandler(deps({
+    gateway: Object.assign(new FakeGateway(), o.gateway ?? {}), markPaid: async (...a) => { log.push(["paid", ...a]); return { ok: true, order_id: O }; },
+    tend: { secret: () => MONEY, due: async () => o.due ?? [], sent: async (...a) => { log.push(["sent", ...a]); }, failed: async (...a) => { log.push(["failed", ...a]); }, open: async () => o.open ?? [], unsure: async () => o.unsure ?? [] },
+  }));
+  const go = (secret: string | null = MONEY) => h(new Request("https://x.test/payments/tend", { method: "POST", headers: secret === null ? {} : { "x-money-secret": secret }, body: "{}" }));
+  return { log, go };
+};
+const row = (id: number, provider = "fake"): Due => ({ id, provider, provider_payment_id: `p${id}`, amount_paise: 100 * id });
+
+Deno.test("tend: only our own secret opens it, and without one it is shut", async () => {
+  const t = tendWith({ due: [row(1)] });
+  assertEquals([(await t.go(null)).status, (await t.go("x")).status, t.log.length], [401, 401, 0]);
+  assertEquals((await post(makeHandler(deps()), "tend", {}, { token: null })).status, 503);
+});
+
+Deno.test("tend: each refund is sent with its own key; one that fails never holds the next back; a final no is marked final", async () => {
+  const keys: string[] = [];
+  const refund = async (p: string, _a: number, key: string) => { keys.push(key); if (p === "p2") throw new GatewayError("the gateway did not answer"); if (p === "p3") throw new GatewayError("the gateway said 400", true); return { refund_id: `r-${p}`, done: p === "p4" }; };
+  const t = tendWith({ due: [row(1), row(2), row(3), row(4), row(5, "razorpay")], gateway: { refund } });
+  assertEquals(await (await t.go()).json(), { ok: true, sent: 2, failed: 3, found: 0 });
+  assertEquals(t.log, [["sent", 1, "r-p1", false], ["failed", 2, "the gateway did not answer", false], ["failed", 3, "the gateway said 400", true], ["sent", 4, "r-p4", true], ["failed", 5, "this refund belongs to razorpay", true]]);
+  assertEquals(keys, ["goserve-refund-1", "goserve-refund-2", "goserve-refund-3", "goserve-refund-4"]);
+});
+
+Deno.test("tend: a payment nobody told us about is found, and a refund nobody spoke of again gets its end", async () => {
+  const t = tendWith({
+    open: [{ provider: "fake", provider_order_id: "o1" }, { provider: "fake", provider_order_id: "o2" }, { provider: "fake", provider_order_id: "o3" }, { provider: "other", provider_order_id: "o1" }],
+    unsure: [{ id: 7, provider_payment_id: "p7", provider_refund_id: "done" }, { id: 8, provider_payment_id: "p8", provider_refund_id: "failed" }, { id: 9, provider_payment_id: "p9", provider_refund_id: "sent" }],
+    gateway: { captured: async (o: string) => { if (o === "o3") throw new Error("down"); return o === "o1" ? { provider_payment_id: "pay1", amount_paise: 100, currency: "INR" } : null; }, refundState: async (_p: string, r: string) => r },
+  });
+  assertEquals((await (await t.go()).json()).found, 1);
+  assertEquals(t.log, [["paid", "fake", "o1", "pay1", 100, "INR"], ["sent", 7, "done", true], ["failed", 8, "the gateway could not pay it back", true]]);
+});
+
+Deno.test("the fake gateway answers only on the test project and on our own machines", () => {
+  assertEquals([undefined, "http://127.0.0.1:54321", "http://kong:8000", "https://tmxyizmkpwwfyazvrfhw.supabase.co", "https://somethingelse.supabase.co", "https://api.justgoserve.com"].map(fakeAllowed), [true, true, true, true, false, false]);
 });

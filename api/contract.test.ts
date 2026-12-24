@@ -183,6 +183,11 @@ Deno.test("payments: create and webhook answer 200, 400, 401, 404 as the contrac
   await checkAnswer("/payments/webhook", "post", paid);
   await checkAnswer("/payments/webhook", "post", await post("webhook", { ...good, signature: "0".repeat(64) }, false));   // 400
   await checkAnswer("/payments/webhook", "post", await post("webhook", { ...good, provider_order_id: "unknown", signature: await sign(CONTRACT_SECRET, "unknown", "fake_pay_1") }, false));   // 404
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: O }));
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: O }, false));   // 401
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: "7e57ab1e-0000-4000-8000-00000000dead" }));   // 404
+  await checkAnswer("/payments/tend", "post", await handler(new Request("https://x.test/payments/tend", { method: "POST", headers: { "x-money-secret": CONTRACT_SECRET } })));
+  await checkAnswer("/payments/tend", "post", await post("tend", {}));   // 401
   const body = await (await post("create", { order_id: O })).json();
   body.key_secret = "x";   // a gateway key must never be a field of the answer
   await assertRejects(() => checkAnswer("/payments/create", "post", new Response(JSON.stringify(body), { status: 200 })), Error, "additional properties");
