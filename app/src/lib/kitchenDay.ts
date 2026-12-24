@@ -50,7 +50,9 @@ export function customerReads(code: NoCode, dishes: string[], words: string): st
 }
 
 export type KitchenState = "open" | "busy" | "closed";
-const clock = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+export const clock = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+/** The time on a clock with its minutes, always: "9:00 am". */
+export const timeOf = (d: Date): string => clock(`${d.getHours()}:${d.getMinutes()}`);
 export type DayRow = { open: boolean; busyUntil: string | null; opensAt: string | null; closesAt: string | null; outside: boolean };
 /** The state the customers live with, and the line that says what they see. outside: the clock is past the opening hours, whatever the switch says. */
 export function dayState(k: DayRow, now: number): { state: KitchenState; title: string; line: string } {

@@ -6,7 +6,7 @@ import { listRiders, type RiderListRow } from "../lib/admin";
 import { useBackCloses } from "../lib/back";
 import { codeWords, useCodeSwitch } from "../lib/handoverCode";
 import { ringOnce, startRing, unlockSound } from "../lib/push";
-import { getClient } from "../lib/supabase";
+import { fetchDishVeg, getClient } from "../lib/supabase";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { useNowOnline } from "../lib/useNowOnline";
 import { Tabs, Waiting } from "../ui";
@@ -39,6 +39,8 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
   const [riders, setRiders] = useState<RiderListRow[]>([]);
   useEffect(() => { if (tab === "new" || !gate) return; listRiders(getClient()).then(setRiders).catch(() => undefined); }, [tab, !!gate, minute]);   // eslint-disable-line react-hooks/exhaustive-deps   // names and places for the slips and the cash, read again each minute
   const codeOn = useCodeSwitch("pickup_code_on", tab === "cooking" && ready.some((o) => !!o.rider_id), minute);
+  const dishes = [...new Set([...fresh, ...cooking, ...ready].flatMap((o) => o.items.map((i) => i.menu_item_id)))].sort().join(","), [veg, setVeg] = useState<Record<string, boolean>>({});   // CR-0190: the green or brown mark on every slip; read again when a new dish stands on one
+  useEffect(() => { if (gate && dishes) fetchDishVeg(dishes.split(",")).then((v) => setVeg((cur) => ({ ...cur, ...v })), () => undefined); }, [dishes, !!gate, minute]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [coding, setCoding] = useState<Order | null>(null), closeCoding = useCallback(() => setCoding(null), []);
   const [saying, setSaying] = useState<Order | null>(null), [failed, setFailed] = useState<{ id: string; line: string } | null>(null);
   useBackCloses(tab !== "new" && !coding && !saying, () => setTab("new"));
@@ -65,7 +67,7 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
     if (no) setFailed({ id: o.id, line: TRY_AGAIN.has(no.code) ? `Could not save. Tap ${next.label} again.` : no.message });
   };
   const slip = (o: Order & { ready_by?: string | null; accepted_at?: string | null }) => {
-    const no = no4(o.id), busy = busyId === o.id, note = o.instructions?.trim(), next = nextStep(o.status), common = { id: `slip-${o.id}`, no, items: o.items, note, label: `Order ${no}`, error: failed?.id === o.id ? failed.line : null };
+    const no = no4(o.id), busy = busyId === o.id, note = o.instructions?.trim(), next = nextStep(o.status), common = { id: `slip-${o.id}`, no, items: o.items, veg, note, label: `Order ${no}`, error: failed?.id === o.id ? failed.line : null };
     if (o.status === "placed") return (
       <Slip key={o.id} {...common} time={`${waitingMin(o, now)} min`} small="waiting">
         <Pair parts={[{ icon: "close", word: "Decline", say: `Decline ${no}`, kind: "warn", off: !online, onClick: () => setSaying(o) }, { icon: "check", word: "Accept", say: `Accept ${no}`, kind: "main", busy, off: !online, onClick: () => void step(o) }]} />
@@ -82,7 +84,7 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
     const enter: Part[] = o.rider_id && codeOn ? [{ mark: <Sign name="key" size={21} stroke={2} />, word: "Enter his code", say: `Enter his code ${no}`, kind: "main", onClick: () => setCoding(o) }] : [];
     return <Slip key={o.id} {...common} rider={<div className="ks-rider"><Rider width={50} /><div>{who}<small>{!o.rider_id ? "Keep it warm" : codeOn ? `He tells you a ${codeWords(6)}` : "Give it to him when he comes"}</small></div></div>}>{enter.length > 0 && <Pair parts={enter} />}</Slip>;
   };
-  const cancelled = (o: Order) => <Slip key={o.id} no={no4(o.id)} label={`Order ${no4(o.id)}, cancelled`} stamp="Cancelled" items={o.items} bad note={o.cancelled_by === "admin" ? "GoServe cancelled. Stop cooking." : o.cancelled_by === "rider" ? "It was not taken at the door." : "The customer cancelled. Stop cooking."} />;
+  const cancelled = (o: Order) => <Slip key={o.id} no={no4(o.id)} label={`Order ${no4(o.id)}, cancelled`} stamp="Cancelled" items={o.items} veg={veg} bad note={o.cancelled_by === "admin" ? "GoServe cancelled. Stop cooking." : o.cancelled_by === "rider" ? "It was not taken at the door." : "The customer cancelled. Stop cooking."} />;
 
   const day = gate && gate.open !== null ? dayState({ open: gate.open, busyUntil: gate.busyUntil, opensAt: gate.opensAt, closesAt: gate.closesAt, outside: gate.outside }, now) : null;
   const state = online && day ? { word: day.state === "open" ? "Open" : day.state === "busy" ? "Busy" : "Closed", on: day.state !== "closed" } : null;

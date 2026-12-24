@@ -7,7 +7,7 @@ import { readRiderQr } from "./lib/payMethods";
 import { addDish, BILL_CLEARED_LINE, cartLines, cartTotal, changeQty, kitchenChangedBill, KITCHEN_CHANGED_MENU, moveCart, notMadeLine, reorderCart, toOrderItems, type Cart, type Held } from "./lib/cart";
 import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, deliveredAt, isCash } from "./lib/kitchen";
 import { clientPlatform } from "./lib/platform";
-import { riderRefused, savePlatform, tapCall } from "./lib/signals";
+import { savePlatform, tapCall } from "./lib/signals";
 import { useLiveOrders } from "./lib/useLiveOrders";
 import { loadMenu, MENU_KEY, type Dish } from "./lib/menu";
 import { chooseKitchen, fetchKitchens, loadArea, closedCopy, openingText, resolveArea, shownArea, isPin, type Area } from "./lib/area";
@@ -28,6 +28,7 @@ import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
 import { AdminGate } from "./screens/AdminGate";
 import { RiderGate } from "./screens/RiderGate";
+import { sayNotDelivered } from "./lib/riderDay";
 import { readRates, type Rates } from "./lib/incentive";
 import { readPastDays } from "./lib/pastDays";
 import { readSupportPhone } from "./lib/supportPhone";
@@ -243,14 +244,6 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [role, setRole] = useState<Role>(lock ?? "customer");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [pendingRefusal, setPendingRefusal] = useState<Order | null>(null);   // story 1711: Could not deliver? asks in our own sheet, never a browser box
-  useBackCloses(pendingRefusal !== null, () => setPendingRefusal(null));
-  useEffect(() => {
-    if (!pendingRefusal) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPendingRefusal(null); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [pendingRefusal]);
   const [arrived, setArrived] = useState<Map<string, string>>(new Map());   // story 1182: order id to when Arriving was sent
   // The live list runs for the kitchen, the rider, and the customer while the tracker is on screen.
   // Autopilot (story #53): 'demo' is the offline story played from local data; 'auto' is the autopilot moving a real order.
@@ -802,22 +795,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
 
   // One tap for the kitchen and the rider: a status step or an event, sent as that role. The answer's updated_at decides which copy is newer.
   // Returns null when it worked, or the error code. The offline demo changes the local copy only and sends nothing.
-  async function act(order: Order, action: { kind: "status"; to: string } | RiderAction, actor: "kitchen" | "rider", method?: DoorMethod, sure = false): Promise<{ code: string; message: string } | null> {
-    if (action.kind === "refused" && !demo && !sure) { setPendingRefusal(order); return null; }   // story 1711: the sheet asks first; its red button calls this again with sure
+  async function act(order: Order, action: { kind: "status"; to: string } | RiderAction, actor: "kitchen" | "rider", method?: DoorMethod): Promise<{ code: string; message: string } | null> {
     if (demo) {
-      setOrders((cur) => mergeOrder(cur, { ...order, status: action.kind === "status" ? action.to : action.kind === "refused" ? "cancelled" : order.status, updated_at: new Date().toISOString(), ...(method ? { paid_by: method } : {}) }));
+      setOrders((cur) => mergeOrder(cur, { ...order, status: action.kind === "status" ? action.to : order.status, updated_at: new Date().toISOString(), ...(method ? { paid_by: method } : {}) }));
       if (action.kind === "event") setArrived((cur) => new Map(cur).set(order.id, cur.get(order.id) ?? new Date().toISOString()));
       return null;
     }
     setBusyId(order.id);
     live.setError(null);
-    pushTrail(`${actor}: ${action.kind === "status" ? action.to : action.kind === "refused" ? "not delivered" : action.event}`);
+    pushTrail(`${actor}: ${action.kind === "status" ? action.to : action.event}`);
     try {
-      if (action.kind === "refused") {   // story H14: the customer refused or was not there; the database ends the order
-        if (!(await riderRefused(getClient(), order.id))) throw new Error("Could not mark it. Try again.");
-        setOrders((cur) => mergeOrder(cur, { ...order, status: "cancelled", updated_at: new Date().toISOString() }));
-        return null;
-      }
       const deps = { orderId: order.id };
       const { order: saved } = action.kind === "status" ? await changeStatus({ ...deps, to: action.to, method }, actDeps()) : await addEvent({ ...deps, event: action.event }, actDeps());
       setOrders((cur) => mergeOrder(cur, { ...order, status: saved.status, updated_at: saved.updated_at, paid_by: saved.paid_by ?? method ?? order.paid_by ?? null }));
@@ -1299,7 +1286,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     <RiderScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId} arrived={arrived}
       onAct={(o, a, method) => act(o, a, "rider", method)} methods={riderMethods} qrUrl={riderQr} onLoadMethods={loadRiderMethods} gate={gate} kitchen={jobKitchen} onAtDoor={(o, m) => { if (!demo) void riderAtDoor(getClient(), o.id, m); }}
       incentive={incentive} pastDays={demo ? 0 : pastDays} onRetryPastDays={loadPastDays} supportPhone={demo ? null : supportPhone}
-      onMoneyDue={(o) => setOrders((cur) => mergeOrder(cur, { ...o, status: "delivered", updated_at: new Date().toISOString() }))}
+      onRefuse={async (o, code, note) => {   // CR-0120: why he could not deliver; the customer reads what he read before
+        const gone = () => setOrders((cur) => mergeOrder(cur, { ...o, status: "cancelled", cancelled_by: "rider", cancel_reason: "refused_at_door", updated_at: new Date().toISOString() }));
+        if (demo) { gone(); return null; }
+        pushTrail("rider: not delivered");
+        const failed = await sayNotDelivered(getClient(), o.id, code, note).catch(() => "Could not save. Tap Not delivered again."); if (!failed) gone(); return failed;
+      }}
+      onMoneyDue={(o) => setOrders((cur) => mergeOrder(cur, { ...o, status: "delivered", money_due_reason: "due", updated_at: new Date().toISOString() }))}
       onCodeDelivered={(o, m) => setOrders((cur) => mergeOrder(cur, { ...o, status: "delivered", updated_at: new Date().toISOString(), paid_by: m }))}
       onChangePaid={async (o, m) => { const code = demo ? null : await riderChangePaid(getClient(), o.id, m); if (code === null) setOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, paid_by: m } : x))); return code; }} />
   );
@@ -1446,13 +1439,6 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       {role === "ops" && (lock === "ops" ? <AdminGate>{opsView}</AdminGate> : opsView)}
       {role === "customer" && !framed && customerView}
       {role === "admin" && !framed && <AdminScreen />}
-      <Sheet open={pendingRefusal !== null} title={`Mark order ${pendingRefusal ? shortId(pendingRefusal.id) : ""} as not delivered?`} onClose={() => setPendingRefusal(null)}>
-        <p>The customer refused it or was not there.</p>
-        <div className="ui-row-pair">   {/* story 1711: red Not delivered left, safe Go back last (right), equal halves */}
-          <button type="button" className="ui-btn big danger-fill" onClick={() => { const o = pendingRefusal!; setPendingRefusal(null); void act(o, { kind: "refused", label: "Not delivered" }, "rider", undefined, true); }}>Not delivered</button>
-          <button type="button" className="ui-btn ghost big" autoFocus onClick={() => setPendingRefusal(null)}>Go back</button>
-        </div>
-      </Sheet>
       <FeedbackSheet role={lock ?? "console"} button={!lock} screen={`${window.location.pathname}${lock ? "" : ` (${role} tab)`}`}
         order={placed ? { id: placed.id, status: orders.find((o) => o.id === placed.id)?.status ?? placed.status } : orders[0] ? { id: orders[0].id, status: orders[0].status } : null}
         getSession={currentSession} send={async (r) => { const id = await sendFeedback(r, getClient()); capture("feedback_sent"); return id; }} />

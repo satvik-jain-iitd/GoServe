@@ -1,40 +1,45 @@
-// Story 1669 (epic 1652), board k4door: the rider types the customer's code at the door (6 digits, 4 for an older order). The last digit checks it; there is no button.
-// The right code ends the sheet and the order is Delivered; the lines are the owner-approved words (the wrong-code line is the kitchen sheet's, for the customer).
+// CR-0121 (before: story 1669): the rider types the customer's code at the door. The last digit checks it; there is no button for it. A wrong code empties the boxes and turns them walnut;
+// without internet the digits stay and Try again sends them once more. The right code ends the sheet and the order is Delivered. The way out is a call: only an admin can do it without the code.
 import { useEffect, useRef, useState } from "react";
-import { Sheet } from "../ui";
+import { useBackCloses } from "../lib/back";
+import { codeWords, riderDeliver, useCodeLength, type CodeAnswer } from "../lib/handoverCode";
+import { useSheetFit } from "../ui";
 import { CodeBoxes } from "../ui/CodeBoxes";
-import { riderDeliver, useCodeLength, codeWords, type CodeAnswer } from "../lib/handoverCode";
+import { Pair, type Part } from "../ui/Pair";
 
 const LINES = {
-  wrong: "That code does not match this order. Ask the customer to read it again.",
-  locked: "Too many wrong codes. This code is locked. Ask your admin to mark this order delivered.",
-  net: "We could not check the code. Check your internet and type it again.",
-  off: "The customer's code is switched off now. Close this and mark the order Delivered, as before.",
+  wrong: "That is not the code for this order. Ask the customer to read it again.",
+  locked: "Too many wrong codes. Call support: they mark this order delivered.",
+  net: "We could not check the code. Check your internet and try again.",
+  off: "The code is switched off now. Close this and tap how it was paid.",
 } as const;
+export const askFor = (len: number) => `Ask for the ${len} digits on the order screen.`;
 export const switchedOn = (len: number) => `The customer's code is switched on now. Ask the customer for the ${codeWords(len)} on their order screen.`;
 
-export function DoorCodeSheet({ orderId, short, method, verify, notice, supportPhone, onDelivered, onClose }: { orderId: string; short: string; method?: string; verify?: (code: string) => Promise<CodeAnswer>; notice?: boolean; supportPhone?: string | null; onDelivered: () => void; onClose: () => void }) {
-  const len = useCodeLength(orderId);   // 6; 4 for an order made before story 1942
-  const [line, setLine] = useState<string | null>(null);
-  const [kind, setKind] = useState<"idle" | "checking" | "wrong" | "locked" | "other">("idle");
-  const [reset, setReset] = useState(0);
-  const live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
+export function DoorCodeSheet({ orderId, no, name, method, verify, notice, supportPhone, onDelivered, onClose }: { orderId: string; no: string; name: string; method?: string; verify?: (code: string) => Promise<CodeAnswer>; notice?: boolean; supportPhone?: string | null; onDelivered: () => void; onClose: () => void }) {
+  const len = useCodeLength(orderId), fit = useSheetFit();   // 6; 4 for an order made before story 1942
+  const [line, setLine] = useState<string | null>(null), [kind, setKind] = useState<"idle" | "checking" | "wrong" | "locked" | "net" | "other">("idle"), [reset, setReset] = useState(0);
+  const last = useRef(""), live = useRef(true);
+  useBackCloses(true, onClose);
+  useEffect(() => { live.current = true; const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => { live.current = false; document.removeEventListener("keydown", k); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const check = async (code: string) => {
-    setKind("checking"); setLine(null);
+    last.current = code; setKind("checking"); setLine(null);
     const a = await (verify ? verify(code) : riderDeliver(orderId, code, method ?? "cash"));
     if (!live.current) return;
     if (a.kind === "ok") { onDelivered(); return; }
-    setKind(a.kind === "locked" ? "locked" : a.kind === "wrong" ? "wrong" : "other");
-    setLine(a.kind === "other" ? a.message : LINES[a.kind]);
-    if (a.kind !== "locked") setReset((n) => n + 1);
+    setKind(a.kind === "off" ? "other" : a.kind); setLine(a.kind === "other" ? a.message : LINES[a.kind]);
+    if (a.kind === "wrong" || a.kind === "other") setReset((n) => n + 1);
   };
+  const call: Part[] = supportPhone ? [{ icon: "call", word: "Call support", href: `tel:${supportPhone}` }] : [], bad = kind === "wrong" || kind === "locked";
   return (
-    <Sheet open title="Customer's code" onClose={onClose}>
-      <p className="ui-sheet-lead">Ask the customer for the {codeWords(len)} on their order screen. Order {short}</p>
-      <CodeBoxes length={len} resetKey={reset} disabled={kind === "locked" || kind === "checking"} invalid={kind === "wrong" || kind === "locked"} onFull={(c) => void check(c)} />
-      <p role={line ? "alert" : notice ? "status" : undefined} className={line || !notice ? "ui-field-error ui-code-line" : "ui-meta ui-code-line"}>{line ?? (notice ? switchedOn(len) : null)}</p>
-      {supportPhone && <a className="ui-rx-link" href={`tel:${supportPhone}`}>Call GoServe</a>}   {/* story 1671: the way out is a call; an admin marks it Delivered. The rider has no skip. */}
-    </Sheet>
+    <div ref={fit} className="ui-sheet-back" onClick={onClose}>
+      <section className="ui-sheet ks-sheet ks-code" role="dialog" aria-modal="true" aria-label="Customer's code" onClick={(e) => e.stopPropagation()}>
+        <div className="ks-over"><span>No. {no}</span><span>{name}</span></div>
+        <h2>Customer&apos;s code</h2>
+        <CodeBoxes length={len} resetKey={reset} disabled={kind === "locked" || kind === "checking"} invalid={bad} onFull={(c) => void check(c)} />
+        <p role={line ? "alert" : notice ? "status" : undefined} className={bad ? "ks-msg bad" : "ks-msg"}>{line ?? (notice ? switchedOn(len) : askFor(len))}</p>
+        <Pair parts={kind === "net" ? [...call, { icon: "retry", word: "Try again", kind: "main", onClick: () => void check(last.current) }] : [{ icon: "close", word: "Close", onClick: onClose }, ...call]} />
+      </section>
+    </div>
   );
 }

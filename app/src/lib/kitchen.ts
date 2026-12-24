@@ -10,7 +10,7 @@ export type Order = {
   customer_name?: string | null; customer_phone?: string | null;
   kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
   money_due_reason?: string | null; money_due_note?: string | null;   // story #1319
-  drop_lat?: number | null; drop_lng?: number | null;   // story #1182: the customer's exact pin, when the order has one
+  drop_lat?: number | null; drop_lng?: number | null; landmark?: string | null;   // story #1182: the customer's exact pin, when the order has one
 };
 
 export const shortId = (id: string): string => id.slice(0, 8);   // the order number the customer and the kitchen both say
@@ -109,10 +109,10 @@ export const mergeOrder = (orders: Order[], incoming: Order): Order[] => {
 };
 
 // ---- Story #50: the rider's buttons and the customer's progress list ----
-export type RiderAction = { kind: "status"; to: string; label: string } | { kind: "event"; event: "order.arriving"; label: string } | { kind: "refused"; label: string };
+export type RiderAction = { kind: "status"; to: string; label: string } | { kind: "event"; event: "order.arriving"; label: string };
 export const riderActions = (status: string): RiderAction[] => {
   if (status === "ready") return [{ kind: "status", to: "out_for_delivery", label: "Pick up" }];
-  if (status === "out_for_delivery") return [{ kind: "event", event: "order.arriving", label: "Arriving" }, { kind: "status", to: "delivered", label: "Delivered" }, { kind: "refused", label: "Not delivered" }];
+  if (status === "out_for_delivery") return [{ kind: "event", event: "order.arriving", label: "Arriving" }, { kind: "status", to: "delivered", label: "Delivered" }];
   return [];
 };
 // Item 2: an order older than this is stuck (the rider never reached it): it goes after the fresh ones, so it cannot hide a new job.

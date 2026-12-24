@@ -1,7 +1,7 @@
 // The parts the staff apps share (CR-0105 and after): the top, a paper slip, the empty page with its round sign, a row of a list, three answers in one bar. The measures are the approved drawings'.
 import type { ReactNode } from "react";
 import type { OrderLine } from "../lib/kitchen";
-import { TornTop } from "./index";
+import { TornTop, VegMark } from "./index";
 import "./staff.css";
 
 const D = {
@@ -20,6 +20,23 @@ const D = {
   pen: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></>,
   chat: <path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  nav: <path d="M3 11 21 3l-8 18-2-8z" />,
+  qr: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500M20 14v6h-3M14 20h.01" />,
+  door: <><path d="M6 21V4h12v17M3.500 21h17" /><path d="M14.500 12.500h.01" /></>,
+  hand: <><circle cx="12" cy="8" r="3.500" /><path d="M5 20c0-4 3-6.500 7-6.500s7 2.500 7 6.500M17 4l3 3M20 4l-3 3" /></>,
+  mute: <path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2M16 4l4 4M20 4l-4 4" />,
+  pinq: <><path d="M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21z" /><path d="M10 10l4 4M14 10l-4 4" /></>,
+  drop: <path d="M12 4s6 6.500 6 10.500a6 6 0 0 1-12 0C6 10.500 12 4 12 4z" />,
+  gift: <path d="M5 11h14v9H5zM3.500 7.500h17V11h-17zM12 7.500V20M12 7.500C9 7.500 7.500 3.500 10 3.500c1.500 0 2 2 2 4 0-2 .5-4 2-4 2.500 0 1 4-2 4z" />,
+  cal: <><rect x="4" y="5.500" width="16" height="14.500" rx="1.500" /><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4" /></>,
+  off: <path d="M12 4v8M7 6.500a7.500 7.500 0 1 0 10 0" />,
+  paid: <><path d="M5 12.500l4.500 4.500L19 7.500" /><path d="M4 20h16" /></>,
+  none: <><rect x="3" y="6.500" width="18" height="11" rx="1.500" /><path d="M4 20 20 4" /></>,
+  eye: <><path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z" /><circle cx="12" cy="12" r="2.500" /></>,
+  slip: <><path d="M6 3.500h12v17l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500z" /><path d="M9 8.500h6M9 12.500h6" /></>,
+  call: <path d="M6.200 4h3l1.500 4-2 1.500a11 11 0 0 0 5.800 5.800l1.500-2 4 1.500v3a1.800 1.800 0 0 1-2 1.800A15.500 15.500 0 0 1 4.400 6 1.800 1.800 0 0 1 6.200 4z" />,
+  out: <path d="M13 4H6v16h7M10 12h10M16.500 8.500L20 12l-3.500 3.500" />,
+  check: <path d="M5 12.500l4.500 4.500L19 7.500" />,
   retry: <><path d="M19.500 13a7.500 7.500 0 1 1-2-6.500L20 9" /><path d="M20 4v5h-5" /></>,
 };
 export type StaffSign = keyof typeof D;
@@ -37,36 +54,46 @@ export function StaffTop({ title, sub, state, onBack }: { title: string; sub?: s
 /** What scrolls under the top; its first card stands on the lower half of the colour. */
 export const StaffPage = ({ children, className, cue }: { children: ReactNode; className?: string; cue?: string }) => <div className={`ui-scroll ks${className ? ` ${className}` : ""}`} data-cue={cue}><div className="ks-under" aria-hidden="true" />{children}</div>;
 
-export function Quiet({ sign, title, children, act }: { sign: StaffSign; title: string; children: ReactNode; act?: ReactNode }) {
-  return <div className="ks-quiet"><i aria-hidden="true"><Sign name={sign} size={42} stroke={1.8} /></i><h2>{title}</h2><p>{children}</p>{act}</div>;
+export function Quiet({ sign, art, title, children, act }: { sign?: StaffSign; art?: ReactNode; title: string; children: ReactNode; act?: ReactNode }) {   // art: a drawing of its own in a larger round (the rider's)
+  return <div className={art ? "ks-quiet art" : "ks-quiet"}><i aria-hidden="true">{art ?? (sign && <Sign name={sign} size={42} stroke={1.8} />)}</i><h2>{title}</h2><p>{children}</p>{act}</div>;
 }
 
+/** The paper itself: white in Night too. after: what stands under its words, edge to edge (an error line, a bar). */
+export const Paper = ({ label, id, children, after }: { label: string; id?: string; children: ReactNode; after?: ReactNode }) => <section className="ui-slip ks-slip" data-theme="day" aria-label={label} id={id}><TornTop /><div className="ks-in">{children}</div>{after}</section>;
+export const Dishes = ({ items, veg }: { items: OrderLine[]; veg?: Record<string, boolean> }) => <>{items.map((i) => <div key={i.menu_item_id} className="ks-dish"><b>{i.qty}</b><span>{typeof veg?.[i.menu_item_id] === "boolean" && <VegMark veg={veg[i.menu_item_id]} size={17} />}{i.name}</span></div>)}</>;
+export const Note = ({ children, bad }: { children: ReactNode; bad?: boolean }) => <p className={bad ? "ks-note bad" : "ks-note"}><Sign name={bad ? "close" : "chat"} size={22} stroke={2} /><span>{children}</span></p>;
+
 /** An order as a paper slip: white in Night too. late: the time is walnut. part: how much of the cooking time is over (0 to 1). */
-export function Slip({ no, time, small, late, part, stamp, items, note, bad, rider, error, children, label, id }: {
-  no: string; time?: string | null; small?: string; late?: boolean; part?: number | null; stamp?: string; items: OrderLine[]; note?: string | null; bad?: boolean; rider?: ReactNode; error?: string | null; children?: ReactNode; label: string; id?: string;
+export function Slip({ no, time, small, late, part, stamp, items, veg, note, bad, rider, error, children, label, id }: {
+  no: string; time?: string | null; small?: string; late?: boolean; part?: number | null; stamp?: string; items: OrderLine[]; veg?: Record<string, boolean>; note?: string | null; bad?: boolean; rider?: ReactNode; error?: string | null; children?: ReactNode; label: string; id?: string;
 }) {
   return (
-    <section className="ui-slip ks-slip" data-theme="day" aria-label={label} id={id}>
-      <TornTop />
-      <div className="ks-in">
-        <div className="ks-line"><span>No. {no}</span>{time && <b className={late ? "late" : undefined}>{time}{small && <small>{small}</small>}</b>}</div>
-        {stamp && <div className="ks-stamp"><span className="ui-stamp small cancelled">{stamp}</span></div>}
-        {part != null && <div className={late ? "ks-bar late" : "ks-bar"} aria-hidden="true"><i style={{ width: `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%` }} /></div>}
-        {items.map((i) => <div key={i.menu_item_id} className="ks-dish"><b>{i.qty}</b><span>{i.name}</span></div>)}
-        {note && <p className={bad ? "ks-note bad" : "ks-note"}><Sign name={bad ? "close" : "chat"} size={22} stroke={2} /><span>{note}</span></p>}
-        {rider}
-      </div>
-      {error && <p role="alert" className="ks-err">{error}</p>}
-      {children}
-    </section>
+    <Paper label={label} id={id} after={<>{error && <p role="alert" className="ks-err">{error}</p>}{children}</>}>
+      <div className="ks-line"><span>No. {no}</span>{time && <b className={late ? "late" : undefined}>{time}{small && <small>{small}</small>}</b>}</div>
+      {stamp && <div className="ks-stamp"><span className="ui-stamp small cancelled">{stamp}</span></div>}
+      {part != null && <div className={late ? "ks-bar late" : "ks-bar"} aria-hidden="true"><i style={{ width: `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%` }} /></div>}
+      <Dishes items={items} veg={veg} />
+      {note && <Note bad={bad}>{note}</Note>}
+      {rider}
+    </Paper>
   );
 }
 
-export function Row({ sign, image, title, sub, out, right, onClick, label }: { sign?: StaffSign; image?: string | null; title: string; sub?: string; out?: boolean; right?: ReactNode; onClick?: () => void; label?: string }) {
-  const inner = <>{image ? <img src={image} alt="" loading="lazy" /> : <span className="pi" aria-hidden="true">{sign && <Sign name={sign} />}</span>}<span className="w"><b>{title}</b>{sub && <small>{sub}</small>}</span>{right ?? (onClick && <i aria-hidden="true">›</i>)}</>;
-  const c = out ? "ks-row out" : "ks-row";
+export type Amount = { a: string; under?: string; due?: boolean };
+export function Row({ sign, mark, image, bare, one, title, sub, amount, out, right, onClick, href, away, label }: { sign?: StaffSign; mark?: ReactNode; image?: string | null; bare?: boolean; one?: boolean; title: string; sub?: string; amount?: Amount; out?: boolean; right?: ReactNode; onClick?: () => void; href?: string; away?: boolean; label?: string }) {   // one: the line under the title stays one line
+  const goes = !!(onClick || href);
+  const inner = <>
+    {!bare && (image ? <img src={image} alt="" loading="lazy" /> : <span className="pi" aria-hidden="true">{mark ?? (sign && <Sign name={sign} />)}</span>)}
+    <span className="w"><b>{title}</b>{sub && <small>{sub}</small>}</span>
+    {amount && <span className="am"><b>{amount.a}</b>{amount.under && <small className={amount.due ? "due" : undefined}>{amount.under}</small>}</span>}
+    {right ?? (goes ? <i aria-hidden="true">›</i> : null)}
+  </>;
+  const c = ["ks-row", out && "out", bare && "bare", one && "one", amount && (goes ? "sum go" : "sum")].filter(Boolean).join(" ");
+  if (href) return <a className={c} aria-label={label} href={href} {...(away ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>;
   return onClick ? <button type="button" className={c} aria-label={label} onClick={onClick}>{inner}</button> : <div className={c}>{inner}</div>;
 }
+/** What stands at the thumb, above the tabs. text: one line over the bar; loud: it is an error. */
+export const StaffFoot = ({ text, loud, children }: { text?: string | null; loud?: boolean; children?: ReactNode }) => <div className="ks-foot over">{text && <p role={loud ? "alert" : "status"} className={children ? undefined : "last"}>{text}</p>}{children}</div>;
 
 export function Three<K extends string>({ now, parts, label, onPick, busy }: { now: K; parts: [K, string][]; label: string; onPick: (k: K) => void; busy?: boolean }) {
   return <div className="ks-three" role="group" aria-label={label}>{parts.map(([k, w]) => <button key={k} type="button" aria-pressed={k === now} disabled={busy} onClick={() => { if (k !== now) onPick(k); }}>{w}</button>)}</div>;

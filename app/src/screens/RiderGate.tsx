@@ -4,10 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateState, type RiderRow } from "../lib/rider";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
-import { SignIn } from "./SignIn";
-import { StaffLanding, Waiting } from "../ui";
+import { Waiting } from "../ui";
+import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Pair } from "../ui/Pair";
+import { StaffTop } from "../ui/Staff";
+import { agreePlace, placeAgreed } from "../lib/riderDay";
 import { GoogleWelcome } from "./OtpSheet";
-import { ScooterIcon } from "../ui/LineIcons";
+import { RiderPlace } from "./RiderPlace";
 import { useAlerts } from "../lib/useAlerts";
 
 export function RiderGate({ children }: { children: (gate: RiderGateState) => ReactNode }) {
@@ -18,17 +21,20 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const [error, setError] = useState<string | null>(null);
   const [noLocation, setNoLocation] = useState(false);   // story 1497: the phone refused the location while Online; the rider is told, since the customer cannot see him
   const lastSent = useRef<number | null>(null);
+  const [agreed, setAgreed] = useState<boolean | null>(null);   // CR-0185: his yes to the place; null while it is read. Without it the phone is never asked
+  const [asking, setAsking] = useState(false), [flipping, setFlipping] = useState(false), [email, setEmail] = useState<string | null>(null);
   const alerts = useAlerts("rider", !!rider);
 
   useEffect(() => {
     ensureSession().then(async (id) => {
       setUid(id);
       let guest = true;
-      try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); } catch { /* unknown: treat as not signed in */ }
+      try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); setEmail(data.user?.email ?? null); } catch { /* unknown: treat as not signed in */ }
       let r = await getRider(getClient(), id);
       const claimed = !r && !guest ? await claimInvites(getClient()) : 0;
       setHasPassword(claimed === -1);
       if (claimed > 0) r = await getRider(getClient(), id);   // story 875: an invite the sign-up trigger missed
+      if (r) setAgreed(await placeAgreed(getClient()).catch(() => false));
       setRider(r);
     }, () => setRider(null))
       .catch(() => { setError("Could not load your rider details. Check your connection."); setRider(null); });
@@ -45,7 +51,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
   useEffect(() => {
-    if (!online || !uid || !("geolocation" in navigator)) return void setNoLocation(false);
+    if (!online || !agreed || !uid || !("geolocation" in navigator)) return void setNoLocation(false);
     lastSent.current = null;
     const lastPos = { current: null as { lat: number; lng: number } | null };   // story 1686: the newest place the phone gave, sent again when no new one comes
     const send = () => { const q = lastPos.current; if (!q || !shouldSendLocation(lastSent.current, Date.now())) return; lastSent.current = Date.now(); void sendLocation(getClient(), q.lat, q.lng); };
@@ -56,35 +62,44 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     }, (e) => { lastPos.current = null; if (e.code === e.PERMISSION_DENIED) setNoLocation(true); }, { enableHighAccuracy: true, maximumAge: 10_000 });   // any error clears the place (a place sent again must be true); a weak signal or a timeout is not a refusal: no word for those
     const again = setInterval(send, 1_000);   // a 1 s check keeps the gap within a second of 10 s
     return () => { navigator.geolocation.clearWatch(watch); clearInterval(again); };
-  }, [online, uid, front]);
+  }, [online, agreed, uid, front]);
+  useEffect(() => { if (online && agreed === false) setAsking(true); }, [online, agreed]);   // he was online before this page existed: it is read now, or he goes offline
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
-  if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><Waiting /></>;
+  if (rider === undefined) return <><StaffTop title="Delivery" sub="Loading…" /><Waiting /></>;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
     anonymous ? <GoogleWelcome title="Rider" sub="Your next delivery shows here." food="tray" error={error} /> : (
-    <StaffLanding kicker="Rider app · one delivery at a time" app="Rider" right="Signed in" label="Not a rider" error={error}>
-            <>
-              <h2 className="ui-slip-title">Not a rider yet</h2>
-              <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the rider list. Ask the admin to add it, then open this page again.</>}</p>
-              <button type="button" className="ui-btn big" onClick={() => reloadPage()}>Check again</button>
-              <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
-            </>
-    </StaffLanding>
+    <Ask look="staff" label="Not a rider" title="Not a rider yet" sub={hasPassword ? HAS_PASSWORD : "Ask the admin to add this account."} photo={<FoodPhoto food="tray" />}>
+      <Line text={error} wrong />
+      <p className="ks-signed">Signed in as <b>{email ?? "this account"}</b></p>
+      <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
+    </Ask>
     )
   );
-  const flip = async () => {
+  const turn = async (next: boolean) => {
     if (!uid) return;
-    const next = !rider.online;
-    if (next && alerts.state === "ask") void alerts.turnOn();   // a rider who works must hear of a delivery: the phone asks at the tap that starts his work
-    setError(null);
+    setError(null); setFlipping(true);
     if (await setOnline(getClient(), uid, next)) setRider({ ...rider, online: next });
-    else setError("Could not change your status. Try again.");
+    else setError(`Could not save. Tap ${next ? "Go online" : "Go offline"} again.`);
+    setFlipping(false);
+  };
+  const flip = async () => {
+    const next = !rider.online;
+    if (next && !agreed) { setAsking(true); return; }
+    if (next && alerts.state === "ask") void alerts.turnOn();   // a rider who works must hear of a delivery: the phone asks at the tap that starts his work
+    await turn(next);
+  };
+  const agree = async () => {
+    if (!(await agreePlace(getClient()).catch(() => false))) return false;
+    setAgreed(true); setAsking(false);
+    if (alerts.state === "ask") void alerts.turnOn();
+    if (!rider.online) await turn(true);
+    return true;
   };
   return (
     <>
-      {error && <p role="alert" className="ui-note error">{error}</p>}
-      {noLocation && <p role="status" className="ui-note error">Location band hai. Phone ki settings me is app ko location allow karein, tabhi customer ko aap dikhenge.</p>}
-      {children({ name: rider.name, phone: rider.phone ?? null, online, flip, signOut })}
+      {children({ name: rider.name, phone: rider.phone ?? null, online, noPlace: noLocation, flipping, error, flip, signOut })}
+      {asking && <RiderPlace onAgree={agree} onNo={() => { setAsking(false); if (rider.online) void turn(false); }} />}
     </>
   );
 }

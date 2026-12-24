@@ -9,7 +9,7 @@ export type Part = {
   say?: string;                        // what a screen reader hears, when the word on the button is shorter than the thought
   kind?: "main" | "warn" | "takes" | "danger" | "asleep";   // main: filled. warn: walnut words, it only asks. takes: the tap does it and it can be undone. danger: walnut ground, the tap does it. asleep: it will be the main one, when something else on the page is done first
   busy?: boolean; off?: boolean; onClick?: () => void; submit?: boolean; id?: string; ref?: Ref<HTMLButtonElement>; expanded?: boolean;
-  href?: string;   // a call: a link, so the phone dials
+  href?: string; away?: boolean;   // a call: a link, so the phone dials. away: another app or page (the map), and ours stays open behind it
 };
 export function Pair({ parts, label, className }: { parts: Part[]; label?: string; className?: string }) {
   const working = parts.some((p) => p.busy);
@@ -22,7 +22,7 @@ export function Pair({ parts, label, className }: { parts: Part[]; label?: strin
             {p.word !== null && <span>{p.word}</span>}
             {p.busy && <span className="ui-busy-bar" aria-hidden="true" />}
           </>;
-        if (p.href && !rests) return <a key={p.id ?? p.word ?? i} id={p.id} href={p.href} className={p.kind} onClick={p.onClick}>{inner}</a>;
+        if (p.href && !rests) return <a key={p.id ?? p.word ?? i} id={p.id} href={p.href} className={p.kind} onClick={p.onClick} {...(p.away ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>;
         return (
           <button key={p.id ?? p.say ?? p.word ?? i} ref={p.ref} id={p.id} type={p.submit ? "submit" : "button"} aria-label={p.say && p.say !== p.word ? p.say : undefined} aria-busy={p.busy || undefined}
             aria-disabled={rests || undefined} aria-expanded={p.expanded} disabled={p.off} className={[p.kind, p.busy && "is-busy", rests && "rests"].filter(Boolean).join(" ") || undefined}

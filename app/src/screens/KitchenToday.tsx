@@ -13,7 +13,7 @@ import { useSheetFit } from "../ui";
 import { Pair } from "../ui/Pair";
 import { Row, StaffPage, Three } from "../ui/Staff";
 import type { KitchenGateState } from "./KitchenGate";
-import { KitchenSaid, saidLine } from "./KitchenSaid";
+import { KitchenSaid, saidLine } from "./Said";
 
 type Photo = { object: string; state: "waiting" | "used" | "refused" } | null;
 type Cash = { rider: string; name: string; orders: Order[]; paise: number };
@@ -81,7 +81,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
       </StaffPage>
       {reading && said && <KitchenSaid said={said} now={now} onBack={() => setReading(false)} />}
       {cash && <CashSheet cash={cash} onClose={() => setCash(null)} onTake={async () => { const failed = await takeCash(getClient(), cash.rider, cash.orders.map((o) => o.id), cash.paise); if (!failed) { onCashTaken(cash.orders.map((o) => o.id)); setCash(null); } return failed; }} />}
-      {leaving && <LeaveSheet email={gate.email} onClose={() => setLeaving(false)} onLeave={gate.signOut} />}
+      {leaving && <LeaveSheet what="New orders" email={gate.email} onClose={() => setLeaving(false)} onLeave={gate.signOut} />}
     </>
   );
 }
@@ -106,13 +106,13 @@ function CashSheet({ cash, onTake, onClose }: { cash: Cash; onTake: () => Promis
     </div>
   );
 }
-function LeaveSheet({ email, onLeave, onClose }: { email: string | null; onLeave: () => void; onClose: () => void }) {
+export function LeaveSheet({ email, what, onLeave, onClose }: { what: string; email: string | null; onLeave: () => void; onClose: () => void }) {
   const { fit, safe } = useAsk(onClose);
   return (
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
       <section className="ui-sheet ui-ask-sheet page" role="dialog" aria-modal="true" aria-label="Sign out of this phone?" onClick={(e) => e.stopPropagation()}>
         <h2>Sign out of this phone?</h2>
-        <p>{email ? `${email}. ` : ""}New orders will not ring on this phone any more.</p>
+        <p>{email ? `${email}. ` : ""}{what} will not ring on this phone any more.</p>
         <Pair parts={[{ icon: "stay", word: "Stay", say: "Stay signed in", ref: safe, onClick: onClose }, { icon: "out", word: "Sign out", kind: "main", onClick: onLeave }]} />
       </section>
     </div>
