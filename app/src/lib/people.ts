@@ -8,7 +8,7 @@ export async function withPeople<T extends { id: string }>(client: Rpc, rows: T[
   const people = new Map<string, Person>();
   for (let at = 0; at < rows.length; at += PAGE) {
     const { data, error } = await client.rpc("order_people_v1", { p_orders: rows.slice(at, at + PAGE).map((r) => r.id) });
-    if (error) throw error;
+    if (error) return rows;   // the person could not be read: the order itself still shows, and the next read (30 s at most) asks again. What was known of him stays (mergeOrder)
     for (const p of (Array.isArray(data) ? data : []) as Person[]) people.set(p.order_id, p);
   }
   return rows.map((r) => {

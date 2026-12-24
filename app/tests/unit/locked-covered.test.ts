@@ -1,0 +1,22 @@
+// 24 Dec 2026: the welcome's words of CR-0188 were locked and never built, and nobody saw it, because their drawing stood in no check. Every approved drawing of a stage that is built is named in a check
+// (tests/e2e/locked/*.spec.ts), or stands here with its reason. When a stage is finished its drawings are added to BUILT.
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const dir = resolve(import.meta.dirname, "../e2e/locked");
+const BUILT = /^(an-|v3-|mm-0(0|1|2[01])|zp-01|zp-02[0-2]|ph-c-(002|food|foot))/;   // stages 2 and 3: from the opening to the bill
+const REASON: [RegExp, string][] = [
+  [/^an-/, "stills of the opening film; tests/unit/start.test.ts holds its numbers"],
+];
+const names = readdirSync(resolve(dir, "refs")).flatMap((f) => Object.keys(JSON.parse(readFileSync(resolve(dir, "refs", f), "utf8")) as object));
+const checks = readdirSync(dir).filter((f) => f.endsWith(".spec.ts")).map((f) => readFileSync(resolve(dir, f), "utf8")).join("\n");
+
+describe("the locked design", () => {
+  it("has its approved drawings", () => { expect(names.filter((n) => BUILT.test(n)).length).toBeGreaterThan(150); });
+  it("no drawing of a finished stage is left out of the checks without a reason", () => {
+    const base = (n: string) => n.replace(/-(d|n|s|360|360n|kb)$/, "");
+    const held = (n: string) => checks.includes(n) || new RegExp(`["\`]${base(n)}(-|["\`$])`).test(checks) || (/^zp-022[a-e]/.test(n) && checks.includes("zp-022"));
+    expect(names.filter((n) => BUILT.test(n) && !held(n) && !REASON.some(([r]) => r.test(n)))).toEqual([]);
+  });
+});

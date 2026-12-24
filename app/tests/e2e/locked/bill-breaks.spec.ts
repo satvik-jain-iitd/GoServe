@@ -71,6 +71,11 @@ test("the server finds the dish sold out when the order is sent: the bill asks, 
   net.state.menu = (net.state.menu as { id: string }[]).map((d) => (d.id === "d1" ? { ...d, available: false } : d));
   await button(page, "Place order ›").click(); await sold(page, "Rajma chawal"); await expect(page.locator(".ui-foot-line")).toHaveCount(0);
 });
+test("the server refuses a dish and the bill has nothing to ask about it: the tap still gets an answer", async ({ context, page }) => {
+  const net = await open(context, page, { "Veg thali": 1, "Rajma chawal": 1 });
+  net.state.reply = { status: 422, body: { ok: false, error: "sold_out", message: "Rajma chawal is sold out." } } as never;
+  await button(page, "Place order ›").click(); await expect(page.getByRole("alert")).toHaveText("Something in the bill did not go through. Check it and try again."); await expect(button(page, "Place order ›")).toBeEnabled();
+});
 
 test("PhonePe is chosen: one tap places the order and starts the payment; the next bill remembers it", async ({ context, page }) => {
   const net = await open(context, page), calls = await money(context);
@@ -97,7 +102,7 @@ test("the way was closed in the meantime: the bill says so, takes another way, a
 test("the ways could never be read: no way is named, and the order still goes", async ({ context, page }) => {
   const net = await menu12(context, page); net.state.doorFail = true; net.state.customer = { user_id: "u", name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" } as never;
   await page.goto("/customer/"); await button(page, "Add Rajma chawal").click(); await button(page, /View bill/).click();
-  await expect(button(page, /^Pay using At the door, ₹110$/)).toBeDisabled(); await button(page, "Place order ›").click(); await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible(); expect(sent(net).method).toBe("cod");
+  await expect(button(page, /^Pay using At the door ₹110$/)).toBeDisabled(); await button(page, "Place order ›").click(); await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible(); expect(sent(net).method).toBe("cod");
 });
 test("the sheet closes with Back, Escape and a tap outside, and the choice stays", async ({ context, page }) => {
   await open(context, page); const line = button(page, /^Pay using Cash at the door/), sheet = page.getByRole("dialog", { name: "Pay using" });

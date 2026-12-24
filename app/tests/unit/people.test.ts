@@ -55,7 +55,9 @@ describe("withPeople", () => {
   it("leaves an order whose person the server does not give as it is, and an error is an error", async () => {
     const some = await withPeople({ rpc: async () => ({ data: [person("a")], error: null }) }, [row("a"), row("b")]);
     expect([some[0].address, some[1].address, "order_id" in some[0]]).toEqual(["Flat 4", undefined, false]);
-    await expect(withPeople({ rpc: async () => ({ data: null, error: { message: "x" } }) }, [row("a")])).rejects.toBeTruthy();
+    expect(await withPeople({ rpc: async () => ({ data: null, error: { message: "x" } }) }, [row("a")]), "the person could not be read: the order still shows").toEqual([row("a")]);
+    const known = { ...row("a"), address: "Flat 4", customer_phone: "9876500009" };
+    expect(mergeOrder([known], row("a"))[0], "and what was known of him stays").toMatchObject({ address: "Flat 4", customer_phone: "9876500009" });
   });
 });
 

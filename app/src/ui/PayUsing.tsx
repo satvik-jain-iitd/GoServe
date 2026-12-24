@@ -17,10 +17,11 @@ export function WayMark({ way }: { way: Way }) {
 export function PayLine({ way, label = "Pay using", amount, onOpen, rests }: { way: Way | null; label?: string; amount: string; onOpen?: () => void; rests?: boolean }) {
   const words = way ? WAY[way].line : "At the door";
   return (
-    <button type="button" className="ui-payline" disabled={!onOpen} aria-disabled={rests || undefined} aria-label={`${label} ${words}, ${amount}${onOpen ? ". Change" : ""}`} onClick={() => { if (!rests) onOpen?.(); }}>
+    <button type="button" className="ui-payline" disabled={!onOpen} aria-disabled={rests || undefined} onClick={() => { if (!rests) onOpen?.(); }}>
       <WayMark way={way ?? "cash"} />
       <span className="t"><small>{label}</small><b>{words}{onOpen && <Icon name="up" size={14} stroke={2.6} />}</b></span>
       <span className="a" data-testid="bill-foot-total">{amount}</span>
+      {onOpen && <span className="sr-only">Change</span>}
     </button>
   );
 }

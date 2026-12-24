@@ -57,7 +57,7 @@ insert into app_photos (list, pos, object, line, under) values
   ('welcome', 1, 'app:tadka', 'Tadka, the moment you order', 'Cooked fresh in a kitchen near you'),
   ('welcome', 2, 'app:roti', 'Rotis, puffed on the flame', 'Made when you order, not before'),
   ('welcome', 3, 'app:dal', 'Dal, poured hot', 'Packed while it is still steaming'),
-  ('welcome', 4, 'app:tray', 'Packed, and on its way', 'Hot at your door in about 20 minutes'),
+  ('welcome', 4, 'app:tray', 'Packed, and on its way', 'Hot at your door'),
   ('banner', 1, 'app:tadka', '', ''), ('banner', 2, 'app:roti', '', ''), ('banner', 3, 'app:dal', '', ''), ('banner', 4, 'app:tray', '', '');
 
 create function india_day(p_at timestamptz default now()) returns date language sql stable set search_path = public as $$ select (p_at at time zone 'Asia/Kolkata')::date $$;

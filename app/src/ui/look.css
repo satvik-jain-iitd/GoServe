@@ -51,6 +51,8 @@
 .ui-ask-answer > .ui-ask-line.news { margin: 0 0 8px; }
 .ui-ask-line.wrong { color: var(--md-error); }
 .ui-ask-small { flex: none; margin: 0 0 14px; text-align: center; font-size: 13px; line-height: 18px; color: var(--gs-text-muted); }
+.ui-ask.welcome .ui-ask-sub { font-size: 15px; }   /* CR-0188 */
+.ui-ask.welcome .ui-ask-small { font-size: 14px; }
 .ui-ask-small a { position: relative; color: var(--md-on-background); text-decoration: underline; text-underline-offset: 2px; }
 .ui-ask-small a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
 .ui-ask .ui-field label { line-height: 17px; }
@@ -61,12 +63,16 @@
 .ui-label-row { display: flex; align-items: baseline; justify-content: space-between; }
 .ui-label-row > span { font-size: 14px; line-height: 20px; color: var(--gs-text-muted); }
 .ui-one-google { color: var(--gs-quiet); }
+h1[tabindex="-1"], h2[tabindex="-1"] { outline: 0; }   /* a title takes the focus so that it is read out; it is not a button, so it shows no ring */
 .ui-91 { position: relative; }
 .ui-91 > span { position: absolute; left: 0; top: 10px; bottom: 10px; width: 51px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--md-outline); font-family: var(--gs-font-mono); font-size: 16px; color: var(--gs-text-muted); }
-body .ui-ask .otp-phone.otp-box.ui-91 input, body .ui-ask .otp-phone.otp-box.ui-91 input:focus-visible { padding-left: 64px; }
+body .ui-ask .otp-phone.otp-box.ui-91 input { padding-left: 64px; }
+body .ui-ask .otp-phone.otp-box.ui-91:focus-within input { padding-left: 63px; }   /* the box border grew by 1 px: what is typed stays where it was (rule 15) */
+.ui-91:focus-within > span { left: -1px; top: 9px; bottom: 9px; }
 .ui-ask .otp-phone.otp-box, .ui-ask .otp-boxes input { background: var(--md-background); }
 [data-theme="night"] .ui-ask .otp-phone.otp-box { background: #141c2e; }
 .ui-ask .otp-boxes { margin: 0; }
+.ui-ask .otp-boxes input { font-family: var(--gs-font-mono); font-size: 22px; font-weight: 600; }
 .ui-ask .otp-boxes input[aria-invalid="true"] { border: 2px solid var(--md-error); }
 body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error); }
 .ui-ask-zone { flex: none; height: 52px; margin: 14px 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--md-on-background); }
@@ -174,13 +180,15 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-open-logo { z-index: 8; opacity: 0; }
 .ui-open-logo.letters { clip-path: inset(-1px 11.300% -1px 0); }
 .ui-open-logo.pin { clip-path: inset(-1px -1px -1px 88.700%); }
-.ui-open-more { left: 0; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.ui-open-more { left: 0; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 21px; text-align: center; }
 
 /* The top of every screen that is not a question (CR-0079): the title and the way back on the coloured top. What stands on its lower half gets .ui-under behind it */
 .ui-head { position: relative; z-index: 2; box-sizing: border-box; padding: max(40px, calc(env(safe-area-inset-top) + 8px)) 20px 14px 12px; border: 0; background: var(--gs-top); color: #fff; }
 .ui-head.round { border-radius: 0 0 20px 20px; }
 .ui-head.wide { flex-wrap: wrap; row-gap: 10px; }
+html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top has a clear edge of its own: no frosted strip under it */
 .ui-head h1 { color: #fff; font-size: 22px; line-height: 28px; }
+.ui-head .ui-tag.error { background: #fff; color: #7a3b20; border-color: #fff; }   /* an outline cannot be read on the coloured top */
 .ui-head .meta { color: rgb(255 255 255 / 0.9); }
 .ui-head .ui-back { color: var(--gs-warm-yellow); }
 .ui-head > .ui-search-box { flex: 0 0 calc(100% - 8px); margin-left: 8px; }
@@ -243,7 +251,6 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-pinmap-back { width: 44px; border: 0; background: transparent; color: var(--gs-warm-yellow); box-shadow: none; }
 .ui-pinmap-search { border: 0; border-radius: 6px; background: #fff; color: #46524a; box-shadow: none; }
 [data-theme="night"] .ui-pinmap-search { border: 1px solid var(--gs-warm-yellow); background: var(--gs-cream); color: var(--gs-text-muted); }
-[data-theme="night"] .ui-pinmap-search svg { color: var(--gs-warm-yellow); }
 .ui-pinmap-pin { --md-primary: #45654e; --md-on-surface: #263528; }
 .gs-here-dot { --gs-raised: #fff; --gs-earth-mid: #8a5a2b; }
 .ui-pinmap-card { left: 0; right: 0; bottom: 0; padding: 24px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--md-background); }
@@ -287,6 +294,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-under.menu { position: relative; top: auto; flex: none; height: 116px; margin-bottom: -116px; }
 .ui-under.menu.wait { height: 95px; margin-bottom: -95px; }
 .ui-under.menu.card { height: 63px; margin-bottom: -63px; }
+.ui-state + div { margin-top: -16px; }   /* the list stands closer under the card of a closed kitchen */
 /* the yellow line stands on the coloured top; the panel behind the photo starts under it, however many lines it has */
 .ui-told-band { padding: 0 20px 12px; }
 .ui-told-band.on { margin-top: -20px; padding-top: 20px; background: var(--gs-top); }
@@ -447,8 +455,8 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 [data-theme="night"] .ui-way-mark.on-white { height: 26px; background: #fff; }
 [data-theme="night"] .ui-logo.paytm { width: 40px; height: 13px; }
 [data-theme="night"] .ui-logo.paytm img { width: 96.6px; }
-.ui-pay-sheet { outline: 0; }
-.ui-pay-sheet > .ui-sheet-head { margin: 0; }
+.ui-pay-sheet { outline: 0; padding-top: 23px; padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 4px)); }
+.ui-pay-sheet > .ui-sheet-head { margin: 0 0 -1px; }
 .ui-pay-sheet > .ui-sheet-head .mono { font-size: 18px; font-weight: 700; }
 .ui-pay-sheet h3 { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--gs-text-muted); }
 .ui-pay-rows { overflow: hidden; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--md-surface); }

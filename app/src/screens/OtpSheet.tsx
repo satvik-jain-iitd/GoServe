@@ -15,7 +15,7 @@ import { SignIn, useGoogle, type SignInLine } from "./SignIn";
 const RESEND_S = 30;
 
 // Card CR-0006: Terms and Privacy keep their look and have a 48 px touch area (look.css).
-const TERMS = <p className="ui-ask-small terms">By continuing you agree to GoServe's <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
+const TERMS = <p className="ui-ask-small terms">I am 18 or older and I agree to <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
 const STAFF_TERMS = <p className="ui-ask-small terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
 // Card CR-0149: one short line, always right above what helps. Walnut when what was typed is wrong, plain ink for the network and for news.
 function Line({ text, wrong, news }: { text: string | null | undefined; wrong?: boolean; news?: boolean }) {
@@ -198,7 +198,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
     // CR-0052: one way is a full button with its words; two or three share one bar of icons, the mobile filled: on the right of two, in the middle of three.
     const order: Way[] = listed.length === 2 && listed.includes("google") ? ["google", listed.find((k) => k !== "google")!] : listed;
     return (
-      <Ask look="welcome" label="Welcome" title="Sign in to start" sub="Hot meals from our kitchen for you in 20 mins" photo={<Reel slides={slides} run={!still} from={from} />} busy={google.busy}>
+      <Ask look="welcome" label="Welcome" title="Sign in to start" sub="Hot meals, brought to your door" photo={<Reel slides={slides} run={!still} from={from} />} busy={google.busy}>
         {line && <p role={line.error ? "alert" : "status"} className="ui-ask-line news">{line.text}</p>}
         {TERMS}
         {!one ? <Pair label="Ways to sign in" className="ways" parts={order.map(part)} />

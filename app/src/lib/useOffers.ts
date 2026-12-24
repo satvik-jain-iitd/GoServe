@@ -15,12 +15,12 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
   const [kind, setKind] = useState<"offline" | "server" | null>(null);   // story 1766: why there is no price: the call did not reach us (offline) or the server gave none (server)
   const [codeError, setCodeError] = useState<string | null>(null);
   const asOf = useRef(feeAsOf); asOf.current = feeAsOf;   // story 1775: read when the call goes out; a re-read of the fee after a 409 does not ask again, the next call carries it
-  const again = useRef<(() => void) | null>(null);
+  const again = useRef<((then?: (q: Quote | null) => void) => void) | null>(null);
   const due = useRef<(() => void) | null>(null);   // story 1771: the call that waits for its 300 ms; the Bill opening runs it at once
   useEffect(() => {
     if (!on || !kitchenId || !pin || items.length === 0) { setGot(null); return; }
     let live = true;
-    const run = () => {
+    const run = (then?: (q: Quote | null) => void) => {
       clearTimeout(timer); due.current = null;
       void fetchQuote({ kitchenId, pin, items, code, none, feeAsOf: asOf.current }).then((r) => {
         if (!live) return;
@@ -29,11 +29,12 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
         if (r.ok) setGot({ cart, bag, quote: r.quote });
         else if (r.error === "coupon_invalid" && code) { setCodeError(r.message); setPick({ key, code: null, none: false }); }   // the bill stays; the quote is asked again without the code
         else setGot((g) => (g?.bag === bag ? g : null));   // an answer about a sold-out dish did not reach us: the bill keeps its total, and the order itself is checked by the server
+        then?.(r.ok ? r.quote : null);
       });
     };
-    const timer = setTimeout(run, wait);   // a newer cart clears this timer, so fast taps send one call
-    due.current = run;
-    again.current = () => { setFailed(null); setKind(null); run(); };   // story 1766: Try again asks at once, with no new effect dependency
+    const timer = setTimeout(() => run(), wait);   // a newer cart clears this timer, so fast taps send one call
+    due.current = () => run();
+    again.current = (then) => { setFailed(null); setKind(null); run(then); };   // story 1766: Try again asks at once, with no new effect dependency
     return () => { live = false; clearTimeout(timer); due.current = null; again.current = null; };
   }, [on, kitchenId, pin, key, seen, code, none]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (wait === 0) due.current?.(); }, [wait]);
@@ -46,7 +47,7 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
   }, [failure]);
   const loading = on && !!kitchenId && !!pin && items.length > 0 && !quote && failed !== cart;   // story 1775: a call is waiting or in flight for this cart; the Bill draws grey bars, not a sum it cannot know
   return {
-    quote, loading, failure, retry: () => again.current?.(), codeError, code, none,
+    quote, loading, failure, retry: () => again.current?.(), ask: (then: (q: Quote | null) => void) => again.current?.(then), codeError, code, none,
     replace: (q: Quote) => setGot({ cart, bag, quote: { ...q, sold_out: quote?.sold_out, was_to_pay_paise: quote?.was_to_pay_paise } }),   // story #590: the order came back with a new price; the struck dishes stay on the bill
     apply: (c: string) => { setCodeError(null); setPick({ key, code: c.trim().toUpperCase(), none: false }); },
     remove: () => { setCodeError(null); setPick({ key, code: null, none: true }); },

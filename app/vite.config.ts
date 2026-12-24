@@ -56,7 +56,7 @@ export const pagePolicy = (env: Record<string, string | undefined>, marks: strin
   return Object.entries({
     "default-src": "'self'", "script-src": list(...marks, PAY), "frame-src": `${PAY} https://api.razorpay.com`,   // CR-0076: the payment company's own page and the banks behind it stand in its frame
     "style-src": "'self' 'unsafe-inline'", "font-src": "'self' data:",
-    "img-src": list("data:", "blob:", "https:"),   // a picture runs nothing, and a dish's photo may stand anywhere
+    "img-src": list("data:", "blob:", "https:", host(env.VITE_MAP_TILES).replace(/^https:.*/, "")),   // a picture runs nothing, and a dish's photo may stand anywhere. The city's map (this machine) has no https
     "connect-src": list(api, api.replace(/^http/, "ws"), host(env.VITE_MAP_TILES), "https://nominatim.openstreetmap.org", host(env.VITE_SIM_URL), host(env.VITE_ENGINE_URL), env.VITE_POSTHOG_KEY ? "https://eu.i.posthog.com" : "", "https://api.razorpay.com", "https://lumberjack.razorpay.com"),
     "worker-src": "'self' blob:", "manifest-src": "'self'", "object-src": "'none'", "base-uri": "'self'", "form-action": "'self' https://api.razorpay.com", "frame-ancestors": "'none'",
   }).map(([k, v]) => `${k} ${v}`).join("; ");

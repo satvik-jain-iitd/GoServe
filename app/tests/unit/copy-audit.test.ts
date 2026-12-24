@@ -43,7 +43,8 @@ describe("story #1044: the removed texts stay removed", () => {
     expect(showPhone("9876543210")).toBe("+91 9876543210");
   });
 
-  it("the tagline is the one sentence, on the welcome only (CR-0079: every other step says what it asks)", () => {
-    expect(hits("Hot meals from our kitchen for you in 20 mins").sort()).toEqual(["src/screens/OtpSheet.tsx"]);
+  it("the tagline is the one sentence, on the welcome only (CR-0079: every other step says what it asks), and nothing promises a number of minutes before an order runs (CR-0188)", () => {
+    expect(hits("Hot meals, brought to your door").sort()).toEqual(["src/screens/OtpSheet.tsx"]);
+    expect(hits(/\b20 min/).filter((f) => !/Admin|Ops/.test(f))).toEqual([]);
   });
 });

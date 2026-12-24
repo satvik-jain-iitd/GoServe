@@ -45,7 +45,6 @@ import { cancelLine, customerLine, NO_INTERNET, NOT_SAVED } from "./lib/errorLin
 import { FeedbackSheet } from "./screens/FeedbackSheet";
 import { ensureCustomerSession, ensureSession, fetchDishVeg, fetchMenuRows, fetchRiderCard, getClient, isLeaving, markLeaving, SessionEnded, signOutHere, unreachable, type RiderCard } from "./lib/supabase";
 import { wasSignedIn } from "./lib/deviceOwner";
-import { openTill } from "./lib/browse";
 import { AccountScreen } from "./screens/AccountScreen";
 import { DeliverToScreen } from "./screens/DeliverToScreen";
 import { placeSearch, type PlaceHit } from "./lib/placeSearch";
@@ -1226,7 +1225,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       orderAnswered();
     } catch (e) {
       if (e instanceof SessionEnded) return void sessionEnded();   // story 1586: the wall shows; no error line, the bag and the draft stay
-      if (e instanceof PlaceError && e.code === "sold_out") { setLiveTick((n) => n + 1); offers.retry(); return; }   // CR-0101: the bill asks about it, so no second line says it
+      if (e instanceof PlaceError && e.code === "sold_out") {   // CR-0101: the bill asks about it, so no second line says it. Only when the bill has nothing to ask does the line stand there: a tap is never without an answer
+        setLiveTick((n) => n + 1); offers.ask((q) => { if (!q?.sold_out?.some((x) => x.answer === null)) setError(e.message); }); return;
+      }
       if (e instanceof PlaceError && e.code === "way_closed") { setWayPick(null); readWays(); }   // CR-0076: the line says so, and the sheet shows what is left
       if (e instanceof PriceChanged) { offers.replace(e.quote); loadedFee.reload(); }   // story 1775: the fee the app loaded is too old (12 hours) or changed: read it again, the next call carries the new time
          // the Bill shows the new To pay; nothing is ordered until the customer taps again
@@ -1367,10 +1368,12 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   ) : step === "deliver" || noPlace ? deliverTo : waitingForAddresses ? (
     start.show ? null : <Waiting />
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
-    <AlertsAsk busy={askingAlerts} error={firstAlertsFailed ? ALERTS_FAILED : null} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
+    <AlertsAsk busy={askingAlerts} error={firstAlertsFailed ? "Alerts are not on yet. Try again." : null} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
     <NoKitchen address={isHere(where) ? where?.near ?? "" : address} pin={pin} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} slides={welcome} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
+  ) : needArea && areaError && pin && !looking && !openingMenu ? (   // his place is known and only its kitchen could not be read: the one no-internet page, not the question where he is
+    <OfflineEmpty onRetry={readAgain} />
   ) : needArea ? (
     <AreaScreen busy={looking || openingMenu} error={areaError ?? hereError} onRetry={areaError ? readAgain : hereError && hereAt.current && !hereAt.current.hit ? () => void openMenuAt(hereAt.current!.at) : undefined}   // story 1528: no typed place; a kitchen that could not be read is read again
       onHere={(at) => void openMenuAt(at)} onSearch={() => { setFocusSearch(true); setPinMap({ ...mapStart(), follow: true, recent: { typed: "", hit: null }, fromAsk: true }); }} />
@@ -1384,7 +1387,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
             closed={shown?.kind === "closed" ? closedCopy(shown.opens_at, shown.paused === true) : null} closedNote={closedNote === BILL_CLEARED_LINE ? null : closedNote} greetNote={closedNote === BILL_CLEARED_LINE ? closedNote : moved && !moved.seen ? KITCHEN_CHANGED_MENU : null}
             tellMe={tellMe} tellMeError={tellMeError} onTellMe={tellMeWhenOpen}
             onAdd={(id) => { setAnswers(({ [id]: _old, ...rest }) => rest); setCart((c) => addDish(c, id)); }} onChange={(id, d) => setCart((c) => changeQty(c, id, d))} onOpenCart={() => { setError(null); setStep("bill"); }}
-            capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? (stillHere ? "" : where?.near ?? "") : address} label={isHere(where) ? (stillHere ? HERE : "Serving at") : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
+            capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? (stillHere ? hereNear : where?.near ?? "") : address} label={isHere(where) ? (stillHere ? HERE : "Serving at") : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
         {step === "menu" && aboutFood && kitchenPage.food && <AboutFood food={kitchenPage.food} onBack={() => setAboutFood(false)} />}
         {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}

@@ -9,7 +9,7 @@ export const KITCHEN_SLIDES: Slide[] = [
   { src: foodUrl("tadka"), line: "Tadka, the moment you order", under: "Cooked fresh in a kitchen near you" },
   { src: foodUrl("roti"), line: "Rotis, puffed on the flame", under: "Made when you order, not before" },
   { src: foodUrl("dal"), line: "Dal, poured hot", under: "Packed while it is still steaming" },
-  { src: foodUrl("tray"), line: "Packed, and on its way", under: "Hot at your door in about 20 minutes" },
+  { src: foodUrl("tray"), line: "Packed, and on its way", under: "Hot at your door" },
 ];
 export const SLIDE_MS = 3200;
 export const FADE_MS = 700;

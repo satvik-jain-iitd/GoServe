@@ -6,8 +6,7 @@ import { phoneOf } from "./moment";
 
 const RIDER = /icon (moved|missing|extra|colour)|photo extra/;   // the rider and his road are one drawing on the board and two parts in the app; looked at by eye
 async function first(context: BrowserContext, page: Page, name: string, alerts = false) {
-  if (!alerts) await context.addInitScript(() => localStorage.setItem("gs_alerts_asked", "1"));
-  const net = await setup(context, page, [], { pin: null });
+  const net = await setup(context, page, [], { pin: null, alerts });
   await phoneOf(context, page, name);
   return net;
 }

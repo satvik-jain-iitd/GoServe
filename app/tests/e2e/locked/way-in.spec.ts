@@ -17,12 +17,13 @@ const photosHere = (page: Page) => page.waitForFunction(() => [...document.query
 const number = async (page: Page) => { await page.getByRole("button", { name: "Continue with mobile" }).click(); await page.getByLabel("Mobile").fill("9876543210"); await photosHere(page); };
 const REEL = /photo extra: 20,(99|109) (320|372)×/, G = /photo extra: 99,853/;   // the reel's photos and Google's own mark are looked at by eye
 const LINE = "Could not reach GoServe. Try again.";
+const NEW_WORDS = /Hot meals|By continuing|18 or older|“(Terms|and|Privacy|to)”|button.*(Terms|Privacy)/;   // these drawings are older than CR-0188; its words are held by ph-c-002-d in other-moments.spec.ts
 
 for (const [name, on] of [["v3-002-d"], ["v3-002-n"], ["v3-002-360"], ["v3-002-360n"], ["v3-002-two", { google: true }], ["v3-002-three", { google: true, email: true }], ["v3-002-three-n", { google: true, email: true }], ["v3-002-three-360", { google: true, email: true }]] as [string, On?][]) {
-  test(`${name}: the welcome`, async ({ context, page }) => { await open(context, page, name, on); await photosHere(page); await locked(page, name, { known: [REEL, /(20,839 372|144,840 124|267,840 124)|icon colour: 68,853/] }); });
+  test(`${name}: the welcome`, async ({ context, page }) => { await open(context, page, name, on); await photosHere(page); await locked(page, name, { known: [NEW_WORDS, REEL, /(20,839 372|144,840 124|267,840 124)|icon colour: 68,853/] }); });
 }
 for (const name of ["mm-002e-d", "mm-002e-n"]) test(`${name}: Google with no internet says so`, async ({ context, page }) => {
-  await open(context, page, name, { google: true }); await context.setOffline(true); await page.getByRole("button", { name: "Continue with Google" }).click(); await locked(page, name, { known: [REEL, G, /Continue with|icon|button|“Continue|: 20,839|206,840/] });
+  await open(context, page, name, { google: true }); await context.setOffline(true); await page.getByRole("button", { name: "Continue with Google" }).click(); await locked(page, name, { known: [NEW_WORDS, REEL, G, /Continue with|icon|button|“Continue|: 20,839|206,840/] });
 });
 for (const name of ["mm-003o-d", "mm-003o-n"]) test(`${name}: the number with another way on`, async ({ context, page }) => { await open(context, page, name, { google: true }); await number(page); await locked(page, name, { blur: true }); });
 for (const name of ["v3-003-d", "v3-003-n", "v3-003-360"]) test(`${name}: the number`, async ({ context, page }) => { await open(context, page, name); await number(page); await locked(page, name, { blur: true }); });
