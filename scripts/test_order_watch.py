@@ -42,11 +42,11 @@ class OrderWatch(unittest.TestCase):
         self.assertEqual(r["ord"]["cancel_reason"], "The kitchen did not answer in 30 minutes.", r)
         self.assertEqual(r["alarms"], [], r)   # a cancelled order has no open alarm
 
-    def test_the_auto_cancel_is_a_real_cancel_event_and_queues_the_customer_push(self):
+    def test_the_auto_cancel_is_a_real_cancel_event_and_tells_the_customer(self):
         dev = f"insert into push_devices (session_id, platform, token) values ('{CUST}', 'android', 'tok-a')"
-        r = run(make_order("placed"), dev, AGE(31), WATCH, final=f"(select coalesce(jsonb_agg(jsonb_build_object('actor', actor, 'reason', reason)), '[]'::jsonb) from order_events where order_id = '{O}' and event = 'order.cancelled') as ev, (select coalesce(jsonb_agg(status), '[]'::jsonb) from push_jobs where order_id = '{O}') as jobs")
+        r = run(make_order("placed"), dev, "update kitchens set synthetic = false", AGE(31), WATCH, final=f"(select coalesce(jsonb_agg(jsonb_build_object('actor', actor, 'reason', reason)), '[]'::jsonb) from order_events where order_id = '{O}' and event = 'order.cancelled') as ev, (select count(*) from notices where order_id = '{O}' and kind = 'no') as told")
         self.assertEqual(r["ev"], [{"actor": "system", "reason": "The kitchen did not answer in 30 minutes."}], r)
-        self.assertIn("cancelled", r["jobs"], r)
+        self.assertEqual(r["told"], 1, r)
 
     def test_a_persons_cancel_still_works_through_the_core(self):
         r = run(make_order("placed"), f"select cancel_order_core('{O}', 'customer', null)", final=ORD + f", (select actor from order_events where order_id = '{O}' and event = 'order.cancelled') as actor")

@@ -86,7 +86,7 @@ class CancelledBy(unittest.TestCase):
     def test_s12_the_customer_gets_the_decline_alert_in_case_s8(self):
         sub = f"insert into push_subscriptions (session_id, endpoint, p256dh, auth) values ('{CUST}', 'https://web.push.apple.com/abc', 'k', 'a')"
         r = run(cancel(CUST, "We are out of paneer tonight."), before_mig=[STAFF_CUST, sub],
-                show=f"select count(*)::int as n from push_outbox where order_id = '{O}' and status = 'cancelled'")
+                show=f"select count(*)::int as n from notices where order_id = '{O}' and kind = 'no'")
         self.assertEqual(r["n"], 1)
 
 
