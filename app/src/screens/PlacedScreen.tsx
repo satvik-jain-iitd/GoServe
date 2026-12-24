@@ -8,8 +8,8 @@ import { etaView, holdView, type Eta } from "../lib/eta";
 import type { OrderBill, PlacedOrder } from "../lib/orders";
 import type { RiderCard } from "../lib/supabase";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PAY_WINDOW_S, PAY_METHODS, type PayMethod } from "../lib/payments";
-import { devHelperOn } from "../lib/payGateway";
+import { PAY_WINDOW_S } from "../lib/payments";
+import { WAY, type Way } from "../lib/payWays";
 import { Timeline, TornTop } from "../ui";
 import { AdjustLines } from "../ui/AdjustLines";
 import { BackChevron } from "./BillScreen";
@@ -55,13 +55,12 @@ type Props = {
 export type Track = { you: LatLng | null; rider: Point; name: string; phone: string | null };   // story 1497: `you` is the order's own drop point; null when the order has none
 export type Pay = {
   state: "ready" | "starting" | "waiting" | "failed" | "paid";
-  method: PayMethod;
+  way: Way;
   startedAt: string | null;     // when the order was placed, for the 15 minute countdown (null after a refresh)
   error: string | null;
-  onPay: () => void; onCash: () => void; onSimulate: () => void;
+  onPay: () => void; onCash: () => void;
 };
 
-const placeholderGone = import.meta.env.VITE_PAYMENTS_PROVIDER === "razorpay";
 // Story 1053 (boards T4, T5; before: #691 T2, T3): one rider row, no map in the page. A tap opens the full-screen map. The words refresh every 10 s; with no connection the row says when the rider was last seen.
 const MAP_ICON = <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></svg>;
 const GO = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>;
@@ -123,14 +122,13 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           <div className="ui-paybox">
             {(pay.state === "ready" || pay.state === "starting") && (
               <button type="button" className="ui-btn bar" disabled={pay.state === "starting"} onClick={pay.onPay}>
-                <span className="mono">{PAY_METHODS.find((m) => m.id === pay.method)?.label} · {formatRupees(order.total_paise)}</span><span className="verb">{pay.state === "starting" ? "Starting…" : "Pay now ›"}</span>
+                <span className="mono">{WAY[pay.way].line} · {formatRupees(order.total_paise)}</span><span className="verb">{pay.state === "starting" ? "Starting…" : "Pay now ›"}</span>
               </button>
             )}
             {pay.state === "waiting" && (
               <>
                 <p role="status" className="ui-wait">Waiting for your payment</p>
-                {!placeholderGone && <p className="ui-meta">Test payment: no money moves.</p>}
-                {devHelperOn(import.meta.env) && <button type="button" className="ui-btn ghost" onClick={pay.onSimulate}>Simulate payment (test)</button>}
+                <button type="button" className="ui-btn" onClick={pay.onPay}>Open the app</button>
                 <button type="button" className="ui-btn ghost" onClick={pay.onCash}>Pay cash instead</button>
               </>
             )}

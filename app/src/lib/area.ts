@@ -42,16 +42,14 @@ export const openingClock = (t: string): string => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
+/** The hour a kitchen opens, as people say it: 11 am, 11:30 am. */
+export const openingHour = (t: string): string => openingClock(t).replace(":00", "");
 export const openingText = (name: string, opensAt: string | null, paused = false): string =>
-  paused ? `${name} is closed for a little while. Please look again soon.` : opensAt ? `${name} is closed right now. It opens at ${openingClock(opensAt)}.` : `${name} is closed right now. Please try again later.`;
+  paused ? `${name} is closed for a little while. Please look again soon.` : opensAt ? `${name} is closed right now. It opens at ${openingHour(opensAt)}.` : `${name} is closed right now. Please try again later.`;
 
 // The menu's closed state (CR-0084): the fact, and that the menu can still be read. With an opening time the same line names it; a kitchen switched off has none to name.
 export const closedCopy = (opensAt: string | null, paused = false): { main: string; sub: string } =>
-  ({ main: "The kitchen is closed", sub: `You can look at the menu. Ordering starts ${opensAt && !paused ? `at ${openingClock(opensAt)}` : "when it opens"}.` });
-// Story #1162: the line on the menu when the kitchen closed under a customer who had items. The bill is cleared, so it says so and when to come back.
-export const clearedLine = (opensAt: string | null, paused = false): string =>
-  `The kitchen just closed. Your bill was cleared. ${opensAt && !paused ? `Order again from ${openingClock(opensAt)}.` : "Please look again soon."}`;
-
+  ({ main: "The kitchen is closed", sub: `You can look at the menu. Ordering starts ${opensAt && !paused ? `at ${openingHour(opensAt)}` : "when it opens"}.` });
 const PIN_KEY = "gs-pin";
 const KITCHEN_KEY = "gs-kitchen";
 export function loadPin(store: Storage = window.localStorage): string | null {

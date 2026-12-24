@@ -85,7 +85,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.addresses = [home];
     await context.addInitScript((h) => { window.localStorage.setItem("gs-place", JSON.stringify({ address: h.address, pin: h.pin_code, lat: h.lat, lng: h.lng, house: "", landmark: "", confirmed: true, id: h.id })); window.localStorage.setItem("gs-pin", h.pin_code); window.localStorage.setItem("gs-draft", JSON.stringify({ step: "bill", cart: { d1: 1 }, address: h.address, name: "", phone: "9876543210" })); }, home);
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.6139, longitude: 77.209 });
-    await page.goto(path); await expect(page.getByText("Far from your current location")).toBeVisible();
+    await page.goto(path); await expect(page.getByText("You are far from this address")).toBeVisible();
   },
   // Story 1540 (review of PR 1546, note 16): the Bill after the place moved to another kitchen. The header line, one struck old price, one "is not made by this kitchen." row with "Take it out".
   "bill-kitchen-changed": async (context, page, path) => {
@@ -108,7 +108,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await page.getByLabel("House, street, colony, ward").fill("Flat 4"); await page.getByRole("button", { name: "Save address" }).click();
     await expect(page.getByText("Saket Kitchen · 110017")).toBeVisible();
     await expect(page.locator(".ui-head-under")).toHaveText("The kitchen changed. Prices are new.");
-    await expect(page.locator(".ui-slip-lines s")).toHaveText("320");
+    await expect(page.locator(".ui-slip-lines s.was")).toContainText("320");
     await expect(page.getByRole("button", { name: "Take it out" })).toBeVisible(); },
   account: async (context, page, path) => { const net = await setup(context, page); net.state.phoneUser = true; await page.goto(path);   // story 829: signed in by phone code (no Google name), so You shows the Google row as in the accepted picture
     await page.getByRole("button", { name: "Account" }).click(); await expect(page.getByTestId("account")).toBeVisible(); },
@@ -270,13 +270,13 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await expect(page.locator(".gs-here-dot")).toBeVisible();   // story 1502: the map follows the phone's first place; the phone moves only after that
     await context.setGeolocation({ latitude: 29.5677, longitude: 77.2432 });   // the phone moves away after the map opened: the pin is now far from it
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("We don't reach here yet")).toBeVisible(); await expect(page.getByText(/^Far from your current location$/)).toBeVisible(); },
+    await expect(page.getByText("We don't reach here yet")).toBeVisible(); await expect(page.getByText(/^You are far from this address$/)).toBeVisible(); },
   "pin-map-far-off": async (context, page, path) => {   // board C6d-off: the pin far outside our area, the phone's location off, so no distance line
     await deliverFrom(context, page, path, 3, { serve: false, locate: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
     await expect(page.getByText("We don't reach here yet")).toBeVisible();
-    await expect(page.getByText(/Far from your current location/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
+    await expect(page.getByText(/You are far from this address/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
     await expect(page.getByText(/\b0 km\b/)).toHaveCount(0); },
   "pin-details": async (context, page, path) => {   // story #1038: the details sheet over the map, board C7-PinDetails
     await STEPS["pin-map"](context, page, path);

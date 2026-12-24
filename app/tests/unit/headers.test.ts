@@ -24,15 +24,16 @@ describe("the page's rules", () => {
   });
   it("let run only our own files and the scripts that stand in our own pages, each by its mark", () => {
     expect(rules["script-src"]).toContain("'self'");
-    expect(rules["script-src"].join(" ")).not.toMatch(/unsafe|https?:|\*/);
+    expect(rules["script-src"].filter((r) => r !== "https://checkout.razorpay.com").join(" ")).not.toMatch(/unsafe|https?:|\*/);   // CR-0076: one house from outside, the payment company, by its full name
     const pages = readdirSync(out, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".html"));
     expect(pages.length).toBeGreaterThan(5);
     for (const f of pages) for (const m of readFileSync(join(out, f), "utf8").matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g))
       expect(rules["script-src"], f).toContain(`'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
   });
-  it("let the page speak only to this build's own server, its map and its staff webhook", () => {
-    expect(rules["connect-src"]).toEqual(["'self'", "https://live.supabase.co", "wss://live.supabase.co", "https://tile.openstreetmap.org", "https://nominatim.openstreetmap.org", "https://hooks.test"]);
+  it("let the page speak only to this build's own server, its map, its staff webhook and the payment company", () => {
+    expect(rules["connect-src"]).toEqual(["'self'", "https://live.supabase.co", "wss://live.supabase.co", "https://tile.openstreetmap.org", "https://nominatim.openstreetmap.org", "https://hooks.test", "https://api.razorpay.com", "https://lumberjack.razorpay.com"]);
     expect(rules["img-src"]).toEqual(["'self'", "data:", "blob:", "https:"]);
+    expect([rules["frame-src"], rules["form-action"]]).toEqual([["https://checkout.razorpay.com", "https://api.razorpay.com"], ["'self'", "https://api.razorpay.com"]]);
     expect([rules["object-src"], rules["frame-ancestors"], rules["base-uri"]]).toEqual([["'none'"], ["'none'"], ["'self'"]]);
   });
 });

@@ -7,7 +7,7 @@
 //   2. "See below": a 36 px strip docked on top of whatever the list meets, in that thing's colour, when the screen opens with 48 px or more below.
 //      It goes after the first scroll, comes back when the screen opens again (a new box) and on the kitchen's New and Cooking when an order arrives
 //      below the edge. A tap scrolls to the screen's target (data-cue-target: the tracker's delivery code), or to the first order under the edge
-//      (data-cue="orders": the kitchen), or one screen down.
+//      (data-cue="orders": the kitchen), or one screen down. data-cue="off": the bill while it asks about a dish; the strip would cover its total.
 // A box that hides less than 48 px gets no cue (label 7): that screen is made to fit at its own turn. A box under an open dialog, sheet or a
 // full-screen panel (the pin map) gets nothing. The foot lip of story 1899 is replaced by the shadow; the head lip stays.
 
@@ -133,7 +133,7 @@ function mark() {
   const night = document.documentElement.getAttribute("data-theme") === "night";
   const modal = document.querySelector('[aria-modal="true"], .ui-sheet-back');
   if (rescan) { known = boxes(); rescan = false; }
-  const found = new Set(known.filter((b) => b.isConnected).filter((b) => !(modal && !modal.contains(b)) && !b.closest('[aria-hidden="true"], [inert]')));
+  const found = new Set(known.filter((b) => b.isConnected && b.getAttribute("data-cue") !== "off").filter((b) => !(modal && !modal.contains(b)) && !b.closest('[aria-hidden="true"], [inert]')));
   for (const b of [...cues.keys()]) if (!found.has(b) || !b.isConnected) drop(b);
   let lift = 0;
   const slot = document.querySelector(".ui-capsule-slot");

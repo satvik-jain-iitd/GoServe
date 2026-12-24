@@ -1,6 +1,6 @@
 // The live list of this session's orders for the kitchen, the rider and the customer tracker (stories #49 and #50).
 // While `active` is true it reads the list, listens for changes, and reads again once the subscription is confirmed.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mergeOrder, type Order } from "./kitchen";
 import { fetchOrders, rereadEvery, watchOrders } from "./live";
 import { currentSession, myKitchen, riderScope, scopeFor } from "./session";
@@ -17,6 +17,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
   // How long a new order took to reach this screen: server time of the order to this device's clock, for orders that arrived live.
   // The two clocks can differ a little, so a negative result is shown as 0.
   const [lags, setLags] = useState<number[]>([]);
+  const read = useRef<() => void>(() => {});   // reads the list now: something of ours has just heard that an order changed
 
   useEffect(() => {
     if (!active) return;
@@ -53,6 +54,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
           setOrders((cur) => cur.filter((o) => o.id !== id));
           setLags([]);   // after a reset the old timings no longer describe this demo
         }, () => void reload().catch(() => {}));   // story #967: the channel broke, read at once
+        read.current = () => void reload().catch(() => {});
         const onWake = () => { if (document.visibilityState === "visible") void reload().catch(() => {}); };   // #230: the phone wakes, the list reads again
         document.addEventListener("visibilitychange", onWake);
         const stopWatch = stop;
@@ -76,5 +78,5 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
     };
   }, [active, appRole]);
 
-  return { orders, loading, error, lags, setOrders, setError, setLags };
+  return { orders, loading, error, lags, setOrders, setError, setLags, again: () => read.current() };
 }

@@ -1,4 +1,4 @@
-import { openingClock } from "./area";
+import { openingHour } from "./area";
 
 // Story #659 (copy audit A.4 and table L): the server's words never reach a customer's screen. Every refusal becomes one line of ours.
 export const NOT_SAVED = "No internet. Connect and tap again.";   // a save that did not arrive: the sheet stays as it is
@@ -30,7 +30,7 @@ export type CustomerAction = "place" | "feedback";
 
 export function customerLine(action: CustomerAction, code: string, message: string, opensAt?: string | null, status?: number): string | null {
   if (code === "kill_switch") return "Orders are paused. Please try again soon.";
-  if (code === "kitchen_closed") return opensAt ? `The kitchen closed just now. It opens at ${openingClock(opensAt)}.` : "The kitchen closed just now. Check back later.";
+  if (code === "kitchen_closed") return opensAt ? `The kitchen closed just now. It opens at ${openingHour(opensAt)}.` : "The kitchen closed just now. Check back later.";
   if (code === "zone_closed") return "We are very busy right now. Please try again in a few minutes.";
   if (code === "instructions_too_long") return "Keep the note to 200 characters.";   // story #935
   if (code === "session_order_cap") return "That is the most orders one phone can place today.";

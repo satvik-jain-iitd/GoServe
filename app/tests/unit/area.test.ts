@@ -1,6 +1,6 @@
 // Story B2 (#158): pin code to kitchen to menu.
 import { describe, expect, it } from "vitest";
-import { chooseKitchen, clearedLine, isPin, loadPin, resolveArea, savePin, shownArea, SHOW_KITCHEN_NAME, type AreaKitchen } from "../../src/lib/area";
+import { chooseKitchen, isPin, loadPin, resolveArea, savePin, shownArea, SHOW_KITCHEN_NAME, type AreaKitchen } from "../../src/lib/area";
 import { MENU_KEY, loadMenu } from "../../src/lib/menu";
 
 const k = (id: string, name: string, pins: string[], over: Partial<AreaKitchen> = {}): AreaKitchen => ({ id, name, pin_codes: pins, lat: null, lng: null, open: true, active: true, opens_at: null, ...over });
@@ -91,9 +91,9 @@ import { openingText } from "../../src/lib/area";
 
 describe("openingText (story A6)", () => {
   it("says when a closed kitchen opens, in plain am and pm", () => {
-    expect(openingText("Hauz Khas Kitchen", "10:00:00")).toBe("Hauz Khas Kitchen is closed right now. It opens at 10:00 am.");
+    expect(openingText("Hauz Khas Kitchen", "10:00:00")).toBe("Hauz Khas Kitchen is closed right now. It opens at 10 am.");
     expect(openingText("Rohini Kitchen", "18:30:00")).toBe("Rohini Kitchen is closed right now. It opens at 6:30 pm.");
-    expect(openingText("Rohini Kitchen", "00:00:00")).toBe("Rohini Kitchen is closed right now. It opens at 12:00 am.");
+    expect(openingText("Rohini Kitchen", "00:00:00")).toBe("Rohini Kitchen is closed right now. It opens at 12 am.");
   });
   it("without opening hours it only says closed", () => {
     expect(openingText("Rohini Kitchen", null)).toBe("Rohini Kitchen is closed right now. Please try again later.");
@@ -101,21 +101,19 @@ describe("openingText (story A6)", () => {
   it("chooseKitchen carries the opening time of a closed kitchen", () => {
     expect(chooseKitchen([k("a", "A", ["110016"], { open: false, opens_at: "10:00:00" })], "110016")).toEqual({ kind: "closed", id: "a", name: "A", opens_at: "10:00:00" });
   });
+  it("the closed card says one line, with or without an opening time", () => {
+    expect(closedCopy("11:00:00")).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts at 11 am." });   // CR-0084
+    expect(closedCopy(null)).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts when it opens." });
+    expect(openingText("A", "07:30:00", true)).toBe("A is closed for a little while. Please look again soon.");   // the pin screen says the same
+    expect(openingText("A", "07:30:00")).toBe("A is closed right now. It opens at 7:30 am.");
+    expect(closedCopy("07:30:00", true).sub).toBe("You can look at the menu. Ordering starts when it opens.");   // #452: no opening time in the middle of the day
+  });
 });
 
 import { closedCopy } from "../../src/lib/area";
 import { creditLicence, creditLine } from "../../src/lib/menu";
 
 describe("the menu's closed line and the photo credit (story #274)", () => {
-  it("says one line, with or without an opening time", () => {
-    expect(closedCopy("11:00:00")).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts at 11:00 am." })   // CR-0084;
-    expect(closedCopy(null)).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts when it opens." });
-    expect(clearedLine("18:00:00")).toBe("The kitchen just closed. Your bill was cleared. Order again from 6:00 pm.");
-    expect(clearedLine(null)).toBe("The kitchen just closed. Your bill was cleared. Please look again soon.");
-    expect(openingText("A", "07:30:00", true)).toBe("A is closed for a little while. Please look again soon.");   // the pin screen says the same
-    expect(openingText("A", "07:30:00")).toBe("A is closed right now. It opens at 7:30 am.");
-    expect(closedCopy("07:30:00", true).sub).toBe("You can look at the menu. Ordering starts when it opens.");   // #452: no opening time in the middle of the day
-  });
   it("drops the File: name from the credit", () => {
     expect(creditLine("File:Butter chicken.jpg, Wikimedia Commons, CC BY-SA 4.0")).toBe("Photo: Wikimedia Commons, CC BY-SA 4.0");
     expect(creditLine("Wikimedia Commons, CC BY-SA 4.0")).toBe("Photo: Wikimedia Commons, CC BY-SA 4.0");

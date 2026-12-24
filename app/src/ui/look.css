@@ -394,3 +394,77 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-about { --gs-nonveg: #7a3b20; --gs-veg: #1e7b34; }   /* the two marks as the law draws them, on white, Day and Night */
 .ui-about li .ui-veg, .ui-about li i > svg[viewBox="0 0 12 12"] { border-radius: 2px; background: #fff; }
 [data-theme="night"] .ui-saved-empty-icon { background: #5e6b88; }
+
+/* The bill (CR-0055, 0072, 0076, 0088, 0101, 0102, 0104) */
+.ui-hear { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.ui-bill { position: relative; }
+.ui-slip[data-theme="day"] { color: var(--md-on-background); }   /* CR-0102: the receipt is paper, white in Night too, with the Day colours */
+[data-theme="night"] .ui-slip[data-theme="day"] { border-color: #fff; }
+[data-theme="night"] .ui-slip[data-theme="day"] .ui-torn-top polyline { stroke: #fff; }
+.ui-head-under { color: rgb(255 255 255 / 0.92); }
+.ui-slip-lines .ui-row-now { margin: 0 -10px; padding: 4px 10px; border-radius: 3px; background: var(--gs-warm-yellow); color: #263528; }
+.ui-slip-lines .ui-row-now b { font-weight: 700; }
+.ui-slip-lines .ui-row-out, .ui-slip-lines .ui-row-out b { font-weight: 400; color: var(--gs-text-muted); }
+.ui-slip-lines .ui-row-out .ui-link { position: relative; min-height: 0; font-weight: 700; }
+.ui-slip-lines .ui-row-out .ui-link::after { content: ""; position: absolute; inset: -15px -12px; }   /* a line of the receipt is 18 px tall; the finger gets 48 */
+.ui-slip-total .was { margin-right: 10px; font-size: 17px; color: var(--gs-text-muted); }
+.ui-tell { margin: 0 0 10px; padding: 10px 14px; border-radius: 6px; background: var(--gs-warm-yellow); color: #263528; font-size: 15px; font-weight: 600; line-height: 21px; }
+.ui-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; font-weight: 600; text-align: left; text-underline-offset: auto; }
+.ui-fold > span { font-size: 20px; line-height: 1; }
+.ui-ask-panel { position: relative; z-index: 3; flex: none; box-sizing: border-box; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--gs-raised); color: var(--gs-text); box-shadow: 0 -8px 24px rgb(38 53 40 / 0.18); }
+[data-theme="night"] .ui-ask-panel { box-shadow: 0 -8px 24px rgb(0 0 0 / 0.45); }
+.ui-ask-panel .h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ui-ask-panel h2 { margin: 0; font-family: var(--gs-font-display); font-size: 22px; font-weight: 800; line-height: 27px; letter-spacing: 0; outline: 0; }
+.ui-ask-panel .h .mono { flex: none; font-size: 14px; color: var(--gs-text-muted); }
+.ui-ask-panel p { margin: 6px 0 0; font-size: 16px; line-height: 22px; }
+.ui-ask-panel .o { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+.ui-ask-panel .o > div { min-width: 0; }
+.ui-ask-panel img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: 10px; }
+.ui-ask-panel .o b { display: block; font-size: 17px; line-height: 23px; }
+.ui-ask-panel .o span { display: block; font-size: 14px; line-height: 20px; color: var(--gs-text-muted); }
+.ui-ask-panel .o .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ask-panel .o i { font-style: normal; font-weight: 600; }
+.ui-ask-panel .o s { font-weight: 400; }
+.ui-ask-panel .t { display: flex; margin: 16px 0 6px; font-size: 14px; line-height: 20px; }
+.ui-ask-panel .t span { flex: 1; text-align: center; }
+@media (max-width: 380px) { .ui-ask-panel h2 { font-size: 19px; } }
+.ui-payline { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; max-width: 26rem; min-height: 48px; margin: -4px auto 8px; padding: 0; border: 0; background: none; color: var(--gs-text); font: inherit; text-align: left; cursor: pointer; }
+.ui-payline:disabled { cursor: default; }
+.ui-payline .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ui-payline small { font-size: 12px; color: var(--gs-text-muted); }
+.ui-payline b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; }
+.ui-payline .a { font-family: var(--gs-font-mono); font-size: 18px; font-weight: 700; }
+.ui-way-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 36px; border-radius: 6px; color: var(--md-primary); }
+.ui-payline .ui-way-mark { width: auto; min-width: 34px; }
+.ui-logo { position: relative; display: block; overflow: hidden; }   /* the companies' own files, as they came: the frame shows the mark alone */
+.ui-logo img { position: absolute; max-width: none; }
+.ui-logo.phonepe { width: 34px; height: 34px; }
+.ui-logo.phonepe img { width: 125.4px; left: 0; top: -5.8px; }
+.ui-logo.google-pay { width: 48px; height: 25.5px; }
+.ui-logo.google-pay img { width: 69.8px; left: -10.85px; top: -10.85px; }
+.ui-logo.paytm { width: 46px; height: 15px; }
+.ui-logo.paytm img { width: 111px; left: 0; top: 0; }
+[data-theme="night"] .ui-way-mark.on-white { height: 26px; background: #fff; }
+[data-theme="night"] .ui-logo.paytm { width: 40px; height: 13px; }
+[data-theme="night"] .ui-logo.paytm img { width: 96.6px; }
+.ui-pay-sheet { outline: 0; }
+.ui-pay-sheet > .ui-sheet-head { margin: 0; }
+.ui-pay-sheet > .ui-sheet-head .mono { font-size: 18px; font-weight: 700; }
+.ui-pay-sheet h3 { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--gs-text-muted); }
+.ui-pay-rows { overflow: hidden; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--md-surface); }
+.ui-pay-rows > button { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 54px; padding: 4px 12px; border: 0; background: none; color: var(--gs-text); font: inherit; text-align: left; cursor: pointer; }
+.ui-pay-rows > button + button { border-top: 1px solid var(--md-outline-variant); }
+.ui-pay-rows .t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.ui-pay-rows small { font-size: 13px; font-weight: 400; color: var(--gs-text-muted); }
+.ui-pay-dot { flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--gs-text-muted); border-radius: 50%; }
+.ui-pay-dot.on { border: 6px solid var(--md-primary); }
+.ui-pay-go { flex: none; color: var(--gs-text-muted); }
+.ui-sticky.float.bill-foot { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.ui-foot-line { margin: 4px 0 10px; text-align: center; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--gs-text); }
+.ui-offers { display: flex; flex-direction: column; gap: 8px; margin: 16px 20px 0; }
+.ui-offers h2 { margin: 0; font-size: 12px; font-weight: 400; color: var(--gs-text-muted); }
+.ui-offers > div { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 1px solid var(--md-outline-variant); border-radius: 6px; font-size: 13px; }
+.ui-offers > div.on { border-color: var(--md-primary); }
+.ui-offers .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ui-code-field { display: flex; gap: 8px; }
+.ui-code-field input { flex: 1; min-width: 0; }

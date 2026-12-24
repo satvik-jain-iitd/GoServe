@@ -50,13 +50,15 @@ const pushWorker = (): Plugin => ({
 // What a page of ours may load and whom it may speak to (system design review, 24 Dec 2026). It is enforced, not only reported: a foreign script does not run. The list is made by the
 // build from what the build really has: the server of this build, its map, its two staff webhooks, and the mark of every script that stands inside one of our own pages.
 const host = (address: string | undefined): string => { try { return new URL((address ?? "").replace(/\{[a-z]\}/g, "0")).origin; } catch { return ""; } };
+const PAY = "https://checkout.razorpay.com";
 export const pagePolicy = (env: Record<string, string | undefined>, marks: string[]): string => {
   const api = host(env.VITE_SUPABASE_URL), list = (...x: string[]) => [...new Set(["'self'", ...x.filter(Boolean)])].join(" ");
   return Object.entries({
-    "default-src": "'self'", "script-src": list(...marks), "style-src": "'self' 'unsafe-inline'", "font-src": "'self' data:",
+    "default-src": "'self'", "script-src": list(...marks, PAY), "frame-src": `${PAY} https://api.razorpay.com`,   // CR-0076: the payment company's own page and the banks behind it stand in its frame
+    "style-src": "'self' 'unsafe-inline'", "font-src": "'self' data:",
     "img-src": list("data:", "blob:", "https:"),   // a picture runs nothing, and a dish's photo may stand anywhere
-    "connect-src": list(api, api.replace(/^http/, "ws"), host(env.VITE_MAP_TILES), "https://nominatim.openstreetmap.org", host(env.VITE_SIM_URL), host(env.VITE_ENGINE_URL), env.VITE_POSTHOG_KEY ? "https://eu.i.posthog.com" : ""),
-    "worker-src": "'self' blob:", "manifest-src": "'self'", "object-src": "'none'", "base-uri": "'self'", "form-action": "'self'", "frame-ancestors": "'none'",
+    "connect-src": list(api, api.replace(/^http/, "ws"), host(env.VITE_MAP_TILES), "https://nominatim.openstreetmap.org", host(env.VITE_SIM_URL), host(env.VITE_ENGINE_URL), env.VITE_POSTHOG_KEY ? "https://eu.i.posthog.com" : "", "https://api.razorpay.com", "https://lumberjack.razorpay.com"),
+    "worker-src": "'self' blob:", "manifest-src": "'self'", "object-src": "'none'", "base-uri": "'self'", "form-action": "'self' https://api.razorpay.com", "frame-ancestors": "'none'",
   }).map(([k, v]) => `${k} ${v}`).join("; ");
 };
 const PLAIN_HEADERS = ["X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "Referrer-Policy: strict-origin-when-cross-origin", "Strict-Transport-Security: max-age=31536000", "Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self), usb=(), serial=(), bluetooth=()"];

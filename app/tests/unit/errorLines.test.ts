@@ -21,7 +21,7 @@ describe("customerLine", () => {
     expect(customerLine("place", "kill_switch", "Orders are paused. Please try again soon.")).toBe("Orders are paused. Please try again soon.");
   });
   it("kitchen closed names the time when there is one, and asks to check back when there is none", () => {
-    expect(customerLine("place", "kitchen_closed", "The kitchen is closed right now. Please try again later.", "11:00:00")).toBe("The kitchen closed just now. It opens at 11:00 am.");
+    expect(customerLine("place", "kitchen_closed", "The kitchen is closed right now. Please try again later.", "11:00:00")).toBe("The kitchen closed just now. It opens at 11 am.");
     expect(customerLine("place", "kitchen_closed", "The kitchen is closed right now. Please try again later.")).toBe("The kitchen closed just now. Check back later.");
   });
   it("the session cap has its line", () => {

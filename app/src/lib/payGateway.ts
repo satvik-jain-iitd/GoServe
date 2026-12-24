@@ -1,28 +1,75 @@
-// Story #552: the payment sheet of the gateway, and the test helper that stands in for the gateway's webhook.
-// PLACEHOLDER (owner click): Razorpay — this app opens no real payment sheet yet. When the owner's Razorpay KYC is done: open Razorpay Checkout with the
-// provider_order_id in `openGateway` (this file), set VITE_PAYMENTS_PROVIDER=razorpay and VITE_RAZORPAY_KEY_ID, set `gatewayBuilt` to true.
-// The backend half is supabase/functions/_shared/razorpay.ts. Both are listed under the Razorpay row of docs/product/founder-checklist.md ("code seam").
-type Env = { VITE_PAYMENTS_PROVIDER?: string; VITE_PAYMENTS_PLACEHOLDER?: string; VITE_PAYMENTS_DEV_SECRET?: string };
-export type Created = { provider: string; provider_order_id: string; amount_paise: number };
+// CR-0076 (24 Dec 2026): the payment company's side of the page (Razorpay). It only opens the payment. Whether money came is never read from here: the server asks the company's own books
+// (payments.ts, checkPaid) and hears its signed message. Written from Razorpay's documents; not yet run with real keys (it stands in the list of what only the founder's account can prove).
+// - A UPI app on an Android phone: their razorpay.js opens the chosen app at once, with no second tap ("any" lets the phone offer its apps).
+// - Everything else, and a UPI app that would not open: their own page over ours (checkout.js), with only the chosen way on it. An iPhone and a computer take this road for UPI too.
+import { isApp, WAY, type Way } from "./payWays";
+import { inAppAgent } from "./shellBridge";
 
-const gatewayBuilt = false;
+export type Created = { provider: string; key?: string; provider_order_id: string; amount_paise: number };
+export type Payer = { phone: string; name: string };
+export type Went = "left" | "paid" | "closed" | "none";   // left: the customer is in the UPI app. paid, closed: what the company's page says. none: no payment company here (the test project)
 
-// The provider is switched on in the environment but this file still holds the placeholder: a customer would wait for a sheet that never opens.
-export const placeholderLeft = (env: Env): boolean => env.VITE_PAYMENTS_PROVIDER === "razorpay" && !gatewayBuilt;
+type Answer = (r?: unknown) => void;
+type Razorpay = { open: () => void; on: (event: string, f: Answer) => void; createPayment: (data: object, how: object) => unknown };
+type Make = new (options: object) => Razorpay;
+const HOST = "https://checkout.razorpay.com/v1/";
+const LOAD_MS = 10_000, OPEN_MS = 6_000;
+const APP: Partial<Record<Way, string>> = { phonepe: "phonepe", google_pay: "google_pay", paytm: "paytm", upi: "any" };
 
-// Opens the real sheet; the placeholder opens nothing and the screen says "Test payment: no money moves."
-export async function openGateway(_created: Created, env: Env): Promise<"placeholder" | "opened"> {
-  if (env.VITE_PAYMENTS_PROVIDER !== "razorpay") return "placeholder";
-  if (!gatewayBuilt) throw new Error("razorpay sheet not built yet: owner click pending");
-  return "opened";
+export type Io = { load: (file: string) => Promise<Make>; android: boolean; shell: boolean; hidden: (f: () => void) => () => void; wait: (ms: number, f: () => void) => () => void };
+const loads = new Map<string, Promise<Make>>();
+/** Their script, once. The two files give the same name to different things, so what each one left is taken at once. */
+function load(file: string): Promise<Make> {
+  const had = loads.get(file);
+  if (had) return had;
+  const p = new Promise<Make>((done, fail) => {
+    const s = document.createElement("script"), no = () => { clearTimeout(t); s.remove(); loads.delete(file); fail(new Error("the payment page did not load")); }, t = setTimeout(no, LOAD_MS);
+    s.src = HOST + file; s.async = true; s.onerror = no;
+    s.onload = () => { clearTimeout(t); const make = (window as unknown as { Razorpay?: Make }).Razorpay; if (make) done(make); else no(); };
+    document.head.append(s);
+  });
+  loads.set(file, p);
+  return p;
 }
+export const browser = (agent = navigator.userAgent): Io => ({
+  load, android: /Android/i.test(agent), shell: inAppAgent(agent),
+  hidden: (f) => { const on = () => { if (document.visibilityState === "hidden") f(); }; document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); },
+  wait: (ms, f) => { const t = setTimeout(f, ms); return () => clearTimeout(t); },
+});
+const fileFor = (way: Way, io: Io): string => (isApp(way) && io.android ? "razorpay.js" : "checkout.js");
+/** The chosen way is known before the order is placed, so their script is fetched then and the app opens faster. A failure says nothing here: it is met when it matters. */
+export const readyGateway = (way: Way, io: Io = browser()): void => void io.load(fileFor(way, io)).catch(() => undefined);
 
-// The dev helper (a button on the waiting panel) exists only when VITE_PAYMENTS_PLACEHOLDER=1 and a dev secret is set. The secret is a dev value, public by design,
-// like the simulator token: it signs for the test double only. A real build never sets it.
-export const devHelperOn = (env: Env): boolean => env.VITE_PAYMENTS_PLACEHOLDER === "1" && !!env.VITE_PAYMENTS_DEV_SECRET;
-
-const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-export async function signWebhook(secret: string, providerOrderId: string, providerPaymentId: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${providerOrderId}|${providerPaymentId}`)));
+function app(R: Make, made: Created, way: Way, who: Payer, io: Io): Promise<Went | null> {   // null: the app did not open
+  return new Promise((done) => {
+    const stop: (() => void)[] = [], end = (w: Went | null) => { stop.splice(0).forEach((f) => f()); done(w); };
+    stop.push(io.hidden(() => end("left")), io.wait(OPEN_MS, () => end(null)));
+    try {
+      const r = new R({ key: made.key });
+      r.on("payment.success", () => end("paid"));
+      r.on("payment.error", () => end(null));
+      r.createPayment({ amount: made.amount_paise, currency: "INR", order_id: made.provider_order_id, contact: `+91${who.phone}`, method: "upi" }, { app: APP[way] });
+    } catch { end(null); }
+  });
+}
+function page(R: Make, made: Created, way: Way, who: Payer, io: Io): Promise<Went> {
+  const method = isApp(way) ? "upi" : way;
+  return new Promise((done) => {
+    new R({
+      key: made.key, order_id: made.provider_order_id, amount: made.amount_paise, currency: "INR", name: "GoServe", description: "Your order",
+      prefill: { contact: `+91${who.phone}`, name: who.name, method }, theme: { color: "#45654E" }, retry: { enabled: false }, ...(io.shell ? { webview_intent: true } : {}),
+      config: { display: { blocks: { way: { name: isApp(way) ? "UPI" : WAY[way].row, instruments: [{ method }] } }, sequence: ["block.way"], preferences: { show_default_blocks: false } } },
+      handler: () => done("paid"), modal: { ondismiss: () => done("closed"), backdropclose: false },
+    }).open();
+  });
+}
+/** Opens the payment. It throws when nothing could be opened; the order page then says so and offers Try again. */
+export async function openGateway(made: Created, way: Way, who: Payer, io: Io = browser()): Promise<Went> {
+  if (made.provider !== "razorpay") return "none";
+  if (!made.key) throw new Error("no public key");
+  if (fileFor(way, io) === "razorpay.js") {
+    const went = await io.load("razorpay.js").then((R) => app(R, made, way, who, io), () => null);
+    if (went) return went;
+  }
+  return page(await io.load("checkout.js"), made, way, who, io);
 }
