@@ -45,8 +45,7 @@ test("D3 D11 D12 the staff apps have a Send feedback row that opens the sheet, a
   await page.goto("/kitchen/");
   for (const name of ["New", "Cooking", "Today"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(page.getByText(/cash today/)).toBeVisible();
-  await page.getByRole("button", { name: "Send feedback" }).click();
+  await page.getByRole("button", { name: /Send feedback/ }).click();
   await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
   await page.goto("/admin/");
   await page.getByRole("button", { name: "Numbers", exact: true }).click();

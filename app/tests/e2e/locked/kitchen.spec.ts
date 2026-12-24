@@ -1,0 +1,89 @@
+// Stage 5 of the locked design: the whole kitchen app (KITCHEN-034 to 042, the moments between them, and what customers said).
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { order, setup } from "../helpers";
+import { NINE } from "../screensSteps";
+import { locked, type Options } from "./locked";
+import { phoneOf } from "./moment";
+
+type Net = Awaited<ReturnType<typeof setup>>;
+const at = (min: number) => new Date(NINE.getTime() + min * 60_000).toISOString(), id = (n: string) => `${n}-1111-4222-8333-444444444444`;
+const it = (name: string, qty: number) => ({ menu_item_id: name, name, qty, price_paise: 11000 });
+const O = (n: string, st: string, ago: number, items: object[], o: object = {}) => ({ ...order(st, at(-ago), at(-ago)), id: id(n), items, instructions: null, ...o });
+const NEW1 = O("7c41e9a2", "placed", 6, [it("Veg thali", 2), it("Rajma chawal", 1)], { instructions: "Less spicy please. No onion." }), NEW2 = O("7c42b0d1", "placed", 1, [it("Chhole chawal", 1)]);
+const COOK1 = O("7c3e02cc", "preparing", 11, [it("Kadhi chawal", 1), it("Khichdi", 1)], { instructions: "Extra papad please.", accepted_at: at(-10.3), ready_by: at(4) }), COOK2 = O("7c3f11a8", "accepted", 8, [it("Rajma chawal", 2), it("Veg thali", 1)], { accepted_at: at(-7), ready_by: at(9) });
+const READY = O("7c3d77e0", "ready", 21, [it("Veg thali", 1)], { rider_id: "r-1" });
+const DONE = Array.from({ length: 12 }, (_, i) => O(`8a${String(i).padStart(2, "0")}aaaa`, "delivered", 30 + i, [it("Poha", 1)], { rider_id: "r-1", paid_by: "cash", total_paise: i ? 18500 : 12500, delivered_at: at(-20 - i), cash_handed_at: i < 2 ? null : at(-5) }));
+const DISHES = ["Veg thali", "Rajma chawal", "Chhole chawal", "Kadhi chawal", "Khichdi", "Aloo paratha", "Besan cheela", "Uttapam", "Litti chokha", "Poha"];
+const SAID = { orders: 38, food: 4.6, better: [{ reason: "cold", n: 4, dish: "Rajma chawal", dish_n: 3 }, { reason: "bigger", n: 3, dish: null, dish_n: null }, { reason: "packing", n: 2, dish: null, dish_n: null }], loved: [{ reason: "taste", n: 21 }, { reason: "hot", n: 14 }],
+  words: [{ stars: 2, words: "The rice was cold.", dish: "Rajma chawal", reason: "cold", at: at(-1000) }, { stars: 3, words: "Dal had leaked in the bag.", dish: "Khichdi", reason: "packing", at: at(-1200) }, { stars: 5, words: "Just like home.", dish: "Veg thali", reason: "taste", at: at(-1300) }] };
+// What the drawings painted as plain boxes is a real button or field here; the words in a field are not measured (the picture shows them).
+const PAINTED = /button extra: “(Open|Busy|Closed|Digit \d|Back|See below|1 new order|Photo of today|Cash from|What customers|Signed in|Send feedback|Terms|Privacy)/, TYPED = /words missing: “\d” at \d+,(738|718|463) 14×31/;
+const CUE = /edge: 0,(813|538|603) (412|360)×37/;   // the hairline of See below is the one of every app (CR-0024)
+const DOOR = /box missing: 0,(0|107) (412|360)×(108|74)|box extra: 0,0 (412|360)×181|words missing: “By continuing|words extra: “(By continuing you agree to our|Terms|and|Privacy)”/;   // one coloured top instead of the drawing's two pieces; the two links are links
+const GOOGLE = /box extra: \d+,\d+ 32×32 ground 255,255,255|photo moved: \d+,\d+ 20×20|words moved: “Continue with Google” by 6,0/;   // Google asks for its own white ground under the mark on a coloured button
+const UNDER = /words missing: “(Khichdi|This phone|Khichdi · Better packing · yesterday)” at (76,796|20,799|76,588)|words moved: “10 of 10” by 12/;   // under the strip See below; and the sample shows five of its ten dishes
+const BADGE = /words (extra|missing): “\d” at (95|87),(855|580) 7×16|box (extra|missing): (89|80),(853|578) 20×20/;   // the number of orders to answer is the true one; the drawing kept the number of another moment
+const TOP = /box extra: 0,101 (412|360)×/;
+const photo = readFileSync(resolve(import.meta.dirname, "../../../public/food/tray.webp"));
+async function open(context: BrowserContext, page: Page, name: string, orders: object[], change?: (n: Net) => void) {
+  await page.clock.install({ time: NINE });
+  const net = await setup(context, page, orders as never);
+  Object.assign(net.state, { kitchen: "k-1", clockAt: NINE.getTime(), pickupOn: true, kitchenSaid: SAID, anonymous: false, userEmail: "kitchen@example.com",
+    riders: [{ user_id: "r-1", name: "Rahul", phone: "9000000001", online: true, lat: 28.5781, lng: 77.21, updated_at: NINE.toISOString() }],
+    menu: DISHES.map((n, i) => ({ id: `d${i}`, name: n, price_paise: 11000, image_url: `https://img.test/${i}.webp`, image_credit: null, veg: true, category: null, available: n !== "Rajma chawal", ran_out_at: n === "Rajma chawal" ? at(-60) : null, description: null, kitchen_id: "k-1" })) });
+  Object.assign(net.state.kitchens[0], { name: "Hauz Khas Kitchen", opens_at: "08:00:00", closes_at: "23:00:00", lat: 28.57, lng: 77.21 });
+  for (const u of ["https://img.test/**", "https://test.supabase.co/storage/v1/object/public/**"]) await context.route(u, (r) => r.fulfill({ status: 200, contentType: "image/webp", body: photo }));
+  await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => (window as unknown as { __p?: string }).__p ?? "granted" }); });
+  change?.(net);
+  await phoneOf(context, page, name); await page.goto("/kitchen/");
+  return net;
+}
+const KNOWN = [TOP, UNDER, PAINTED, CUE, BADGE];
+const still = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(600); };
+const tab = async (page: Page, n: string) => { await page.locator(".ui-tabs").getByRole("button", { name: n }).click(); };
+const onSheet = async (page: Page, name: string, o: Options = {}) => { await page.waitForTimeout(600); const below = Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; await locked(page, name, { below, known: [PAINTED, TYPED], ...o }); };
+const V = ["d", "n", "s"];
+
+for (const v of V) test(`kd-034-${v}: the way in`, async ({ context, page }) => { await open(context, page, `kd-034-${v}`, [], (n) => { n.state.kitchen = null as never; n.state.anonymous = true; }); await expect(page.getByRole("button", { name: /Google/ })).toBeVisible(); await still(page); await locked(page, `kd-034-${v}`, { known: [DOOR, GOOGLE, PAINTED] }); });
+for (const v of V) test(`kd-034b-${v}: this account is not on the list`, async ({ context, page }) => { await open(context, page, `kd-034b-${v}`, [], (n) => { n.state.kitchen = null as never; }); await expect(page.getByText("Not kitchen staff yet")).toBeVisible(); await still(page); await locked(page, `kd-034b-${v}`, { known: [DOOR] }); });
+for (const v of V) test(`kd-035-${v}: two orders to answer`, async ({ context, page }) => { await open(context, page, `kd-035-${v}`, [NEW1, NEW2]); await expect(page.getByText("Chhole chawal")).toBeVisible(); await still(page); await locked(page, `kd-035-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-035b-${v}: no new orders`, async ({ context, page }) => { await open(context, page, `kd-035b-${v}`, DONE); await expect(page.getByText("No new orders")).toBeVisible(); await still(page); await locked(page, `kd-035b-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-035c-${v}: this phone will not ring`, async ({ context, page }) => {
+  await context.addInitScript(() => { (window as unknown as { __p: string }).__p = "default"; });
+  await open(context, page, `kd-035c-${v}`, [NEW1, NEW2]); await expect(page.getByText("This phone will not ring")).toBeVisible(); await still(page); await locked(page, `kd-035c-${v}`, { known: KNOWN });
+});
+for (const v of V) test(`kd-035d-${v}: no internet`, async ({ context, page }) => { await open(context, page, `kd-035d-${v}`, [NEW1]); await expect(page.getByText("Less spicy")).toBeVisible(); await context.setOffline(true); await expect(page.getByRole("status").getByText("No internet")).toBeVisible(); await still(page); await locked(page, `kd-035d-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-037-${v}: why not`, async ({ context, page }) => {
+  await open(context, page, `kd-037-${v}`, [NEW1]); await page.getByRole("button", { name: "Decline 7c41" }).click(); await page.getByRole("button", { name: "A dish is sold out" }).click(); await page.getByRole("button", { name: "Rajma chawal" }).click();
+  await expect(page.getByText("The customer reads")).toBeVisible(); await onSheet(page, `kd-037-${v}`);
+});
+for (const v of V) test(`kd-038-${v}: on the stove`, async ({ context, page }) => { await open(context, page, `kd-038-${v}`, [COOK1, COOK2, READY]); await tab(page, "Cooking"); await expect(page.getByText("Rahul is 3 min away")).toBeAttached(); await still(page); await locked(page, `kd-038-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-038b-${v}: nothing on the stove`, async ({ context, page }) => { await open(context, page, `kd-038b-${v}`, []); await tab(page, "Cooking"); await still(page); await locked(page, `kd-038b-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-038c-${v}: a new order meanwhile, one late, one not saved`, async ({ context, page }) => {
+  const net = await open(context, page, `kd-038c-${v}`, [{ ...COOK1, ready_by: at(-3.2) }, COOK2, READY, NEW2]); await tab(page, "Cooking"); net.state.reply = { status: 500, body: {} };
+  await page.getByRole("button", { name: "Start 7c3f" }).click(); await expect(page.getByText("Could not save. Tap Start again.")).toBeVisible(); await page.locator(".ks").evaluate((e) => e.scrollTo(0, 0)); await still(page); await locked(page, `kd-038c-${v}`, { known: [...KNOWN, /No\. 7c3d|“1” at 36,781|Veg thali|See below|box (extra|missing): (20,743|0,814|0,538)|icon (extra|missing): (20,733|161,824|134,548)|“2” at 36,532|“Rajma chawal” at 76,534/] });
+});
+for (const v of V) test(`kd-038d-${v}: cancelled while it cooked, and the rider is here`, async ({ context, page }) => {
+  const gone = O("7c3b5a10", "preparing", 9, [it("Poha", 1)], { accepted_at: at(-8), ready_by: at(3) });
+  const net = await open(context, page, `kd-038d-${v}`, [gone, READY], (n) => { (n.state as unknown as { riders: { lat: number }[] }).riders[0].lat = 28.5702; }); await tab(page, "Cooking"); await expect(page.getByText("Poha")).toBeVisible();
+  net.state.orders = [{ ...gone, status: "cancelled", cancelled_by: "customer", updated_at: at(0.1) }, READY] as never; await page.clock.runFor(31_000); await expect(page.getByText("The customer cancelled. Stop cooking.")).toBeVisible(); await still(page); await locked(page, `kd-038d-${v}`, { known: KNOWN });
+});
+const code = async (context: BrowserContext, page: Page, name: string, answer: object | null) => {
+  const net = await open(context, page, name, [READY]);
+  await context.route("**/rest/v1/rpc/kitchen_handover_v1*", (r) => (answer ? r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, contentType: "application/json", body: JSON.stringify(answer) }) : r.abort()));
+  await tab(page, "Cooking"); await page.getByRole("button", { name: "Enter his code 7c3d" }).click(); await expect(page.getByRole("heading", { name: "Rahul's code" })).toBeVisible(); return net;
+};
+for (const v of V) test(`kd-040-${v}: his code`, async ({ context, page }) => { await code(context, page, `kd-040-${v}`, { ok: true }); await page.keyboard.type("47"); await onSheet(page, `kd-040-${v}`); });
+for (const v of V) test(`kd-040b-${v}: not the code`, async ({ context, page }) => { await code(context, page, `kd-040b-${v}`, { ok: false, error: "wrong_code" }); await page.keyboard.type("475293"); await expect(page.getByRole("alert")).toBeVisible(); await onSheet(page, `kd-040b-${v}`); });
+for (const v of V) test(`kd-040c-${v}: given to him`, async ({ context, page }) => { await code(context, page, `kd-040c-${v}`, { ok: true }); await page.keyboard.type("475293"); await expect(page.getByText("Given to Rahul")).toBeVisible(); await onSheet(page, `kd-040c-${v}`); });
+for (const v of ["d", "n"]) test(`mm-040c-${v}: the code could not be checked`, async ({ context, page }) => { await code(context, page, `mm-040c-${v}`, null); await page.keyboard.type("475293"); await expect(page.getByRole("alert")).toBeVisible(); await still(page); await onSheet(page, `mm-040c-${v}`); });
+for (const v of V) test(`kd-041-${v}: Today`, async ({ context, page }) => { await open(context, page, `kd-041-${v}`, DONE); await tab(page, "Today"); await expect(page.getByText("Cash from Rahul")).toBeVisible(); await expect(page.getByText("Veg thali")).toBeAttached(); await still(page); await locked(page, `kd-041-${v}`, { known: KNOWN }); });
+for (const v of V) test(`kd-041b-${v}: Today, busy`, async ({ context, page }) => {
+  await open(context, page, `kd-041b-${v}`, DONE.map((o) => ({ ...o, cash_handed_at: at(-5) })), (n) => { Object.assign(n.state.kitchens[0], { busy_until: at(60) }); Object.assign(n.state, { dayPhoto: { object: "0a1b2c3d-0000-4000-8000-0123456789aa/0a1b2c3d-0000-4000-8000-0123456789ab.jpg", state: "waiting" }, menu: n.state.menu.slice(5) }); });
+  await tab(page, "Today"); await expect(page.getByText("The kitchen is busy")).toBeVisible(); await expect(page.getByText("Aloo paratha")).toBeAttached(); await still(page); await locked(page, `kd-041b-${v}`, { known: KNOWN, alias: { "10 of 10": "5 of 5" } });
+});
+for (const v of V) test(`kd-042-${v}: the rider's cash`, async ({ context, page }) => { await open(context, page, `kd-042-${v}`, DONE); await tab(page, "Today"); await page.getByRole("button", { name: /Cash from Rahul/ }).click(); await onSheet(page, `kd-042-${v}`); });
+for (const v of ["d", "n"]) test(`mm-041e-${v}: the kitchen could not be loaded`, async ({ context, page }) => { await open(context, page, `mm-041e-${v}`, [], (n) => { n.state.kitchensDown = true; }); await tab(page, "Today"); await expect(page.getByText("Could not load")).toBeVisible(); await still(page); await locked(page, `mm-041e-${v}`, { known: KNOWN, alias: { "Hauz Khas Kitchen": "Your kitchen" } }); });
+for (const v of V) test(`ai-k-said-${v}: what customers said`, async ({ context, page }) => { await open(context, page, `ai-k-said-${v}`, DONE); await tab(page, "Today"); await page.getByRole("button", { name: /What customers said/ }).click(); await expect(page.getByText("They loved")).toBeAttached(); await still(page); await locked(page, `ai-k-said-${v}`, { known: KNOWN, alias: { "Khichdi · Better packing · Monday": "Khichdi · Better packing · yesterday", "Veg thali · Taste · Monday": "Veg thali · Taste · yesterday" } }); });

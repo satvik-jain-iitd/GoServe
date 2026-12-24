@@ -117,12 +117,12 @@ test("an old order keeps its own total after the fee is 2000: slip, admin and ri
   await expect(slip.locator(".ui-slip-total span")).toHaveText("₹180");
 });
 
-test("kitchen app: the order sheet prints no money at all, and the Today line sums the stored totals", async ({ page, context }) => {
+test("kitchen app: a slip prints no money at all", async ({ page, context }) => {
   const net = await setup(context, page, [withFee(order("placed"), 2000)]);
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await expect(page.getByRole("dialog", { name: "Order 0f0f0f0f" }).getByText("₹")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Order 0f0f" })).toBeVisible();
+  await expect(page.locator("main").getByText("₹")).toHaveCount(0);
 });
 
 test("AC-7 the fee line adds no height at 360x640: the delivered slip and the admin slip scroll the same with a fee of 20 and of 0 (the Delivery row is one row either way)", async ({ page, context }) => {

@@ -31,7 +31,7 @@ test("S1 the other screens follow the same local story: kitchen card, rider list
   await page.clock.pauseAt(new Date(T0.getTime() + 60_000));   // from here the test moves the page clock one step at a time
   await page.getByRole("button", { name: "Autopilot" }).click();
   await page.getByRole("button", { name: "Kitchen" }).click();
-  const ticket = page.getByText(/No\. [0-9a-f]{8}/);
+  const ticket = page.getByText(/No\. [0-9a-f]{4}/);
   await expect.poll(async () => (await ticket.isVisible()) || (await page.clock.runFor(STEP_MS), false), { intervals: [100] }).toBe(true);   // one autopilot step at a time until the kitchen has the order
   await expect(ticket).toBeVisible();   // H11: the ticket number
   await page.clock.resume();   // the rest of the story at its own pace, as before

@@ -79,24 +79,14 @@ test("TC A14.7 Rider Pick up (board RP3, story 1441): a first order with the gif
   await expect(slip.locator(".ui-slip-total span")).toHaveText("₹540");   // 640 − 100
 });
 
-test("TC A14.8 Kitchen new-order sheet (board KO1, story 1455): the dishes show, no gift, price or amount", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...order("placed"), total_paise: 54000, bill: { early_friend_paise: 10000, to_pay_paise: 54000 } }]);
+test("TC A14.8 Kitchen, New and Cooking: the dishes show, no gift, price or amount", async ({ page, context }) => {
+  const net = await setup(context, page, ["placed", "preparing"].map((st, i) => ({ ...order(st), id: `0${"fa"[i]}0f0f0f-1111-4222-8333-444444444444`, total_paise: 54000, bill: { early_friend_paise: 10000, to_pay_paise: 54000 } })));
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  const sheet = page.getByRole("dialog", { name: "Order 0f0f0f0f" });
-  await expect(sheet).toContainText("2 × Butter Chicken");
-  for (const t of ["Early friend gift", "Rider collects", "₹"]) await expect(sheet.getByText(t)).toHaveCount(0);
-});
-
-test("TC A14.9 Kitchen Ticket screen (board KK1, story 1455): a cooking order shows the dishes, no gift, price or amount", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...order("preparing"), total_paise: 54000, bill: { early_friend_paise: 10000, to_pay_paise: 54000 } }]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Cooking", exact: true }).click();
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await expect(page.getByRole("heading", { name: "Ticket" })).toBeVisible();
-  const slip = page.locator("section[aria-label='Order 0f0f0f0f']");
-  await expect(slip).toContainText("2 × Butter Chicken");
-  for (const t of ["Early friend gift", "Rider collects", "₹"]) await expect(slip.getByText(t)).toHaveCount(0);
+  for (const tab of ["New", "Cooking"]) {
+    await page.getByRole("button", { name: tab, exact: true }).click();
+    const slip = page.getByRole("region", { name: /^Order 0/ });
+    await expect(slip).toContainText("Butter Chicken");
+    for (const t of ["Early friend gift", "Rider collects", "₹"]) await expect(page.locator("main").getByText(t)).toHaveCount(0);
+  }
 });

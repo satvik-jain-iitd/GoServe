@@ -135,7 +135,7 @@ test("S9 the first load of the kitchen app claims a waiting invite and opens the
   net.state.anonymous = false;
   net.state.claimGrant = "kitchen";
   await page.goto("/kitchen/");
-  await expect(page.getByRole("heading", { name: "No new tickets" })).toBeVisible();   // the kitchen app opened
+  await expect(page.getByRole("heading", { name: "No new orders" })).toBeVisible();   // the kitchen app opened
   expect(net.calls.rpc.filter((c) => c.name === "claim_my_invites")).toHaveLength(1);
   expect(net.state.kitchen).toBe("k-1");
 });
@@ -247,7 +247,7 @@ test("S12 (#968) with no invite waiting the admin screen still says Not an admin
 // own "not staff" line says why, in the same place, the same box and size (reviewer, 6 Dec 2026).
 const HAS_PASSWORD = "This account also has a GoServe password. Staff sign in with Google only. Ask the owner.";
 for (const [app, path, old] of [
-  ["kitchen", "/kitchen/", "This account is not kitchen staff."],
+  ["kitchen", "/kitchen/", "Ask the admin to add this account."],
   ["rider", "/rider/", "This Google account is not on the rider list."],
   ["admin", "/admin/", "This Google account is not on the admin list."],
 ] as const) {
@@ -257,7 +257,7 @@ for (const [app, path, old] of [
     if (app === "rider") net.state.rider = null;
     net.state.claimGrant = "password";
     await page.goto(path);
-    const line = page.getByRole("status").filter({ hasText: /GoServe password|not on the|not kitchen staff/ });
+    const line = app === "kitchen" ? page.locator(".ui-ask-sub") : page.getByRole("status").filter({ hasText: /GoServe password|not on the/ });
     await expect(line).toHaveText(HAS_PASSWORD);
     await expect(page.getByText(old)).toHaveCount(0);
   });

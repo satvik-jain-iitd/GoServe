@@ -41,7 +41,6 @@ pin-map | /customer/ | 412x915 | pin-map
 pin-details | /customer/ | 412x915 | pin-details
 remove-kitchen | /admin/ | 412x915 | remove-kitchen
 clear-everything | /admin/ | 412x915 | clear-everything
-order-sheet | /kitchen/ | 412x915 | order-sheet
 order-decline | /kitchen/ | 412x915 | order-decline
 declined | /customer/ | 412x915 | declined
 deliver-five | /customer/ | 412x915 | deliver-five

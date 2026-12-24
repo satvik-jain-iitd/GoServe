@@ -8,7 +8,7 @@ test("S1 WebKit: the knob sits inside the track, on and off, with air on both si
   net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await page.getByRole("button", { name: "Today" }).or(page.getByRole("link", { name: "Today" })).first().click();
-  const sw = page.getByRole("switch", { name: "Open for orders" });
+  const sw = page.getByRole("switch", { name: "Butter Chicken" });
   await expect(sw).toBeChecked();
   const geometry = () => sw.evaluate((el) => {
     const b = getComputedStyle(el, "::before"), track = el as HTMLInputElement;
@@ -21,8 +21,8 @@ test("S1 WebKit: the knob sits inside the track, on and off, with air on both si
   expect(on.leftAir).toBeGreaterThanOrEqual(2);
   expect(on.rightAir).toBeGreaterThanOrEqual(2);
   await sw.click();
-  // The flip is an RPC answered by the stub, then the screen updates. On CI's WebKit this once stayed checked for 5 s: wait for the call first and say what was seen if it fails.
-  const flips = () => net.calls.rpc.filter((c) => c.name === "set_kitchen_open").length;
+  // The flip is a write answered by the stub. On CI's WebKit this once stayed checked for 5 s: wait for the call first and say what was seen if it fails.
+  const flips = () => net.calls.menuWrites.length;
   try {
     await expect.poll(flips, { timeout: 15_000 }).toBe(1);
     await expect(sw).not.toBeChecked({ timeout: 15_000 });

@@ -64,7 +64,7 @@ test("PD1a given cash of an earlier day not handed over, Today shows it on its o
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: null, online: true, lat: null, lng: null };
   await page.goto("/kitchen/");
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(page.locator(".ui-row", { hasText: "Amit Kumar" })).toContainText("older: ₹420");
+  await expect(page.getByRole("button", { name: /Cash from Amit/ })).toContainText("₹760 to hand over");
 });
 
 test("PD1b no older cash due: no older line", async ({ page, context }) => {

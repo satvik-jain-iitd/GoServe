@@ -15,16 +15,6 @@ test("L1 rider: Pick up (board RP3, story 1441) lists the dishes without prices 
   await expect(slip.locator(".ui-slip-total span")).toHaveText("₹540");
 });
 
-test("L2 kitchen (board KO1, story 1455): the order sheet lists the dishes without prices, gift or amount; the cook needs none of it", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...order("placed"), ...BILLED }]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  const sheet = page.getByRole("dialog", { name: "Order 0f0f0f0f" });
-  await expect(sheet).toContainText("2 × Butter Chicken");
-  for (const t of ["Early friend gift", "Rider collects", "₹"]) await expect(sheet.getByText(t)).toHaveCount(0);
-});
-
 test("L3 admin: the order slip lists the gift and the lines add up to Cash at door", async ({ page, context }) => {
   const net = await setup(context, page, [{ ...order("preparing"), ...BILLED, customer_name: "Asha", customer_phone: "9876543210" }]);
   net.state.admin = true;
@@ -70,13 +60,3 @@ test("L7 inclusive tax and zero packaging add no line; a zero delivery fee reads
   expect(await sum(slip.locator(".ui-slip-lines"))).toBe(640);
 });
 
-test("L8 kitchen (board KK1, story 1455): the Ticket screen of a cooking order lists the dishes without prices, gift or amount", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...order("preparing"), ...BILLED }]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Cooking", exact: true }).click();
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  const slip = page.locator("section[aria-label='Order 0f0f0f0f']");
-  await expect(slip).toContainText("2 × Butter Chicken");
-  for (const t of ["Early friend gift", "Rider collects", "₹"]) await expect(slip.getByText(t)).toHaveCount(0);
-});

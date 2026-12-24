@@ -44,31 +44,3 @@ test("S3 the server's plain line for a too long note shows on the Bill", async (
   await expect(page.getByText("Keep the note to 200 characters.")).toBeVisible();
 });
 
-test("S4 the kitchen reads the note on the New row, the order sheet and the Cooking ticket; an order with no note shows none", async ({ page, context }) => {
-  const withNote = { ...order("placed"), customer_name: "Rahul Sharma", instructions: NOTE };
-  const net = await setup(context, page, [withNote, { ...order("placed"), id: "0c0c0c0c-0000-0000-0000-000000000000" }]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  const row = page.locator(".ui-ticket", { hasText: "No. 0f0f0f0f" });
-  await expect(row.getByText("Customer says", { exact: true })).toBeVisible();   // story #1276: one label, the filled band
-  await expect(row).toContainText(NOTE);
-  await expect(page.locator(".ui-ticket", { hasText: "No. 0c0c0c0c" })).not.toContainText("Customer says");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  const sheet = page.getByRole("dialog", { name: "Order 0f0f0f0f" });
-  await expect(sheet.getByText("Customer says")).toBeVisible();
-  await expect(sheet.getByText(NOTE)).toBeVisible();
-  await sheet.getByRole("button", { name: "Accept 0f0f0f0f" }).click();
-  await page.getByRole("button", { name: "Cooking", exact: true }).click();
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await expect(page.getByRole("heading", { name: "Ticket" })).toBeVisible();
-  await expect(page.getByText("Customer says")).toBeVisible();
-  await expect(page.getByText(NOTE)).toBeVisible();
-});
-
-test("S5 an order with no note has no says block on the sheet", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await expect(page.getByRole("dialog", { name: "Order 0f0f0f0f" }).getByText("Customer says")).toHaveCount(0);
-});

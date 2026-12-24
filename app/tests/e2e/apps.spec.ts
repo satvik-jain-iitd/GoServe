@@ -7,7 +7,7 @@ test("S2 the kitchen app shows only the kitchen: no role tabs, no demo tools, it
   net.state.kitchen = "k-1";   // H3: the kitchen app is for kitchen staff
   await page.goto("/kitchen/");
   await expect(page.getByRole("heading", { name: "New", exact: true })).toBeVisible();   // H11: the New tab
-  await expect(page.getByText("No. 0f0f0f0f")).toBeVisible();
+  await expect(page.getByText("No. 0f0f")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Screen" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reset demo" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Autopilot" })).toHaveCount(0);
@@ -56,7 +56,7 @@ test("S1 one device: the customer app and the kitchen app share one session, wit
   expect(net.calls.signups).toBe(1);
   const kitchen = await context.newPage();   // a second app window on the same device (same browser profile)
   await kitchen.goto("/kitchen/");
-  await expect(kitchen.getByText("No. 0f0f0f0f")).toBeVisible();
+  await expect(kitchen.getByText("No. 0f0f")).toBeVisible();
   const rider = await context.newPage();
   await rider.goto("/rider/");
   await expect(rider.getByRole("heading", { name: "Deliveries", exact: true })).toBeVisible();   // H11: no delivery in hand yet
@@ -69,10 +69,9 @@ test("S1 one device: a tap in the kitchen app reaches the order the customer app
   const net = await setup(context, page, [order("placed")]);
   net.state.kitchen = "k-1";   // H3: the kitchen app is for kitchen staff
   await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await page.getByRole("button", { name: "Accept 0f0f0f0f" }).click();
+  await page.getByRole("button", { name: "Accept 0f0f" }).click();
   await page.getByRole("button", { name: "Cooking", exact: true }).click();   // H11: an accepted ticket moves to the Cooking tab
-  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start 0f0f" })).toBeVisible();
   expect(net.calls.status[0].body).toEqual({ order_id: ID, action: "accept" });
 });
 

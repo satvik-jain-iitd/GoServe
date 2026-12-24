@@ -106,10 +106,10 @@ test("CR-0024 the kitchen's busy list shows See below, and nothing while an orde
   const net = await setup(context, page, orders); net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await page.getByText("Veg thali").first().waitFor();
-  const list = page.locator(".ui-scroll.ui-tickets");
+  const list = page.locator(".ui-scroll.ks");
   await expect(list).toHaveAttribute("data-cue", "orders");
   await expect(strip(page)).toHaveCount(1);
-  await page.getByRole("button", { name: `Open ticket ${hex(0)}` }).click();
+  await page.getByRole("button", { name: `Decline ${hex(0).slice(0, 4)}`, exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expect(shadow(page)).toHaveCount(0);

@@ -35,38 +35,37 @@ test("S2 the kitchen confirms the hand-over and both screens show the same cash"
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: null, online: true, lat: null, lng: null };
   await page.goto("/kitchen/");
   await tab(page, "Today").click();
-  const row = page.locator(".ui-row", { hasText: "Amit Kumar" });
-  await expect(row).toContainText("₹640 in hand");
+  const row = page.getByRole("button", { name: /Cash from Amit/ });
+  await expect(row).toContainText("₹640 to hand over");
   const rider = await context.newPage();
   await rider.clock.install({ time: at(23, 23, 50) });
   await rider.goto("/rider/");
   await tab(rider, "Today").click();
   await expect(rider.getByTestId("cash")).toContainText("₹640");   // the same number the kitchen sees
-  await page.getByRole("button", { name: "Confirm hand-over Amit Kumar" }).click();   // story 1712: our own sheet asks, then the right button sends
-  await page.getByRole("dialog").getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "kitchen_handover").map((c) => c.body)).toEqual([{ p_rider: SESSION }]);
+  await row.click();
+  await page.getByRole("dialog").getByRole("button", { name: "I have it" }).click();
+  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "kitchen_handover_v2").map((c) => c.body)).toEqual([{ p_rider: SESSION, p_orders: [DELIVERED.id], p_total_paise: 64000 }]);
   net.state.orders = [{ ...DELIVERED, cash_handed_at: at(23, 23, 51).toISOString() }];
-  await expect(row).toContainText("₹0 in hand");
-  await expect(row).toContainText("₹640 handed over");
+  await expect(row).toHaveCount(0);
   await rider.reload();
   await tab(rider, "Today").click();
   await expect(rider.getByTestId("cash")).toContainText("₹0");
   await expect(rider.getByText("₹640 handed over")).toBeVisible();
 });
 
-test("S3 cash from an older day that was never handed over shows on the row before the Confirm stamps it", async ({ page, context }) => {
+test("S3 cash from an older day that was never handed over is in the sum the cook counts", async ({ page, context }) => {
   await page.clock.install({ time: at(24, 20, 0) });
   const net = await setup(context, page, [{ ...DELIVERED, id: "0a0a0a0a-0000-0000-0000-000000000000" }, { ...DELIVERED, updated_at: at(24, 19, 30).toISOString() }]);   // yesterday's and today's
   net.state.kitchen = "k-1";
   net.state.rider = { user_id: SESSION, name: "Amit Kumar", phone: null, online: true, lat: null, lng: null };
   await page.goto("/kitchen/");
   await tab(page, "Today").click();
-  const row = page.locator(".ui-row", { hasText: "Amit Kumar" });
-  await expect(row).toContainText("₹640 in hand · older: ₹640");
-  await page.getByRole("button", { name: "Confirm hand-over Amit Kumar" }).click();
+  const row = page.getByRole("button", { name: /Cash from Amit/ });
+  await expect(row).toContainText("₹1280 to hand over");
+  await row.click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toContainText("₹1280 (₹640 from older days)");
+  await expect(sheet).toContainText("₹1280");
   await sheet.getByRole("button", { name: "Not now" }).click();   // a No sends nothing
   await page.waitForTimeout(300);
-  expect(net.calls.rpc.filter((c) => c.name === "kitchen_handover")).toHaveLength(0);
+  expect(net.calls.rpc.filter((c) => c.name === "kitchen_handover_v2")).toHaveLength(0);
 });

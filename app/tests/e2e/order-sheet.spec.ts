@@ -1,60 +1,8 @@
-// Story #934: the cook taps a new order, reads all of it on a sheet, then accepts or declines with a reason the customer reads.
-// Boards K3-OrderSheet, K3-OrderDecline and T2-Declined (canvas row 2l).
+// Story #934: what the customer reads after the kitchen's no, and after a cancel of his own. The cook's side is in kitchen-day.spec.ts.
 import { test, expect } from "@playwright/test";
 import { ID, order, setup } from "./helpers";
 
 const REASON = "We are out of butter chicken tonight, so this order cannot be made.";
-
-test("S1 the New row has no Accept; a tap opens the order sheet with Accept and Decline", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await expect(page.locator(".ui-ticket").getByRole("button", { name: /^Accept/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  const sheet = page.getByRole("dialog", { name: "Order 0f0f0f0f" });
-  await expect(sheet.getByText("No. 0f0f0f0f")).toBeVisible();
-  for (const t of ["Serving at", "Flat 4, Green Park", "Rider collects"]) await expect(sheet.getByText(t)).toHaveCount(0);   // story 1455 (board KO1)
-  await expect(sheet.getByText("Swipe down to leave it waiting")).toHaveCount(0);   // story #1044
-  await expect(sheet.getByText("Customer says")).toHaveCount(0);   // instructions wait for story 935
-  await sheet.getByRole("button", { name: "Accept 0f0f0f0f" }).click();
-  await expect.poll(() => net.calls.status.length).toBe(1);
-  expect(net.calls.status[0].body).toEqual({ order_id: ID, action: "accept" });
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("S2 Decline needs 20 characters, there is no ready-made reason, the typed reason is sent (story 1703)", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await page.getByRole("dialog", { name: "Order 0f0f0f0f" }).getByRole("button", { name: "Decline 0f0f0f0f" }).click();
-  const sheet = page.getByRole("dialog", { name: "Decline order 0f0f0f0f" });
-  const red = sheet.getByRole("button", { name: "Decline", exact: true });
-  await expect(red).toHaveAttribute("aria-disabled", "true");
-  await sheet.getByLabel("Reason").fill("too busy now");
-  await expect(sheet.getByText("12 characters")).toBeVisible();
-  await red.click({ force: true });
-  expect(net.calls.status).toHaveLength(0);   // asleep: a touch does nothing
-  for (const t of ["Out of an ingredient", "Too many orders right now", "Closing early today"]) await expect(sheet.getByRole("button", { name: t })).toHaveCount(0);   // story 1703: no ready-made reasons
-  await sheet.getByLabel("Reason").fill(REASON);
-  await expect(red).not.toHaveAttribute("aria-disabled", "true");
-  await red.click();
-  await expect.poll(() => net.calls.status.length).toBe(1);
-  expect(net.calls.status[0].body).toEqual({ order_id: ID, action: "cancel", reason: REASON });
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "No new tickets" })).toBeVisible();
-});
-
-test("S3 Back to the order returns to the order sheet and sends nothing", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.kitchen = "k-1";
-  await page.goto("/kitchen/");
-  await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click();
-  await page.getByRole("button", { name: "Decline 0f0f0f0f" }).click();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Order 0f0f0f0f" })).toBeVisible();
-  expect(net.calls.status).toHaveLength(0);
-});
 
 test("S4 the Orders row says Declined with the kitchen's line, and the slip shows the kitchen's words", async ({ page, context }) => {
   await setup(context, page, [{ ...order("cancelled", "2020-01-01T10:02:00Z"), cancel_reason: REASON }]);
