@@ -1,239 +1,123 @@
-// The kitchen app on the Ink v3 boards K3 to K6 (story H11, #194): New tickets, Cooking, the Kitchen tab, and one ticket (K4) over the tabs.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelLine, cashByRider, cookingTickets, deliveredToday, hhmm, justCancelled, minutesAway, newTickets, nextStep, outsideHours, readyTickets, shortId, staffLabel, type Order } from "../lib/kitchen";
+// The kitchen app (CR-0105 to 0112): New, Cooking and Today. The cook answers on the slip itself; there is no page behind a slip. Its parts and measures are in ui/Staff.tsx and staff.css.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { cookingTickets, deliveredToday, justCancelled, newTickets, nextStep, readyTickets, type Order } from "../lib/kitchen";
+import { dayState, firstOut, leftOf, no4, riderCalled, riderWords, waitingMin, type NoCode } from "../lib/kitchenDay";
 import { listRiders, type RiderListRow } from "../lib/admin";
-import { getClient } from "../lib/supabase";
-import { formatRupees } from "../lib/money";
-import { NoteBand, Sheet, Tabs, Waiting } from "../ui";
 import { useBackCloses } from "../lib/back";
-import { DishList } from "./KitchenTools";
-import { PickupCodeSheet } from "./PickupCodeSheet";
-import { useCodeSwitch } from "../lib/handoverCode";
+import { codeWords, useCodeSwitch } from "../lib/handoverCode";
 import { ringOnce, startRing, unlockSound } from "../lib/push";
+import { getClient } from "../lib/supabase";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
-import { OrderSheet } from "./OrderSheet";
+import { useNowOnline } from "../lib/useNowOnline";
+import { Tabs, Waiting } from "../ui";
+import { Rider } from "../ui/icons";
+import { Pair, type Part } from "../ui/Pair";
+import { Quiet, Sign, Slip, StaffPage, StaffTop } from "../ui/Staff";
+import { DeclineSheet } from "./DeclineSheet";
 import type { KitchenGateState } from "./KitchenGate";
+import { KitchenToday } from "./KitchenToday";
+import { PickupCodeSheet } from "./PickupCodeSheet";
 
 type Tab = "new" | "cooking" | "kitchen";
 type Props = {
   orders: Order[]; loading: boolean; error: string | null; busyId: string | null;
   onStep: (order: Order, to: string) => Promise<{ code: string; message: string } | null>;
-  onDecline: (order: Order, reason: string) => Promise<string | null>;   // story #934: the kitchen says no, in words the customer reads
-  onHandover: (riderId: string) => Promise<string | null>;   // story #229: the kitchen confirms a rider's cash
+  onDecline: (order: Order, code: NoCode, dishes: string[], words: string) => Promise<string | null>;
+  onCashTaken?: (ids: string[]) => void;
   onCodeHandedOver?: (order: Order) => void;   // story 1667: the right rider code moved the order On the way
   gate: KitchenGateState | null;   // null in the demo console: no open switch, no dishes
 };
-const STAMP: Record<string, string> = { placed: "placed", accepted: "accepted", preparing: "cooking", ready: "ready" };
-const stamp = (status: string): [string, string] => [staffLabel(status), STAMP[status] ?? ""];
-const stepClass = (to: string) => (to === "preparing" ? "ui-btn ghost big" : "ui-btn big");   // story 1454 (board KC1): Start is an outline, Ready stays filled; same size, same place
+const TRY_AGAIN = new Set(["network", "unknown"]);   // we do not know whether it was saved; any other answer has its own words
 
-export function KitchenScreen({ orders, loading, error, busyId, onStep, onDecline, onHandover, onCodeHandedOver, gate }: Props) {
-  const [tab, setTab] = useState<Tab>("new");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const fresh = newTickets(orders);
-  const cooking = cookingTickets(orders);
-  const ready = readyTickets(orders);
-  const seen = useRef(new Set<string>());   // #230: tickets the cook had on Cooking; one that turns cancelled stays a minute with a stamp
-  cooking.forEach((o) => seen.current.add(o.id));
-  const done = deliveredToday(orders, new Date(), gate ? { opens: gate.opensAt, closes: gate.closesAt } : null);   // story #229: the day ends at closing time
-  const onSlips = done.reduce((n, o) => n + o.total_paise, 0);
-  const cash = cashByRider(done, orders);
+export function KitchenScreen({ orders, loading, error, busyId, onStep, onDecline, onCashTaken, onCodeHandedOver, gate }: Props) {
+  const [tab, setTab] = useState<Tab>("new"), { now, online } = useNowOnline();
+  const fresh = newTickets(orders), cooking = firstOut(cookingTickets(orders) as (Order & { ready_by?: string | null })[]), ready = readyTickets(orders);
+  const seen = useRef(new Set<string>());   // #230: slips the cook had on Cooking; one that turns cancelled stays a minute with a stamp
+  cooking.forEach((o) => seen.current.add(o.id)); ready.forEach((o) => seen.current.add(o.id));
+  const gone = justCancelled(orders, seen.current, new Date(now)), done = deliveredToday(orders, new Date(now), gate ? { opens: gate.opensAt, closes: gate.closesAt } : null) as Order[];
+  const minute = String(Math.floor(now / 60_000));
   const [riders, setRiders] = useState<RiderListRow[]>([]);
-  const [handoverError, setHandoverError] = useState<string | null>(null);
-  const [minute, setMinute] = useState(() => hhmm(new Date().toISOString()));
-  useEffect(() => { const t = setInterval(() => setMinute(hhmm(new Date().toISOString())), 60_000); return () => clearInterval(t); }, []);   // the clock line moves on its own
-  useEffect(() => {   // the riders' names and locations for the ready tickets (#231) and the hand-over rows; read again each minute so "N min" moves (A59)
-    if ((tab !== "kitchen" && tab !== "cooking") || !gate) return;
-    listRiders(getClient()).then(setRiders).catch(() => setRiders([]));
-  }, [tab, gate, minute]);
-  const codeOn = useCodeSwitch("pickup_code_on", tab === "cooking" && ready.some((o) => !!o.rider_id), minute);   // story 1667: Enter code shows only while the switch is on
-  const [coding, setCoding] = useState<Order | null>(null);
-  const closeCoding = useCallback(() => setCoding(null), []);
-  useBackCloses(!!coding, closeCoding);
-  const riderName = (id: string) => riders.find((r) => r.user_id === id)?.name || "Rider";
-  const riderLine = (o: Order) => {   // #231: who is coming for a ready order, and how far, when the location is fresh
-    if (!o.rider_id) return "Rider on the way";
-    const r = riders.find((x) => x.user_id === o.rider_id);
-    const min = r && gate && r.updated_at ? minutesAway({ lat: r.lat ?? null, lng: r.lng ?? null, updated_at: r.updated_at }, gate) : null;
-    return `${riderName(o.rider_id)}${min ? ` · ${min} min` : ""}`;
-  };
-  const [asking, setAsking] = useState<{ rider_id: string; inHand: number; older: number } | null>(null);   // story 1712: our own sheet asks, not the browser box
-  const closeAsk = useCallback(() => setAsking(null), []);
-  useBackCloses(!!asking, closeAsk);
-  useEffect(() => {
-    if (!asking) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeAsk(); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [asking, closeAsk]);
-  const notNow = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (asking) notNow.current?.focus(); }, [asking]);   // the safe answer has the focus
-  const handover = async () => {
-    if (!asking) return;
-    const id = asking.rider_id;
-    closeAsk();
-    setHandoverError(await onHandover(id));
-  };
-  // Owner, 1 Dec: an alert on the phone for every new order (the server decides, notices.sql) and, while this app is open, a loud ring that repeats until no order waits for Accept. Staff only (the demo console has no gate).
-  const staff = !!gate;
-  const { state: alerts, turnOn: turnOnAlerts } = useAlerts("kitchen", staff);
-  useAlertLink(staff ? "kitchen" : undefined, (l) => { if (l.order) setOpenId(l.order); });
+  useEffect(() => { if (tab === "new" || !gate) return; listRiders(getClient()).then(setRiders).catch(() => undefined); }, [tab, !!gate, minute]);   // eslint-disable-line react-hooks/exhaustive-deps   // names and places for the slips and the cash, read again each minute
+  const codeOn = useCodeSwitch("pickup_code_on", tab === "cooking" && ready.some((o) => !!o.rider_id), minute);
+  const [coding, setCoding] = useState<Order | null>(null), closeCoding = useCallback(() => setCoding(null), []);
+  const [saying, setSaying] = useState<Order | null>(null), [failed, setFailed] = useState<{ id: string; line: string } | null>(null);
+  useBackCloses(tab !== "new" && !coding && !saying, () => setTab("new"));
+
+  // An alert on the phone for every new order (the server decides, notices.sql) and, while this app is open, a loud ring that repeats until no order waits for an answer. Staff only (the demo console has no gate).
+  const staff = !!gate, { state: alerts, turnOn } = useAlerts("kitchen", staff), scrollTo = useRef<string | null>(null);
+  useAlertLink(staff ? "kitchen" : undefined, (l) => { if (l.order) { scrollTo.current = l.order; setTab("new"); } });
+  useEffect(() => {   // the alert leads to its slip, on whichever page it stands now
+    const id = scrollTo.current, o = id ? orders.find((x) => x.id === id) : null;
+    if (!o) return;
+    scrollTo.current = null;
+    setTab(o.status === "placed" ? "new" : "cooking");
+    requestAnimationFrame(() => document.getElementById(`slip-${o.id}`)?.scrollIntoView({ block: "center" }));
+  }, [orders, tab]);
   useEffect(() => { if (!staff) return; const k = () => unlockSound(); window.addEventListener("pointerdown", k, { once: true }); return () => window.removeEventListener("pointerdown", k); }, [staff]);   // any tap lets the ring sound
   const waiting = fresh.length > 0;
-  useEffect(() => (staff && waiting ? startRing(ringOnce) : undefined), [staff, waiting]);   // rings until Accept or Decline leaves none waiting
-  const opened = openId ? orders.find((o) => o.id === openId) ?? null : null;
+  useEffect(() => (staff && waiting ? startRing(ringOnce) : undefined), [staff, waiting]);
+
   const step = async (o: Order) => {
     const next = nextStep(o.status);
     if (!next) return;
-    const failed = await onStep(o, next.to);
-    if (!failed && opened) { setOpenId(null); setTab(next.to === "accepted" ? "cooking" : tab); }
+    setFailed(null);
+    const no = await onStep(o, next.to);
+    if (no) setFailed({ id: o.id, line: TRY_AGAIN.has(no.code) ? `Could not save. Tap ${next.label} again.` : no.message });
   };
-  const lines = (o: Order) => (   // story 1455 (boards KO1, KK1): the dishes and counts only; the cook needs no prices
-    <div className="ui-slip-lines ui-ticket-big">{o.items.map((i) => <div key={i.menu_item_id}><span>{i.qty} × {i.name}</span></div>)}</div>
-  );
-  const row = (o: Order) => {
-    const [word, cls] = stamp(o.status);
-    const next = nextStep(o.status);
-    return (
-      <div key={o.id} className={o.status === "placed" ? "ui-ticket ui-ticket-solo" : "ui-ticket"}>
-        <button type="button" className="ui-ticket-open" aria-label={`Open ticket ${shortId(o.id)}`} onClick={() => setOpenId(o.id)}>
-          <span className="ui-ticket-head"><span className="mono">No. {shortId(o.id)} · {hhmm(o.created_at)}</span><span className={`ui-tag ${cls === "cooking" ? "" : cls}`}>{word}</span></span>
-          {lines(o)}
-          {o.instructions?.trim() && <NoteBand text={o.instructions.trim()} />}
-        </button>
-        {next && o.status !== "placed" ? <button type="button" className={stepClass(next.to)} aria-label={`${next.label} ${shortId(o.id)}`} disabled={busyId === o.id} onClick={() => void step(o)}>{next.label}</button>
-          : o.status === "ready" && o.rider_id && codeOn ? <button type="button" className="ui-btn big ui-enter-code" aria-label={`Enter code ${shortId(o.id)}`} onClick={() => setCoding(o)}>Enter code</button>   // story 1667 (board k3code)
-          : o.status === "placed" ? null   // story #934: a new order is a tap target; Accept and Decline are on its sheet
-          : <span className="mono ui-ticket-wait">{riderLine(o).split(" · ").map((part) => <span key={part}>{part}</span>)}</span>}
-      </div>
+  const slip = (o: Order & { ready_by?: string | null; accepted_at?: string | null }) => {
+    const no = no4(o.id), busy = busyId === o.id, note = o.instructions?.trim(), next = nextStep(o.status), common = { id: `slip-${o.id}`, no, items: o.items, note, label: `Order ${no}`, error: failed?.id === o.id ? failed.line : null };
+    if (o.status === "placed") return (
+      <Slip key={o.id} {...common} time={`${waitingMin(o, now)} min`} small="waiting">
+        <Pair parts={[{ icon: "close", word: "Decline", say: `Decline ${no}`, kind: "warn", off: !online, onClick: () => setSaying(o) }, { icon: "check", word: "Accept", say: `Accept ${no}`, kind: "main", busy, off: !online, onClick: () => void step(o) }]} />
+      </Slip>
     );
+    if (next) {
+      const left = leftOf(o, now), cookingNow = o.status === "preparing";
+      return <Slip key={o.id} {...common} time={left?.words} late={left?.late} part={cookingNow && left ? left.part : null}>
+        <Pair parts={[{ icon: cookingNow ? "check" : undefined, mark: cookingNow ? undefined : <Sign name="flame" size={21} stroke={2} />, word: next.label, say: `${next.label} ${no}`, kind: cookingNow ? "main" : undefined, busy, off: !online, onClick: () => void step(o) }]} />
+      </Slip>;
+    }
+    const r = riders.find((x) => x.user_id === o.rider_id), name = riderCalled(riders, o.rider_id);
+    const who = o.rider_id ? riderWords(name, r, gate ?? { lat: null, lng: null }, now) : "Looking for a rider";
+    const enter: Part[] = o.rider_id && codeOn ? [{ mark: <Sign name="key" size={21} stroke={2} />, word: "Enter his code", say: `Enter his code ${no}`, kind: "main", onClick: () => setCoding(o) }] : [];
+    return <Slip key={o.id} {...common} rider={<div className="ks-rider"><Rider width={50} /><div>{who}<small>{!o.rider_id ? "Keep it warm" : codeOn ? `He tells you a ${codeWords(6)}` : "Give it to him when he comes"}</small></div></div>}>{enter.length > 0 && <Pair parts={enter} />}</Slip>;
   };
-  const state = gate ? (gate.open === null ? "Unknown" : gate.open ? "Open" : "Closed") : null;
-  const dot = gate && <span className={gate.open ? "ui-state-dot on" : "ui-state-dot"} aria-hidden="true" />;
-  const pastClose = !!gate && outsideHours(gate.opensAt, gate.closesAt, minute);   // after closing time the customer app shows "closed" whatever the switch says
-  const gone = justCancelled(orders, seen.current, new Date());   // recomputed on every render; the minute tick re-renders, so the stamp leaves on its own
-  const declined = gone.filter((o) => o.cancelled_by === "admin");   // story 1794: an admin's cancel also shows on New, where the kitchen may have had it
-  const cancelledRow = (o: Order) => o.cancelled_by === "admin" ? (   // story 1794: the customer's Declined box; no reason text, it leaves after its minute
-    <div key={o.id} role="status" className="ui-declined ui-ticket-declined">
-      <p className="ui-declined-title">Order declined</p>
-      <span className="mono ui-declined-when">No. {shortId(o.id)} · {hhmm(o.created_at)}</span>{lines(o)}
-    </div>
-  ) : (
-    <div key={o.id} className="ui-ticket ui-ticket-cancelled">
-      <div className="ui-ticket-open"><span className="ui-ticket-head"><span className="mono">No. {shortId(o.id)} · {hhmm(o.created_at)}</span></span>{lines(o)}</div>
-      <span className="mono ui-ticket-wait">{cancelLine(o)}</span>
-    </div>
-  );
-  const todayLine = <p className="mono ui-foot">Today · {done.length} done{tab === "kitchen" ? ` · ${formatRupees(onSlips)} cash today` : ""}</p>;
+  const cancelled = (o: Order) => <Slip key={o.id} no={no4(o.id)} label={`Order ${no4(o.id)}, cancelled`} stamp="Cancelled" items={o.items} bad note={o.cancelled_by === "admin" ? "GoServe cancelled. Stop cooking." : o.cancelled_by === "rider" ? "It was not taken at the door." : "The customer cancelled. Stop cooking."} />;
 
-  const sheet = opened && opened.status === "placed" && (   // story #934: K3 order sheet over the New tab
-    <OrderSheet order={opened} busy={busyId === opened.id} error={error}
-      onAccept={() => void step(opened)}
-      onDecline={async (reason) => { const failed = await onDecline(opened, reason); if (!failed) setOpenId(null); return failed; }}
-      onClose={() => setOpenId(null)} />
-  );
-  if (opened && opened.status !== "placed") {   // K4: one ticket over the tabs
-    const [word, cls] = stamp(opened.status);
-    const next = nextStep(opened.status);
-    return (
-      <>
-        <header className="ui-head">
-          <button type="button" className="ui-back" aria-label={`Back to ${tab === "cooking" ? "cooking" : "new"} tickets`} onClick={() => setOpenId(null)}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg></button>
-          <h1>Ticket</h1>
-          <span className="meta">No. {shortId(opened.id)}</span>
-        </header>
-        {error && <p role="alert" className="ui-note error">{error}</p>}
-        <div className="ui-scroll">
-          <section className="ui-slip ui-slip-pad" aria-label={`Order ${shortId(opened.id)}`}>
-            <div className="ui-slip-body">
-              <div className="ui-slip-head"><span>Placed {hhmm(opened.created_at)}</span></div>
-              <div className="ui-slip-stamp"><span className={`ui-stamp ${cls}`}>{word}</span></div>
-              {lines(opened)}
-              {opened.instructions?.trim() && <><div className="ui-slip-rule" /><NoteBand text={opened.instructions.trim()} /></>}
-            </div>
-          </section>
-        </div>
-        <div className="ui-bottom">
-          {next && <button type="button" className={stepClass(next.to)} aria-label={`${next.label} ${shortId(opened.id)}`} disabled={busyId === opened.id} onClick={() => void step(opened)}>{next.label}</button>}
-        </div>
-      </>
-    );
-  }
-  const head = tab === "new" ? { h: "New", meta: state ? `${state} · ${fresh.length ? `${fresh.length} new` : "quiet"}` : `${fresh.length} new` }
-    : tab === "cooking" ? { h: "Cooking", meta: state ? `${state} · ${cooking.length} on the stove` : `${cooking.length} on the stove` }
-    : { h: "Today", meta: gate?.name ?? "" };   // story 1456 (board KD1): the header says the tab's word
+  const day = gate && gate.open !== null ? dayState({ open: gate.open, busyUntil: gate.busyUntil, opensAt: gate.opensAt, closesAt: gate.closesAt, outside: gate.outside }, now) : null;
+  const state = online && day ? { word: day.state === "open" ? "Open" : day.state === "busy" ? "Busy" : "Closed", on: day.state !== "closed" } : null;
+  const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  const sub = !online ? "No internet" : tab === "new" ? (fresh.length ? `${many(fresh.length, "order", "orders")} to answer` : done.length ? `${many(done.length, "order", "orders")} done today` : "No orders done yet")
+    : tab === "cooking" ? ([cooking.length && `${cooking.length} to make`, ready.length && `${ready.length} to hand over`].filter(Boolean).join(", ") || "Nothing to make")
+    : gate?.open === null ? gate.name : done.length ? `${many(done.length, "order", "orders")} done` : "No orders done yet";
+  const news = tab !== "new" && fresh.length > 0 && <button type="button" className="ks-news" onClick={() => setTab("new")}><Sign name="bell" size={24} stroke={2} /><span>{many(fresh.length, "new order", "new orders")}</span><span>{Math.max(...fresh.map((o) => waitingMin(o, now)))} min ›</span></button>;
+  const top: ReactNode = !online ? <div className="ks-news" role="status"><Sign name="gone" size={24} stroke={2} /><span>No internet<small>New orders cannot reach this phone. It tries again by itself.</small></span></div>
+    : tab === "new" && gate && (alerts === "ask" || alerts === "blocked") ? (
+      <div className="ks-card y" role="status"><h2>This phone will not ring</h2><p>{alerts === "ask" ? "Alerts are off. You would miss new orders." : "Alerts are blocked. Allow them for GoServe in the phone's settings."}</p>
+        {alerts === "ask" && <Pair parts={[{ icon: "bell", word: "Turn on alerts", kind: "main", onClick: () => void turnOn() }]} />}</div>
+    ) : news;
+  const cannot = tab === "kitchen" && gate?.open === null;
+  const list = tab === "new" ? [...gone.filter((o) => o.cancelled_by === "admin").map(cancelled), ...fresh.map(slip)] : [...gone.map(cancelled), ...cooking.map(slip), ...ready.map(slip)];
   return (
     <>
-      <header className="ui-head">
-        <h1>{head.h}</h1>
-        {head.meta && <span className="meta">{tab !== "kitchen" && dot}{head.meta}</span>}
-      </header>
-      {gate && (alerts === "ask" || alerts === "blocked") && (   // owner, 1 Dec: the answer is seen where the cook looks, with the one tap that fixes it
-        <div role="status" className="ui-kalert">
-          <span>{alerts === "ask" ? "New-order alerts are off on this phone." : "Alerts are blocked on this phone. Allow notifications in the phone's settings."}</span>
-          {alerts === "ask" && <button type="button" className="ui-btn small" onClick={() => void turnOnAlerts()}>Turn on</button>}
-        </div>
-      )}
-      {tab !== "new" && fresh.length > 0 && (() => {   // story #1275 (board K4-NewOrderBar): a new order shows on every tab; a tap opens New
-        const oldest = Math.max(0, Math.floor((Date.now() - Math.min(...fresh.map((o) => new Date(o.created_at).getTime()))) / 60_000));
-        return <button type="button" className="ui-newbar" onClick={() => setTab("new")}><b>{fresh.length === 1 ? "1 new order" : `${fresh.length} new orders`}</b><span>Oldest {oldest} min · See</span></button>;
-      })()}
-      {error && !sheet && <p role="alert" className="ui-note error">{error}</p>}
-      {loading && orders.length === 0 && <Waiting />}
-      {tab === "new" && (fresh.length === 0 && declined.length === 0 ? (
-        <div className="ui-scroll ui-center"><div className="ui-empty"><h2>No new tickets</h2><p className="ui-meta">No new orders. Keep this page open.</p>{todayLine}</div></div>
-      ) : (
-        <div className="ui-scroll ui-tickets" data-cue="orders">{declined.map(cancelledRow)}{fresh.map(row)}</div>
-      ))}
-      {tab === "cooking" && (
-        <div className="ui-scroll ui-tickets" data-cue="orders">
-          {gone.map(cancelledRow)}
-          {cooking.length === 0 && ready.length === 0 && gone.length === 0 && <div className="ui-empty"><h2>Nothing on the stove</h2><p className="ui-meta">Accepted tickets come here. Start when the pan is on, Ready when it is packed.</p></div>}
-          {cooking.map(row)}
-          {ready.length > 0 && <section className="ui-group"><h2>Ready · give to the rider</h2>{ready.map(row)}</section>}
-          {coding && <PickupCodeSheet orderId={coding.id} short={shortId(coding.id)} ticket={coding.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} onHandedOver={() => onCodeHandedOver?.(coding)} onClose={closeCoding} />}
-        </div>
-      )}
-      {tab === "kitchen" && (
-        <div className="ui-scroll ui-today">
-          {todayLine}
-          {gate ? (
-            <>
-              <div className="ui-row ui-row-static ui-row-tall">
-                <label htmlFor="open" className="ui-row-label"><span>Open for orders</span><span className="ui-row-sub mono">{gate.open === null ? "Could not read the kitchen." : !gate.open ? "Closed · customers see it now" : pastClose ? `Past ${gate.closesAt} · "closed" till opening time` : `${gate.closesAt ? `Till ${gate.closesAt} · off` : "Off"} shows "closed" at once`}</span></label>
-                {gate.open === null ? <button type="button" className="ui-btn ghost small" onClick={gate.retry}>Try again</button>
-                  : <input id="open" className="ui-switch" type="checkbox" role="switch" checked={gate.open} onChange={() => void gate.flipOpen()} />}
-              </div>
-              <DishList kitchenId={gate.kitchenId} />   {/* story 1456 (board KD1): the dishes first; cash and account after */}
-              {cash.length > 0 && <section className="ui-group" aria-label="Cash from riders"><h2>Cash from riders</h2>{cash.map((r) => (
-                <div key={r.rider_id} className="ui-row ui-row-static">
-                  <span className="ui-row-label"><span>{riderName(r.rider_id)}</span><span className="ui-row-sub mono">{formatRupees(r.inHand)} in hand{r.handed > 0 ? ` · ${formatRupees(r.handed)} handed over` : ""}{r.older > 0 ? ` · older: ${formatRupees(r.older)}` : ""}</span></span>
-                  <button type="button" className="ui-btn ghost small" aria-label={`Confirm hand-over ${riderName(r.rider_id)}`} disabled={r.inHand + r.older === 0} onClick={() => setAsking(r)}>Confirm hand-over</button>
-                </div>
-              ))}</section>}
-              <Sheet open={!!asking} title="Confirm hand-over?" onClose={closeAsk}>
-                {asking && <p className="ui-sheet-lead">{formatRupees(asking.inHand + asking.older)}{asking.older > 0 ? ` (${formatRupees(asking.older)} from older days)` : ""} handed over by {riderName(asking.rider_id)}. This cannot be undone.</p>}
-                <div className="ui-sheet-acts">
-                  <div className="ui-row-pair">
-                    <button ref={notNow} type="button" className="ui-btn ghost big" onClick={closeAsk}>Not now</button>
-                    <button type="button" className="ui-btn big" onClick={() => void handover()}>Confirm</button>
-                  </div>
-                </div>
-              </Sheet>
-              {handoverError && <p role="alert" className="ui-note error">{handoverError}</p>}
-              <section className="ui-group" aria-label="Account"><h2>Account</h2>
-                <div className="ui-row ui-row-static ui-row-tall" data-testid="signed-in-row">
-                  <span className="ui-row-label"><span>Signed in as</span><span className="ui-row-sub mono">{gate.email ?? "This Google account"}</span></span>
-                  <button type="button" className="ui-btn ghost small" onClick={gate.signOut}>Sign out</button>
-                </div>
-              </section>
-              <button type="button" className="ui-row" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}><span>Send feedback</span><span className="go" aria-hidden="true">›</span></button>
-            </>
-          ) : <p className="ui-meta ui-pad">The open switch and the dishes are on the kitchen app, after a Google sign-in.</p>}
-        </div>
-      )}
+      <StaffTop title={tab === "new" ? "New" : tab === "cooking" ? "Cooking" : "Today"} sub={sub} state={tab === "kitchen" ? null : state} />
+      {loading && orders.length === 0 ? <Waiting />
+        : cannot ? <StaffPage><Quiet sign="retry" title="Could not load">Check your internet and try again.</Quiet></StaffPage>
+        : tab === "kitchen" ? (gate ? <KitchenToday top={top} gate={gate} orders={orders} done={done} riders={riders} now={now} onCashTaken={(ids) => onCashTaken?.(ids)} />
+          : <StaffPage><Quiet sign="flame" title="Today">Open, Busy, Closed and the dishes are in the kitchen app, after a sign-in.</Quiet></StaffPage>)
+        : (
+          <StaffPage cue="orders">
+            {top}
+            {error && !failed && <p role="alert" className="ui-field-error">{error}</p>}
+            {list.length > 0 ? list : tab === "new"
+              ? <Quiet sign="bell" title="No new orders" act={<button type="button" onClick={() => { unlockSound(); ringOnce(); }}><Sign name="sound" size={22} stroke={2} />Try the sound</button>}>This phone rings when an order comes.</Quiet>
+              : <Quiet sign="flame" title="Nothing on the stove">Orders you accept come here.</Quiet>}
+          </StaffPage>
+        )}
+      {cannot && <div className="ks-foot"><Pair parts={[{ icon: "retry", word: "Try again", kind: "main", onClick: () => gate!.retry() }]} /></div>}
       <Tabs current={tab} tabs={[{ key: "new", label: "New", icon: "new", badge: fresh.length }, { key: "cooking", label: "Cooking", icon: "cooking" }, { key: "kitchen", label: "Today", icon: "kitchen" }]} onPick={setTab} />
-      {sheet}
+      {saying && <DeclineSheet order={saying} onDecline={(code, dishes, words) => onDecline(saying, code, dishes, words)} onClose={() => setSaying(null)} />}
+      {coding && <PickupCodeSheet orderId={coding.id} no={no4(coding.id)} ticket={coding.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} rider={riderCalled(riders, coding.rider_id)} phone={riders.find((x) => x.user_id === coding.rider_id)?.phone ?? null} onHandedOver={() => onCodeHandedOver?.(coding)} onClose={closeCoding} />}
     </>
   );
 }

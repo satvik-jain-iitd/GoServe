@@ -139,8 +139,6 @@ export const cashByRider = <T extends Done>(today: T[], all: T[]): { rider_id: s
   return [...new Set([...today, ...held].filter((o) => o.rider_id && isCash(o)).map((o) => o.rider_id as string))]
     .map((rider_id) => { const own = today.filter((o) => o.rider_id === rider_id); return { rider_id, inHand: cashInHand(own), handed: handedOver(own), older: cashInHand(held.filter((o) => o.rider_id === rider_id && !today.includes(o))) }; });
 };
-export const confirmHandover = async (c: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> }, riderId: string): Promise<string | null> =>
-  (await c.rpc("kitchen_handover", { p_rider: riderId })).error?.message ?? null;
 
 // Story #231: how far the rider is, from their last location. Null when the location is older than ten minutes or either point is unknown.
 type Point = { lat: number | null; lng: number | null };

@@ -7,7 +7,7 @@ import { useBackCloses } from "../lib/back";
 import { capture } from "../lib/analytics";
 import { waysShown, type Way, type Ways } from "../lib/otpGate";
 import { cleanCode, cleanEmail, cleanPhone, emailSignIn, emailSignUp, emailState, isEmail, isMobile, sendCode, showPhone, verifyCode, type EmailState, type OtpResult } from "../lib/otp";
-import { Ask, FoodPhoto, type Food } from "../ui/Ask";
+import { Ask, FoodPhoto, Line, type Food } from "../ui/Ask";
 import { Go, Pair, type Part } from "../ui/Pair";
 import { Reel, type Slide } from "../ui/Reel";
 import { SignIn, useGoogle, type SignInLine } from "./SignIn";
@@ -17,10 +17,6 @@ const RESEND_S = 30;
 // Card CR-0006: Terms and Privacy keep their look and have a 48 px touch area (look.css).
 const TERMS = <p className="ui-ask-small terms">I am 18 or older and I agree to <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
 const STAFF_TERMS = <p className="ui-ask-small terms">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy</a></p>;
-// Card CR-0149: one short line, always right above what helps. Walnut when what was typed is wrong, plain ink for the network and for news.
-function Line({ text, wrong, news }: { text: string | null | undefined; wrong?: boolean; news?: boolean }) {
-  return text ? <p role={news ? "status" : "alert"} className={`ui-ask-line${wrong ? " wrong" : ""}`}>{text}</p> : null;
-}
 // Card CR-0009: the wall after a lost sign-in says why, and that the bill is kept.
 export const LOST_NOTE = "You were signed out. Your bill is kept.";
 

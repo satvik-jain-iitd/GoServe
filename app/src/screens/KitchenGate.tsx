@@ -2,16 +2,27 @@
 import { reloadPage } from "../lib/back";
 import { useEffect, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
-import { hhmmOf } from "../lib/kitchen";
+import { hhmm, hhmmOf, outsideHours } from "../lib/kitchen";
+import type { KitchenState } from "../lib/kitchenDay";
 import { myKitchen } from "../lib/session";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { SignIn } from "./SignIn";
-import { StaffLanding, Waiting } from "../ui";
+import { Waiting } from "../ui";
+import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Pair } from "../ui/Pair";
+import { StaffTop } from "../ui/Staff";
 import { GoogleWelcome } from "./OtpSheet";
-import { KadhaiIcon } from "../ui/LineIcons";
 
-export type KitchenGateState = { kitchenId: string; name: string; open: boolean | null; opensAt: string | null; closesAt: string | null; lat: number | null; lng: number | null; email: string | null; flipOpen: () => Promise<void>; retry: () => void; signOut: () => void };   // open null: the row could not be read
-type Row = { name: string; open: boolean | null; opens_at: string | null; closes_at: string | null; lat: number | null; lng: number | null };
+export type KitchenGateState = { kitchenId: string; name: string; open: boolean | null; busyUntil: string | null; opensAt: string | null; closesAt: string | null; outside: boolean; lat: number | null; lng: number | null; email: string | null; setState: (s: KitchenState) => Promise<void>; changing: boolean; retry: () => void; signOut: () => void };   // open null: the row could not be read
+type Row = { name: string; open: boolean | null; busy_until: string | null; opens_at: string | null; closes_at: string | null; lat: number | null; lng: number | null };
+
+const COLUMNS = "name, open, busy_until, opens_at, closes_at, lat, lng";
+/** open null: the kitchen could not be read; the screen says so instead of guessing. */
+async function readRow(k: string): Promise<Row> {
+  const { data, error } = await getClient().from("kitchens").select(COLUMNS).eq("id", k).limit(1);
+  const r = data?.[0] as Partial<Row> | undefined;
+  return { name: r?.name ?? "Your kitchen", open: error || !r ? null : r.open !== false, busy_until: r?.busy_until ?? null, opens_at: r?.opens_at ?? null, closes_at: r?.closes_at ?? null, lat: r?.lat ?? null, lng: r?.lng ?? null };
+}
 
 export function KitchenGate({ children }: { children: (gate: KitchenGateState) => ReactNode }) {
   const [kitchenId, setKitchenId] = useState<string | null | undefined>(undefined);   // undefined: still loading
@@ -30,38 +41,42 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
       setHasPassword(claimed === -1);
       if (claimed > 0) k = await myKitchen(getClient(), id);   // story 875: an invite the sign-up trigger missed
       if (k) {
-        const { data, error } = await getClient().from("kitchens").select("name, open, opens_at, closes_at, lat, lng").eq("id", k).limit(1);
-        const r = data?.[0] as Partial<Row> | undefined;
-        setRow({ name: r?.name ?? "Your kitchen", open: error || !r ? null : r.open !== false, opens_at: r?.opens_at ?? null, closes_at: r?.closes_at ?? null, lat: r?.lat ?? null, lng: r?.lng ?? null });   // unknown stays unknown: the switch is disabled
+        setRow(await readRow(k));
       }
       setKitchenId(k);
     }, () => setKitchenId(null)).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
   }, [tries]);
+  const [changing, setChanging] = useState(false);
+  useEffect(() => {   // another phone of the kitchen, or the admin, may change it: read again each minute and when the page is looked at. A failed read changes nothing
+    if (!kitchenId) return;
+    const read = () => { if (document.visibilityState === "visible") void readRow(kitchenId).then((r) => { if (r.open !== null) setRow(r); }, () => undefined); };
+    const t = setInterval(read, 60_000);
+    document.addEventListener("visibilitychange", read);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", read); };
+  }, [kitchenId]);
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
-  if (kitchenId === undefined) return <><header className="ui-head"><h1>Your kitchen</h1><span className="meta">Loading…</span></header><Waiting /></>;
+  if (kitchenId === undefined) return <><StaffTop title="New" sub="Loading…" /><Waiting /></>;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
     anonymous ? <GoogleWelcome title="Kitchen" sub="New orders ring on this phone." food="tadka" error={error} /> : (
-    <StaffLanding kicker="Kitchen app · tickets in, food out" app="Kitchen" right="Signed in" label="Not kitchen staff" error={error}>
-            <>
-              <h2 className="ui-slip-title">Not kitchen staff yet</h2>
-              <p role="status">{hasPassword ? HAS_PASSWORD : <>This account is not kitchen staff. Ask the admin to add it to your kitchen, then open this page again.</>}</p>
-              <button type="button" className="ui-btn big" onClick={() => reloadPage()}>Check again</button>
-              <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
-            </>
-    </StaffLanding>
+    <Ask look="staff" label="Not kitchen staff" title="Not kitchen staff yet" sub={hasPassword ? HAS_PASSWORD : "Ask the admin to add this account."} photo={<FoodPhoto food="dal" />}>
+      <Line text={error} wrong />
+      <p className="ks-signed">Signed in as <b>{email ?? "this account"}</b></p>
+      <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
+    </Ask>
     )
   );
-  const flipOpen = async () => {
-    setError(null);
-    if (row.open === null) return;
-    const { error: failed } = await getClient().rpc("set_kitchen_open", { p_kitchen: kitchenId, p_open: !row.open });
-    if (failed) setError("Could not change the kitchen. Try again.");
-    else setRow({ ...row, open: !row.open });
+  const setState = async (to: KitchenState) => {
+    setError(null); setChanging(true);
+    const { data, error: failed } = await getClient().rpc("kitchen_state_set_v1", { p_kitchen: kitchenId, p_state: to });
+    const a = data as { ok?: boolean; open?: boolean; busy_until?: string | null } | null;
+    setChanging(false);
+    if (failed || !a?.ok) setError("Could not change the kitchen. Try again."); else setRow({ ...row, open: a.open === true, busy_until: a.busy_until ?? null });
   };
+  const opensAt = hhmmOf(row.opens_at), closesAt = hhmmOf(row.closes_at);
   return (
     <>
       {error && <p role="alert" className="ui-note error">{error}</p>}
-      {children({ kitchenId, name: row.name, open: row.open, opensAt: hhmmOf(row.opens_at), closesAt: hhmmOf(row.closes_at), lat: row.lat, lng: row.lng, email, flipOpen, retry: () => setTries((n) => n + 1), signOut })}
+      {children({ kitchenId, name: row.name, open: row.open, busyUntil: row.busy_until, opensAt, closesAt, outside: outsideHours(opensAt, closesAt, hhmm(new Date().toISOString())), lat: row.lat, lng: row.lng, email, setState, changing, retry: () => setTries((n) => n + 1), signOut })}
     </>
   );
 }

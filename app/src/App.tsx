@@ -5,7 +5,7 @@ import { fetchDoorMethods, type DoorMethod } from "./lib/doorMethods";
 import { onBackScreen, screenStep, useBackCloses, reloadPage } from "./lib/back";
 import { readRiderQr } from "./lib/payMethods";
 import { addDish, BILL_CLEARED_LINE, cartLines, cartTotal, changeQty, kitchenChangedBill, KITCHEN_CHANGED_MENU, moveCart, notMadeLine, reorderCart, toOrderItems, type Cart, type Held } from "./lib/cart";
-import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, confirmHandover, deliveredAt, isCash } from "./lib/kitchen";
+import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, deliveredAt, isCash } from "./lib/kitchen";
 import { clientPlatform } from "./lib/platform";
 import { riderRefused, savePlatform, tapCall } from "./lib/signals";
 import { useLiveOrders } from "./lib/useLiveOrders";
@@ -86,6 +86,7 @@ import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLi
 import { OrderCapsule } from "./ui/OrderCapsule";
 import { readArriving, readStepTimes, riderArrivingAt, riderAtDoor, watchArriving, type StepTimes } from "./lib/arriving";
 import type { Point } from "./lib/riderMap";
+import { customerReads, sayNo, type NoCode } from "./lib/kitchenDay";
 import { KitchenScreen } from "./screens/KitchenScreen";
 import { RiderScreen } from "./screens/RiderScreen";
 import { useOps } from "./lib/useOps";
@@ -848,21 +849,17 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     }
   }
 
-  // Story #934: the kitchen declines a new order with a reason the customer reads. Returns null when it worked, or the error line.
-  async function decline(order: Order, reason: string): Promise<string | null> {
-    if (demo) { setOrders((cur) => mergeOrder(cur, { ...order, status: "cancelled", cancel_reason: reason, updated_at: new Date().toISOString() })); return null; }
+  // CR-0108: the kitchen's no, with a reason of the list. Returns null when it worked, or the error line. A dish that is sold out leaves the menu in the same call.
+  async function decline(order: Order, code: NoCode, dishes: string[], words: string): Promise<string | null> {
+    const names = order.items.filter((i) => dishes.includes(i.menu_item_id)).map((i) => i.name), reason = customerReads(code, [...new Set(names)], words) ?? "";
+    const gone = () => setOrders((cur) => mergeOrder(cur, { ...order, status: "cancelled", cancelled_by: "kitchen", cancel_reason: reason, updated_at: new Date().toISOString() }));
+    if (demo) { gone(); return null; }
     setBusyId(order.id);
     live.setError(null);
     pushTrail("kitchen: declined");
-    try {
-      const { order: saved } = await declineOrder({ orderId: order.id, reason }, actDeps());
-      setOrders((cur) => mergeOrder(cur, { ...order, status: saved.status, cancel_reason: reason, updated_at: saved.updated_at }));
-      return null;
-    } catch (e) {
-      return e instanceof Error ? e.message : "Something went wrong. Please try again.";
-    } finally {
-      setBusyId(null);
-    }
+    try { const failed = await sayNo(getClient(), order.id, code, dishes, words); if (!failed) gone(); return failed; }
+    catch { return "Could not save. Try again."; }
+    finally { setBusyId(null); }
   }
 
   // The autopilot looks at the newest open order, does its next step, and waits. It stops after Delivered or when tapped again.
@@ -1307,15 +1304,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       onChangePaid={async (o, m) => { const code = demo ? null : await riderChangePaid(getClient(), o.id, m); if (code === null) setOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, paid_by: m } : x))); return code; }} />
   );
   const riderView = lock === "rider" ? <RiderGate>{riderScreen}</RiderGate> : riderScreen(null);
-  // Story #229: the kitchen confirms a rider's cash. The rows are stamped here too, so the screen does not wait for the next read.
-  async function handover(riderId: string): Promise<string | null> {
-    const failed = await confirmHandover(getClient(), riderId);
-    if (!failed) setOrders((cur) => cur.map((o) => o.rider_id === riderId && o.status === "delivered" && isCash(o) && !o.cash_handed_at ? { ...o, cash_handed_at: new Date().toISOString() } : o));
-    return failed;
-  }
   const kitchenScreen = (gate: KitchenGateState | null) => (
     <KitchenScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId}
-      onStep={(o, to) => act(o, { kind: "status", to }, "kitchen")} onDecline={decline} onHandover={handover} onCodeHandedOver={(o) => setOrders((cur) => cur.map((x) => x.id === o.id ? { ...x, status: "out_for_delivery" } : x))} gate={gate} />
+      onStep={(o, to) => act(o, { kind: "status", to }, "kitchen")} onDecline={decline}
+      onCashTaken={(ids) => setOrders((cur) => cur.map((o) => (ids.includes(o.id) ? { ...o, cash_handed_at: new Date().toISOString() } : o)))} onCodeHandedOver={(o) => setOrders((cur) => cur.map((x) => x.id === o.id ? { ...x, status: "out_for_delivery" } : x))} gate={gate} />
   );
   const kitchenView = lock === "kitchen" ? <KitchenGate>{kitchenScreen}</KitchenGate> : kitchenScreen(null);
   // How far the phone's last known place is from the delivery place. Only the phone's place when location is already allowed and the place's own point: no map call,

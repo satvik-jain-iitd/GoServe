@@ -20,6 +20,11 @@ export function FoodPhoto({ food, deep, shade, children }: { food: Food; deep?: 
   );
 }
 
+// Card CR-0149: one short line, always right above what helps. Walnut when what was typed is wrong, plain ink for the network and for news.
+export function Line({ text, wrong, news }: { text: string | null | undefined; wrong?: boolean; news?: boolean }) {
+  return text ? <p role={news ? "status" : "alert"} className={`ui-ask-line${wrong ? " wrong" : ""}`}>{text}</p> : null;
+}
+
 type Props = { title: string; sub?: ReactNode; photo: ReactNode; children: ReactNode; label?: string; look?: "welcome" | "staff"; busy?: boolean; onSubmit?: () => void; onBlank?: PointerEventHandler };
 export function Ask({ title, sub, photo, children, label, look, busy, onSubmit, onBlank }: Props) {
   const fit = useSheetFit();

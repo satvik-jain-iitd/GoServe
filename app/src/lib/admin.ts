@@ -170,9 +170,9 @@ export const photoPath = (kitchenId: string, fileName: string, id: string): stri
   return `${kitchenId}/${id}.${ext}`;
 };
 
-export type DishRow = { id: string; name: string; price_paise: number; available: boolean; veg: boolean; category: string | null; image_url: string | null; description?: string | null };
+export type DishRow = { ran_out_at?: string | null; id: string; name: string; price_paise: number; available: boolean; veg: boolean; category: string | null; image_url: string | null; description?: string | null };
 export async function listDishes(c: Client, kitchenId: string): Promise<DishRow[]> {
-  const { data, error } = await c.from("menu_items").select("id, name, price_paise, available, veg, category, image_url, description").eq("kitchen_id", kitchenId).order("sort").order("name");
+  const { data, error } = await c.from("menu_items").select("id, name, price_paise, available, ran_out_at, veg, category, image_url, description").eq("kitchen_id", kitchenId).order("sort").order("name");
   if (error) throw error;
   return (data ?? []) as DishRow[];
 }

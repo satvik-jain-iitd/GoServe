@@ -1,6 +1,7 @@
 // The end of an order (CR-0098, 0103, 0141, 0142): the stars, what the customer says in reasons and words, the photo, the complaint number and the money that came back.
 // The database holds the rules (20261226100000_order_words.sql); the lists here are the approved drawings', in the same order.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { newId } from "./newId";
 
 export type About = "food" | "rider";
 export type Said = { reasons: string[]; words: string | null; dishes: string[]; photos: string[] };
@@ -23,6 +24,8 @@ const TOP: Record<About, R[]> = {
   food: [["taste", "taste", "Taste"], ["hot", "hot", "Hot and fresh"], ["portion", "bowl", "Good portion"], ["packing", "box", "Neat packing"], ["price", "rupee", "Worth the price"], ELSE],
   rider: [["on_time", "clock", "On time"], ["polite", "smile", "Polite"], ["careful", "care", "Careful with food"], ["found_me", "pin", "Found me easily"], ["neat", "neat", "Neat and clean"], ELSE],
 };
+/** The sign and the words of a reason, for whoever reads the answers. */
+export const reasonOf = (id: string, loved = false): [ReasonIcon, string] => { const r = (loved ? [TOP] : [LOW, MIDDLE]).flatMap((g) => [...g.food, ...g.rider]).find((x) => x[0] === id) ?? ELSE; return [r[1], r[2]]; };
 export const WHY_CANCEL: [string, string][] = [["mistake", "Ordered by mistake"], ["too_long", "It takes too long"], ["changed_mind", "Changed my mind"], ["other", "Something else"]];
 
 export type Ask = { question: string; reasons: R[]; dish: string | null; photo: boolean };
@@ -48,17 +51,18 @@ export async function sayOrder(c: Pick<SupabaseClient, "rpc">, order: string, s:
 }
 
 const SIDE = 1600, BUCKET = "order-photos";
+const byElement = (file: Blob) => new Promise<HTMLImageElement>((done, no) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); done(i); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error("photo")); }; i.src = u; });   // Safari before 15
 /** The photo of the food, made small on the phone (a camera's file is far bigger than a person needs to see what is wrong). Drawing it afresh also leaves the place and the time the camera wrote into the file behind. */
 export async function smallPhoto(file: Blob): Promise<Blob> {
-  const img = await createImageBitmap(file, { imageOrientation: "from-image" }), k = Math.min(1, SIDE / Math.max(img.width, img.height));
+  const img = await (typeof createImageBitmap === "function" ? createImageBitmap(file, { imageOrientation: "from-image" }) : byElement(file)), k = Math.min(1, SIDE / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  img.close();
+  if ("close" in img) img.close();
   return new Promise((done, no) => c.toBlob((b) => (b ? done(b) : no(new Error("photo"))), "image/jpeg", 0.82));
 }
 export async function putPhoto(c: Pick<SupabaseClient, "storage">, order: string, photo: Blob): Promise<string> {
-  const name = `${order}/${crypto.randomUUID()}.jpg`;
+  const name = `${order}/${newId()}.jpg`;
   const { error } = await c.storage.from(BUCKET).upload(name, photo, { contentType: "image/jpeg" });
   if (error) throw error;
   return name;
