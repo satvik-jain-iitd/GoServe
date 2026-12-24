@@ -26,7 +26,7 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
   }
 };
 
-const COLUMNS = "id,name,lat,lng,radius_m,prep_minutes,open,active,opens_at,closes_at,pin_codes";
+const COLUMNS = "id,name,lat,lng,radius_m,prep_minutes,busy_until,open,active,opens_at,closes_at,pin_codes";
 const live: Deps = {
   now: () => new Date(),
   kitchens: async () => {

@@ -141,7 +141,7 @@ const service = () => { const k = serverKey(); return keyHeaders(k); };
 let kitchens: { at: number; rows: KitchenRow[] } | undefined;
 const kitchenRows = async (): Promise<KitchenRow[]> => {   // a minute of memory: the box is typed into, kitchens do not move that fast
   if (kitchens && Date.now() - kitchens.at < 60_000) return kitchens.rows;
-  const res = await fetch(`${url()}/rest/v1/kitchens?select=id,name,lat,lng,radius_m,prep_minutes,open,active,opens_at,closes_at&active=eq.true`, { headers: service() });
+  const res = await fetch(`${url()}/rest/v1/kitchens?select=id,name,lat,lng,radius_m,prep_minutes,busy_until,open,active,opens_at,closes_at&active=eq.true`, { headers: service() });
   if (!res.ok) throw new Error("kitchens");
   kitchens = { at: Date.now(), rows: await res.json() };
   return kitchens.rows;

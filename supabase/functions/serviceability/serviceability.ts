@@ -2,7 +2,7 @@
 // Distance is the straight line (haversine). Road distance is later; the radius is set per kitchen with that in mind.
 export type Place = { lat: number; lng: number };
 export type KitchenRow = {
-  id: string; name: string; lat: number | null; lng: number | null; radius_m: number; prep_minutes: number;
+  id: string; name: string; lat: number | null; lng: number | null; radius_m: number; prep_minutes: number; busy_until?: string | null;
   open: boolean; active: boolean; opens_at: string | null; closes_at: string | null; pin_codes?: string[];   // opens_at / closes_at: "HH:MM:SS" in Delhi time
 };
 export type Served = { kitchen_id: string; name: string; distance_m: number | null; eta_min: number; open: boolean };   // distance_m is null for a kitchen with no position that lists the pin
@@ -27,6 +27,9 @@ export function isOpenAt(opens: string | null, closes: string | null, now: Date)
   return o < c ? m >= o && m < c : m >= o || m < c;
 }
 
+/** The kitchen said Busy: every time a customer is given is 15 minutes longer until then (the database's busy_extra). */
+export const busyExtra = (until: string | null | undefined, now: Date): number => (until && Date.parse(until) > now.getTime() ? 15 : 0);
+
 // Story #1102: the one rule. A kitchen serves a place when its pin_codes list the place's pin OR the place is inside its radius. app/src/lib/area.ts holds the same rule for the menu and the save.
 export function serviceability(place: Place, kitchens: KitchenRow[], now: Date, pin?: string | null): Answer {
   const served: Served[] = [];
@@ -36,7 +39,7 @@ export function serviceability(place: Place, kitchens: KitchenRow[], now: Date, 
     const d = k.lat == null || k.lng == null ? null : distanceM(place, { lat: k.lat, lng: k.lng });
     const listed = !!pin && !!k.pin_codes?.includes(pin);
     if (!listed && (d === null || d > k.radius_m)) continue;
-    served.push({ kitchen_id: k.id, name: k.name, distance_m: d === null ? null : Math.round(d), eta_min: k.prep_minutes + (d === null ? 0 : Math.ceil(d / RIDER_M_PER_MIN)), open: k.active && k.open && isOpenAt(k.opens_at, k.closes_at, now) });
+    served.push({ kitchen_id: k.id, name: k.name, distance_m: d === null ? null : Math.round(d), eta_min: k.prep_minutes + busyExtra(k.busy_until, now) + (d === null ? 0 : Math.ceil(d / RIDER_M_PER_MIN)), open: k.active && k.open && isOpenAt(k.opens_at, k.closes_at, now) });
   }
   served.sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
   return { ok: true, serviceable: served.length > 0, request_here: served.length === 0, kitchens: served };

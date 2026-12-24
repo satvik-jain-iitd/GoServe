@@ -39,9 +39,9 @@ class OrderEta(unittest.TestCase):
 
     def test_cooking_counts_only_the_prep_minutes_left(self):
         base = make_order("accepted")
-        r = run(base, f"update orders set accepted_at = now() - interval '10 minutes' where id = '{O}'", f"select refresh_order_tracking('{O}')", final=ROW)["row"]
+        r = run(base, f"update orders set accepted_at = now() - interval '10 minutes', ready_by = ready_by - interval '10 minutes' where id = '{O}'", f"select refresh_order_tracking('{O}')", final=ROW)["row"]
         self.assertEqual(r["eta_lo_min"], 15, r)   # 10 left + 4.77
-        r = run(base, f"update orders set accepted_at = now() - interval '30 minutes' where id = '{O}'", f"select refresh_order_tracking('{O}')", final=ROW)["row"]
+        r = run(base, f"update orders set accepted_at = now() - interval '30 minutes', ready_by = ready_by - interval '30 minutes' where id = '{O}'", f"select refresh_order_tracking('{O}')", final=ROW)["row"]
         self.assertEqual(r["eta_lo_min"], 5, r)   # prep is over: the ride alone
 
     def test_the_kitchen_accepting_stamps_accepted_at(self):
