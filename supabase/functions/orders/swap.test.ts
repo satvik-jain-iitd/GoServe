@@ -38,6 +38,17 @@ Deno.test("a swap places the alternative at the same quantity and puts the disco
   assertEquals("effective" in bill, false);
 });
 
+// CR-0101, found by the four-app story (tests/city/the-bill.spec.ts): the dish he took out still went to the database with the order, which then refused all of it.
+for (const [now, on] of [["still sold out", false], ["back on the menu", true]] as const) Deno.test(`a dish taken out is never ordered, ${now}`, async () => {
+  placed.length = 0;
+  const d = deps(), menu = MENU.map((m) => (m.id === PANEER ? { ...m, available: on } : m));
+  const h = makeHandler({ ...d, menu: async () => menu, catalog: async (_k, ids) => ({ dishes: Object.fromEntries(menu.filter((m) => ids.includes(m.id)).map((m) => [m.id, m])), options: {} }) });
+  const two = { ...body({}, 24000), lines: [{ menu_item_id: PANEER, qty: 1, option_ids: [], out: true }, { menu_item_id: KOFTA, qty: 1, option_ids: [] }] };
+  assertEquals((await post(h, two)).status, 201);
+  const [, , , lines, , itemTotal, bill] = placed[0] as [string, string, string, unknown, string, number, Record<string, unknown>];
+  assertEquals([lines, itemTotal, "swaps" in bill, "effective" in bill], [[{ menu_item_id: KOFTA, qty: 1, option_ids: [] }], 24000, false, false]);
+});
+
 Deno.test("the price the customer saw must match: a swap at the old total answers price_changed", async () => {
   const res = await post(makeHandler(deps()), body({ menu_item_id: PANEER, qty: 2, swap: true }, 48000));
   assertEquals([res.status, (await res.json()).error], [409, "price_changed"]);

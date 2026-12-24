@@ -27,7 +27,7 @@ export type Quote = {
   lines: { menu_item_id: string; name: string; qty: number; unit_paise: number; extras_paise: number; line_paise: number; options: string[] }[];
   item_total_paise: number; fees: { delivery_paise: number; packaging_paise: number; total_paise: number }; discount_paise: number;
   coupon: { code: string; title: string } | null; tax_paise: number; tax_mode: Rules["tax_mode"]; to_pay_paise: number; saved_paise: number;
-  // only when a swap happened: the part of discount_paise that is the swap discount, what was swapped, and the lines to order (the sold-out line is gone)
+  // only when a swap happened: the part of discount_paise that is the swap discount, what was swapped, and the lines to order (the sold-out line is gone; there too when a dish was only taken out)
   swap_discount_paise?: number; swaps?: { from: string; to: string; discount_paise: number }[]; effective?: { menu_item_id: string; qty: number; option_ids: string[] }[];
 };
 export type Refusal = { ok: false; error: string; message: string; alternative?: Alternative | null };
@@ -110,7 +110,7 @@ export function quote(input: Input, catalog: Catalog, rules: Rules, coupon: Coup
   const to_pay = taxable + (rules.tax_mode === "exclusive" ? tax : 0);
   const saved = discount + (waived ? rules.delivery_fee_paise : 0);
   return { ok: true, lines, item_total_paise: item_total, fees, discount_paise: discount, coupon: coupon ? { code: coupon.code, title: coupon.title } : null, tax_paise: tax, tax_mode: rules.tax_mode, to_pay_paise: to_pay, saved_paise: saved,
-    ...(swaps.length ? { swap_discount_paise: swapDiscount, swaps, effective } : {}) };
+    ...(swaps.length ? { swap_discount_paise: swapDiscount, swaps } : {}), ...(swaps.length || asked.length < input.lines.length ? { effective } : {}) };
 }
 
 // CR-0101: the bill's own question. It is never refused because a dish is sold out: it prices what stands, names every sold-out dish at once, and says what the bill comes to if that dish is
