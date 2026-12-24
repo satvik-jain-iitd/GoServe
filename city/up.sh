@@ -28,7 +28,7 @@ if [ "${1:-}" != keep ]; then
 fi
 HOST="$(docker inspect "$DB" --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}')"   # this machine, as the database sees it
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 >/dev/null <<SQL
--- The database's own clock stays still: a test moves time itself (tick_v1), so nothing happens behind its back.
+-- The database's own clock stays still: a test moves time itself (tick_run), so nothing happens behind its back.
 update cron.job set active = false;
 delete from vault.secrets where name in ('push_notify_url', 'push_notify_secret', 'money_url', 'money_secret');
 select vault.create_secret('http://$HOST:54321/functions/v1/push/notify', 'push_notify_url'), vault.create_secret('city-push-secret', 'push_notify_secret'),

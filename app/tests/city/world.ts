@@ -23,7 +23,8 @@ export const edge = {
   pay: (order: string) => post("/edge/pay", { order }),
 };
 /** The clock of the server moves one step (every 15 seconds in real life). */
-export const tick = () => db("select tick_v1()");
+export const STEP = "call tick_run()";
+export const tick = () => db(STEP);
 /** The order gets older: a test never sleeps. */
 export const older = (order: string, minutes: number) => db(`update orders set created_at = created_at - interval '${minutes} minutes' where id = '${order}'`);
 
@@ -109,6 +110,24 @@ export const ask = async (who: Person, name: string, args: object = {}): Promise
   const r = await fetch(`${DOOR}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: KEYS.anon, authorization: `Bearer ${(who.session as { access_token: string }).access_token}`, "content-type": "application/json" }, body: JSON.stringify(args) });
   return r.json().catch(() => null);
 };
+/** A customer who only calls the server, for the tests with many people: signed in with a password, as good a login as a code. */
+export async function guest(name: string): Promise<Person> {
+  const email = `${name.toLowerCase()}@goserve.test`, password = randomBytes(12).toString("hex");
+  const u = await post("/auth/v1/admin/users", { email, password, email_confirm: true, user_metadata: { full_name: name } });
+  return { id: u.id, email, session: await post("/auth/v1/token?grant_type=password", { email, password }, KEYS.anon) };
+}
+/** A call to one of our functions as this person. */
+export const fn = async (who: Person, path: string, body: object): Promise<{ status: number; body: any }> => {
+  const r = await fetch(`${DOOR}/functions/v1/${path}`, { method: "POST", headers: { apikey: KEYS.anon, authorization: `Bearer ${(who.session as { access_token: string }).access_token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+};
+/** He orders without a page: the bill first, then the order, as the page does. */
+export async function placeByCall(who: Person, dish: string, o: { method?: "cod" | "online"; key?: string } = {}): Promise<{ status: number; body: any }> {
+  const id = db<{ id: string }>(`select id from menu_items where kitchen_id = '${KITCHEN}' and name = '${dish}'`)[0].id;
+  const ask = { kitchen_id: KITCHEN, lines: [{ menu_item_id: id, qty: 1, option_ids: [] }], address: { pin_code: "110016", text: "Flat 4, Test Lane, Hauz Khas", lat: HOME.latitude, lng: HOME.longitude }, no_coupon: true };
+  const bill = await fn(who, "quote", ask);
+  return await fn(who, "orders", { ...ask, method: o.method ?? "cod", app: { platform: "android", version: "city" }, idempotency_key: o.key ?? randomUUID(), expected_to_pay_paise: bill.body.to_pay_paise });
+}
 /** What must hold after every story, whatever happened in it. */
 export async function fair(): Promise<void> {
   tick();

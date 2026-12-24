@@ -253,7 +253,7 @@ declare k notice_kinds; n notices;
 begin
   if p_person is null or not exists (select 1 from notice_devices where person = p_person and app = p_app and dead_at is null) then return; end if;   -- nobody to tell; the job asks again in 15 seconds
   select * into k from notice_kinds where kind = p_kind;
-  select * into n from notices where person = p_person and app = p_app and tag = p_tag and closed_at is null for update;
+  select * into n from notices where person = p_person and app = p_app and tag = p_tag and closed_at is null for no key update;
   if n.id is not null and n.kind = p_kind and n.step = p_step then
     if n.words <> p_words and p_version >= n.version then
       -- The same step with other words: no sound. Sent when the words a person reads have changed, or the minutes have moved and the last message is 4 minutes old.
@@ -452,13 +452,15 @@ begin
 end $$;
 
 -- 6. Rounds: which phone gets it now ---------------------------------------------------------------------------------------------------------------------------------
-create function notice_rounds() returns integer
+-- After a change of one order: only its own lines and its kitchen's, so two orders never wait for each other here. The clock's step takes all.
+create function notice_rounds(p_order uuid default null, p_kitchen uuid default null) returns integer
 language plpgsql security definer set search_path = public as $$
 declare v_n integer; v_more integer;
 begin
   update notices set closed_at = now(), why = 'too_old', next_at = null where closed_at is null and ends_at < now();
   with due as (
-    select n.*, k.every_s, k.rounds from notices n join notice_kinds k on k.kind = n.kind where n.closed_at is null and n.next_at <= now() for update of n skip locked
+    select n.*, k.every_s, k.rounds from notices n join notice_kinds k on k.kind = n.kind where n.closed_at is null and n.next_at <= now()
+       and (p_order is null or n.order_id = p_order or n.order_id is null and n.kitchen_id = p_kitchen) for no key update of n skip locked
   ), made as (
     insert into notice_sends (notice_id, device_id, round, quiet)
     select due.id, d.id, due.round + 1, due.told_at is not null and due.every_s is null
@@ -469,6 +471,7 @@ begin
     on conflict do nothing returning notice_id)
   update notices n set round = n.round + 1, told_at = now(), next_at = case when due.every_s is not null and n.round + 1 < due.rounds then now() + make_interval(secs => due.every_s) end from due where n.id = due.id;
   get diagnostics v_n = row_count;
+  if p_order is not null then return v_n; end if;
   -- A phone that came later gets what stands now.
   insert into notice_sends (notice_id, device_id, round)
   select n.id, d.id, n.round from notices n join notice_devices d on d.person = n.person and d.app = n.app and d.dead_at is null and d.created_at > n.created_at
@@ -720,23 +723,35 @@ begin
   end if;
 end $$;
 
-create function notices_tick_v1() returns jsonb
+-- The steps of the clock (tick_run): one order, one kitchen, then the rest, then the sending. Whoever is changing an order this moment writes its lines himself, so that order is left alone.
+create function notices_order_step(p uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_id uuid; v_n integer; v_gap record;
 begin
-  for v_id in select id from orders where status not in ('delivered', 'cancelled') union all select o.id from orders o where o.status in ('delivered', 'cancelled') and o.created_at > now() - interval '6 hours' and o.updated_at > now() - interval '15 minutes' loop
-    begin perform notices_for_order(v_id); exception when others then raise warning 'notices: order % %', v_id, sqlerrm; end;
-  end loop;
-  for v_id in select distinct kitchen_id from orders where status = 'placed' union select kitchen_id from notices where closed_at is null and kind in ('kitchen_ring', 'no_answer') loop
-    begin perform notices_kitchen(v_id); exception when others then raise warning 'notices: kitchen % %', v_id, sqlerrm; end;
-  end loop;
-  -- Whoever left the team is told nothing more, also not the rest of a ring.
-  for v_gap in select person, app, tag from notices where closed_at is null and app <> 'customer' and not person_in_app(person::uuid, app) loop perform notice_close(v_gap.person, v_gap.app, v_gap.tag, 'left_the_team'); end loop;
-  begin perform notices_wishes(); exception when others then raise warning 'notices: wishes %', sqlerrm; end;
-  begin perform notices_admin(); exception when others then raise warning 'notices: admin %', sqlerrm; end;
-  v_n := notice_rounds();
-  perform notice_call();
-  return jsonb_build_object('rounds', v_n);
+  perform 1 from orders where id = p for no key update skip locked;
+  if found then perform notices_for_order(p); end if;
+end $$;
+create function notices_left_step() returns void   -- whoever left the team is told nothing more, also not the rest of a ring
+language plpgsql security definer set search_path = public as $$
+declare v record;
+begin
+  for v in select person, app, tag from notices where closed_at is null and app <> 'customer' and not person_in_app(person::uuid, app) loop perform notice_close(v.person, v.app, v.tag, 'left_the_team'); end loop;
+end $$;
+create function notices_send_step() returns void
+language plpgsql security definer set search_path = public as $$ begin perform notice_rounds(); perform notice_call(); end $$;
+create or replace function tick_steps() returns table (part text, id uuid) language sql stable security definer set search_path = public as $$
+  select x.part, x.id from (
+    select 1 as n, 'notices_order_step' as part, o.id from orders o where o.status not in ('delivered', 'cancelled')
+    union all select 1, 'notices_order_step', o.id from orders o where o.status in ('delivered', 'cancelled') and o.created_at > now() - interval '6 hours' and o.updated_at > now() - interval '15 minutes'
+    union all select 2, 'notices_kitchen', k.id from (select distinct kitchen_id as id from orders where status = 'placed' union select kitchen_id from notices where closed_at is null and kind in ('kitchen_ring', 'no_answer')) k
+    union all select 3, 'notices_left_step', null union all select 4, 'notices_wishes', null union all select 5, 'notices_admin', null union all select 6, 'notices_send_step', null
+    union all select 7, 'order_ends_step', null union all select 8, 'order_riders_step', null union all select 9, 'order_alarms_step', null union all select 10, 'money_tend_v1', null) x order by x.n
+$$;
+create function notices_tick_v1() returns jsonb   -- the steps about notices in one piece, for tests
+language plpgsql security definer set search_path = public as $$
+declare v record; v_err text;
+begin
+  for v in select s.part, s.id from tick_steps() s where s.part like 'notices%' loop v_err := tick_part(v.part, v.id); if v_err is not null then raise warning '% %: %', v.part, v.id, v_err; end if; end loop;
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- At once at every change, not only every 15 seconds. A message never stops an order.
@@ -747,7 +762,7 @@ begin
   if exists (select 1 from kitchens where id = new.kitchen_id and synthetic) then return null; end if;
   perform notices_for_order(new.id);
   if new.status = 'placed' or (tg_op = 'UPDATE' and old.status = 'placed') then perform notices_kitchen(new.kitchen_id); end if;
-  if notice_rounds() > 0 or exists (select 1 from notice_sends where stop and taken_at is null and error is null) then perform notice_call(); end if;
+  if notice_rounds(new.id, new.kitchen_id) > 0 or exists (select 1 from notice_sends where stop and taken_at is null and error is null) then perform notice_call(); end if;
   return null;
 exception when others then raise warning 'notices_on_order: % %', new.id, sqlerrm; return null;
 end $$;
@@ -757,7 +772,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.event in ('order.arriving', 'order.coming') then
     perform notices_for_order(new.order_id);
-    if notice_rounds() > 0 then perform notice_call(); end if;
+    if notice_rounds(new.order_id) > 0 then perform notice_call(); end if;
   end if;
   return null;
 exception when others then raise warning 'notices_on_event: % %', new.order_id, sqlerrm; return null;
@@ -770,7 +785,7 @@ begin
   if new.food_score <= 2 then
     select * into o from orders where id = new.order_id;
     perform notice_admins('bad_rating', 'rating:' || o.id, 'stars', o.id, o.kitchen_id, jsonb_build_object('title', new.food_score || case when new.food_score = 1 then ' star' else ' stars' end || ' for the food', 'said', 'x', 'body', dish_line(o.items, false) || ', ' || (select name from kitchens where id = o.kitchen_id) || '.', 'url', '/admin/?order_id=' || o.id), ms(now()));
-    if notice_rounds() > 0 then perform notice_call(); end if;
+    if notice_rounds(o.id) > 0 then perform notice_call(); end if;
   end if;
   return null;
 exception when others then raise warning 'notices_on_rating: %', sqlerrm; return null;
@@ -799,7 +814,7 @@ revoke all on function push_outbox_take(integer), push_outbox_sent(bigint[]), op
 
 do $$ declare f text; begin
   foreach f in array array['notice_close(text, text, text, text)', 'notice_put(text, text, text, text, text, uuid, uuid, jsonb, bigint, timestamptz)', 'notice_admin_people()', 'notice_admins(text, text, text, uuid, uuid, jsonb, bigint, timestamptz)', 'notices_customer(orders)', 'notices_kitchen(uuid)',
-      'notices_staff(orders)', 'notices_for_order(uuid)', 'notice_rounds()', 'notice_call()', 'notice_sends_take_v1(integer)', 'notice_sends_done_v1(jsonb)', 'notice_ready(uuid)', 'notices_wishes(timestamptz)', 'notices_admin(timestamptz)', 'notices_tick_v1()', 'notices_on_order()', 'notices_on_event()', 'notices_on_rating()', 'accept_ends_at(orders)'] loop
+      'notices_staff(orders)', 'notices_for_order(uuid)', 'notice_rounds(uuid, uuid)', 'notice_call()', 'notice_sends_take_v1(integer)', 'notice_sends_done_v1(jsonb)', 'notice_ready(uuid)', 'notices_wishes(timestamptz)', 'notices_admin(timestamptz)', 'notices_tick_v1()', 'notices_order_step(uuid)', 'notices_left_step()', 'notices_send_step()', 'tick_steps()', 'notices_on_order()', 'notices_on_event()', 'notices_on_rating()', 'accept_ends_at(orders)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

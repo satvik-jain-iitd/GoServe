@@ -143,6 +143,7 @@ create function rider_swap(p_order uuid, p_rider uuid, p_actor text, p_why text)
 language plpgsql security definer set search_path = public as $$
 declare v_res jsonb;
 begin
+  perform 1 from orders where id = p_order for update;   -- the order first, then the dispatcher: the same way round as a cook's Ready
   perform pg_advisory_xact_lock(hashtext('goserve_dispatch'));
   if p_rider is null then raise exception 'no_rider_free'; end if;
   v_res := rider_release(p_order, p_actor, p_why);
@@ -226,76 +227,117 @@ grant select on order_waits to service_role;
 -- When an order that the kitchen can accept ends by itself. The file about notices makes it 10 minutes, once the phones have really been rung.
 create function accept_ends_at(o orders) returns timestamptz language sql stable as $$ select kitchen_waits_since(o) + interval '30 minutes' $$;
 
-create or replace function order_watch_v2() returns jsonb
+-- The watch over the orders, in three steps, each in its own transaction when the clock runs them (tick_run below).
+create function order_ends_step() returns integer
 language plpgsql security definer set search_path = public as $$
-declare
-  v_o orders;
-  v_id uuid;
-  v_other uuid;
-  v_cancelled integer := 0;
-  v_alarms integer := 0;
-  v_calm boolean := jobs_calm();
+declare v_o orders; v_id uuid; v_cancelled integer := 0;
 begin
+  if jobs_calm() then return 0; end if;
   -- Nobody answered, or the money never came (15 minutes, the time the app shows): the order ends, each with its own true reason.
   -- Each order is locked and looked at again before it ends: a cook's Accept that lands in the same second wins. One order that cannot be ended never stops the others.
-  if not v_calm then
-    for v_id in select x.id from orders x where x.status = 'placed' and (case when kitchen_can_accept(x) then accept_ends_at(x) else x.created_at + interval '15 minutes' end) < now() loop
-      begin
-        select * into v_o from orders where id = v_id for update skip locked;
-        if v_o.id is null or v_o.status <> 'placed' or (case when kitchen_can_accept(v_o) then accept_ends_at(v_o) else v_o.created_at + interval '15 minutes' end) >= now() then continue; end if;
-        if kitchen_can_accept(v_o) then
-          perform cancel_order_core(v_o.id, 'admin', 'The kitchen did not answer in ' || round(extract(epoch from accept_ends_at(v_o) - kitchen_waits_since(v_o)) / 60) || ' minutes.', 'system');   -- the same cancel as a person's, the event actor says system
-          update kitchens set open = false where id = v_o.kitchen_id and open and not synthetic;   -- nobody is there: the next customer must not wait for nothing
-        else
-          perform cancel_order_core(v_o.id, 'admin', 'The payment was not finished in 15 minutes.', 'system');
-        end if;
-        v_cancelled := v_cancelled + 1;
-      exception when others then raise warning 'order_watch: % could not be ended: %', v_id, sqlerrm; end;
-    end loop;
+  for v_id in select x.id from orders x where x.status = 'placed' and (case when kitchen_can_accept(x) then accept_ends_at(x) else x.created_at + interval '15 minutes' end) < now() loop
+    begin
+      select * into v_o from orders where id = v_id for update skip locked;
+      if v_o.id is null or v_o.status <> 'placed' or (case when kitchen_can_accept(v_o) then accept_ends_at(v_o) else v_o.created_at + interval '15 minutes' end) >= now() then continue; end if;
+      if kitchen_can_accept(v_o) then
+        perform cancel_order_core(v_o.id, 'admin', 'The kitchen did not answer in ' || round(extract(epoch from accept_ends_at(v_o) - kitchen_waits_since(v_o)) / 60) || ' minutes.', 'system');   -- the same cancel as a person's, the event actor says system
+        update kitchens set open = false where id = v_o.kitchen_id and open and not synthetic;   -- nobody is there: the next customer must not wait for nothing
+      else
+        perform cancel_order_core(v_o.id, 'admin', 'The payment was not finished in 15 minutes.', 'system');
+      end if;
+      v_cancelled := v_cancelled + 1;
+    exception when others then raise warning 'order_watch: % could not be ended: %', v_id, sqlerrm; end;
+  end loop;
+  return v_cancelled;
+end $$;
+create function order_riders_step() returns integer
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_other uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext('goserve_dispatch'));   -- before any order is touched
+  if not jobs_calm() then
     -- Named 3 minutes ago, no sign at all, and another rider is free: the other one gets it. Nobody else free: he keeps it, and the alarm below tells the admin.
     for v_id in select w.order_id from order_waits w where w.kind = 'rider_quiet' and w.since < now() - interval '3 minutes' loop
       begin
+        perform 1 from orders where id = v_id for update skip locked;
+        if not found then continue; end if;   -- somebody is changing it this moment: looked at again in 15 seconds
         v_other := rider_other(v_id);
         if v_other is not null then perform rider_swap(v_id, v_other, 'system', 'quiet'); end if;
       exception when others then raise warning 'order_watch: % could not change its rider: %', v_id, sqlerrm; end;
     end loop;
   end if;
-  perform dispatch_waiting_db();   -- Ready and nobody named yet: looked for again each time
+  return dispatch_waiting_db();   -- Ready and nobody named yet: looked for again each time
+end $$;
+create function order_alarms_step() returns integer   -- apart from the step before: an alarm waits for its order, and nobody may hold the dispatcher while he waits
+language plpgsql security definer set search_path = public as $$
+declare v_alarms integer;
+begin
   -- The alarms: opened when a wait is overdue (again, if it had ended before), ended when it is not.
   insert into order_alarms (order_id, kind) select w.order_id, w.kind from order_waits w where w.due < now()
   on conflict (order_id, kind) do update set created_at = now(), resolved_at = null where order_alarms.resolved_at is not null;
   get diagnostics v_alarms = row_count;
   update order_alarms a set resolved_at = now() where a.resolved_at is null and not exists (select 1 from order_waits w where w.order_id = a.order_id and w.kind = a.kind and w.due < now());
-  return jsonb_build_object('cancelled', v_cancelled, 'alarms', v_alarms);
+  return v_alarms;
+end $$;
+create or replace function order_watch_v2() returns jsonb   -- all three in one piece, for tests and by hand
+language plpgsql security definer set search_path = public as $$
+declare v_cancelled integer := order_ends_step();
+begin
+  perform order_riders_step();
+  return jsonb_build_object('cancelled', v_cancelled, 'alarms', order_alarms_step());
 end $$;
 
--- The one background job, every 15 seconds. Each part fails alone. Parts that a later file brings are simply run once they exist.
+-- The one background job, every 15 seconds. It goes in small steps, and each step is finished and lets go of everything before the next one starts. In one piece it held the alerts of every open
+-- order while it asked for the dispatcher, and a cook's Ready held the dispatcher while it waited for its alerts: both stood still until the database broke one of them (seen in the rush, 24 Dec 2026).
+-- The order in which things are taken, everywhere: the order, then the dispatcher, then other orders only if nobody has them, then the alerts of the order, then what several orders share.
+create function tick_steps() returns table (part text, id uuid) language sql stable security definer set search_path = public as $$   -- the file about notices puts its steps in front
+  select x.part, null::uuid from (values ('order_ends_step'), ('order_riders_step'), ('order_alarms_step'), ('money_tend_v1')) x(part) where to_regprocedure('public.' || x.part || '()') is not null
+$$;
+create function tick_begin() returns void language sql security definer set search_path = public as $$
+  insert into job_runs as j (name) values ('tick')
+  on conflict (name) do update set ran_at = clock_timestamp(), calm_until = case when j.ran_at < clock_timestamp() - interval '60 seconds' then clock_timestamp() + interval '3 minutes' else j.calm_until end
+$$;
+create function tick_part(p_part text, p_id uuid) returns text   -- each step fails alone and is written down; answers what went wrong
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_id is null then execute format('select public.%I()', p_part); else execute format('select public.%I($1)', p_part) using p_id; end if;
+  return null;
+exception when others then
+  update job_runs set last_error = left(p_part || ': ' || sqlerrm, 300), last_error_at = clock_timestamp() where name = 'tick';
+  return sqlerrm;
+end $$;
+create procedure tick_run() language plpgsql as $$   -- no "security definer" and no "set": such a procedure may not finish its steps one by one
+declare v record;
+begin
+  if not pg_catalog.pg_try_advisory_lock(pg_catalog.hashtext('goserve_tick')) then return; end if;   -- the last round still runs
+  perform public.tick_begin(); commit;
+  for v in select s.part, s.id from public.tick_steps() s loop
+    perform public.tick_part(v.part, v.id); commit;
+  end loop;
+  perform pg_catalog.pg_advisory_unlock(pg_catalog.hashtext('goserve_tick'));
+end $$;
+revoke all on procedure tick_run() from public, anon, authenticated;
+-- The same steps in one piece: for a test that takes everything back at its end, and by hand.
 create function tick_v1() returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_part text; v_bad jsonb := '{}'::jsonb;
+declare v record; v_err text; v_bad jsonb := '{}'::jsonb;
 begin
   if not pg_try_advisory_xact_lock(hashtext('goserve_tick')) then return jsonb_build_object('busy', true); end if;
-  insert into job_runs as j (name) values ('tick')
-  on conflict (name) do update set ran_at = clock_timestamp(), calm_until = case when j.ran_at < clock_timestamp() - interval '60 seconds' then clock_timestamp() + interval '3 minutes' else j.calm_until end;
-  foreach v_part in array array['notices_tick_v1', 'order_watch_v2', 'money_tend_v1'] loop
-    if to_regprocedure('public.' || v_part || '()') is null then continue; end if;
-    begin
-      execute format('select public.%I()', v_part);
-    exception when others then
-      v_bad := v_bad || jsonb_build_object(v_part, sqlerrm);
-      update job_runs set last_error = left(v_part || ': ' || sqlerrm, 300), last_error_at = clock_timestamp() where name = 'tick';
-    end;
+  perform tick_begin();
+  for v in select s.part, s.id from tick_steps() s loop
+    v_err := tick_part(v.part, v.id);
+    if v_err is not null then v_bad := v_bad || jsonb_build_object(v.part, v_err); end if;
   end loop;
   return jsonb_build_object('ok', v_bad = '{}'::jsonb) || case when v_bad = '{}'::jsonb then '{}'::jsonb else jsonb_build_object('failed', v_bad) end;
 end $$;
 do $$ declare f text; begin
-  foreach f in array array['jobs_calm()', 'tick_v1()', 'accept_ends_at(orders)'] loop
+  foreach f in array array['jobs_calm()', 'tick_v1()', 'tick_begin()', 'tick_steps()', 'tick_part(text, uuid)', 'order_ends_step()', 'order_riders_step()', 'order_alarms_step()', 'accept_ends_at(orders)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;
 end $$;
 do $$ begin perform cron.unschedule('goserve-order-watch'); exception when others then null; end $$;
-select cron.schedule('goserve-tick', '15 seconds', 'select public.tick_v1()');
+select cron.schedule('goserve-tick', '15 seconds', 'call public.tick_run()');
 
 CREATE OR REPLACE FUNCTION public.confirm_delivery(p_order uuid, p_session text)
  RETURNS jsonb
@@ -642,7 +684,7 @@ language plpgsql security definer set search_path = public as $$
 declare o uuid; n integer := 0;
 begin
   perform pg_advisory_xact_lock(hashtext('goserve_dispatch'));   -- somebody is just now marking food Ready: wait for him, then look
-  for o in select id from orders where status = 'ready' and rider_id is null order by created_at limit 20 loop
+  for o in select id from orders where status = 'ready' and rider_id is null order by created_at limit 20 for update skip locked loop
     if (dispatch_order_db(o) ->> 'ok')::boolean then n := n + 1; end if;
   end loop;
   return n;
