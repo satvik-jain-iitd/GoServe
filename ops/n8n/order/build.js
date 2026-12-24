@@ -743,10 +743,10 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
   ];
   const main34 = finish('GS MAIN 34 Push drain', n34, e34, s34, quiet);
 
-  // ---- Feedback bell (story #2005): once a minute, each Help us improve note not yet told goes to Telegram through SUB 18; only the notes Telegram took are marked told. ----
+  // ---- Feedback bell (story #2005; its clock, story #2046): every 10 minutes, each Help us improve note not yet told goes to Telegram through SUB 18; only the notes Telegram took are marked told. ----
   const n35 = [
-    schedule('gs-main35-01', 'Every minute', '0 * * * * *'),
-    cfgSet('gs-main35-02', [['kill_switch', 'boolean', false], ['dry_run', 'boolean', true], ['supabase_url', 'string', url], ['env', 'string', prod ? 'prod' : 'dev'],
+    schedule('gs-main35-01', 'Every 10 minutes', '0 */10 * * * *'),
+    cfgSet('gs-main35-02', [['kill_switch', 'boolean', false], ['dry_run', 'boolean', false], ['supabase_url', 'string', url], ['env', 'string', prod ? 'prod' : 'dev'],
       ['chat_id', 'string', chatId || PLACEHOLDER], ['cap', 'number', 20]]),
     ifNode('gs-main35-03', 'Kill switch?', '={{ $json.kill_switch }}', 'true'),
     node('gs-main35-04', 'Paused', 'n8n-nodes-base.noOp', 1, {}),
@@ -762,11 +762,11 @@ function build({ ids, token, anonKey, supabaseUrl, credential, openrouterCredent
     codeNode('gs-main35-11', 'Told ids', code('feedback_bell_told.js')),
     rpcCall('gs-main35-12', 'Mark told', 'feedback_bell_told'),
   ];
-  const e35 = [['Every minute', 'Config'], ['Config', 'Kill switch?'], ['Kill switch?', 'Paused', 0], ['Kill switch?', 'Tick', 1], ['Tick', 'Take notes'], ['Take notes', 'Expand notes'],
+  const e35 = [['Every 10 minutes', 'Config'], ['Config', 'Kill switch?'], ['Kill switch?', 'Paused', 0], ['Kill switch?', 'Tick', 1], ['Tick', 'Take notes'], ['Take notes', 'Expand notes'],
     ['Expand notes', 'Dry run?'], ['Dry run?', 'Would send', 0], ['Dry run?', 'Call SUB 18 Tell', 1], ['Call SUB 18 Tell', 'Told ids'], ['Told ids', 'Mark told']];
   const s35 = [
-    { name: 'CLOCK', what: 'Runs every minute.', needs: 'Nothing.', nodes: ['Every minute'], color: 4 },
-    { name: 'CONFIG', what: 'The kill switch, dry_run (on until the dry run has been read), the database address, the chat and how many notes one run takes.', needs: 'Config keys: kill_switch, dry_run, supabase_url, env, chat_id, cap.', nodes: ['Config'], color: 5 },
+    { name: 'CLOCK', what: 'Runs every 10 minutes.', needs: 'Nothing.', nodes: ['Every 10 minutes'], color: 4 },
+    { name: 'CONFIG', what: 'The kill switch, dry_run (off: the dry run was read, and the bell is live on dev and prod), the database address, the chat and how many notes one run takes.', needs: 'Config keys: kill_switch, dry_run, supabase_url, env, chat_id, cap.', nodes: ['Config'], color: 5 },
     { name: 'GATE', what: 'Kill switch on: stop here. Nothing is sent and nothing is marked.', needs: 'Config: kill_switch.', nodes: ['Kill switch?', 'Paused'], color: 5 },
     { name: 'TAKE', what: 'Read the customer notes not yet told, oldest first, at most cap. Staff reports never ring. This read changes nothing.', needs: 'Credential "GoServe Supabase dev". Function feedback_bell_take.', nodes: ['Tick', 'Take notes', 'Expand notes'], color: 6 },
     { name: 'DRY RUN', what: 'dry_run on: stop here. Nothing is sent and nothing is marked.', needs: 'Config: dry_run.', nodes: ['Dry run?', 'Would send'], color: 5 },

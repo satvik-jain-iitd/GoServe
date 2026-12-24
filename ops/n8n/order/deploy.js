@@ -52,6 +52,16 @@ function makeCall(fetchFn, apiKey, { tries = 3, waitMs = 30000, sleep = (ms) => 
   };
 }
 
+// n8n hands out at most 250 rows a page, and the shared box holds more workflows than that. Read every page (story #2046): a workflow this script does not see would be made a second time.
+const readAll = async (call, p) => {
+  const rows = [];
+  for (let cursor = ''; ;) {
+    const page = await call('GET', p + '?limit=250' + (cursor && '&cursor=' + encodeURIComponent(cursor)));
+    rows.push(...page.data);
+    if (!(cursor = page.nextCursor)) return rows;
+  }
+};
+
 const resumeFrom = (order, from) => {
   if (!from) return order;
   if (!order.includes(from)) throw new Error('--from ' + from + ' is not one of: ' + order.join(', '));
@@ -80,8 +90,8 @@ async function main() {
   const todo = only ? onlyOf(ORD, only) : resumeFrom(ORD, process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : undefined);   // refuses a wrong name before any call
   const apiKey = vault('04_integrations.env', 'N8N_API_KEY');
   const call = makeCall(fetch, apiKey);
-  const wfs = (await call('GET', '/workflows?limit=250')).data;
-  const creds = (await call('GET', '/credentials?limit=250')).data;
+  const wfs = await readAll(call, '/workflows');
+  const creds = await readAll(call, '/credentials');
   const credential = creds.find((c) => c.name === E.credential);
   if (!credential) throw new Error('credential "' + E.credential + '" not found');
   const vapidCredential = creds.find((c) => c.name === VAPID_CREDENTIAL);
@@ -128,4 +138,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { makeCall, resumeFrom, onlyOf, shellTargets, requireToken, payload, NAMES, ORDER, ENVS, namesFor, orderFor };
+module.exports = { makeCall, readAll, resumeFrom, onlyOf, shellTargets, requireToken, payload, NAMES, ORDER, ENVS, namesFor, orderFor };

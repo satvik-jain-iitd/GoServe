@@ -3,7 +3,7 @@
 // Run: node --test "ops/n8n/order/*.test.js"
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeCall, resumeFrom, onlyOf, shellTargets, requireToken } = require('./deploy');
+const { makeCall, readAll, resumeFrom, onlyOf, shellTargets, requireToken } = require('./deploy');
 
 const html = () => ({ ok: false, status: 520, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } });
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -59,4 +59,10 @@ test('R8 with --only, a missing demo token is refused in plain words, never made
   assert.throws(() => requireToken(undefined, true), /demo token/);
   assert.equal(requireToken('abc', true), 'abc');
   assert.equal(requireToken(undefined, false), null);   // a full deploy makes its own, as before
+});
+
+test('R9 the workflow list is read to its last page, so a workflow on page two is never made a second time (story #2046)', async () => {
+  const f = fake([ok({ data: [{ name: 'A' }], nextCursor: 'c+1' }), ok({ data: [{ name: 'B' }], nextCursor: null })]);
+  assert.deepEqual((await readAll(makeCall(f, 'key'), '/workflows')).map((w) => w.name), ['A', 'B']);
+  assert.deepEqual(f.calls.map((u) => u.split('/api/v1')[1]), ['/workflows?limit=250', '/workflows?limit=250&cursor=c%2B1']);
 });
