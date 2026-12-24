@@ -2,6 +2,7 @@
 // register: the signed-in app saves its device token and platform. notify: the system (not an app) says an order changed; every device of that customer gets a push with the status text.
 // send (24 Dec, CR-0175): the database has lines to tell (notice_sends). This takes them, 20 at once, 3 seconds each, and says how each one went. It decides nothing: who, when, how loud and the words are the database's.
 // notify is guarded by our own secret (PUSH_NOTIFY_SECRET) in the x-push-secret header. A token the push service says is dead is forgotten.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { pushFromEnv, type Message, type Platform, type Push, type Row, type Told } from "../_shared/push.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -162,9 +163,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 
 // The real data sources: the database rules with the service key; the login from the caller's own token; the push service from the environment (FakePush by default).
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const service = () => serverKey();
 const rpc = async (fn: string, body: Record<string, unknown>) => {
-  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
   return parseBody(await res.text());
 };
@@ -193,7 +194,7 @@ const live = async (): Promise<Deps> => {
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     if (!token) return null;
-    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
   push,

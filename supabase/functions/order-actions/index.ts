@@ -1,6 +1,7 @@
 // Story #349: POST /order-actions. The one door for every step an order takes after it is placed: accept, prepare, ready, pickup, arriving, deliver,
 // confirm, cancel. The caller's own token goes to the database, which reads who is asking (auth.uid()) and decides who may do what (act_on_order).
 // This handler only checks the request and maps the answer to a status code. The data source is injected so the tests need no network.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
@@ -38,16 +39,16 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 const live: Deps = {
   act: async (token, orderId, action, reason) => {
     const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/act_on_order`, {
-      method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}`, "content-type": "application/json" },
+      method: "POST", headers: { apikey: publicKey(), authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ p_order: orderId, p_action: action, p_arg: reason }),
     });
     if (!res.ok) throw new Error("act failed");
     return await res.json();
   },
 };
-const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const service = () => serverKey();
 const rpc = async (fn: string, body: Record<string, unknown>) => {
-  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
   return await res.json();
 };

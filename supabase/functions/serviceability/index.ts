@@ -1,6 +1,7 @@
 // Story #342: GET /serviceability?lat=&lng=. Which kitchens can deliver to this place, how soon, and whether each is open.
 // Out of range: serviceable false and request_here true (the app offers 'Request here', which saves a row in `waitlist`).
 // The data source is injected so the tests need no network; the real one reads kitchens with the project's anon key (kitchens are public to read).
+import { publicKey, keyHeaders } from "../_shared/server.ts";
 import { serviceability, type KitchenRow } from "./serviceability.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -29,8 +30,8 @@ const COLUMNS = "id,name,lat,lng,radius_m,prep_minutes,open,active,opens_at,clos
 const live: Deps = {
   now: () => new Date(),
   kitchens: async () => {
-    const key = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/kitchens?select=${COLUMNS}`, { headers: { apikey: key, authorization: `Bearer ${key}` } });
+    const key = publicKey();
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/kitchens?select=${COLUMNS}`, { headers: keyHeaders(key, false) });
     if (!res.ok) throw new Error("kitchens read failed");
     return await res.json();
   },

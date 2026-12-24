@@ -2,6 +2,7 @@
 // 24 Dec 2026: the row also holds the id of the order the call is about, so one order can be followed through every part (order_story_v1).
 // The row holds the function, the status, the time and, for a failure, the error CODE and the request id. It never holds the request, the message
 // or any answer text. A log that cannot be written is dropped silently: the answer comes first.
+import { keyHeaders, serverKey } from "./server.ts";
 export type Row = { workflow: string; request_id: string; status: number; duration_ms: number; error: string | null; order_id: string | null };
 export type Write = (row: Row) => Promise<unknown>;
 
@@ -49,8 +50,8 @@ export const withRunLog = (name: string, handler: (req: Request) => Promise<Resp
 
 // The real writer: PostgREST with the service key (run_log is not public). session_id v2 keeps these rows apart from the demo sessions.
 export const writeRunLog: Write = async (row) => {
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key = serverKey();
   const url = Deno.env.get("SUPABASE_URL");
   if (!key || !url) return;
-  await fetch(`${url}/rest/v1/run_log`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ ...row, session_id: "v2" }) });
+  await fetch(`${url}/rest/v1/run_log`, { method: "POST", headers: keyHeaders(key), body: JSON.stringify({ ...row, session_id: "v2" }) });
 };

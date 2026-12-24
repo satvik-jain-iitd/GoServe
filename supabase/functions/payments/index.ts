@@ -6,6 +6,7 @@
 // tend: the database's own call every 15 seconds when there is money work (x-money-secret): send what is owed back, ask about open payments and refunds.
 // The gateway JWT check is OFF for this function (supabase/config.toml, story #569), because the real Razorpay webhook has no login. Safe because: create, check and switch-to-cash
 // read the caller's own token here (401 without it), the webhook is proved by its signature (400 without a good one), tend by our own secret (401). Do not add a route without one of these.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { type Captured, type Gateway, gatewayFromEnv, GatewayError, hmac, type RefundState, same } from "../_shared/gateway.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -115,9 +116,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 
 // The real data sources: the database rules with the service key; the login from the caller's own token; the gateway from the environment (the fake one only on the test project).
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const service = () => serverKey();
 const rpc = async (fn: string, body: Record<string, unknown>) => {
-  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
   return res.status === 204 ? null : await res.json();
 };
@@ -125,7 +126,7 @@ const live = async (): Promise<Deps> => ({
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     if (!token) return null;
-    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
   gateway: await gatewayFromEnv(),

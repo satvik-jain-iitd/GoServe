@@ -1,5 +1,6 @@
 // Story #345: POST /quote. Lines + address + optional coupon in, the one bill out. The data sources are injected so the tests need no network.
 // Prices come from the catalog, never from the request. Reads use the project's own URL; rules come from the versioned params row `quote_rules`.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { quote, pickAlternative, feeRules, DEFAULT_RULES, DEFAULT_SWAP_PCT, MAX_QTY, type Catalog, type Coupon, type MenuRow, type Rules } from "./quote.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -96,15 +97,15 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 // The real data sources: PostgREST with the project's own URL. Catalog and rpc use the caller-level anon key (menu_items and options are public to read).
 // ponytail: no customer identity until phone login (#339), so first_order is false and a first-order coupon is refused.  Coupons (#346) come from the database with the service key.
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const headers = (key: string) => ({ apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" });
-const anon = () => headers(Deno.env.get("SUPABASE_ANON_KEY")!);
+const headers = (key: string) => (keyHeaders(key));
+const anon = () => headers(publicKey());
 const get = async (path: string, h: Record<string, string>) => {
   const res = await fetch(`${url()}/rest/v1/${path}`, { headers: h });
   if (!res.ok) throw new Error("read failed");
   return await res.json();
 };
 const rpc = async (fn: string, body: Record<string, unknown>) => {   // the coupon functions are for the service role only
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const key = serverKey();
   const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: headers(key), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
   return await res.json();
@@ -121,7 +122,7 @@ export const live: Deps = {
     return await res.json();
   },
   rules: async (kitchenId, feeAsOf) => {
-    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;   // params is not public to read
+    const key = serverKey();   // params is not public to read
     const rows = await get(`params?select=value&kitchen_id=eq.${kitchenId}&session_id=eq.global&key=eq.quote_rules&order=version.desc&limit=1`, headers(key));
     const fee = await rpc("delivery_fee_at_v1", { p_as_of: feeAsOf });   // story 1774: one read path; null is the live fee (the settings value), a time is the fee live then, 12 hours at most. A failed read throws, so the quote is 502, never free (story 1755)
     return feeRules(rows.length ? { ...DEFAULT_RULES, ...rows[0].value } : DEFAULT_RULES, [{ value: { amount_paise: fee?.amount_paise } }]);
@@ -129,7 +130,7 @@ export const live: Deps = {
   session: async (req) => {   // an anonymous user has a token too; anything that does not check out is no session
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     if (!token) return null;
-    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
   earlyFriend: async (session, pin, itemTotal) => Number(await rpc("early_friend_for", { p_session: session, p_pin: pin, p_items: itemTotal })) || 0,
@@ -139,7 +140,7 @@ export const live: Deps = {
   menu: async (kitchenId) => await get(`menu_items?select=id,name,price_paise,available,veg&kitchen_id=eq.${kitchenId}`, anon()) as MenuRow[],
   swapPct: async () => {   // the admin's setting (migration 20261029100000); the default stands if it cannot be read
     try {
-      const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;   // settings is not public to read
+      const key = serverKey();   // settings is not public to read
       const rows = await get("settings?select=value&name=eq.swap_discount_pct&limit=1", headers(key));
       return rows.length && Number.isFinite(Number(rows[0].value)) ? Number(rows[0].value) : DEFAULT_SWAP_PCT;
     } catch { return DEFAULT_SWAP_PCT; }

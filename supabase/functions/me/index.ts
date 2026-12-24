@@ -1,6 +1,7 @@
 // Story #340: GET /me, PATCH /me and DELETE /me. The caller's own name and email, and the soft delete of the account.
 // The caller is read from the bearer token; nobody can name another user. The rules (a good name, a real email, a deleted account) are in the database.
 // DELETE hides the profile and stops the pings at once; the purge job (purge_deleted_accounts_v2, run later) removes the personal rows and the login.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
@@ -42,9 +43,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 // The real data sources: the login from the caller's own token; the profile functions with the service key.
 const live: Deps = (() => {
   const url = () => Deno.env.get("SUPABASE_URL")!;
-  const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const service = () => serverKey();
   const rpc = async (fn: string, body: Record<string, unknown>) => {
-    const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
     if (!res.ok) throw new Error("rpc failed");
     return await res.json();
   };
@@ -52,7 +53,7 @@ const live: Deps = (() => {
     session: async (req) => {
       const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
       if (!token) return null;
-      const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+      const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
       return res.ok ? ((await res.json()).id ?? null) : null;
     },
     get: (user) => rpc("profile_get_v2", { p_user: user }),

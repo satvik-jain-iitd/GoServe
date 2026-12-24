@@ -1,5 +1,6 @@
 // Story #343: GET /menu?kitchen=<uuid>. The menu of one kitchen: categories, collections, badges, sold-out and back-soon flags.
 // The data source is injected so the tests need no network; the real one reads menu_items with the caller's key under row level security.
+import { publicKey, keyHeaders } from "../_shared/server.ts";
 import { buildMenu, type DishRow } from "./menu.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -26,7 +27,7 @@ const live: Deps = {
   now: () => new Date(),
   rows: async (kitchenId) => {
     const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/menu_items?select=${COLUMNS}&kitchen_id=eq.${kitchenId}`, {
-      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}` },
+      headers: keyHeaders(publicKey(), false),
     });
     if (!res.ok) throw new Error("menu read failed");
     return await res.json();

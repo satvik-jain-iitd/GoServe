@@ -6,6 +6,7 @@
 // The log holds no typed text, no place text and no coordinates.
 // The Nominatim helpers below (makeNominatim, mapHits), the cache table and the one-a-second slot are DORMANT: kept, tested, not called by the handler.
 // The data sources are injected so the tests need no network.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { olaToken } from "../_shared/ola.ts";
@@ -136,7 +137,7 @@ export const makeNominatim = (fetchFn: typeof fetch = fetch) => async (q: string
 };
 
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const service = () => { const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; return { apikey: k, authorization: `Bearer ${k}`, "content-type": "application/json" }; };
+const service = () => { const k = serverKey(); return keyHeaders(k); };
 let kitchens: { at: number; rows: KitchenRow[] } | undefined;
 const kitchenRows = async (): Promise<KitchenRow[]> => {   // a minute of memory: the box is typed into, kitchens do not move that fast
   if (kitchens && Date.now() - kitchens.at < 60_000) return kitchens.rows;
@@ -151,7 +152,7 @@ const live: Deps = {
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     if (!token) return null;
-    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
   allow: allowCall,

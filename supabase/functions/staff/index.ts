@@ -1,5 +1,6 @@
 // Story #468: one person can own one kitchen and work in another. GET /staff/mine lists the caller's kitchens with their roles; POST /staff and DELETE /staff
 // let an admin add or remove ONE membership without touching the others. The caller is read from the bearer token; the admin check and every rule are in the database.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
@@ -46,9 +47,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 // The real data sources: the login from the caller's own token; the staff functions with the service key.
 const live: Deps = (() => {
   const url = () => Deno.env.get("SUPABASE_URL")!;
-  const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const service = () => serverKey();
   const rpc = async (fn: string, body: Record<string, unknown>) => {
-    const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
     if (!res.ok) throw new Error("rpc failed");
     return await res.json();
   };
@@ -56,7 +57,7 @@ const live: Deps = (() => {
     session: async (req) => {
       const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
       if (!token) return null;
-      const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+      const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
       return res.ok ? ((await res.json()).id ?? null) : null;
     },
     mine: (user) => rpc("my_kitchens_v2", { p_user: user }),

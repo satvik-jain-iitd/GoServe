@@ -8,7 +8,7 @@ var GS_ACTS = { ok: 1, ready: 1, coming: 1, on_it: 1, good: 1, not_good: 1, tell
 var GS_AGAIN = [5000, 5000];   // a ring sounds three times for each message; the server sends the next one after 15 seconds
 function gsWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function gsCall(name, body) {
-  return fetch(${JSON.stringify(supabaseUrl + "/rest/v1/rpc/")} + name, { method: 'POST', headers: { apikey: ${JSON.stringify(anonKey)}, Authorization: ${JSON.stringify("Bearer " + anonKey)}, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  return fetch(${JSON.stringify(supabaseUrl + "/rest/v1/rpc/")} + name, { method: 'POST', headers: { apikey: ${JSON.stringify(anonKey)}, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
 }
 // The newest message of each place on the phone, kept also when the alert was wiped away.

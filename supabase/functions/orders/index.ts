@@ -2,6 +2,7 @@
 // Story #347: POST /orders. Re-quote the cart (the only bill math, #345), compare with the price the customer saw, then place the order in one
 // database transaction (place_order_v3), which asks who places it (a person who signed in; two cash orders on the way at most) and checks the kitchen, the dishes, the add-ons and the item total again.
 // The same idempotency key answers the same order. The data sources are injected so the tests need no network.
+import { serverKey, keyHeaders } from "../_shared/server.ts";
 import { live as liveQuote, parse, runQuote, type Deps as QuoteDeps } from "../quote/index.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -92,33 +93,33 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 const live: Deps = {
   ...liveQuote,
   existing: async (session, key) => {
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const service = serverKey();
     const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/orders?select=${ORDER_FIELDS.join(",")}&session_id=eq.${encodeURIComponent(session)}&client_order_key=eq.${encodeURIComponent(key)}&limit=1`,
-      { headers: { apikey: service, authorization: `Bearer ${service}` } });
+      { headers: keyHeaders(service, false) });
     if (!res.ok) throw new Error("read failed");
     return (await res.json())[0] ?? null;
   },
   rate: async (order, session, food, rider, comment) => {
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const service = serverKey();
     const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/rate_order_v2`, {
-      method: "POST", headers: { apikey: service, authorization: `Bearer ${service}`, "content-type": "application/json" },
+      method: "POST", headers: keyHeaders(service),
       body: JSON.stringify({ p_order: order, p_session: session, p_food: food, p_rider: rider, p_comment: comment }),
     });
     if (!res.ok) throw new Error("rate failed");
     return await res.json();
   },
   place: async (session, key, kitchen, lines, address, itemTotal, bill, drop, instructions, pin, more) => {
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const service = serverKey();
     const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/place_order_v3`, {
-      method: "POST", headers: { apikey: service, authorization: `Bearer ${service}`, "content-type": "application/json" },
+      method: "POST", headers: keyHeaders(service),
       body: JSON.stringify({ p: { session, key, kitchen, lines, address, item_total: itemTotal, bill, drop_lat: drop?.lat ?? null, drop_lng: drop?.lng ?? null, instructions, pin, ...more } }),
     });
     if (!res.ok) throw new Error("place failed");
     return await res.json();
   },
   needsPoint: async () => {
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;   // settings is not public to read
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/settings?select=value&name=eq.order_needs_point&limit=1`, { headers: { apikey: service, authorization: `Bearer ${service}` } });
+    const service = serverKey();   // settings is not public to read
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/settings?select=value&name=eq.order_needs_point&limit=1`, { headers: keyHeaders(service, false) });
     if (!res.ok) throw new Error("read failed");
     return (await res.json())[0]?.value === true;   // no row: off
   },

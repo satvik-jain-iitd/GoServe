@@ -6,7 +6,7 @@
 // so the user id does not change and the guest orders stay with the account. A phone that already belongs to another user answers phone_in_use.
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
-import { callerIp, testServer } from "../_shared/server.ts";
+import { callerIp, testServer, serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 
 type Refusal = { ok: false; error: string; message: string };
 export type Deps = {
@@ -133,14 +133,14 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 
 // The real data sources. The database rules run with the service key; the login is read from the caller's own token; the link is the Auth admin API.
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const service = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const service = () => serverKey();
 const rpc = async (fn: string, body: Record<string, unknown>) => {
-  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify(body) });
   if (!res.ok) throw new Error("rpc failed");
   return await res.json();
 };
 const identify = async (token: string) => {
-  const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+  const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
   if (!res.ok) return null;
   const u = await res.json();
   return u?.id ? { id: u.id as string, anonymous: u.is_anonymous === true } : null;
@@ -152,7 +152,7 @@ const identify = async (token: string) => {
 const secret = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, anonKey: string) => async (userId: string, phone: string): Promise<{ ok: true; session: Session } | Refusal> => {
   const rpc = (name: string, body: Record<string, unknown>) =>
-    f(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    f(`${base}/rest/v1/rpc/${name}`, { method: "POST", headers: keyHeaders(serviceKey), body: JSON.stringify(body) });
   const clash: Refusal = { ok: false, error: "sign_in_clash", message: "Another sign-in for this number is in progress. Try again." };
   const pw = secret();
   // Once begin was sent, end runs unless begin clearly said "another grant is running" (reviewer, 6 Dec 2026): an answer that could not be read may come
@@ -192,18 +192,18 @@ const live: Deps = {
   ready: () => mobileReady({ OTP_SMS_PROVIDER: Deno.env.get("OTP_SMS_PROVIDER"), OTP_FIXED_CODE: Deno.env.get("OTP_FIXED_CODE") }),
   identify,
   owner: async (phone) => { const o = await rpc("otp_phone_owner_v2", { p_phone: phone }); return o?.id ? { id: o.id, staff: o.staff === true } : null; },
-  grant: (id, phone) => makeGrant(fetch, url(), service(), Deno.env.get("SUPABASE_ANON_KEY")!)(id, phone),
+  grant: (id, phone) => makeGrant(fetch, url(), service(), publicKey())(id, phone),
   sweep: async () => { await rpc("otp_grant_sweep_v1", {}); },
   emailState: (guest, email) => rpc("email_state_v1", { p_guest: guest, p_email: email }),
   signupCheck: (guest, email) => rpc("email_signup_check_v1", { p_guest: guest, p_email: email }),
   createUser: async (email, password) => {
-    const res = await fetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify({ email, password, email_confirm: true }) });
+    const res = await fetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: keyHeaders(service()), body: JSON.stringify({ email, password, email_confirm: true }) });
     if (res.ok) return { ok: true };
     if (/email_exists|already been registered/.test(await res.text())) return { ok: false, error: "email_in_use", message: "This email already has a GoServe account. Enter its password." };
     throw new Error("create failed");   // no body: it could echo the request
   },
   passwordGrant: async (email, password) => {
-    const res = await fetch(`${url()}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const res = await fetch(`${url()}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: publicKey(), "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
     const a = res.ok ? await res.json() : null;
     if (!a?.access_token || !a?.refresh_token) throw new Error("grant failed");
     return { ok: true, session: { access_token: a.access_token, refresh_token: a.refresh_token, expires_in: a.expires_in } };
@@ -218,7 +218,7 @@ const live: Deps = {
   sms: async () => false,
   check: (phone, code, person, ip) => rpc("otp_verify_v3", { p_phone: phone, p_code: code, p_person: person, p_ip: ip }),
   link: async (userId, phone) => {
-    const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify({ phone, phone_confirm: true }) });
+    const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: keyHeaders(service()), body: JSON.stringify({ phone, phone_confirm: true }) });
     if (res.ok) return { ok: true };
     if ((await res.text()).includes("users_phone_key")) return { ok: false, error: "phone_in_use", message: "This number already has a GoServe account." };
     throw new Error("link failed");
@@ -234,7 +234,7 @@ export const withFixedCode = (deps: Deps, env: () => FixedEnv, liveCustomers: ()
   },
 });
 const liveCustomers = async () => {
-  const res = await fetch(`${url()}/rest/v1/settings?select=value&name=eq.live_customers&limit=1`, { headers: { apikey: service(), authorization: `Bearer ${service()}` } });
+  const res = await fetch(`${url()}/rest/v1/settings?select=value&name=eq.live_customers&limit=1`, { headers: keyHeaders(service(), false) });
   if (!res.ok) throw new Error("read failed");
   return (await res.json())[0]?.value === true;
 };
