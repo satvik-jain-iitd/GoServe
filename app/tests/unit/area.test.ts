@@ -108,13 +108,13 @@ import { creditLicence, creditLine } from "../../src/lib/menu";
 
 describe("the menu's closed line and the photo credit (story #274)", () => {
   it("says one line, with or without an opening time", () => {
-    expect(closedCopy("11:00:00")).toEqual({ main: "Kitchen closed. Opens at 11:00 am.", sub: "Order from 11:00 am." });
-    expect(closedCopy(null)).toEqual({ main: "Kitchen closed.", sub: "Please look again soon." });
+    expect(closedCopy("11:00:00")).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts at 11:00 am." })   // CR-0084;
+    expect(closedCopy(null)).toEqual({ main: "The kitchen is closed", sub: "You can look at the menu. Ordering starts when it opens." });
     expect(clearedLine("18:00:00")).toBe("The kitchen just closed. Your bill was cleared. Order again from 6:00 pm.");
     expect(clearedLine(null)).toBe("The kitchen just closed. Your bill was cleared. Please look again soon.");
     expect(openingText("A", "07:30:00", true)).toBe("A is closed for a little while. Please look again soon.");   // the pin screen says the same
     expect(openingText("A", "07:30:00")).toBe("A is closed right now. It opens at 7:30 am.");
-    expect(closedCopy("07:30:00", true).main).toBe("Kitchen closed.");   // #452: no opening time in the middle of the day
+    expect(closedCopy("07:30:00", true).sub).toBe("You can look at the menu. Ordering starts when it opens.");   // #452: no opening time in the middle of the day
   });
   it("drops the File: name from the credit", () => {
     expect(creditLine("File:Butter chicken.jpg, Wikimedia Commons, CC BY-SA 4.0")).toBe("Photo: Wikimedia Commons, CC BY-SA 4.0");

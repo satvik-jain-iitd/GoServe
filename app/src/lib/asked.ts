@@ -5,7 +5,7 @@ import { distanceM, type Place } from "./addresses";
 export type Spot = { lat: number; lng: number; day: string; at: number; moving: boolean };
 const KEY = "gs-asked-spots";
 export const SPOTS_MAX = 20;
-export const ROUGH_M = 1000;   // a fix rougher than this raises no box
+export { ROUGH_M } from "./geo";
 export const MOVING_MPS = 5;   // 18 km an hour: faster than a walk
 export const MOVING_MS = 3 * 3600_000;
 

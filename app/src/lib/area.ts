@@ -1,5 +1,6 @@
 // Pin code to kitchen (story B2). The customer app asks for a pin code once, finds the open kitchen that serves it and shows that kitchen's menu.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { distanceM } from "./geo";
 import { insideHours, isOpenNow } from "./hours";
 
 export type AreaKitchen = { id: string; name: string; pin_codes: string[]; radius_m?: number; synthetic?: boolean; lat: number | null; lng: number | null; phone?: string | null; open: boolean; active: boolean; opens_at?: string | null; closes_at?: string | null };
@@ -13,11 +14,8 @@ export const isPin = (text: string): boolean => /^\d{6}$/.test(text);
 // Kitchens that serve the pin code: an open, active one wins. Several: the nearest to `from` when it is known, else the first by name.
 // Story #668: the customer's place, when they allowed location, decides between kitchens that serve the same pin; without it the name order decides.
 // Story #1102: the one rule (the same as supabase/functions/serviceability): a kitchen serves a place when it lists the pin OR the place is inside its radius. The active switch is not part of it (it decides open or paused). Shared cases: spec/serviceability_cases.json.
-const R = 6371008.8;
-const rad = (d: number) => (d * Math.PI) / 180;
-const metresApart = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => 2 * R * Math.asin(Math.sqrt(Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2));
 export const servesPlace = (k: AreaKitchen, pin: string, from?: { lat: number; lng: number }): boolean =>
-  k.pin_codes.includes(pin) || (!!from && k.lat !== null && k.lng !== null && metresApart(from, { lat: k.lat, lng: k.lng }) <= (k.radius_m ?? 3000));
+  k.pin_codes.includes(pin) || (!!from && k.lat !== null && k.lng !== null && distanceM(from, { lat: k.lat, lng: k.lng }) <= (k.radius_m ?? 3000));
 
 export function chooseKitchen(kitchens: AreaKitchen[], pin: string, from?: { lat: number; lng: number }, now: Date = new Date()): Area {
   const serving = kitchens.filter((k) => servesPlace(k, pin, from)).sort((a, b) => a.name.localeCompare(b.name));
@@ -28,7 +26,7 @@ export function chooseKitchen(kitchens: AreaKitchen[], pin: string, from?: { lat
     const paused = serving.some((k) => k.active && insideHours(k, now));   // inside its hours but switched off: "a little while", not "opens at 7:30 am" (#452)
     return { kind: "closed", id: first.id, name: first.name, opens_at: first.opens_at ?? null, ...(paused ? { paused: true as const } : {}) };
   }
-  const d = (k: AreaKitchen) => (from && k.lat !== null && k.lng !== null ? (k.lat - from.lat) ** 2 + (k.lng - from.lng) ** 2 : Infinity);
+  const d = (k: AreaKitchen) => (from && k.lat !== null && k.lng !== null ? distanceM(from, { lat: k.lat, lng: k.lng }) : Infinity);
   return { kind: "ok", kitchen: [...open].sort((a, b) => d(a) - d(b))[0] };
 }
 
@@ -47,11 +45,9 @@ export const openingClock = (t: string): string => {
 export const openingText = (name: string, opensAt: string | null, paused = false): string =>
   paused ? `${name} is closed for a little while. Please look again soon.` : opensAt ? `${name} is closed right now. It opens at ${openingClock(opensAt)}.` : `${name} is closed right now. Please try again later.`;
 
-// The menu's closed state (boards L1, story #619): the one fact and the one next step. A kitchen switched off, or with no opening time, has no time to name.
+// The menu's closed state (CR-0084): the fact, and that the menu can still be read. With an opening time the same line names it; a kitchen switched off has none to name.
 export const closedCopy = (opensAt: string | null, paused = false): { main: string; sub: string } =>
-  opensAt && !paused
-    ? { main: `Kitchen closed. Opens at ${openingClock(opensAt)}.`, sub: `Order from ${openingClock(opensAt)}.` }
-    : { main: "Kitchen closed.", sub: "Please look again soon." };
+  ({ main: "The kitchen is closed", sub: `You can look at the menu. Ordering starts ${opensAt && !paused ? `at ${openingClock(opensAt)}` : "when it opens"}.` });
 // Story #1162: the line on the menu when the kitchen closed under a customer who had items. The bill is cleared, so it says so and when to come back.
 export const clearedLine = (opensAt: string | null, paused = false): string =>
   `The kitchen just closed. Your bill was cleared. ${opensAt && !paused ? `Order again from ${openingClock(opensAt)}.` : "Please look again soon."}`;

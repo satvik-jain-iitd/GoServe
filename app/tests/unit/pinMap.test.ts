@@ -18,14 +18,14 @@ describe("stripsFor", () => {
     expect(stripsFor({ serve: { serviceable: true, kitchenM: 1230 }, here: null, pin: PIN })).toEqual([{ kind: "ready", text: "We deliver here" }]);   // story #1871: no km for the customer
     expect(stripsFor({ serve: { serviceable: true, kitchenM: 640 }, here: null, pin: PIN })[0].text).toBe("We deliver here");
   });
-  it("a pin no kitchen reaches gets the red strip", () => {
-    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: null, pin: PIN })).toEqual([{ kind: "error", text: "Not in our area yet" }]);
+  it("a pin no kitchen reaches gets the yellow line (CR-0099)", () => {
+    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: null, pin: PIN })).toEqual([{ kind: "warn", text: "We don't reach here yet" }]);
   });
   it("a pin far from the phone adds the warm strip with the distance, above the served one (board C6b)", () => {
     const far = stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 26.07, lng: 77.24 }, pin: PIN });
     expect(far.map((s) => s.kind)).toEqual(["warn", "ready"]);
     expect(far[0].text).toBe("Far from your current location");   // story #1871: words, no km
-    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 26.07, lng: 77.24 }, pin: PIN }).map((s) => s.text)).toEqual(["Far from your current location", "Not in our area yet"]);
+    expect(stripsFor({ serve: { serviceable: false, kitchenM: null }, here: { lat: 26.07, lng: 77.24 }, pin: PIN }).map((s) => s.text)).toEqual(["Far from your current location", "We don't reach here yet"]);
   });
   it("near the phone adds nothing; no answer yet adds nothing; never more than two", () => {
     expect(stripsFor({ serve: { serviceable: true, kitchenM: 900 }, here: { lat: 28.5501, lng: 77.2001 }, pin: PIN })).toHaveLength(1);

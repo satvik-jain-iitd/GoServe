@@ -1,16 +1,12 @@
 // Story #976: saved addresses of a customer (Home, Office, a parent's house). The rows are the customer's own (row level security); the order keeps its own copy of the text and pin.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { distanceM } from "./geo";
 
 export type SavedAddress = { id: string; label: string; address: string; pin: string; lat: number | null; lng: number | null; last_used_at: string; house?: string | null; landmark?: string | null };   // story 1421: house = the one box, kept whole
 export type Place = { lat: number; lng: number };
 export type NewAddress = { label: string; address: string; pin: string; lat?: number | null; lng?: number | null; house?: string; landmark?: string };
 
-const R = 6_371_000;
-export const distanceM = (a: Place, b: Place): number => {   // haversine: right to a metre or so over the distances that matter here
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-};
+export { distanceM } from "./geo";
 export const FAR_M = 2000;   // past this the phone is far from the delivery place: the Bill says how far (story 1548, rule 11; first story 1056)
 export const NEAR_M = 100;   // the start value of the setting address_near_m (story 1608: 100, it was 200): how near the phone must be to a saved address for it to be "here"
 

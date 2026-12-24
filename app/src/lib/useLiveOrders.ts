@@ -32,6 +32,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
           return;
         }
         const scope = appRole === "rider" ? riderScope(await ensureSession()) : scopeFor(kitchen, sessionId);
+        if (!alive) return;   // the screen went off while the login was read: listening now would leave a line open that nobody closes, and the next screen could not listen at all
         const reload = async () => {
           const rows = await fetchOrders(client, scope);
           if (alive) setOrders((cur) => rows.reduce(mergeOrder, cur));
