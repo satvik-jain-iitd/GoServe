@@ -21,7 +21,7 @@ export function nextSlide(at: number, here: readonly boolean[]): number {
   return at;
 }
 
-export function Reel({ slides = KITCHEN_SLIDES, run = true, cap, from }: { slides?: Slide[]; run?: boolean; cap?: ReactNode; from?: Food }) {   // cap: words of the screen itself in place of the photo's own (CR-0078)
+export function Reel({ slides = KITCHEN_SLIDES, run = true, cap, from, mark }: { mark?: string; slides?: Slide[]; run?: boolean; cap?: ReactNode; from?: Food }) {   // mark: a small yellow word on the first photo only (Today). cap: words of the screen itself in place of the photo's own (CR-0078)
   const list = slides.length ? slides : KITCHEN_SLIDES;
   const [{ at, was }, setShow] = useState<{ at: number; was: number | null }>(() => ({ at: Math.max(0, from ? list.findIndex((p) => p.src === foodUrl(from)) : 0), was: null }));
   const here = useRef<boolean[]>([]);
@@ -36,7 +36,8 @@ export function Reel({ slides = KITCHEN_SLIDES, run = true, cap, from }: { slide
   return (
     <div className="ui-reel" data-open-photo="" data-moves={moves || undefined} data-turned={was !== null || undefined} aria-hidden={cap ? undefined : true}>
       {list.map((p, i) => <img key={p.src} src={p.src} alt="" loading={i === at ? "eager" : "lazy"} decoding="async" className={i === at ? "on" : i === was ? "was" : undefined} onLoad={() => { here.current[i] = true; }} />)}
-      {cap ?? <p className="ui-reel-cap" key={at}>{s.line}<small>{s.under}</small></p>}
+      {cap ?? (s.line || s.under ? <p className="ui-reel-cap" key={at}>{s.line}{s.under && <small>{s.under}</small>}</p> : null)}
+      {mark && at === 0 && <span className="ui-tag">{mark}</span>}
       {list.length > 1 && <span className="ui-reel-bars" aria-hidden="true">{list.map((p, i) => <i key={p.src} className={i === at ? "on" : i < at ? "past" : undefined}><b /></i>)}</span>}
     </div>
   );

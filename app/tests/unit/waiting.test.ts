@@ -28,14 +28,14 @@ describe("the waiting screen (story 1999)", () => {
   });
 
   // Whole screen: the screen has nothing else to show yet. Part: one box on a screen that already shows the rest.
-  const WHOLE = ["App.tsx", "screens/MenuScreen.tsx", "screens/OrdersScreen.tsx", "screens/KitchenGate.tsx", "screens/KitchenScreen.tsx",
+  const WHOLE = ["App.tsx", "screens/OrdersScreen.tsx", "screens/KitchenGate.tsx", "screens/KitchenScreen.tsx",
     "screens/RiderGate.tsx", "screens/AdminNumbers.tsx"];
   it("Given a whole screen waits, when the app renders it, then no full-screen skeleton is used there", () => {
     for (const f of WHOLE) {
       expect(src(f), f).toMatch(/<Waiting( of="[a-z]+")? \/>/);
       expect(src(f), f).not.toMatch(/<div className="ui-pad"><Skeleton/);
     }
-    expect(src("screens/MenuScreen.tsx")).not.toMatch(/ui-tile-skel/);
+    expect(src("screens/MenuScreen.tsx")).toMatch(/<Shapes \/>/);   // CR-0084: the menu's own wait is grey shapes in the places of the photo, the names and the pictures
     expect(src("screens/RiderScreen.tsx")).not.toMatch(/return <div className="ui-pad"><Skeleton/);
   });
 

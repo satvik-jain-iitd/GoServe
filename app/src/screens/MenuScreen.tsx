@@ -1,24 +1,33 @@
 // The menu of the Ink v3 boards 02, 02a, 02b, 02c and 03 (story H10b, #193): header, greeting, thali hero, sections, filter sheet, dish sheet.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SHOW_KITCHEN_NAME } from "../lib/area";
 import { useBackCloses } from "../lib/back";
 import { categoryKey, filterDishes } from "../lib/browse";
 import { filterSectionsOf, sectionsOf, thalisOf } from "../lib/home";
+import type { KitchenFood } from "../lib/kitchenPage";
 import { creditLicence, creditLine, type Dish } from "../lib/menu";
 import { formatRupees } from "../lib/money";
 import { OfflineEmpty } from "./OfflineEmpty";
-import { ClearCross, DishPlate, Empty, Stepper, TabBar, VegMark, Waiting, useSheetFit } from "../ui";
+import { ClearCross, DishPlate, Empty, Stepper, TabBar, VegMark, useSheetFit } from "../ui";
+import { Icon } from "../ui/icons";
+import { Pair } from "../ui/Pair";
+import { Reel, type Slide } from "../ui/Reel";
+import { foodUrl } from "../ui/Ask";
 
 type Props = {
   dishes: Dish[] | null; fromCache: boolean; slow?: boolean; error: string | null; onRetry: () => void;
-  pin: string | null; kitchenName: string; openText: string; name: string; closed: { main: string; sub: string } | null; closedNote?: string | null; greetNote?: string | null;   // story 1162: the kitchen closed under a bill, which was cleared. greetNote (story 1540): one short line in place of the greeting, so nothing on the menu moves
+  pin: string | null; kitchenName: string; name: string; closed: { main: string; sub: string } | null; closedNote?: string | null; greetNote?: string | null;   // story 1162: the kitchen closed under a bill, which was cleared. greetNote (story 1540): one short line in place of the greeting, so nothing on the menu moves
   tellMe: "idle" | "busy" | "done"; tellMeError: string | null; onTellMe: () => void;   // #718: ask for one push when the closed kitchen opens
   qty: Record<string, number>; cartCount: number; cartTotal: number;
   onAdd: (id: string) => void; onChange: (id: string, delta: number) => void; onOpenCart: () => void;
   onChangePin: () => void; onOrders: () => void;
   capsule?: ReactNode;   // story 1895: the live-order capsule, just above the tabs and the cart bar
   address: string; label: string; photo: string | null; onProfile: () => void;   // story #975: the top area and the circle
+  todayPhoto?: string | null; banner?: Slide[] | null;   // CR-0074: today's real photo from the kitchen that serves the customer, then the common set from Admin, Menu banner photos
+  top?: string | null;   // the dish most people ordered here (CR-0053), or null while there are too few orders to say so
+  food?: KitchenFood | null; onAboutFood?: () => void;   // CR-0187: who cooks it and under which licence
 };
+// The common banner set until the admin has made one: the four photos that ship with the app.
+const BANNER: Slide[] = (["tadka", "roti", "dal", "tray"] as const).map((f) => ({ src: foodUrl(f), line: "", under: "" }));
 
 const FunnelIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>;
 
@@ -80,13 +89,24 @@ export function MenuScreen(p: Props) {
   const view = useFirstView(p.dishes !== null, firstUrls);
   const closed = p.closed !== null;
   const empty = p.dishes !== null && all.length === 0 && !p.error;   // story 891, board M7: the server answered and the kitchen has no dishes yet
-  const add = (d: Dish) => (closed ? null : <button type="button" className="ui-btn" aria-label={`Add ${d.name}`} onClick={() => p.onAdd(d.id)}>Add</button>);   // story #1160 (owner, 9 Nov): a closed kitchen shows no Add at all
+  const plain = query.trim() === "" && cats.length === 0;   // the whole menu: today's thali stands under the banner; a search or a filter shows every match as a row
+  // A closed kitchen has no banner and no thali on top, so its thali stands after the other rows: the whole menu can still be read (CR-0084).
+  const every = filterSectionsOf(shown), isThali = (x: { dishes: Dish[] }) => x.dishes.some((d) => d.id === thali.veg?.id || d.id === thali.nonveg?.id);
+  const rowsOf = closed ? [...every.filter((x) => !isThali(x)), ...every.filter(isThali)] : plain ? sections : every;
+  // CR-0053: Add is a round + on the photo's corner; with a count it turns into the counter, and at 0 back into the +. A closed kitchen shows no Add at all (story #1160).
+  const add = (d: Dish) => (closed ? null : <button type="button" className="ui-add" aria-label={`Add ${d.name}`} onClick={() => p.onAdd(d.id)}><Icon name="plus" size={20} stroke={2.8} /></button>);
   if (p.dishes === null && p.error) return <OfflineEmpty onRetry={p.onRetry} />;   // story #637, board M6: nothing saved and no connection
   const control = (d: Dish) => d.available === false ? <span className="ui-stamp placed small" aria-label="Sold out for today">Sold out</span>
     : (p.qty[d.id] ?? 0) > 0 && !closed ? <Stepper label={d.name} value={p.qty[d.id]} onChange={(n) => p.onChange(d.id, n - p.qty[d.id])} /> : add(d);
+  const slides: Slide[] = [...(p.todayPhoto ? [{ src: p.todayPhoto, line: "", under: "" }] : []), ...(p.banner?.length ? p.banner : BANNER)].slice(0, 6);
+  const told = p.closedNote ?? p.greetNote ?? (p.fromCache ? (p.slow ? "GoServe is slow right now. Showing the menu you saw last." : "No connection. Showing the menu you saw last.") : null);
+  const soon = view.ready && empty;
+  const dock = soon ? (p.tellMe === "done" ? <p role="status" className="ui-dock-line">We will tell you when the menu is ready.</p>
+      : <Pair label="The menu is on its way" parts={[{ icon: "pin", word: "Change", say: "Change location", onClick: p.onChangePin }, { icon: "bell", word: "Tell me", say: "Tell me when the menu is ready", kind: "main", busy: p.tellMe === "busy", onClick: p.onTellMe }]} />)
+    : closed ? (p.tellMe === "done" ? <p role="status" className="ui-dock-line">We will tell you when it opens.</p> : <Pair label="The kitchen is closed" parts={[{ icon: "bell", word: "Tell me when it opens", kind: "main", busy: p.tellMe === "busy", onClick: p.onTellMe }]} />) : null;
   return (
     <>
-      <header className="ui-top">
+      <header className={(closed || soon || plain) && !told ? "ui-top" : "ui-top round"}>
         <button type="button" className="ui-where" title="Change the delivery address" onClick={p.onChangePin}>
           <span className="ui-where-label"><svg className="ui-pin-svg" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>{p.label}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></span>
           <span className="ui-where-line">{where}</span>
@@ -105,53 +125,34 @@ export function MenuScreen(p: Props) {
         </div>
       </header>
       <div className={p.capsule ? "ui-scroll capsule-room" : "ui-scroll"} aria-busy={!view.ready && !p.error ? true : undefined} aria-label={!view.ready && !p.error ? "Loading the menu" : undefined}>
-        <div className="ui-greet">
-          {p.greetNote ? <h2 role="status" className="ui-greet-line">{p.greetNote}</h2>
-            : (SHOW_KITCHEN_NAME ? p.kitchenName : "") || p.openText ? <h2 className="ui-greet-line">{[SHOW_KITCHEN_NAME ? p.kitchenName : "", p.openText].filter(Boolean).join(" · ")}</h2> : null}
-        </div>
-        {p.closedNote && <p role="status" className="ui-closed-note">{p.closedNote}</p>}
-        {closed && (
-          <div className="ui-closed">
-            <span className="ui-stamp placed small">Closed</span>
-            <div><p className="ui-closed-main">{p.closed?.main}</p><p className="ui-closed-sub">{p.closed?.sub}</p></div>
+        {told && <div className={closed || soon || plain ? "ui-told-band on" : "ui-told-band"}><p role="status" className="ui-yellow">{told}</p></div>}
+        {(closed || soon || plain) && <div className={`ui-under menu${closed || soon ? " card" : !view.ready ? " wait" : ""}`} aria-hidden="true" data-open-top="" />}
+        {(closed || soon) && (
+          <div className="ui-state">
+            <span className="ui-stamp placed small">{soon ? "Soon" : "Closed"}</span>
+            <div><p>{soon ? "The menu is on its way" : p.closed?.main}</p><span>{soon ? "The kitchen is still adding its dishes." : p.closed?.sub}</span></div>
           </div>
         )}
-        {closed && (
-          <div className="ui-closed-ask">
-            {p.tellMe === "done" ? <p role="status">We will tell you when it opens.</p>
-              : <button type="button" className="ui-btn small" disabled={p.tellMe === "busy"} onClick={p.onTellMe}>Tell me when it opens</button>}
-            {p.tellMeError && <p role="alert" className="ui-closed-sub">{p.tellMeError}</p>}
-          </div>
-        )}
-        {p.fromCache && <p role="status" className="ui-offline">{p.slow ? "GoServe is slow right now. Showing the menu you saw last." : "No connection. Showing the menu you saw last."}</p>}
-        {!view.ready && !p.error && (view.late ? <Loading /> : null)}
-        {view.ready && (thali.veg || thali.nonveg) && <Hero veg={thali.veg} nonveg={thali.nonveg} closed={closed} qty={p.qty} onAdd={p.onAdd} onChange={p.onChange} />}
-        {view.ready && empty && (
-          <div className="ui-menu-empty" data-testid="menu-empty">
-            <div className="ui-menu-empty-row">
-              <span className="ui-stamp placed small">Soon</span>
-              <div>
-                <h2>No dishes on the menu yet.</h2>
-                <p>{p.kitchenName || "This kitchen"} is still adding its dishes. Nothing to order right now.</p>
-              </div>
-            </div>
-            {p.tellMe === "done" ? <p role="status">We will tell you when the menu is ready.</p>
-              : <button type="button" className="ui-btn ghost" disabled={p.tellMe === "busy"} onClick={p.onTellMe}>Tell me when the menu is ready</button>}
-            {p.tellMeError && <p role="alert" className="ui-meta">{p.tellMeError}</p>}
-          </div>
-        )}
-        {empty && <p className="ui-menu-empty-note mono">Nothing listed yet.</p>}
+        {!view.ready && !p.error && (view.late ? <Shapes /> : null)}
+        {view.ready && !closed && !empty && plain && <Banner slides={slides} today={!!p.todayPhoto} />}
+        {view.ready && plain && !closed && [thali.veg, thali.nonveg].map((d) => d && (
+          <section key={d.id} className="ui-thali-row" aria-label="Today's thali">
+            <div><h3>{d.veg !== undefined && <VegMark veg={d.veg} />}{d.name}</h3><p className="ui-price">{formatRupees(d.price_paise)}</p></div>
+            {control(d)}
+          </section>
+        ))}
         {p.dishes !== null && all.length > 0 && shown.length === 0 && <div className="ui-pad"><Empty title="Nothing matches" hint="Try another word or clear the filters." /></div>}
-        {(view.ready ? sections : []).map((s) => (
+        {(view.ready ? rowsOf : []).map((s) => (
           <div key={s.id}>
             <div className="ui-section"><h2 id={s.id}>{s.title}</h2></div>
             <div className={closed ? "ui-list closed-grey" : "ui-list"}>
               {s.dishes.map((d) => (
                 <article key={d.id} className={d.available === false ? "ui-tile sold" : "ui-tile"}>
                   <button type="button" className="ui-photo-btn" aria-label={`${d.name} details`} onClick={() => setDish(d)}>
-                    <Photo src={d.image_url} cls="ui-photo" lazy={(rank.get(d.id) ?? 9) >= 2} box={76} gate={(rank.get(d.id) ?? 9) < FIRST_VIEW} />
+                    <Photo src={d.image_url} cls="ui-photo" lazy={(rank.get(d.id) ?? 9) >= 2} box={132} gate={(rank.get(d.id) ?? 9) < FIRST_VIEW} />
                   </button>
                   <div className="ui-tile-body">
+                    {p.top === d.id && <span className="ui-most">Most ordered</span>}
                     <h3>{d.veg !== undefined && <VegMark veg={d.veg} />}{d.name}</h3>
                     {d.description && <p className="ui-meta">{d.description}</p>}
                     <p className="ui-price">{formatRupees(d.price_paise)}</p>
@@ -162,14 +163,16 @@ export function MenuScreen(p: Props) {
             </div>
           </div>
         ))}
+        {view.ready && plain && p.food?.fssai && shown.length > 0 && (
+          <p className="ui-cooked">{`Cooked at ${p.food.name} · FSSAI ${p.food.fssai}`}<button type="button" className="ui-link" onClick={p.onAboutFood}>About your food ›</button></p>
+        )}
       </div>
-      {empty && <div className="ui-menu-empty-foot"><button type="button" className="ui-btn ghost big" onClick={p.onChangePin}>Try another pin code</button></div>}
       {p.capsule}   {/* story 1895: a zero-height slot, so the capsule floats 12 px above the cart bar when it shows, else above the tabs */}
-      {p.cartCount > 0 && !closed && (   // story #1160: no View bill bar while the kitchen is closed
-        <div className="ui-sticky float">
-          <button type="button" className="ui-btn bar" aria-label={`View bill (${p.cartCount}) · ${formatRupees(p.cartTotal)}`} onClick={p.onOpenCart}>
-            <span className="mono">{p.cartCount} {p.cartCount === 1 ? "item" : "items"} · {formatRupees(p.cartTotal)}</span><span className="verb">View bill ›</span>
-          </button>
+      {dock && <div className="ui-dock">{p.tellMeError && <p role="alert" className="ui-ask-line">{p.tellMeError}</p>}{dock}</div>}
+      {p.cartCount > 0 && !closed && !soon && (   // CR-0072: the count and the amount stand above the button, never inside it
+        <div className="ui-dock ui-cart">
+          <p className="mono" id="cart-line">{`${p.cartCount} ${p.cartCount === 1 ? "item" : "items"} · ${formatRupees(p.cartTotal)}`}</p>
+          <button type="button" className="ui-btn big" aria-label={`${p.cartCount} ${p.cartCount === 1 ? "item" : "items"}, ${formatRupees(p.cartTotal)}. View bill`} onClick={p.onOpenCart}>View bill ›</button>
         </div>
       )}
       <TabBar current="menu" onMenu={() => undefined} onOrders={p.onOrders} />
@@ -177,7 +180,7 @@ export function MenuScreen(p: Props) {
         <FilterSheet count={shown.length} total={all.length} vegOnly={vegOnly} onVeg={setVegOnly}
           sections={filterSectionsOf(all)} ticked={cats} onTick={(k, on) => setCats((cur) => (on ? [...cur, k] : cur.filter((x) => x !== k)))} onClear={() => setCats([])} onClose={() => setFilterOpen(false)} />
       )}
-      {dish && <DishSheet dish={dish} closed={closed} qty={p.qty[dish.id] ?? 0} onAdd={(n) => { for (let i = 0; i < n; i++) p.onAdd(dish.id); setDish(null); }} onClose={() => setDish(null)} />}
+      {dish && <DishSheet dish={dish} closed={closed} onAdd={(n) => { for (let i = 0; i < n; i++) p.onAdd(dish.id); setDish(null); }} onClose={() => setDish(null)} />}
     </>
   );
 }
@@ -202,44 +205,27 @@ function Photo({ src, cls, alt = "", lazy, box, gate }: { src: string | null; cl
   return <img className={cls} src={src} alt={alt} loading={lazy === undefined ? undefined : lazy ? "lazy" : "eager"} decoding={box ? "async" : undefined} width={box} height={box} onError={() => setFailed(true)} />;
 }
 
-function Loading() {
-  return <Waiting of="menu" />;   // story 1999: the menu with nothing to show yet is a whole-screen wait
-}
-
-function Hero({ veg, nonveg, closed, qty, onAdd, onChange }: { veg?: Dish; nonveg?: Dish; closed: boolean; qty: Record<string, number>; onAdd: (id: string) => void; onChange: (id: string, delta: number) => void }) {
-  // Story #608: the thali card has the same Add and stepper as every other dish.
-  const page = (d: Dish, id: string) => (
-    <div className="page" id={id} key={id}>
-      <div className="photo"><Photo src={d.image_url} alt={d.name} /><span className="ui-tag">Today</span></div>
-      <div className="body">
-        <div><h3>{d.veg !== undefined && <VegMark veg={d.veg} />}{d.name}</h3><p className="price-pair"><span className="ui-price">{formatRupees(d.price_paise)}</span></p></div>
-        {closed ? null : (qty[d.id] ?? 0) > 0
-          ? <Stepper label={d.name} value={qty[d.id]} onChange={(n) => onChange(d.id, n - qty[d.id])} />
-          : <button type="button" className="ui-btn" aria-label={`Add ${d.name}`} onClick={() => onAdd(d.id)}>Add</button>}
-      </div>
+// CR-0084, CR-0149: grey shapes stand where the photo, the names and the pictures will be. The address and the search work already.
+function Shapes() {
+  return (
+    <div className="ui-shapes" role="status" aria-label="Loading the menu">
+      <i className="photo" /><i className="name" />
+      {[0, 1, 2, 3].map((k) => <div key={k}><span><i /><i /><i /><i /></span><i className="pic" /></div>)}
     </div>
   );
-  // Story 779: the switch follows the page that is showing, so a swipe moves the tint too (the owner, 3 Nov: it did not follow the swipe).
-  const [side, setSide] = useState<"veg" | "nonveg">("veg");
-  return (
-    <section className={closed ? "ui-hero closed-grey" : "ui-hero"} aria-label="Today's thali">
-      {veg && nonveg && (
-        <nav className="ui-seg" aria-label="Veg or non-veg thali">
-          <a href="#thali-veg" className={side === "veg" ? "on" : ""} aria-label="Veg thali"><VegMark veg /></a>
-          <a href="#thali-nonveg" className={side === "nonveg" ? "nonveg on" : "nonveg"} aria-label="Non-veg thali"><VegMark veg={false} /></a>
-        </nav>
-      )}
-      <div className="pager" onScroll={(e) => { const el = e.currentTarget; if (veg && nonveg) setSide(el.scrollLeft > el.clientWidth / 2 ? "nonveg" : "veg"); }}>{veg && page(veg, "thali-veg")}{nonveg && page(nonveg, "thali-nonveg")}</div>
-    </section>
-  );
 }
 
-function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+// CR-0053, CR-0074: the moving banner. The first photo is today's own from the kitchen, marked Today; Admin's set always plays after it.
+function Banner({ slides, today }: { slides: Slide[]; today: boolean }) {
+  return <section className="ui-banner" aria-label="From our kitchen"><Reel slides={slides} mark={today ? "Today" : undefined} /></section>;
+}
+
+function Modal({ label, onClose, children, cls }: { label: string; onClose: () => void; children: React.ReactNode; cls?: string }) {
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
   useBackCloses(true, onClose);   // story 1396: the phone's Back closes the sheet
   return (
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
-      <section role="dialog" aria-modal="true" aria-label={label} className="ui-sheet ui-sheet-flush" onClick={(e) => e.stopPropagation()}>{children}</section>
+      <section role="dialog" aria-modal="true" aria-label={label} className={`ui-sheet${cls ? ` ${cls}` : ""}`} onClick={(e) => e.stopPropagation()}>{children}</section>
     </div>
   );
 }
@@ -264,30 +250,28 @@ function FilterSheet({ count, total, vegOnly, onVeg, sections, ticked, onTick, o
             </label>
           );
         })}
-        <a href="#" className={`mono ui-clear${ticked.length ? "" : " off"}`} onClick={(e) => { e.preventDefault(); onClear(); }}>Clear all</a>
       </div>
-      <button type="button" className="ui-btn big" onClick={onClose}>Show dishes</button>
+      <Pair label="Filter" parts={[{ icon: "close", word: "Clear", say: "Clear the filters", off: ticked.length === 0 && !vegOnly, onClick: () => { onClear(); onVeg(false); } }, { icon: "check", word: "Show dishes", kind: "main", onClick: onClose }]} />
     </Modal>
   );
 }
 
-function DishSheet({ dish, closed, qty, onAdd, onClose }: { dish: Dish; closed: boolean; qty: number; onAdd: (n: number) => void; onClose: () => void }) {
-  const [n, setN] = useState(Math.max(1, qty ? 1 : 1));
+function DishSheet({ dish, closed, onAdd, onClose }: { dish: Dish; closed: boolean; onAdd: (n: number) => void; onClose: () => void }) {
+  const [n, setN] = useState(1);
   return (
-    <Modal label={dish.name} onClose={onClose}>
-      <Photo src={dish.image_url} cls="ui-dish-photo" />
+    <Modal label={dish.name} onClose={onClose} cls="ui-dish">
+      <div className="ui-dish-top"><Photo src={dish.image_url} cls="ui-dish-photo" /><button type="button" className="ui-dish-x" aria-label="Close" onClick={onClose}><Icon name="close" stroke={2.2} /></button></div>
       <div className="ui-dish-body">
         <div className="ui-dish-head"><h2>{dish.veg !== undefined && <VegMark veg={dish.veg} size={14} />}{dish.name}</h2><span className="ui-dish-price">{formatRupees(dish.price_paise * n)}</span></div>
         <p className="ui-kicker">{dish.veg === undefined ? "" : dish.veg ? "Veg" : "Non-veg"}{dish.category ? ` · ${dish.category}` : ""}</p>
-        {dish.description && <p className="ui-meta">{dish.description}</p>}
+        {dish.description && <p className="ui-dish-words">{dish.description}</p>}
         {dish.image_credit && <CreditLine credit={dish.image_credit} />}
-        {!closed && <div className="ui-dish-count"><span className="ui-kicker">How many</span><Stepper label={dish.name} value={n} min={1} onChange={setN} /></div>}
-      </div>
-      <div className="ui-dish-act">
-        <div className="ui-row-pair">   {/* story 1694: a half and half pair, Close left, Add last on the right; closed, Close alone fills the row */}
-          <button type="button" className="ui-btn ghost big" onClick={onClose}>Close</button>
-          {!closed && <button type="button" className="ui-btn big" onClick={() => onAdd(n)}>Add</button>}
-        </div>
+        {closed || dish.available === false ? <p role="status" className="ui-dock-line">{dish.available === false ? "Sold out for today" : "Ordering starts when the kitchen opens"}</p> : (
+          <div className="ui-pair ui-dish-bar" role="group" aria-label={`How many ${dish.name}`}>   {/* CR-0085: the counter and Add are one bar, half and half */}
+            <span className="ui-count-half"><button type="button" aria-label={`Less ${dish.name}`} aria-disabled={n <= 1 || undefined} onClick={() => setN((v) => Math.max(1, v - 1))}>−</button><output aria-label={`Quantity of ${dish.name}`}>{n}</output><button type="button" aria-label={`More ${dish.name}`} aria-disabled={n >= 20 || undefined} onClick={() => setN((v) => Math.min(20, v + 1))}>+</button></span>
+            <button type="button" className="main" onClick={() => onAdd(n)}><Icon name="bag" /><span>Add</span></button>
+          </div>
+        )}
       </div>
     </Modal>
   );

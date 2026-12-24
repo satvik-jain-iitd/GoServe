@@ -12,10 +12,13 @@ import { loadMenu, MENU_KEY, type Dish } from "./lib/menu";
 import { chooseKitchen, fetchKitchens, loadArea, closedCopy, clearedLine, openingText, resolveArea, shownArea, isPin, type Area } from "./lib/area";
 import { clearPlace, HERE, herePlace, isHere, loadPlace, pointOf, savePlace, type StoredPlace } from "./lib/place";
 import { AreaScreen } from "./screens/AreaScreen";
+import { fetchKitchenPage, fetchWelcome, NO_PAGE, savedPage, savedWelcome, type KitchenPage } from "./lib/kitchenPage";
+import { AboutFood } from "./screens/AboutFood";
 import { AlertsAsk } from "./screens/AlertsAsk";
 import { Opening } from "./ui/Opening";
 import { LocationOffSheet } from "./screens/LocationOffSheet";
 import { WhereToDeliver } from "./screens/WhereToDeliver";
+import { tooRough } from "./lib/geo";
 import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
 import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
@@ -589,7 +592,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const hereAt = useRef<{ at: Place; hit?: PlaceHit } | null>(null);
   const [hereError, setHereError] = useState<string | null>(null);
   const [openingMenu, setOpeningMenu] = useState(false);
-  async function openMenuAt(at: Place, hit?: PlaceHit) {
+  // CR-0081. A place picked from the search is a point; the phone's own reading is one only when it is fine enough. A rough one ("Approximate") can lie in another kitchen's area,
+  // so it opens the map there and the customer sets the pin.
+  async function openMenuAt(at: Place & { accuracy?: number | null }, hit?: PlaceHit) {
+    if (!hit && tooRough(at.accuracy)) return setPinMap({ center: at });
     hereAt.current = { at, hit };
     setOpeningMenu(true);
     const looked = hit ? null : findAddress(at.lat, at.lng);
@@ -1132,6 +1138,18 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // Design review, SCREEN-001. Card CR-0002: a check that cannot reach the server is not an answer about the login: the no-internet screen shows and a sign-in
   // is kept. CR-0049 (24 Dec 2026): the same on a phone with no sign-in, where the welcome could only have offered a way that leaves for the browser's offline page.
   // Card CR-0001: Try again asks afresh.
+  // CR-0051, 0053, 0074, 0187: the photos and the words beside the menu, and the welcome's own photos. Read once per open; what was read last shows until then.
+  const [aboutFood, setAboutFood] = useState(false);
+  const [kitchenPage, setKitchenPage] = useState<KitchenPage>(NO_PAGE);
+  useEffect(() => {
+    if (lock !== "customer" || !areaKitchenId) return void setKitchenPage(NO_PAGE);
+    let alive = true;
+    setKitchenPage(savedPage(areaKitchenId));
+    void fetchKitchenPage(getClient(), areaKitchenId).then((v) => { if (alive && v) setKitchenPage(v); });
+    return () => { alive = false; };
+  }, [lock, areaKitchenId]);
+  const [welcome] = useState(() => (lock === "customer" ? savedWelcome() : []));   // a new list shows at the next open: nothing changes under the eyes of a person who reads
+  useEffect(() => { if (lock === "customer") void fetchWelcome(getClient()); }, [lock]);
   const [startFail, setStartFail] = useState(false);
   const [startTry, setStartTry] = useState(0);
   function retryStart() { setStartFail(false); setSignedIn(null); setStartTry((n) => n + 1); setMenuTry((n) => n + 1); }
@@ -1321,14 +1339,14 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const film = useRef<"box" | "pin">(wall && !introSeen() ? "box" : "pin").current;
   const start = useStart(starting || (wall && !startFail && waitingForAddresses), startTry);
   const customerScreen = wall && startFail ? <OfflineEmpty onRetry={retryStart} /> : starting ? null : wall && signedIn === false ? (
-    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true, google: googleWay }} note={lostNote ? LOST_NOTE : null} still={start.show} from={film === "box" ? "tray" : undefined}
+    <OtpSheet phone={phone} ways={{ email: emailWay, mobile: gate && mobileReady === true, google: googleWay }} note={lostNote ? LOST_NOTE : null} slides={welcome} still={start.show} from={film === "box" ? "tray" : undefined}
       onVerified={(p) => { if (p) { setPhone(p); setSavedPhone(p); setVerified(true); } setLostNote(false); setSignedIn(true); }} />
   ) : pinMap && !focusSearch ? (
     <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}
       onSave={async (a) => { const e = pinMap.edit, r = pinMap.recent; if (!e && needArea) setSettingUp(true); if (e) await saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else await saveNew(a); setPinMap(null); }} />
   ) : pinMap ? deliverTo : farPick ? (
-    <NoKitchen address={farPick.address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => undefined}
+    <NoKitchen address={farPick.address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} slides={welcome} onTell={() => undefined}
       onChange={() => { const at = farPick.at; setFarPick(null); setAreaAsk("idle"); setPinMap({ center: at }); }} />
   ) : settingUp && !areaError && !(pin && area?.kind === "none") ? (   // a failed read or no kitchen here: the screens for those show at once
     <AreaScreen busy={looking} error={areaError} onRetry={() => undefined} onHere={() => undefined} onSearch={() => undefined}
@@ -1338,7 +1356,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   ) : needArea && !known && !alertsAsked && reminder === "ask" ? (   // story 1529: the alerts ask is part of the first open, so it goes by the same mark
     <AlertsAsk busy={askingAlerts} error={firstAlertsFailed ? ALERTS_FAILED : null} onTurnOn={() => void turnOnFirst()} onNotNow={markAsked} />
   ) : needArea && pin && area?.kind === "none" ? (
-    <NoKitchen address={isHere(where) ? where?.near ?? "" : address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
+    <NoKitchen address={isHere(where) ? where?.near ?? "" : address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} slides={welcome} onTell={() => void tellMeWhenWeCome()} onSaved={saved?.length ? () => setStep("deliver") : undefined}
       onChange={() => { const at = from; changeArea(); if (at) setPinMap({ center: at }); else openAtStart(); }} />
   ) : needArea ? (
     <AreaScreen busy={looking || openingMenu} error={areaError ?? hereError} onRetry={() => (hereError && hereAt.current ? void openMenuAt(hereAt.current.at, hereAt.current.hit) : readAgain())}   // story 1528: no typed place; a kitchen that could not be read is read again
@@ -1349,12 +1367,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
           <MenuScreen dishes={menu?.dishes ?? null} fromCache={menu?.fromCache ?? false} slow={menu?.slow ?? false} error={menuError} onRetry={() => setMenuTry((n) => n + 1)}
             pin={pin} name={name} qty={cart} cartCount={count} cartTotal={total}
             kitchenName={kitchenName}
-            openText={shown?.kind === "ok" ? openTill(shown.kitchen.closes_at) : ""}
+            todayPhoto={kitchenPage.today} banner={kitchenPage.banner} top={kitchenPage.top} food={kitchenPage.food} onAboutFood={() => setAboutFood(true)}
             closed={shown?.kind === "closed" ? closedCopy(shown.opens_at, shown.paused === true) : null} closedNote={closedNote === BILL_CLEARED_LINE ? null : closedNote} greetNote={closedNote === BILL_CLEARED_LINE ? closedNote : moved && !moved.seen ? KITCHEN_CHANGED_MENU : null}
             tellMe={tellMe} tellMeError={tellMeError} onTellMe={tellMeWhenOpen}
             onAdd={(id) => setCart((c) => addDish(c, id))} onChange={(id, d) => setCart((c) => changeQty(c, id, d))} onOpenCart={() => { setError(null); setStep("bill"); }}
             capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? "" : address} label={isHere(where) ? HERE : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
+        {step === "menu" && aboutFood && kitchenPage.food && <AboutFood food={kitchenPage.food} onBack={() => setAboutFood(false)} />}
         {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
         {step === "account" && (
           <AccountScreen far={far} photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone}
