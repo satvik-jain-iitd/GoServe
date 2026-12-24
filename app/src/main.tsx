@@ -19,9 +19,8 @@ import { listenShell } from "./lib/shellBridge";
 import { startWorker } from "./lib/phone";
 import { leavePhone } from "./lib/useAlerts";
 
-// Our own pages (24 Dec 2026): the health page and the style guide are for us and the tests. The flag is a constant of the build, so a release build drops these two lines
-// and never holds their code. Anything that reaches a phone can be read there; what must stay ours stays on the server.
-const HealthScreen = __INTERNAL_PAGES__ ? lazy(() => import("./screens/HealthScreen").then((m) => ({ default: m.HealthScreen }))) : null;
+// Our own page (24 Dec 2026): the style guide is for us and the tests. The flag is a constant of the build, so a release build drops this line
+// and never holds its code. Anything that reaches a phone can be read there; what must stay ours stays on the server.
 const Styleguide = __INTERNAL_PAGES__ ? lazy(() => import("./ui/Styleguide").then((m) => ({ default: m.Styleguide }))) : null;
 
 // Glass layer: a phone with under 2 GB gets today's solid colours (ui.css, @layer gs-glass). Chrome only; other browsers keep glass.
@@ -42,7 +41,7 @@ if (typeof window !== "undefined" && roleFromPath(window.location.pathname) === 
   try { getClient().auth.onAuthStateChange((event) => { if (event === "SIGNED_IN" && claimDevice(window.localStorage, true)) startOver(); }); } catch { /* no client (a page without the backend): nothing to watch */ }
 }
 const path = window.location.pathname;
-const Internal = path.replace(/\/$/, "") === "/health" ? HealthScreen : styleguideOn(path, import.meta.env.VITE_STYLEGUIDE) ? Styleguide : null;
+const Internal = styleguideOn(path, import.meta.env.VITE_STYLEGUIDE) ? Styleguide : null;
 const role = roleFromPath(path);
 if (role) document.title = roleTitle(role);
 if (role && role !== "ops") { void startWorker(role); beforeSignOut(() => leavePhone(role)); }   // each app has its own worker, so its alerts carry its own name

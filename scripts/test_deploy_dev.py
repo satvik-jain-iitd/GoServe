@@ -17,7 +17,8 @@ class DeployDev(unittest.TestCase):
 
     def test_the_dev_build_gets_its_public_keys_from_secrets(self):
         # Story #48: the app reads these at build time. They are public by design (ADR-009), but kept in secrets so dev and prod can differ.
-        for k in ("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_ORDER_URL", "VITE_DEMO_TOKEN"):
+        self.assertNotIn("DEMO_TOKEN", self.text)   # 24 Dec 2026: no webhook token in a page any more
+        for k in ("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"):
             self.assertIn(f"{k}: ${{{{ secrets.{k} }}}}", self.text)
 
     def test_any_path_such_as_health_serves_the_app(self):

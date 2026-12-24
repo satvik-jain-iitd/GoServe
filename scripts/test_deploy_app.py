@@ -23,7 +23,8 @@ class DeployApp(unittest.TestCase):
 
     def test_the_prod_build_gets_its_own_keys_from_prod_secrets(self):
         # Story #78: the dev build uses VITE_* secrets (dev Supabase and dev webhook). Prod must not reuse them.
-        for k in ("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_ORDER_URL", "VITE_DEMO_TOKEN"):
+        self.assertNotIn("DEMO_TOKEN", self.text)   # 24 Dec 2026: no webhook token in a page any more
+        for k in ("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"):
             self.assertIn(f"{k}: ${{{{ secrets.PROD_{k} }}}}", self.text)
             self.assertNotIn(f"secrets.{k}", self.text)
 

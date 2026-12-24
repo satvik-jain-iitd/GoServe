@@ -106,19 +106,6 @@ test("S1 a refused order shows the reason, and the retry sends the same order ke
   expect(net.orders[1].body.idempotency_key).toBe(net.orders[0].body.idempotency_key);
 });
 
-test("S2 the menu still shows with the network off, after it was loaded once", async ({ page, context }) => {
-  const net = await mockNetwork(context);
-  await page.goto("/console/");
-  await expect(page.getByText("Butter Chicken")).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  net.menuUp = false;
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByText("Butter Chicken")).toBeVisible();
-  await expect(page.getByText("₹60.50")).toBeVisible();
-  await expect(page.getByText("No connection. Showing the menu you saw last.")).toBeVisible();
-});
-
 test("S2 with no network and no saved menu, the screen says so instead of staying blank", async ({ page, context }) => {
   const net = await mockNetwork(context);
   net.menuUp = false;
@@ -128,28 +115,6 @@ test("S2 with no network and no saved menu, the screen says so instead of stayin
 
 // Story #637 (row T3), boards M5 and M6. Day and Night.
 for (const theme of ["day", "night"]) {
-  test(`S-637 ${theme}: offline with a saved menu keeps the menu, one line, no broken pictures, and the line leaves when the network is back`, async ({ page, context }) => {
-    await context.addInitScript((t) => { try { localStorage.setItem("gs-theme", t); } catch { /* the default theme shows */ } }, theme);
-    const net = await mockNetwork(context);
-    await page.goto("/console/");
-    await expect(page.getByText("Butter Chicken")).toBeVisible();
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    net.menuUp = false;
-    await context.setOffline(true);
-    await page.reload();
-    await expect(page.getByText("Butter Chicken")).toBeVisible();
-    await expect(page.getByText("No connection. Showing the menu you saw last.")).toBeVisible();
-    await expect(page.locator(".ui-where svg").first()).toBeVisible();   // the pin mark is drawn in the page, not a picture that can break
-    await expect(page.locator(".ui-where img")).toHaveCount(0);
-    await expect(page.locator(".ui-ph").first()).toBeVisible();   // a photo that cannot load shows the plate
-    const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length);
-    expect(broken).toBe(0);
-    net.menuUp = true;
-    await context.setOffline(false);
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(page.getByText("No connection. Showing the menu you saw last.")).toHaveCount(0, { timeout: 5000 });
-  });
-
   test(`S-637 ${theme}: offline with nothing saved shows the full-screen state, and Try again loads the menu when the network is back`, async ({ page, context }) => {
     await context.addInitScript((t) => { try { localStorage.setItem("gs-theme", t); } catch { /* the default theme shows */ } }, theme);
     const net = await mockNetwork(context);

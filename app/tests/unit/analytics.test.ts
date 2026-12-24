@@ -32,11 +32,11 @@ describe("analytics", () => {
     expect(ph.init.mock.calls[0][1]).toMatchObject({ capture_pageview: "history_change", capture_pageleave: true, defaults: "2026-08-30" });
   });
 
-  it("S2c (story #739) session replay is on with every input masked; surveys stay off", async () => {
+  it("S2c the screen is never recorded (Privacy says so, 24 Dec 2026); surveys stay off", async () => {
     resetAnalytics();
     const ph = fakePosthog();
     await initAnalytics({ VITE_POSTHOG_KEY: "phc_test" }, (async () => ph) as never, store());
-    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_session_recording: false, session_recording: { maskAllInputs: true }, disable_surveys: true });
+    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_session_recording: true, disable_surveys: true });
   });
 
   it("S2d (story #740) the SDK captures exceptions by itself", async () => {

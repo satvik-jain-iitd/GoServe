@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, minifySync, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -26,8 +28,8 @@ const rolePages = (): Plugin => ({
       if (page === html) throw new Error(`role-pages: could not change the manifest link for ${role}`);
       this.emitFile({ type: "asset", fileName: `${role}/index.html`, source: page });
     }
-    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944). Health and the style guide too, since 24 Dec 2026.
-    for (const page of INTERNAL_PAGES ? ["console", "health", "styleguide"] : []) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
+    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944). The style guide too, since 24 Dec 2026.
+    for (const page of INTERNAL_PAGES ? ["console", "styleguide"] : []) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
     const story = bundle["story.html"];
     if (!story || story.type !== "asset") throw new Error("role-pages: story.html is not in the bundle");
     index.source = noNotes(String(story.source))
@@ -45,10 +47,38 @@ const pushWorker = (): Plugin => ({
   },
 });
 
+// What a page of ours may load and whom it may speak to (system design review, 24 Dec 2026). It is enforced, not only reported: a foreign script does not run. The list is made by the
+// build from what the build really has: the server of this build, its map, its two staff webhooks, and the mark of every script that stands inside one of our own pages.
+const host = (address: string | undefined): string => { try { return new URL((address ?? "").replace(/\{[a-z]\}/g, "0")).origin; } catch { return ""; } };
+export const pagePolicy = (env: Record<string, string | undefined>, marks: string[]): string => {
+  const api = host(env.VITE_SUPABASE_URL), list = (...x: string[]) => [...new Set(["'self'", ...x.filter(Boolean)])].join(" ");
+  return Object.entries({
+    "default-src": "'self'", "script-src": list(...marks), "style-src": "'self' 'unsafe-inline'", "font-src": "'self' data:",
+    "img-src": list("data:", "blob:", "https:"),   // a picture runs nothing, and a dish's photo may stand anywhere
+    "connect-src": list(api, api.replace(/^http/, "ws"), host(env.VITE_MAP_TILES), "https://nominatim.openstreetmap.org", host(env.VITE_SIM_URL), host(env.VITE_ENGINE_URL), env.VITE_POSTHOG_KEY ? "https://eu.i.posthog.com" : ""),
+    "worker-src": "'self' blob:", "manifest-src": "'self'", "object-src": "'none'", "base-uri": "'self'", "form-action": "'self'", "frame-ancestors": "'none'",
+  }).map(([k, v]) => `${k} ${v}`).join("; ");
+};
+const PLAIN_HEADERS = ["X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "Referrer-Policy: strict-origin-when-cross-origin", "Strict-Transport-Security: max-age=31536000", "Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self), usb=(), serial=(), bluetooth=()"];
+const headers = (): Plugin => ({
+  name: "page-headers", enforce: "post",
+  generateBundle: { order: "post", handler(_, bundle) {
+    const marks = new Set<string>();
+    for (const f of Object.values(bundle)) if (f.type === "asset" && f.fileName.endsWith(".html")) for (const m of String(f.source).matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) marks.add(`'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+    this.emitFile({ type: "asset", fileName: "_headers", source: `/*\n${[...PLAIN_HEADERS, `Content-Security-Policy: ${pagePolicy(process.env, [...marks])}`].map((h) => `  ${h}\n`).join("")}` });
+  } },
+  // The tests run on `vite preview`, which knows nothing of Cloudflare's file: it sends the same headers, so every browser test runs under the real rules.
+  configurePreviewServer(server) {
+    const file = resolve(__dirname, "dist/_headers");
+    const all = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("  ")).map((l) => { const at = l.indexOf(":"); return [l.slice(2, at), l.slice(at + 1).trim()] as const; }) : [];
+    server.middlewares.use((_req, res, next) => { for (const [k, v] of all) if (k !== "Strict-Transport-Security") res.setHeader(k, v); next(); });
+  },
+});
+
 export default defineConfig({
   define: { __INTERNAL_PAGES__: JSON.stringify(INTERNAL_PAGES) },
   build: { target: ["chrome87", "safari14.1"], cssTarget: ["chrome87", "safari14.1"], rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
-  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", injectRegister: false, manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
+  plugins: [react(), rolePages(), pushWorker(), headers(), VitePWA({ registerType: "autoUpdate", injectRegister: false, manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
     importScripts: ["push-sw.js"],
     // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
     ignoreURLParametersMatching: [/.*/],

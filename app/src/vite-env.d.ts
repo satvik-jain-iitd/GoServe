@@ -2,11 +2,9 @@
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL: string;
   readonly VITE_SUPABASE_ANON_KEY: string;
-  readonly VITE_ORDER_URL: string;
   readonly VITE_POSTHOG_KEY?: string;   // story #207: dev builds only
   readonly VITE_POSTHOG_INGEST?: string;
   readonly VITE_STYLEGUIDE?: string;
-  readonly VITE_DEMO_TOKEN: string;
   readonly VITE_AUTOPILOT_MS?: string;
   readonly VITE_OTP_GATE?: string;       // story #551: "1" asks the phone code at checkout
   readonly VITE_OTP_SMS?: string;        // story #551: "real" once the owner's SMS provider is set; anything else is the placeholder sender

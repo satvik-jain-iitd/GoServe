@@ -1,12 +1,12 @@
 // #944: the demo console page is a test-build page. 24 Dec 2026 (owner: our colours, guidelines and tools are the company's own; nobody takes them out of the app):
-// the health page and the style guide are too. A release build has neither their addresses nor their code, and nothing in it carries our notes.
+// the style guide is too, and the health page is gone (CR-0153). A release build has neither their addresses nor their code, and nothing in it carries our notes.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const PAGES = ["console", "health", "styleguide"];
+const PAGES = ["console", "styleguide"], GONE = ["health"];   // health: CR-0153
 const build = (flag: string | undefined) => {
   const out = mkdtempSync(join(tmpdir(), "gs-build-"));
   const env = { ...process.env, NODE_ENV: "production", VITE_STYLEGUIDE: flag };   // as the deploy builds it
@@ -21,7 +21,7 @@ describe("a release build", () => {
   beforeAll(() => { out = build(undefined); files = texts(out); }, 180_000);
   afterAll(() => rmSync(out, { recursive: true, force: true }));
   it("has no page of ours: console, health, style guide", () => {
-    for (const p of PAGES) expect(existsSync(join(out, p, "index.html")), p).toBe(false);
+    for (const p of [...PAGES, ...GONE]) expect(existsSync(join(out, p, "index.html")), p).toBe(false);
   });
   it("does not carry their code either: every part on one page is our design system, ready to copy", () => {
     for (const [f, s] of files) for (const word of ["Styleguide", "/styleguide/", "Jev is switched off"]) expect(s.includes(word), `${f}: ${word}`).toBe(false);
@@ -44,8 +44,8 @@ describe("a release build", () => {
 });
 
 describe("the test build (VITE_STYLEGUIDE=1)", () => {
-  it("has all three", () => {
+  it("has both, and the health page is in no build", () => {
     const out = build("1");
-    try { for (const p of PAGES) expect(existsSync(join(out, p, "index.html")), p).toBe(true); } finally { rmSync(out, { recursive: true, force: true }); }
+    try { for (const p of PAGES) expect(existsSync(join(out, p, "index.html")), p).toBe(true); for (const p of GONE) expect(existsSync(join(out, p)), p).toBe(false); } finally { rmSync(out, { recursive: true, force: true }); }
   }, 180_000);
 });
