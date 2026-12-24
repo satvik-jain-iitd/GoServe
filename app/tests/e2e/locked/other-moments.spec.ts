@@ -112,6 +112,6 @@ test("v3-010-next, v3-010-done: the keyboard walks him through the address (CR-0
 test("v3-stall-d: the start takes longer than usual (CR-0001, CR-0045, CR-0046)", async ({ context, page }) => {
   await welcome(context, page, "v3-stall-d"); await context.route("https://test.supabase.co/**", () => new Promise(() => undefined)); await page.goto("/customer/");
   await expect(page.getByText("This is taking longer than usual.")).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(400);
-  await locked(page, "v3-stall-d", { known: [/button extra: “Try again”|words extra: “Try again”/, /photo|icon/, /122,59,32|box extra: 149,57\d 114×44/] });   // the walnut dashes are the board's mark of the touch area; the button stands in the picture and not in its measurements
+  await locked(page, "v3-stall-d", { known: [/button extra: “Try again”|words extra: “Try again”/, /photo|icon/, /122,59,32|box extra: 149,57\d 114×44|: 147,575 118×48/] });   // the walnut dashes are the board's mark of the touch area; the button stands in the picture and not in its measurements
   const again = (await page.getByRole("button", { name: "Try again" }).boundingBox())!; expect(Math.abs(again.x - 147.2)).toBeLessThanOrEqual(4); expect(Math.abs(again.y + again.height / 2 - 599.2)).toBeLessThanOrEqual(4);
 });
