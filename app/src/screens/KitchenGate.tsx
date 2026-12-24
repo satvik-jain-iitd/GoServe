@@ -1,4 +1,5 @@
 // The kitchen app's door on the Ink v3 boards K1 and K2 (story H11, #194; story H3): only a kitchen's staff see its tickets. The gate also holds the open switch.
+import { reloadPage } from "../lib/back";
 import { useEffect, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { hhmmOf } from "../lib/kitchen";
@@ -36,7 +37,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
       setKitchenId(k);
     }, () => setKitchenId(null)).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
   }, [tries]);
-  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
+  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (kitchenId === undefined) return <><header className="ui-head"><h1>Your kitchen</h1><span className="meta">Loading…</span></header><Waiting /></>;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
     anonymous ? <GoogleWelcome title="Kitchen" sub="New orders ring on this phone." food="tadka" error={error} /> : (
@@ -44,7 +45,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
             <>
               <h2 className="ui-slip-title">Not kitchen staff yet</h2>
               <p role="status">{hasPassword ? HAS_PASSWORD : <>This account is not kitchen staff. Ask the admin to add it to your kitchen, then open this page again.</>}</p>
-              <button type="button" className="ui-btn big" onClick={() => window.location.reload()}>Check again</button>
+              <button type="button" className="ui-btn big" onClick={() => reloadPage()}>Check again</button>
               <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
             </>
     </StaffLanding>

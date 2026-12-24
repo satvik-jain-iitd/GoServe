@@ -2,6 +2,7 @@
 // phone, the first screens would open with the previous person's address (privacy, and food to the wrong place). Before the app reads any of it, the account that is signed in
 // now is compared with the one that saved the device state; when they differ the personal keys are cleared and the new account takes the phone. The phone's own settings
 // (theme, the phone-code switch's last read) stay. The saved addresses live on the server, so the new account's own list loads as usual.
+import { reloadPage } from "./back";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 export const OWNER_KEY = "gs-device-user";
 const PERSONAL = ["gs-place", "gs-pin", "gs-kitchen", "gs-draft", "gs_alerts_asked", "gs-joined-session"];
@@ -22,7 +23,7 @@ export const wasSignedIn = (s: Store = window.localStorage): boolean => { try { 
 // The page starts again for another person. Until it has, nothing of the last one may be written back: the screens still hold the bag and the address, and they save what they hold.
 let over = false;
 export const startingOver = (): boolean => over;
-export const startOver = (): void => { over = true; window.location.reload(); };
+export const startOver = (): void => { over = true; reloadPage(); };
 
 /** Answers true when it cleared another account's state (the caller may then reload, because the screens already hold the old state in memory). */
 export function claimDevice(s: Store = window.localStorage, live = false, real?: string): boolean {   // real: the id the server just signed in, for the moment when the phone's own copy of the login is not read again yet

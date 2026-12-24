@@ -1,4 +1,5 @@
 // Sign in with Google (story S-M1, ADR-016). The Google identity is linked to the anonymous user, so the session id stays the same.
+import { reloadPage } from "./back";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type UserLike = { is_anonymous?: boolean; email?: string; user_metadata?: Record<string, unknown> } | null | undefined;
@@ -68,7 +69,7 @@ export const markTried = (): void => { try { window.sessionStorage.setItem(TRIED
 type IdTokenAuth = Partial<Pick<SupabaseClient["auth"], "linkIdentity" | "signInWithIdToken">>;
 // Review of W6: one sign-in at a time; a second tap while the sheet is open gets the same result. The way out ("your mobile number") only where that button is.
 let inFlight: Promise<string | null> | null = null;
-export function googleInApp(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void = () => window.location.reload(), orMobile = false): Promise<string | null> {
+export function googleInApp(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void = () => reloadPage(), orMobile = false): Promise<string | null> {
   return (inFlight ??= googleOnce(client, mode, ask, reload, orMobile ? " Continue with your mobile number instead." : "").finally(() => { inFlight = null; }));
 }
 async function googleOnce(client: { auth: IdTokenAuth }, mode: "link" | "signin", ask: () => Promise<string | null>, reload: () => void, way: string): Promise<string | null> {

@@ -53,7 +53,7 @@ describe("the opening on the screen", () => {
   const html = (p: object) => { (globalThis as { innerWidth?: number }).innerWidth = 412; (globalThis as { innerHeight?: number }).innerHeight = 915; return renderToStaticMarkup(createElement(Opening, { film: "pin", ready: false, onDone: () => undefined, ...p } as never)); };
   it("is named Loading once for a screen reader, with the logo in its own colours and no ring", () => {
     expect(html({}).match(/aria-label="Loading"/g)).toHaveLength(1);
-    expect(html({})).toContain("/brand/lockup-day.png");
+    expect(html({})).toContain("/brand/lockup-day.webp");
     expect(html({})).not.toContain("ui-wait");
   });
   it("a stall says its two lines once, outside the Loading status, with Try again 48 px tall to the touch (CR-0045, CR-0046)", () => {
@@ -89,7 +89,7 @@ describe("no network at open (card CR-0002)", () => {
 describe("index.html (CR-0080)", () => {
   const html = read("index.html");
   it("Given the customer app opens, then the logo and the one food photo its film needs are asked for at once", () => {
-    expect(html).toContain('ask(t === "night" ? "/brand/lockup-night.png" : "/brand/lockup-day.png")');
+    expect(html).toContain('ask(t === "night" ? "/brand/lockup-night.webp" : "/brand/lockup-day.webp", true)');
     expect(html).toContain('ask(seen ? "/food/tadka.webp" : "/food/tray.webp")');
     expect(html).toMatch(/\/\^\\\/customer\(\\\/\|\$\)\/\.test\(location\.pathname\)/);
   });

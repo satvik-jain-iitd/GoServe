@@ -1,4 +1,5 @@
 // The rider app's door on the Ink v3 boards R1 and R2 (story H11, #194; story A5): sign in, the gate, and while online the location every 10 seconds.
+import { reloadPage } from "../lib/back";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateState, type RiderRow } from "../lib/rider";
@@ -57,7 +58,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     return () => { navigator.geolocation.clearWatch(watch); clearInterval(again); };
   }, [online, uid, front]);
 
-  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };
+  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (rider === undefined) return <><header className="ui-head"><h1>Deliveries</h1></header><Waiting /></>;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
     anonymous ? <GoogleWelcome title="Rider" sub="Your next delivery shows here." food="tray" error={error} /> : (
@@ -65,7 +66,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
             <>
               <h2 className="ui-slip-title">Not a rider yet</h2>
               <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the rider list. Ask the admin to add it, then open this page again.</>}</p>
-              <button type="button" className="ui-btn big" onClick={() => window.location.reload()}>Check again</button>
+              <button type="button" className="ui-btn big" onClick={() => reloadPage()}>Check again</button>
               <button type="button" className="ui-btn ghost big" onClick={() => void signOut()}>Sign out</button>
             </>
     </StaffLanding>

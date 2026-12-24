@@ -6,7 +6,7 @@ import { AdminCity } from "./AdminCity";
 import { AdminNumbers } from "./AdminNumbers";
 import { AdminOrders } from "./AdminOrders";
 import { AdminSettings, SettingsInner, settingsTitle, type SettingsView } from "./AdminSettings";
-import { useBackCloses } from "../lib/back";
+import { useBackCloses, reloadPage } from "../lib/back";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { SignIn } from "./SignIn";
 import { StaffLanding, Tabs } from "../ui";
@@ -82,7 +82,7 @@ export function AdminScreen() {
             <>
               <h2 className="ui-slip-title">Not an admin account</h2>
               <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the admin list. Sign in with the admin account, or ask an admin to add this one.</>}</p>
-              <button type="button" className="ui-btn big" onClick={async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); }}>Sign out</button>
+              <button type="button" className="ui-btn big" onClick={async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); }}>Sign out</button>
             </>
           )}
     </StaffLanding>

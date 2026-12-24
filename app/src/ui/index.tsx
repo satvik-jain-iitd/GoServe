@@ -241,7 +241,7 @@ export function TabBar({ current, onMenu, onOrders }: { current: "menu" | "order
 
 // Story #1949: the one logo of every app, GoServe as one word with the pin after it (1477 x 246). Night swaps the file in ui.css.
 export function Lockup() {
-  return <img className="ui-logo ui-lockup" src="/brand/lockup-day.png" alt="GoServe" width="1477" height="246" />;
+  return <img className="ui-logo ui-lockup" src="/brand/lockup-day.webp" alt="GoServe" width="1477" height="246" />;
 }
 
 // The landing of the staff apps on the Ink boards R1, R2, K1, K2, A1, A2 (story H12): lockup, zigzag, a kicker, one slip, a footer line.

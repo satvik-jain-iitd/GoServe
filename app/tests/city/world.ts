@@ -49,7 +49,7 @@ export async function staff(name: string, as: "kitchen" | "rider" | "admin"): Pr
 
 export type Phone = { app: string; page: Page; context: BrowserContext; id: string };
 /** A phone with one of our apps open on it. Its line to the push service is the city's edge, which can read what is sent to it. */
-export async function phone(browser: Browser, app: "customer" | "kitchen" | "rider" | "admin", o: { who?: Person; at?: { latitude: number; longitude: number }; alerts?: boolean } = {}): Promise<Phone> {
+export async function phone(browser: Browser, app: "customer" | "kitchen" | "rider" | "admin", o: { who?: Person; at?: { latitude: number; longitude: number }; alerts?: boolean; open?: boolean } = {}): Promise<Phone> {
   const context = await browser.newContext({ geolocation: o.at ?? HOME, permissions: ["geolocation"], viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: "en-IN", timezoneId: "Asia/Kolkata" });
   const id = randomUUID(), me = createECDH("prime256v1"); me.generateKeys();
   const keys = { p256dh: me.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
@@ -64,7 +64,7 @@ export async function phone(browser: Browser, app: "customer" | "kitchen" | "rid
   if (o.who) await context.addInitScript((s) => { if (!localStorage.getItem("sb-localhost-auth-token")) localStorage.setItem("sb-localhost-auth-token", JSON.stringify(s)); }, o.who.session);
   await context.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());   // nothing leaves this machine
   const page = await context.newPage();
-  await page.goto(`/${app}/`);
+  if (o.open !== false) await page.goto(`/${app}/`);
   return { app, page, context, id };
 }
 let shot = 0;

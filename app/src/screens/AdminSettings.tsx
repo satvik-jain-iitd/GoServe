@@ -1,4 +1,5 @@
 // Story 1832 (epic 1831): the admin Settings tab. A short list; each row says its state now and opens its own screen (the same controls that used to sit on Numbers).
+import { reloadPage } from "../lib/back";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getClient, signOutHere } from "../lib/supabase";
 import { formatRupees } from "../lib/money";
@@ -27,7 +28,7 @@ let kept = 0;
 let lines: Partial<Record<SettingsView, string>> = {};   // the last state lines: coming back shows them at once, so no row grows under the kept scroll place   // the list's scroll, so Back lands at the same place
 
 export function AdminSettings({ onOpen, me }: { onOpen: (v: SettingsView) => void; me: { first: string; email: string | null } | null }) {
-  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } window.location.reload(); };   // story 1834: the same call the City block made
+  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };   // story 1834: the same call the City block made
   const [st, setSt] = useState(lines);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (box.current) box.current.scrollTop = kept; }, []);

@@ -85,4 +85,10 @@ export function frame(film: Film, t: number, s: Stage, g: Goal): Record<string, 
   return out;
 }
 /** Where the film's clock stands. It waits on the still logo until the next screen is ready (readyAt, seconds since the start), then runs on from there. */
+/** The page's own logo (index.html) has stood for `ms` and shows with this strength now: at which moment of the film does it stand? Never past the moment the letters begin to leave. */
+export const takeOver = (film: Film, ms: number, strength: number): number => {
+  const { inn, let: leave } = CUES[film];
+  if (strength >= 0.99) return Math.min(leave[0], Math.max(inn[1], ms / 1000));
+  return inn[0] + (Math.acos(1 - 2 * cl(strength)) / Math.PI) * (inn[1] - inn[0]);
+};
 export const clockAt = (film: Film, since: number, readyAt: number | null): number => (readyAt === null ? Math.min(since, CUES[film].let[0]) : since - Math.max(0, readyAt - CUES[film].let[0]));

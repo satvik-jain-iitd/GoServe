@@ -132,7 +132,7 @@ for (const known of [false, true]) test(`no internet, then Try again: the ways t
 });
 
 test("the opening never hangs on its logo, and a slow finger presses nothing under it", async ({ page, context }) => {
-  await setup(context, page, [], { intro: true }); await context.route("**/brand/lockup-day.png", () => new Promise(() => undefined));
+  await setup(context, page, [], { intro: true }); await context.route("**/brand/lockup-day.webp", () => new Promise(() => undefined));
   await page.goto("/customer/", { waitUntil: "commit" }); await expect(page.locator(".ui-open")).toHaveCount(1); await expect(page.locator(".ui-open")).toHaveCount(0, { timeout: 8000 }); await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
 });
 test("a finger that stays on the film presses nothing under it", async ({ page, context }) => {

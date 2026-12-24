@@ -44,7 +44,7 @@ test("L2 the admin landing is centred too", async ({ page, context }) => {
 
 test("L3 offline the logo keeps its shape (story 1107)", async ({ page, context }) => {
   await setup(context, page, [], { guest: true });
-  await page.route("**/brand/lockup-day.png", (r) => r.abort());
+  await page.route("**/brand/lockup-day.webp", (r) => r.abort());
   await page.goto("/customer/");
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
   await started(page);

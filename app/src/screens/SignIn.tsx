@@ -1,3 +1,4 @@
+import { reloadPage } from "../lib/back";
 import { useEffect, useState } from "react";
 import { ALREADY_IN_USE, cachedSignedInName, friendlyAuth, givenNameOf, googleInApp, linkGoogle, markTried, rememberReturn, signedInName, takeTried, type ReturnScreen } from "../lib/auth";
 import { forgetNative } from "../lib/pushNative";
@@ -57,7 +58,7 @@ export function SignIn({ big, filled, mark, help, onLine, ...g }: Google & { big
   useEffect(() => { onLine?.(line); }, [line?.text]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (name) return (
     <p className="notice"><span data-testid="signed-in">Signed in as {name}</span>{" "}
-      <Button variant="ghost" onClick={async () => { await forgetNative(window); await signOutHere(); window.location.reload(); }}>Sign out</Button>   {/* story 1991: this phone's alert row goes first, best effort */}
+      <Button variant="ghost" onClick={async () => { await forgetNative(window); await signOutHere(); reloadPage(); }}>Sign out</Button>   {/* story 1991: this phone's alert row goes first, best effort */}
     </p>
   );
   return (

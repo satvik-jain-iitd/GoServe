@@ -1,7 +1,7 @@
 // The customer flow in one place: menu, cart, bill, placed (story #48). No router yet: four steps in state.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchDoorMethods, type DoorMethod } from "./lib/doorMethods";
-import { onBackScreen, screenStep, useBackCloses } from "./lib/back";
+import { onBackScreen, screenStep, useBackCloses, reloadPage } from "./lib/back";
 import { readRiderQr } from "./lib/payMethods";
 import { addDish, BILL_CLEARED_LINE, cartLines, cartTotal, changeQty, kitchenChangedBill, KITCHEN_CHANGED_MENU, moveCart, notMadeLine, reorderCart, toOrderItems, type Cart, type Held, type Line } from "./lib/cart";
 import { mergeOrder, riderOrders, cancelKind, shortId, statusLabel, type Order, type RiderAction, confirmHandover, deliveredAt, isCash } from "./lib/kitchen";
@@ -1030,7 +1030,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   async function forgetMe() {
     try { await signOutHere(); } catch { /* offline: the local wipe still runs */ }
     try { window.localStorage.clear(); } catch { /* blocked storage: nothing to wipe */ }
-    window.location.reload();
+    reloadPage();
   }
 
   // Story #771 (Google Play): "Delete my account". The database function deletes this person's data and the login; then this phone is wiped like Forget me.
@@ -1043,7 +1043,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     markLeaving();   // story 1586: the page reloads next; the SIGNED_OUT listener makes no guest
     try { await getClient().auth.signOut(); } catch { /* the login is already gone on the server */ }
     try { window.localStorage.clear(); window.sessionStorage.setItem("gs-account-deleted", "1"); } catch { /* blocked storage: nothing to wipe */ }
-    window.location.reload();
+    reloadPage();
     return null;
   }
   useEffect(() => {

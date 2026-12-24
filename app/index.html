@@ -19,18 +19,29 @@
         var m = document.querySelector('meta[name="theme-color"]');
         if (m) m.setAttribute("content", t === "night" ? "#1c2740" : "#45654e");
         // CR-0080: the customer app opens with the logo, which is a picture, so it is asked for first, with the one food photo its film needs (the box on a phone's first open).
-        var ask = function (h) { var l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = h; document.head.appendChild(l); };
+        var ask = function (h, first) { var l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = h; if (first) l.setAttribute("fetchpriority", "high"); document.head.appendChild(l); };
         if (/^\/customer(\/|$)/.test(location.pathname)) {
-          ask(t === "night" ? "/brand/lockup-night.png" : "/brand/lockup-day.png");
+          ask(t === "night" ? "/brand/lockup-night.webp" : "/brand/lockup-day.webp", true);
           var seen = "1";
           try { seen = localStorage.getItem("gs_intro_seen"); } catch (e) {}
           ask(seen ? "/food/tadka.webp" : "/food/tray.webp");
         }
       })();
     </script>
+    <!-- The customer app opens with the logo (CR-0080). It stands here before any of our code has come, where the film will have it (lib/opening.ts, logoAt); the film takes over without a blink (ui/Opening.tsx). -->
+    <style>.gs-first { position: fixed; top: calc(50% - 21.5px); left: calc(50% - min(300px, min(100vw, 512px) * 0.619) / 2); width: min(300px, min(100vw, 512px) * 0.619); height: auto; aspect-ratio: 1477 / 246; opacity: 0; transition: opacity 0.6s ease-in-out; } .gs-first.on { opacity: 1; }</style>
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        if (!/^\/customer(\/|$)/.test(location.pathname)) return;
+        var i = document.createElement("img"), on = function () { if (i.naturalWidth) { i.className = "gs-first on"; window.gsFirst = performance.now(); } };
+        i.className = "gs-first"; i.alt = "GoServe"; i.onload = on;
+        i.src = document.documentElement.getAttribute("data-theme") === "night" ? "/brand/lockup-night.webp" : "/brand/lockup-day.webp";
+        document.getElementById("root").appendChild(i);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

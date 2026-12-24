@@ -1,5 +1,6 @@
 // Story M.1 (#320): an installed app that stays open must pick up a new build.
 // An iPhone checks for a new service worker only when the page loads, and a worker that takes over does not reload the page by itself.
+import { reloadPage } from "./back";
 export function buildLabel(build: string | undefined): string {
   return `Build ${build && build !== "dev" ? build.slice(0, 7) : "dev"}`;
 }
@@ -12,7 +13,7 @@ export const atRest = (doc: Pick<Document, "querySelector" | "querySelectorAll">
   !doc.querySelector("[role=dialog], [data-keep]") && ![...doc.querySelectorAll<HTMLInputElement>("input, textarea")].some((i) => !["checkbox", "radio", "search", "file"].includes(i.type) && i.value !== "");
 const QUIET = "gs-new-build";   // the page loaded itself again for a new build: the opening film is not played a second time
 export const reloadedForBuild = (): boolean => { try { const yes = sessionStorage.getItem(QUIET) === "1"; sessionStorage.removeItem(QUIET); return yes; } catch { return false; } };
-export const reloadForBuild = (): void => { try { sessionStorage.setItem(QUIET, "1"); } catch { /* the film plays once more */ } window.location.reload(); };
+export const reloadForBuild = (): void => { try { sessionStorage.setItem(QUIET, "1"); } catch { /* the film plays once more */ } reloadPage(); };
 
 const LOOK_MS = 60_000;
 /** A new build takes over while nobody is in the middle of something: at once when the page is out of sight, else at the first quiet minute (a kitchen's page is never out of sight). */

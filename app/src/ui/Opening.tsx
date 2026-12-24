@@ -1,7 +1,7 @@
 // CR-0080: the opening of the customer app, over the screen that comes next (lib/opening.ts holds the film). It waits on the still logo while the first checks run; a tap goes
 // straight on; with reduce motion the logo cross-fades into the screen. No answer for 4 s: two lines and Try again show under the logo (CR-0001, CR-0045, CR-0046).
-import { useEffect, useRef } from "react";
-import { COLOURS, CUES, clockAt, frame, logoAt, type Film, type Goal, type Stage } from "../lib/opening";
+import { useLayoutEffect, useRef, useState } from "react";
+import { COLOURS, CUES, clockAt, frame, logoAt, takeOver, type Film, type Goal, type Stage } from "../lib/opening";
 import { foodUrl } from "./Ask";
 
 const SKIP_MS = 200, LOGO_MS = 1000, HELD_MS = 3000;
@@ -20,15 +20,25 @@ function goalOf(film: HTMLElement): (Goal & { src: string }) | null {
   return { card: { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, r: parseFloat(getComputedStyle(under).borderTopLeftRadius) || 10 }, top: top.getBoundingClientRect().bottom - o.top, src: img?.currentSrc || img?.src || foodUrl("tadka") };
 }
 
+/** Read while the page's own logo still stands: it goes in the same moment as the film comes. */
+function pageLogo(): { ms: number; strength: number } | null {
+  if (typeof document === "undefined") return null;
+  const w = window as { gsFirst?: number }, img = document.querySelector("img.gs-first"), at = w.gsFirst;
+  delete w.gsFirst;
+  return img && at !== undefined ? { ms: performance.now() - at, strength: Number(getComputedStyle(img).opacity) } : null;
+}
+
 type Props = { quick?: boolean; film: Film; ready: boolean; stalled?: boolean; onRetry?: () => void; onPlay?: () => void; onDone: () => void };   // onPlay: the film has left the logo (the first open is used up)
 export function Opening({ quick, film, ready, stalled, onRetry, onPlay, onDone }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const [logoNow] = useState(pageLogo);
   const now = useRef({ ready, stalled, onPlay, onDone }); now.current = { ready, stalled, onPlay, onDone };
   const skip = useRef(!!quick), finger = useRef(0);   // when the finger went down; 0: it is up
   const up = () => { requestAnimationFrame(() => requestAnimationFrame(() => { finger.current = 0; })); };   // the click comes just after the finger
   const night = typeof document !== "undefined" && document.documentElement.dataset.theme === "night";
   const c = night ? COLOURS.night : COLOURS.day;
-  useEffect(() => {
+  // Before the first paint: the page's own logo (index.html) has just gone, and the film's must stand in its place in the same frame.
+  useLayoutEffect(() => {
     const el = root.current!;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const box = el.getBoundingClientRect(), stage: Stage = { w: box.width || innerWidth, h: box.height || innerHeight, night };
@@ -37,15 +47,16 @@ export function Opening({ quick, film, ready, stalled, onRetry, onPlay, onDone }
     const put = (t: number, goal: Goal) => { for (const [k, v] of Object.entries(frame(film, t, stage, goal))) { const e = parts[k]; if (!e) continue; const { d, fill, ...css } = v; if (d) e.setAttribute("d", String(d)); if (fill) e.setAttribute("fill", String(fill)); Object.assign(e.style, Object.fromEntries(Object.entries(css).map(([n, x]) => [n, String(x)]))); } };
     const none: Goal = { card: { x: 20, y: 109, w: stage.w - 40, h: stage.h - 231, r: 10 }, top: 128 };
     const hold = CUES[film].let[0], logos = [...el.querySelectorAll<HTMLImageElement>(".ui-open-logo")];
-    let nextAt: number | null = null, start = performance.now(), raf = 0, readyAt: number | null = null, goal: Goal | null = null, fade: number | null = null, over = false;
+    const stood = logoNow ? takeOver(film, logoNow.ms, logoNow.strength) * 1000 : 0;   // the page's logo is the beginning of the film
+    let nextAt: number | null = null, start = performance.now() - stood, raf = 0, readyAt: number | null = null, goal: Goal | null = null, fade: number | null = null, over = false;
     // The finger that skipped the film may still be down when the film has gone: it stays, clear, until the finger is up, so that the tap presses nothing under it.
     const end = () => { if (over) return; if (finger.current && performance.now() - finger.current < HELD_MS) { raf = requestAnimationFrame(end); return; } over = true; now.current.onDone(); };
     const run = (n: number) => {
       if (skip.current && now.current.ready && fade === null) fade = n;   // the tap first: it works whatever is still missing
       if (now.current.ready) nextAt ??= n;
       const late = nextAt !== null && n - nextAt > LOGO_MS;   // a picture that hangs never holds the app: the next screen waits for it one second at most
-      if (fade === null && readyAt === null && !late && !logos.every((i) => i.complete)) { start = n; raf = requestAnimationFrame(run); return; }   // the logo is a picture: the clock starts when it is here, or has failed
-      const since = (n - start) / 1000;
+      if (fade === null && readyAt === null && !late && !logos.every((i) => i.complete)) { start = n - stood; raf = requestAnimationFrame(run); return; }   // the logo is a picture: the clock starts when it is here, or has failed
+      const since = Math.max(stood, n - start) / 1000;
       if (readyAt === null && now.current.ready) readyAt = since;
       if (readyAt !== null && !goal && since >= hold) {   // the next screen is drawn: where do its photo and its top stand?
         const g = goalOf(el), img = parts.photoImg as HTMLImageElement | undefined;
@@ -68,7 +79,7 @@ export function Opening({ quick, film, ready, stalled, onRetry, onPlay, onDone }
       if (t >= CUES[film].end) return end();
       raf = requestAnimationFrame(run);
     };
-    put(0, none);
+    put(stood / 1000, none);
     raf = requestAnimationFrame(run);
     return () => cancelAnimationFrame(raf);
   }, [film]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,8 +104,8 @@ export function Opening({ quick, film, ready, stalled, onRetry, onPlay, onDone }
           <div className="ui-open-steam"><i data-p="steam0" /><i data-p="steam1" /><i data-p="steam2" /></div>
         </>
       )}
-      <img className="ui-open-logo letters" data-p="letters" style={at} src={night ? "/brand/lockup-night.png" : "/brand/lockup-day.png"} alt="GoServe" />
-      <img className="ui-open-logo pin" data-p="logoPin" style={at} src={night ? "/brand/lockup-night.png" : "/brand/lockup-day.png"} alt="" />
+      <img className="ui-open-logo letters" data-p="letters" style={at} src={night ? "/brand/lockup-night.webp" : "/brand/lockup-day.webp"} alt="GoServe" />
+      <img className="ui-open-logo pin" data-p="logoPin" style={at} src={night ? "/brand/lockup-night.webp" : "/brand/lockup-day.webp"} alt="" />
       {stalled && onRetry && (
         <div className="ui-open-more" style={{ top: logo.y + logo.h + 24 }}>
           <div role="alert"><p className="ui-offline-title">This is taking longer than usual.</p><p className="ui-offline-line">Check your network, then try again.</p></div>

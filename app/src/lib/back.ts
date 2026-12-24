@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 
 type Screen = { gsScreen?: string; gsDepth?: number; gsSheet?: boolean } | null;
 const sheets: { close: () => void }[] = [];
+let going = false;   // the page is about to start again (reloadPage)
 let skip = 0;   // history moves this file made itself and still waits for: their popstate is not a Back press
 let waiting: (() => void)[] = [];   // pushes and replaces held until those moves land
 let depth = 0;   // screen steps on top of the menu
@@ -16,8 +17,20 @@ let started = false;
 let first = true;
 
 const here = () => window.location.pathname + window.location.search;   // never copy the sign-in return hash into a new step
-const drop = (n: number) => { if (n > 0) { skip++; window.history.go(-n); } };
-const write = (fn: () => void) => { if (skip > 0) waiting.push(fn); else fn(); };
+const drop = (n: number) => { if (n > 0 && !going) { skip++; window.history.go(-n); } };
+const write = (fn: () => void) => { if (going) return; if (skip > 0) waiting.push(fn); else fn(); };
+
+/** The page starts again. A move in the history cancels a reload that is on its way (a sheet that closes in the same moment made one), so from here on nothing moves, and a move that was
+ *  already on its way lands first. The only way our pages reload (24 Dec 2026). */
+export function reloadPage(): void {
+  if (going) return;
+  going = true;
+  let done = false;
+  const go = () => { if (!done) { done = true; window.location.reload(); } };
+  if (skip === 0) return go();
+  waiting = [go];
+  setTimeout(go, 300);
+}
 
 function start() {
   if (started || typeof window === "undefined") return;
