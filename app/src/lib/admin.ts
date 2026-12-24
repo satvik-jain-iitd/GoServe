@@ -228,7 +228,7 @@ export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
 }
 export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
   const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
-  const { data, error } = await c.from("day_numbers").select("day, kitchen_id, kitchen_name, orders, delivered, cancelled, cash_paise").eq("day", today).order("kitchen_name");
+  const { data, error } = await c.rpc("day_numbers_v1", { p_day: today });   // that day only: the old view added up every day there ever was
   if (error) throw error;
   return (data ?? []) as DayNumbers[];
 }

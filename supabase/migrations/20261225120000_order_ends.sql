@@ -554,7 +554,7 @@ begin
                not exists (select 1 from orders o where o.rider_id = r.user_id and o.status in ('ready', 'out_for_delivery')) as free,
                case when r.lat is null or v_kitchen.lat is null then 0 else round(distance_m(v_kitchen.lat, v_kitchen.lng, r.lat, r.lng))::integer end as distance_m,
                (select count(*) from orders o where o.rider_id = r.user_id and o.status in ('out_for_delivery', 'delivered')
-                  and (o.created_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)::integer as trips_done
+                  and o.created_at >= (now() at time zone 'Asia/Kolkata')::date::timestamp at time zone 'Asia/Kolkata')::integer as trips_done
         from riders r where r.online and sim_rider_ok(r.synthetic, v_kitchen.synthetic) and not rider_left(p_order, r.user_id)
         order by 3, 4
         limit 10
@@ -573,7 +573,7 @@ begin
                  not exists (select 1 from orders o where o.rider_id = r.user_id and o.status in ('ready', 'out_for_delivery')) as free,
                  case when r.lat is null or v_kitchen.lat is null then 999999 else round(distance_m(v_kitchen.lat, v_kitchen.lng, r.lat, r.lng))::integer end as distance_m,
                  (select count(*) from orders o where o.rider_id = r.user_id and o.status in ('out_for_delivery', 'delivered')
-                    and (o.created_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)::integer as trips_done,
+                    and o.created_at >= (now() at time zone 'Asia/Kolkata')::date::timestamp at time zone 'Asia/Kolkata')::integer as trips_done,
                  (r.lat is not null and v_kitchen.lat is not null and (extract(epoch from now() - r.updated_at) <= v_fresh or not bool_or(r.lat is not null and extract(epoch from now() - r.updated_at) <= v_fresh) over ())) as usable,
                  coalesce(bool_or(r.lat is not null and extract(epoch from now() - r.updated_at) <= v_fresh) over (), false) as fresh_any
           from riders r where r.online and sim_rider_ok(r.synthetic, v_kitchen.synthetic) and not rider_left(p_order, r.user_id)
@@ -605,7 +605,7 @@ begin
       'riders', coalesce((
         select jsonb_agg(jsonb_build_object('id', r.user_id::text, 'lat', r.lat, 'lng', r.lng, 'ping_age_s', extract(epoch from p_now - r.updated_at),
           'trips', (select count(*) from orders t where t.rider_id = r.user_id and t.status in ('out_for_delivery', 'delivered')
-                     and (t.created_at at time zone 'Asia/Kolkata')::date = (p_now at time zone 'Asia/Kolkata')::date),
+                     and t.created_at >= (p_now at time zone 'Asia/Kolkata')::date::timestamp at time zone 'Asia/Kolkata' and t.created_at < ((p_now at time zone 'Asia/Kolkata')::date + 1)::timestamp at time zone 'Asia/Kolkata'),
           'load', coalesce((select jsonb_agg(jsonb_build_object('order_id', l.id::text, 'kitchen_id', l.kitchen_id::text, 'ready_at', order_ready_at(l, p_now, v_rules)))
                              from orders l where l.rider_id = r.user_id and l.status in ('accepted', 'preparing', 'ready')), '[]'::jsonb)))
         from riders r

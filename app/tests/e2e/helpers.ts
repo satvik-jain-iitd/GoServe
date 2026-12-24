@@ -219,7 +219,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       if (state.rider) Object.assign(state.rider, body);
       return route.fulfill({ status: 204, headers: CORS, body: "" });
     }
-    if (req.url().includes("/rest/v1/day_numbers")) return json(route, 200, state.numbers);   // A4: the day's numbers
+    if (req.url().includes("/rest/v1/day_numbers") || req.url().includes("/rpc/day_numbers_v1")) return json(route, 200, state.numbers);   // A4: the day's numbers
     if (req.url().includes("/rest/v1/recent_places")) {   // story 1530: the customer's recent searches (his own rows; a place he confirmed on the pin map)
       const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
       const body = req.postData() ? JSON.parse(req.postData()!) : null;
