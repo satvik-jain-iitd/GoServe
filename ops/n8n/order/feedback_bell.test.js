@@ -1,6 +1,6 @@
 // Story #2005 (epic #2002) tests, written before the code (red first). Run: node --test "ops/n8n/order/*.test.js"
-// GS MAIN 35 Feedback bell: once a minute, take the customer notes not yet told, send each through GS SUB 18 (Telegram), and mark
-// as told only the notes Telegram took. dry_run (on by default) and the kill switch send nothing and mark nothing.
+// GS MAIN 35 Feedback bell: every 10 minutes, take the customer notes not yet told, send each through GS SUB 18 (Telegram), and mark
+// as told only the notes Telegram took. dry_run and the kill switch send nothing and mark nothing. Clock and dry_run: story #2046.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -18,11 +18,11 @@ const byName = (w, n) => w.nodes.find((x) => x.name === n);
 const next = (w, from, out = 0) => (w.connections[from]?.main[out] || []).map((x) => x.node);
 const cfg = (w) => Object.fromEntries(byName(w, 'Config').parameters.assignments.assignments.map((a) => [a.name, a.value]));
 
-test('B1 MAIN 35 wiring: a one minute clock, Config, kill switch, take the notes, dry run gate, SUB 18 once for each, mark told', () => {
+test('B1 MAIN 35 wiring: a ten minute clock, Config, kill switch, take the notes, dry run gate, SUB 18 once for each, mark told', () => {
   const m = wf.main35;
   assert.equal(m.name, 'GS MAIN 35 Feedback bell');
-  assert.equal(byName(m, 'Every minute').parameters.rule.interval[0].expression, '0 * * * * *');
-  assert.deepEqual(next(m, 'Every minute'), ['Config']);
+  assert.equal(byName(m, 'Every 10 minutes').parameters.rule.interval[0].expression, '0 */10 * * * *');
+  assert.deepEqual(next(m, 'Every 10 minutes'), ['Config']);
   assert.deepEqual(next(m, 'Config'), ['Kill switch?']);
   assert.deepEqual([next(m, 'Kill switch?', 0), next(m, 'Kill switch?', 1)], [['Paused'], ['Tick']]);
   assert.deepEqual(next(m, 'Tick'), ['Take notes']);
@@ -35,13 +35,14 @@ test('B1 MAIN 35 wiring: a one minute clock, Config, kill switch, take the notes
   assert.deepEqual([call.workflowId.value, call.mode, call.options.waitForSubWorkflow], ['SUB18', 'each', true]);
   assert.equal(byName(m, 'Take notes').parameters.url, '={{ $json.supabase_url }}/rest/v1/rpc/feedback_bell_take');
   assert.equal(byName(m, 'Mark told').parameters.url, '={{ $json.supabase_url }}/rest/v1/rpc/feedback_bell_told');
-  assert.equal(m.settings.saveDataSuccessExecution, 'none');   // 1440 runs a day would bury real errors
+  assert.equal(m.settings.saveDataSuccessExecution, 'none');   // 144 runs a day would bury real errors
   assert.equal(m.settings.errorWorkflow, 'ALERT1');
 });
 
-test('B2 Config: dry_run is on and the kill switch off by default; chat, cap and address come from the build', () => {
-  assert.deepEqual(cfg(wf.main35), { kill_switch: false, dry_run: true, supabase_url: 'https://dev.example', env: 'dev', chat_id: '42', cap: 20 });
-  assert.equal(cfg(build({ ids: IDS, chatId: '42', env: 'prod' }).main35).env, 'prod');
+test('B2 Config: dry_run and the kill switch are off in dev and prod, so a deploy never silences the bell; chat, cap and address come from the build', () => {
+  assert.deepEqual(cfg(wf.main35), { kill_switch: false, dry_run: false, supabase_url: 'https://dev.example', env: 'dev', chat_id: '42', cap: 20 });
+  const prod = cfg(build({ ids: IDS, chatId: '42', env: 'prod' }).main35);
+  assert.deepEqual([prod.env, prod.dry_run], ['prod', false]);
 });
 
 test('B3 Tick: the Config travels on and asks for at most cap notes', () => {
