@@ -29,7 +29,7 @@ STEPS = {
     ("ci.yml", "app", "The Bill with offers off (the dev deploy's switches)"): None,
     ("ci.yml", "app", "Screens (the render gate, once)"): None,   # off Linux screens.sh prints one line and exits 0 (#1975)
     ("ci.yml", "browser", "Install dependencies"): "the same npm ci as the app job",
-    ("ci.yml", "browser", "Every screen against its drawing"): None,
+    ("ci.yml", "browser", "Every screen against its drawing (on a real build)"): None,
     ("ci.yml", "guard", "Guard unit tests"): None,
     ("ci.yml", "guard", "n8n order workflow tests"): None,
     ("ci.yml", "guard", "Changed files"): None,

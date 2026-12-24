@@ -1,5 +1,6 @@
 // The gate of the locked design (owner, 24 Dec 2026), run by hand: npx playwright test -c playwright.locked.config.ts
-// The app comes from the dev server on its own port, so the gate can run beside anything else; the whole e2e run uses the real build as before.
+// It looks at the real build, on its own port and in its own folder. Until 24 Dec 2026 it looked at the development server, which loads the style files in another order: 128 of 128 were green
+// while the real build showed the menu's title white on white. Never the development server again.
 import { defineConfig, devices } from "@playwright/test";
 import base from "./playwright.config";
 
@@ -8,10 +9,10 @@ const use = { baseURL: `http://localhost:${PORT}`, timezoneId: "Asia/Kolkata", s
 const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: process.env.PW_CHROME } } : {};   // a machine whose browser is not where Playwright looks
 const env = Object.fromEntries([...(base.webServer as { command: string }).command.matchAll(/(VITE_\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
 export default defineConfig({
-  testDir: "./tests/e2e/locked", retries: 0, reporter: [["line"]], workers: 2, timeout: 45_000,
+  testDir: "./tests/e2e/locked", outputDir: "./test-results/locked", retries: 0, reporter: [["line"]], workers: 2, timeout: 45_000,
   projects: [
     { name: "chromium", use: { ...devices["Pixel 7"], ...use, ...chrome }, testIgnore: /\.webkit\.spec\.ts$/ },
     { name: "webkit", use: { ...devices["iPhone 15"], ...use, viewport: { width: 393, height: 852 } }, testMatch: /\.webkit\.spec\.ts$/ },
   ],
-  webServer: { command: `npx vite --port ${PORT} --strictPort`, env, url: `http://localhost:${PORT}/customer/`, reuseExistingServer: true, timeout: 120_000 },
+  webServer: { command: `npm run build -- --outDir dist-locked --emptyOutDir && npx vite preview --outDir dist-locked --port ${PORT} --strictPort`, env, url: `http://localhost:${PORT}/customer/`, reuseExistingServer: !process.env.CI, timeout: 240_000 },
 });

@@ -1,7 +1,6 @@
 // GoServe design system (story D1, #160). Every screen is built from these. Look and spacing come from ui.css and the tokens.
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
-import "./ui.css";
-import "./look.css";
+import "./all.css";
 import { bindSheetFit } from "./sheetFit";
 
 const cx = (...a: (string | false | undefined)[]) => a.filter(Boolean).join(" ");

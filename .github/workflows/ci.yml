@@ -123,7 +123,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Every screen against its drawing
+      - name: Every screen against its drawing (on a real build)
         run: npx playwright test -c playwright.locked.config.ts
 
       - name: Upload what differs

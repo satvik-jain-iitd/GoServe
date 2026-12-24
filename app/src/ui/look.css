@@ -283,7 +283,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-scroll { position: relative; }
 .ui-top + .ui-scroll { margin-top: -20px; padding-top: 20px; }   /* the rows pass behind the round corners of the bar, never a white strip */
 [data-theme="night"] .ui-banner .ui-reel { background: #5e6b88; }
-.ui-scroll > :not(.ui-under) { position: relative; z-index: 1; }
+.ui-under ~ * { position: relative; z-index: 1; }   /* only what stands beside such a ground; on every page it also took the sheets of Kitchen and Admin out of their place over the page */
 .ui-under.menu { position: relative; top: auto; flex: none; height: 116px; margin-bottom: -116px; }
 .ui-under.menu.wait { height: 95px; margin-bottom: -95px; }
 .ui-under.menu.card { height: 63px; margin-bottom: -63px; }
