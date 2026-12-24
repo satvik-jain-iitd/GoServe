@@ -21,6 +21,7 @@ public class DebugCardReceiver extends BroadcastReceiver {
                 intent.getStringExtra("line"),
                 intent.getStringExtra("pin"),
                 intent.getStringExtra("rider_phone"),
-                intent.getStringExtra("kitchen_phone"));
+                intent.getStringExtra("kitchen_phone"),
+                intent.getStringExtra("call"));
     }
 }

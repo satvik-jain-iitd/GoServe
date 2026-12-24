@@ -1160,7 +1160,7 @@ paths:
     post:
       operationId: postPushNotify
       summary: The system says an order changed; every device of its customer gets a push
-      description: "Not for apps. The caller is the system and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The text comes from the order status. A token the push service says is dead is forgotten. A failed send is counted, not hidden."
+      description: "Not for apps. The caller is the system and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The text comes from the order status. A token the push service says is dead is forgotten. A failed send is counted, not hidden. The data of the message also has call: whose number the call button has (kitchen, rider, support), left out when there is no number. Android keeps only the newest message of an order for a phone that is off (collapse key = the order; delivered and cancelled wait 8 hours, a running step 1 hour)."
       x-handler: ../supabase/functions/push/index.ts
       x-contract-handler: ../supabase/functions/push/fixture.ts
       requestBody:
@@ -1214,7 +1214,7 @@ paths:
     post:
       operationId: postPushWeb
       summary: The database says an outbox row is new; every web subscription of its customer gets a push with the words inside
-      description: "Not for apps. The caller is the database (pg_net) and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The function claims the row, sends one encrypted VAPID push per subscription (urgency high, ttl 600 s), forgets a subscription the push service says is dead (404, 410) and reports the row. A row already sent or claimed by the retry sends nothing (skipped). Without the VAPID secrets it answers 503 and claims nothing."
+      description: "Not for apps. The caller is the database (pg_net) and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The function claims the row, sends one encrypted VAPID push per subscription (urgency high, ttl 600 s, 8 hours for delivered and cancelled; topic = the order, so the push service keeps only the newest), forgets a subscription the push service says is dead (404, 410) and reports the row. A row already sent or claimed by the retry sends nothing (skipped). Without the VAPID secrets it answers 503 and claims nothing. A kitchen alert also goes to the staff member's Android devices as a data message: kind kitchen_alert, status new, again or done (done stops a ringing phone), order_id, title, body, url. It has no money, name or phone number."
       x-handler: ../supabase/functions/push/index.ts
       x-contract-handler: ../supabase/functions/push/fixture.ts
       requestBody:

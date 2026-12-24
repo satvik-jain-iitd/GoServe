@@ -1,26 +1,12 @@
-// Story #251: the download page shows the latest APK, its version and date, and a QR that opens it. The GitHub API is answered by the test.
+// Story #251, changed 24 Dec 2026: the page gives no file from GitHub any more. A phone warns against such a file, and the code store is not for customers. The new page is on the design board (SCREEN-071).
 import { test, expect } from "@playwright/test";
 
-const RELEASE = {
-  tag_name: "v1.2.0", published_at: "2026-10-26T09:30:00Z",
-  assets: [
-    { name: "goserve-1.2.0.apk", browser_download_url: "https://github.com/x/y/releases/download/v1.2.0/goserve-1.2.0.apk" },
-    { name: "goserve-qr.png", browser_download_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
-  ],
-};
-
-test("S1 the page links the latest APK with its version and date, and shows the QR", async ({ page }) => {
-  await page.route("https://api.github.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(RELEASE) }));
+test("S1 the page opens the app in the browser, and asks no other site for anything", async ({ page }) => {
+  const outside: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://localhost") && !r.url().startsWith("http://127.0.0.1") && !r.url().startsWith("data:")) outside.push(r.url()); });
   await page.goto("/get/");
-  const link = page.getByRole("link", { name: /Download GoServe 1\.2\.0/ });
-  await expect(link).toHaveAttribute("href", "https://github.com/x/y/releases/download/v1.2.0/goserve-1.2.0.apk");
-  await expect(page.getByText("26 Oct 2026")).toBeVisible();
-  await expect(page.getByRole("img", { name: "QR code for the download" })).toBeVisible();
-});
-
-test("S2 when the release cannot be read the page says so and gives the releases page", async ({ page }) => {
-  await page.route("https://api.github.com/**", (r) => r.fulfill({ status: 404, body: "{}" }));
-  await page.goto("/get/");
-  await expect(page.getByText("No app is published yet.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "All releases" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Get the GoServe app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Order here" })).toHaveAttribute("href", "/customer/");
+  await expect(page.getByRole("link")).toHaveCount(1);
+  expect(outside).toEqual([]);
 });

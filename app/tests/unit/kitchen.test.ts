@@ -105,6 +105,13 @@ describe("H11 kitchen tabs", () => {
     expect(cookingTickets(rows).map((r) => r.created_at)).toEqual(["2026-10-24T10:00:00Z", "2026-10-24T10:02:00Z"]);
     expect(readyTickets(rows)).toHaveLength(1);
   });
+  it("an online order comes to the kitchen when it is paid, not before; cash comes at once", () => {
+    const at = "2026-12-24T10:00:00Z";
+    const online = { ...o("placed", at), id: "online", payment_method: "online", paid_at: null };
+    expect(newTickets([online])).toEqual([]);
+    expect(newTickets([{ ...online, paid_at: at }]).map((r) => r.id)).toEqual(["online"]);
+    expect(newTickets([{ ...o("placed", at), id: "cash", payment_method: "cod" }, { ...o("placed", at), id: "older row" }]).map((r) => r.id)).toEqual(["cash", "older row"]);
+  });
   it("deliveredToday keeps only today's delivered orders, newest first", () => {
     const now = new Date("2026-10-24T20:00:00");
     const rows = [{ status: "delivered", updated_at: "2026-10-24T18:00:00", total_paise: 1 }, { status: "delivered", updated_at: "2026-10-24T19:00:00", total_paise: 2 }, { status: "delivered", updated_at: "2026-10-23T19:00:00", total_paise: 3 }, { status: "ready", updated_at: "2026-10-24T19:30:00", total_paise: 4 }];

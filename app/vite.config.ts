@@ -1,10 +1,13 @@
 import { resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, minifySync, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { manifest, roleManifest } from "./src/pwa-manifest.ts";
 import { ROLE_APPS, roleTitle } from "./src/lib/roles.ts";
 import { pushWorkerSource } from "./src/pwa-push.ts";
+
+const INTERNAL_PAGES = process.env.VITE_STYLEGUIDE === "1";   // our own pages: only in the builds of the tests
+const noNotes = (html: string): string => html.replace(/[ \t]*<!--[\s\S]*?-->\n?/g, "");   // our notes to ourselves stay in the repo, not in the page
 
 // One manifest file and one static HTML page per role app (story #83, install fix 22 Oct 2026).
 // Chrome reads the manifest from the first HTML it gets, before any script runs. So each role page (dist/<role>/index.html) already links its own
@@ -15,7 +18,7 @@ const rolePages = (): Plugin => ({
   generateBundle(_, bundle) {
     const index = bundle["index.html"];
     if (!index || index.type !== "asset") throw new Error("role-pages: index.html is not in the bundle");
-    const html = String(index.source);
+    const html = noNotes(String(index.source));
     for (const role of ROLE_APPS) {
       this.emitFile({ type: "asset", fileName: `manifests/${role}.webmanifest`, source: JSON.stringify(roleManifest(role)) });
       const page = html.replace('href="/manifest.webmanifest"', `href="/manifests/${role}.webmanifest"`).replace("<title>GoServe</title>", `<title>${roleTitle(role)}</title>`)
@@ -23,11 +26,11 @@ const rolePages = (): Plugin => ({
       if (page === html) throw new Error(`role-pages: could not change the manifest link for ${role}`);
       this.emitFile({ type: "asset", fileName: `${role}/index.html`, source: page });
     }
-    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944).
-    for (const page of process.env.VITE_STYLEGUIDE === "1" ? ["console", "health", "styleguide"] : ["health", "styleguide"]) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
+    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944). Health and the style guide too, since 24 Dec 2026.
+    for (const page of INTERNAL_PAGES ? ["console", "health", "styleguide"] : []) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
     const story = bundle["story.html"];
     if (!story || story.type !== "asset") throw new Error("role-pages: story.html is not in the bundle");
-    index.source = String(story.source)
+    index.source = noNotes(String(story.source))
       .replace(/<link rel="manifest"[^>]*>/, "")                   // the story is not an installable app
       .replace(/<script id="vite-plugin-pwa:register-sw"[^>]*><\/script>/, "");   // and it runs no script but the theme switch
     delete bundle["story.html"];
@@ -38,11 +41,12 @@ const rolePages = (): Plugin => ({
 const pushWorker = (): Plugin => ({
   name: "push-worker",
   generateBundle() {
-    this.emitFile({ type: "asset", fileName: "push-sw.js", source: pushWorkerSource(process.env.VITE_SUPABASE_URL ?? "", process.env.VITE_SUPABASE_ANON_KEY ?? "") });
+    this.emitFile({ type: "asset", fileName: "push-sw.js", source: minifySync("push-sw.js", pushWorkerSource(process.env.VITE_SUPABASE_URL ?? "", process.env.VITE_SUPABASE_ANON_KEY ?? "")).code });   // minified: smaller, and without our notes
   },
 });
 
 export default defineConfig({
+  define: { __INTERNAL_PAGES__: JSON.stringify(INTERNAL_PAGES) },
   build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
   plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*"], workbox: {
     importScripts: ["push-sw.js"],
