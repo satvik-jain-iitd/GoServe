@@ -10,7 +10,7 @@ export CITY_SECRET="super-secret-jwt-token-with-at-least-32-characters-long" CIT
 DB="supabase_db_goserve-city"; NET="supabase_network_goserve-city"; PG="postgresql://postgres:postgres@127.0.0.1:54322/postgres"; ADMIN="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
 DENO="${DENO:-deno}"
 # Each part is started as the head of its own group, so everything it starts goes with it.
-off() { for p in gate functions; do [ -f "$RUN/$p.pid" ] && kill -- "-$(cat "$RUN/$p.pid")" 2>/dev/null || true; rm -f "$RUN/$p.pid"; done; docker rm -f gs_rest gs_auth gs_live gs_pictures >/dev/null 2>&1 || true; }
+off() { for p in gate functions; do [ -f "$RUN/$p.pid" ] && kill -- "-$(cat "$RUN/$p.pid")" 2>/dev/null || true; rm -f "$RUN/$p.pid"; done; pkill -f "$HERE/(functions.ts|gate.mjs)" || true; docker rm -f gs_rest gs_auth gs_live gs_pictures >/dev/null 2>&1 || true; }
 off
 if [ "${1:-}" = down ]; then docker rm -f "$DB" >/dev/null 2>&1 || true; docker volume rm "supabase_db_goserve-city" >/dev/null 2>&1 || true; echo "The city is off."; exit 0; fi
 
@@ -52,7 +52,7 @@ docker run -d --name gs_pictures --network "$NET" -p 127.0.0.1:54334:5000 -e ANO
   -e ENABLE_IMAGE_TRANSFORMATION=false public.ecr.aws/supabase/storage-api:v1.98.8 >/dev/null
 
 # Our functions, all in one process, with the edge of the city (city/gate.mjs) in the place of Google, the browsers' push services and Razorpay.
-( cd "$REPO/supabase/functions" && env SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY="$(key anon)" SUPABASE_SERVICE_ROLE_KEY="$(key service)" PUSH_NOTIFY_SECRET=city-push-secret MONEY_SECRET=city-money-secret \
+( cd "$REPO/supabase/functions"; env SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY="$(key anon)" SUPABASE_SERVICE_ROLE_KEY="$(key service)" PUSH_NOTIFY_SECRET=city-push-secret MONEY_SECRET=city-money-secret \
   OTP_FIXED_CODE=123456 PAYMENTS_WEBHOOK_SECRET=city-hook-secret PUSH_PROVIDER=real FCM_SERVICE_ACCOUNT="$(key google)" VAPID_PUBLIC_KEY="$(key vapid_public)" VAPID_PRIVATE_KEY="$(key vapid_private)" VAPID_SUBJECT=mailto:city@goserve.test \
   PAYMENTS_PROVIDER=razorpay RAZORPAY_KEY_ID=rzp_test_city RAZORPAY_KEY_SECRET=city-razorpay TELEGRAM_BOT_TOKEN=city OLA_MAPS_CLIENT_ID=city OLA_MAPS_CLIENT_SECRET=city \
   setsid nohup "$DENO" run --allow-all --no-check "$HERE/functions.ts" > "$RUN/functions.log" 2>&1 & echo $! > "$RUN/functions.pid" )
@@ -60,6 +60,7 @@ setsid nohup node "$HERE/gate.mjs" > "$RUN/gate.log" 2>&1 & echo $! > "$RUN/gate
 
 for i in $(seq 1 60); do
   ok=1; for u in rest/v1/ auth/v1/health storage/v1/status realtime/v1/ready functions/v1/health; do c=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $(key anon)" "http://127.0.0.1:54321/$u" || true); case "$c" in 200|204|404|403|503) ;; *) ok=0;; esac; done
+  for p in gate functions; do kill -0 "$(cat "$RUN/$p.pid")" 2>/dev/null || { echo "$p stopped: $(tail -c 300 "$RUN/$p.log")"; exit 1; }; done   # never let an older one answer in its place
   [ $ok = 1 ] && { echo "The city stands: http://127.0.0.1:54321"; exit 0; }; sleep 1
 done
 echo "Not everything came up. Logs: $RUN, and docker logs gs_rest gs_auth gs_live gs_pictures"; exit 1

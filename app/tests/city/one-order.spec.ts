@@ -14,7 +14,7 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   // Placed: the kitchen's page and its alert, the owner's list, the customer's own word.
   await expect(k.page.getByRole("button", { name: `Open ticket ${no}` })).toBeVisible();
   await expect(k.page.getByText("Less spicy")).toBeVisible();
-  await expect(a.page.getByText("Live 1")).toBeVisible();
+  await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 45_000 });   // the owner's page asks every 30 seconds until stage 7 gives it the live line
   const ring = (await until(() => told(k), (m) => m.length > 0, "the kitchen is rung"))[0];
   expect(ring).toMatchObject({ kind: "kitchen_ring", level: "ring", title: "New order", body: "1 Aloo Paratha, 1 Dal Makhani.\nNote: Less spicy" });
   expect(JSON.stringify(ring)).not.toMatch(/9876500009|Flat 4|Blue gate/);   // nothing about the person on a locked phone

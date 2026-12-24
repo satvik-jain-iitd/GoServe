@@ -90,19 +90,22 @@ export async function customer(browser: Browser, number = "9876500009"): Promise
   await expect(p.getByRole("heading", { name: /Dal Makhani/ })).toBeVisible();
   return c;
 }
+/** On the bill: his place is confirmed on the map and his door is written down. */
+export async function atHisDoor(c: Phone): Promise<void> {
+  const p = c.page;
+  await p.getByRole("button", { name: /Confirm on the map/ }).click();
+  await p.getByRole("button", { name: "Confirm & proceed" }).click();
+  await p.getByRole("textbox", { name: /House/ }).fill("Flat 4");
+  await p.getByRole("textbox", { name: /Landmark/ }).fill("Blue gate");
+  await p.getByRole("button", { name: "Save address" }).click();
+}
 /** He orders what is named, to his door, to pay there. Answers the order's id. */
 export async function orders(c: Phone, dishes: string[], o: { note?: string; first?: boolean } = {}): Promise<string> {
   const p = c.page;
   for (const d of dishes) await p.getByRole("button", { name: `Add ${d}` }).click();
   await p.getByRole("button", { name: /View bill/ }).click();
-  if (o.note) await p.getByRole("textbox", { name: /Note for the kitchen/ }).fill(o.note);
-  if (o.first !== false) {
-    await p.getByRole("button", { name: /Confirm on the map/ }).click();
-    await p.getByRole("button", { name: "Confirm & proceed" }).click();
-    await p.getByRole("textbox", { name: /House/ }).fill("Flat 4");
-    await p.getByRole("textbox", { name: /Landmark/ }).fill("Blue gate");
-    await p.getByRole("button", { name: "Save address" }).click();
-  }
+  if (o.note) { await p.getByRole("button", { name: /note/i }).first().click(); await p.getByRole("textbox", { name: /Note for the kitchen/ }).fill(o.note); }
+  if (o.first !== false) await atHisDoor(c);
   await p.getByRole("button", { name: /Place order/ }).click();
   await expect(p.getByRole("heading", { name: "Order placed" })).toBeVisible();
   return db<{ id: string }>("select id from orders order by created_at desc limit 1")[0].id;
