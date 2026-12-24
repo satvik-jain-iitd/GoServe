@@ -73,7 +73,8 @@ const withKey = async (base: string, run: () => Promise<void>) => {
   try { await run(); } finally { Deno.env.delete("FCM_SERVICE_ACCOUNT"); Deno.env.delete("FCM_BASE"); }
 };
 
-Deno.test("fcm: twenty at once ask Google for one login; a dead phone is gone; a login taken back is asked for again", async () => {
+const free = ["env", "net"].every((name) => Deno.permissions.querySync({ name } as Deno.PermissionDescriptor).state === "granted");   // the plain check run has neither; the full suite has both
+Deno.test({ name: "fcm: twenty at once ask Google for one login; a dead phone is gone; a login taken back is asked for again", ignore: !free, fn: async () => {
   const g = google((n) => n === 21 ? Response.json({ error: { status: "NOT_FOUND" } }, { status: 404 }) : n === 22 ? Response.json({ error: {} }, { status: 401 }) : Response.json({ name: "x" }));
   try {
     await withKey(g.base, async () => {
@@ -86,4 +87,4 @@ Deno.test("fcm: twenty at once ask Google for one login; a dead phone is gone; a
       assertEquals(g.seen.logins, 2);
     });
   } finally { await g.stop(); }
-});
+} });

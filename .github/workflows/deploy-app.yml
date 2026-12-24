@@ -50,6 +50,14 @@ jobs:
           npm ci
           npm run build
 
+      # 24 Dec 2026: a page newer than its server asks for functions that are not there, for every customer at once.
+      - name: The server has what this page needs
+        working-directory: .
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.PROD_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.PROD_VITE_SUPABASE_ANON_KEY }}
+        run: python3 scripts/server_level.py
+
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:

@@ -67,6 +67,13 @@ jobs:
           npm ci
           npm run build
 
+      # 24 Dec 2026: a page newer than its server asks for functions that are not there, for every customer at once.
+      - name: The server has what this page needs
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: python3 scripts/server_level.py
+
       # Vercel "prebuilt" output: our own build is served as-is, no second build on Vercel.
       - name: Stage prebuilt output
         run: |

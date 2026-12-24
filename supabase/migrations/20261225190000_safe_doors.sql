@@ -5,8 +5,8 @@
 -- 2 Codes. Before: 3 codes in 10 minutes for each number and nothing else, so 3,000 numbers were 3,000 paid messages, and any stranger could lock a customer out by asking three times.
 --   Now each login, each internet address and the whole day have a ceiling, and an older code still works until it is used or 10 minutes old.
 
-insert into settings (name, value) values ('pay_online_on', 'false') on conflict (name) do nothing;   -- paying before the food comes; the ways at the door are another list (payment_methods)
-alter table settings add constraint settings_pay_online_on_rule check (name <> 'pay_online_on' or jsonb_typeof(value) = 'boolean');
+insert into settings (name, value) values ('pay_online_on', 'false'), ('orders_paused', 'false') on conflict (name) do nothing;   -- paying before the food comes; the ways at the door are another list (payment_methods)
+alter table settings add constraint settings_pay_online_on_rule check (name not in ('pay_online_on', 'orders_paused') or jsonb_typeof(value) = 'boolean');
 alter table orders add column client_version text check (char_length(client_version) <= 40);
 grant update (client_version, landmark) on orders to service_role;   -- the service key may change every column but the status (test_order_status_guard)
 
@@ -23,6 +23,7 @@ begin
   if v_id is null then
     begin select * into v_user from auth.users where id = v_session::uuid; exception when invalid_text_representation then null; end;
     if v_user.id is null or coalesce(v_user.is_anonymous, false) then return jsonb_build_object('ok', false, 'error', 'sign_in_first', 'message', 'Sign in to place your order.'); end if;
+    if (select value = 'true' from settings where name = 'orders_paused') then return jsonb_build_object('ok', false, 'error', 'kill_switch', 'message', 'Orders are paused. Please try again soon.'); end if;
     if v_method = 'online' and not coalesce((select (value #>> '{}')::boolean from settings where name = 'pay_online_on'), false) then return jsonb_build_object('ok', false, 'error', 'way_closed', 'message', 'Paying online is off right now.'); end if;
     perform pg_advisory_xact_lock(hashtextextended('place:' || v_session, 0));   -- two taps at the same moment stand in a line
     -- The page lost its key (closed, reloaded, another tab) and the person tapped again.

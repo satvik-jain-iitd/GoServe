@@ -13,15 +13,30 @@ paths:
   /health:
     get:
       operationId: getHealth
-      summary: Is the server up
+      summary: Is the server all right
+      description: "For a watcher outside, once a minute. 503 names the parts that stand still: database, clock (the job of every 15 seconds), jobs, alerts, orders. Nothing is said about the project or anybody's order."
       x-handler: ../supabase/functions/health/index.ts
+      x-contract-handler: ../supabase/functions/health/fixture.ts
       responses:
         "200":
-          description: The server is up. Nothing else is said.
+          description: All right.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+        "503":
+          description: Something stands still.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, service, time, wrong]
+                properties:
+                  ok: { const: false }
+                  service: { const: health }
+                  time: { type: string }
+                  wrong: { type: array, items: { enum: [database, clock, jobs, alerts, orders] } }
   /menu:
     get:
       operationId: getMenu
@@ -442,7 +457,7 @@ paths:
     post:
       operationId: postOtpSend
       summary: Send a six digit code to a phone number
-      description: "TEST DOUBLE until the owner picks the SMS provider: the sender is FakeSms and delivers nothing (docs/product/founder-checklist.md). The rules are in the database: 3 sends per phone per 10 minutes, 5 tries per code, 10 minutes of life, one use. The code is never in an answer."
+      description: "TEST DOUBLE until the owner picks the SMS provider: the sender is FakeSms and delivers nothing (docs/product/founder-checklist.md). The rules are in the database: a ceiling for the person, the number, the internet address and the day; 5 tries; 10 minutes of life; one use. The code is never in an answer."
       x-handler: ../supabase/functions/otp/index.ts
       x-contract-handler: ../supabase/functions/otp/fixture.ts
       requestBody:
@@ -455,6 +470,7 @@ paths:
               required: [phone]
               properties:
                 phone: { type: string, pattern: "^[6-9][0-9]{9}$" }
+                by: { enum: [sms, call], description: "call: the code is read out on a phone call. Left out: sms." }
       responses:
         "200":
           description: The code was sent (to the sender; never in this answer).
@@ -1629,6 +1645,7 @@ components:
         ok:
           const: true
         expires_in_s: { type: integer, minimum: 1 }
+        sent: { type: boolean, description: "Did a message or a call really leave? False while no company for them is set." }
     OtpVerified:
       type: object
       additionalProperties: false

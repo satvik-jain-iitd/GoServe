@@ -345,3 +345,12 @@ Deno.test("help: GET /help answers 200 as the contract says and a wrong field is
   body.topics[0].items[0].id = 1;
   await assertRejects(() => checkAnswer("/help", "get", new Response(JSON.stringify(body), { status: 200 })), Error, "additional properties");
 });
+
+Deno.test("health: 200 and 503 as the contract says", async () => {
+  const { handler, sick } = await import("../supabase/functions/health/fixture.ts");
+  const ask = (h: typeof handler) => h(new Request("https://x.test/health"));
+  await checkAnswer("/health", "get", await ask(handler));
+  const res = await ask(sick);
+  assertEquals(res.status, 503);
+  await checkAnswer("/health", "get", res);
+});
