@@ -163,12 +163,9 @@ class OrderEnds(unittest.TestCase):
 @unittest.skipUnless(DB_URL, "needs a throwaway local database: two people at once")
 class TwoAtOnce(unittest.TestCase):
     def setUp(self):
-        self.gone()
+        self.addCleanup(self.gone); self.gone()
         for q in [s for s in SETUP if "temp table" not in s and "grant" not in s] + MORE[:4] + make_order("placed") + [AGE(31)]:
             r = sql(q); self.assertNotIn("error", r if isinstance(r, dict) else {}, q)
-
-    def tearDown(self):
-        self.gone()
 
     def gone(self):
         ids = ", ".join(f"'{u}'" for u in (CUST, RIDER, OTHER, COOK, ADM, R2))

@@ -117,15 +117,12 @@ class MoneyOwed(unittest.TestCase):
 @unittest.skipUnless(DB_URL, "needs a throwaway local database: two people at once")
 class TwoAtOnce(unittest.TestCase):
     def setUp(self):
-        self.gone()
+        self.addCleanup(self.gone); self.gone()
         for q in [s for s in SETUP if "temp table" not in s and "grant" not in s] + make_order("placed") + PAY():
             r = sql(q); self.assertNotIn("error", r if isinstance(r, dict) else {}, q)
 
-    def tearDown(self):
-        self.gone()
-
     def gone(self):
-        sql(f"begin; set local goserve.reset = 'on'; delete from refunds; delete from payments; delete from order_events where kitchen_id = '{K}'; delete from orders where kitchen_id = '{K}'; delete from riders where user_id in ('{RIDER}', '{OTHER}'); "
+        sql(f"begin; set local goserve.reset = 'on'; delete from refunds; delete from payments; delete from decision_log where order_id in (select id from orders where kitchen_id = '{K}'); delete from order_events where kitchen_id = '{K}'; delete from orders where kitchen_id = '{K}'; delete from riders where user_id in ('{RIDER}', '{OTHER}'); "
             f"delete from kitchens where id = '{K}'; delete from pin_points where pin = '119999'; delete from auth.users where id in ('{CUST}', '{RIDER}', '{OTHER}'); commit;")
 
     def test_a_payment_and_a_cancel_in_the_same_second_never_lock_each_other_out(self):

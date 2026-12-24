@@ -98,6 +98,8 @@ class Schema(unittest.TestCase):
         r = sql(f"begin; {SEED} {ORDER}; update orders set paid_by='card' where id={A1}; rollback;")
         self.assertIn("error", r)
         r = sql(f"begin; {SEED} {ORDER}; update orders set paid_by='cash' where id={A1}; rollback;")
+        self.assertIn("orders_paid_when", str(r))   # 24 Dec 2026: money at the door comes with the food, never before
+        r = sql(f"begin; {SEED} {ORDER}; {TO_READY} update orders set status='out_for_delivery' where id={A1}; update orders set status='delivered', paid_by='cash' where id={A1}; rollback;")
         self.assertNotIn("error", r)
 
     def test_s8_a_second_tap_on_the_same_step_is_refused_as_already_done(self):

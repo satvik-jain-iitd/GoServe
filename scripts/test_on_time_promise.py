@@ -25,13 +25,9 @@ class OnTimePromise(unittest.TestCase):
         r = run(newer, make, final=f"(select extract(epoch from (promised_at - created_at)) / 60 as mins from orders where id = '{O[:-1]}7')")
         self.assertEqual(round(float(r["mins"])), 30, r)
 
-    def test_a_late_delivery_makes_one_personal_coupon_for_that_customer_the_scenario(self):
+    def test_a_late_delivery_makes_no_coupon_any_more(self):   # 24 Dec 2026: the locked design has no coupons (20261225150000_cash_book.sql)
         r = run(*late_walk(), final=COUPONS)
-        self.assertEqual(len(r["late"]), 1, r)
-        c = r["late"][0]
-        self.assertEqual((c["session_id"], c["kind"], c["amount_paise"], c["max_uses"], c["order_id"], c["active"]), (CUST, "flat", 5000, 1, O, True), r)
-        self.assertTrue(c["code"].startswith("LATE-"), r)
-        self.assertEqual(c["span"], "30 days", r)
+        self.assertEqual(r["late"], [], r)
 
     def test_an_on_time_delivery_makes_no_coupon(self):
         r = run(*walk(), final=COUPONS)
@@ -46,7 +42,8 @@ class OnTimePromise(unittest.TestCase):
         self.assertEqual(r["late"], [], r)
 
     def test_a_personal_coupon_is_not_public_and_is_listed_only_for_its_customer(self):
-        r = run(*late_walk(), q("coupons_valid_v2()"), q(f"coupons_for_session_v2('{CUST}')"), q(f"coupons_for_session_v2('{OTHER}')"))
+        given = f"insert into coupons (code, title, kind, amount_paise, ends_at, max_uses, session_id, order_id) values ('LATE-1', 'Sorry we were late', 'flat', 5000, now() + interval '30 days', 1, '{CUST}', '{O}')"   # one that was given before stays good
+        r = run(given, q("coupons_valid_v2()"), q(f"coupons_for_session_v2('{CUST}')"), q(f"coupons_for_session_v2('{OTHER}')"))
         codes = lambda i: [c["code"] for c in r["rs"][i]]
         self.assertEqual(codes(0), [], r)
         self.assertEqual(len(codes(1)), 1, r)
