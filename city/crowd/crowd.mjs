@@ -23,7 +23,7 @@ const customers = make(n, "Guest"), riders = make(RIDERS, "Rider"), cooks = make
 sql(`do $$ begin perform set_config('goserve.reset', 'on', true); truncate orders, notices, notice_devices, order_events, run_log, order_trace, otp_asks, otp_codes, admin_log, money_log cascade; delete from riders; delete from kitchen_staff; delete from admins; delete from auth.users; end $$;
   update kitchens set open = true, active = true, opens_at = null, closes_at = null, lat = 28.5494, lng = 77.2001, radius_m = 5000, prep_minutes = 12, pin_codes = '{110016}', synthetic = false where id = '${KITCHEN}';
   update menu_items set available = true where kitchen_id = '${KITCHEN}';
-  update settings set value = 'false' where name in ('orders_paused', 'pay_online_on', 'live_customers', 'drop_code_on', 'pickup_code_on'); update job_runs set last_error = null, last_error_at = null;
+  update settings set value = 'false' where name in ('orders_paused', 'live_customers', 'drop_code_on', 'pickup_code_on'); update job_runs set last_error = null, last_error_at = null;
   insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new, is_anonymous)
     select '00000000-0000-0000-0000-000000000000', x.id, 'authenticated', 'authenticated', x.id || '@goserve.test', now(), '{}', jsonb_build_object('full_name', x.name), now(), now(), '', '', '', '', false from json_to_recordset('${JSON.stringify(all)}') x(id uuid, name text);
   insert into kitchen_staff (kitchen_id, user_id) values ('${KITCHEN}', '${cooks[0].id}'); insert into admins (user_id) values ('${owners[0].id}');

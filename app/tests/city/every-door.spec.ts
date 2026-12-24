@@ -15,7 +15,7 @@ async function door(who: Person | null, method: string, path: string, body?: obj
 const ok = (a: Answer, what: string) => expect([200, 201], `${what}: ${a.status} ${JSON.stringify(a.body)}`).toContain(a.status);
 
 test("every address in the contract answers a person with a real answer", async () => {
-  clean(); await edge.set({ reset: true }); db("update settings set value = 'true' where name = 'pay_online_on'");
+  clean(); await edge.set({ reset: true }); db("update settings set value = '[\"card\", \"upi\"]' where name = 'pay_online_ways'");
   const me = await guest("Asha"), cook = await staff("Sunita", "kitchen"), rider = await staff("Rahul", "rider"), owner = await staff("Satvik", "admin");
   const dish = db<{ id: string }>(`select id from menu_items where kitchen_id = '${KITCHEN}' and name = 'Dal Makhani'`)[0].id;
 

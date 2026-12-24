@@ -4,7 +4,7 @@ import { app, ask, clean, db, edge, fair, fn, guest, heard, hook, older, placeBy
 
 let me: Person, cook: Person, owner: Person;
 test.beforeEach(async () => {
-  clean(); await edge.set({ reset: true }); db("update settings set value = 'true' where name = 'pay_online_on'");
+  clean(); await edge.set({ reset: true }); db("update settings set value = '[\"card\", \"upi\"]' where name = 'pay_online_ways'");
   me = await guest("Asha"); cook = await staff("Sunita", "kitchen"); owner = await staff("Satvik", "admin"); app(me, "customer"); app(cook, "kitchen"); app(owner, "admin");
 });
 const begin = async (): Promise<{ id: string; ref: string; total: number }> => {

@@ -15,18 +15,18 @@ create function app_status_v1(p jsonb default '{}') returns jsonb   -- p: app, p
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('ok', true, 'at', ms(now()), 'level', server_level_v1(),
     'login', jsonb_build_object('otp', coalesce(v -> 'otp_login_on' = 'true', false), 'email', coalesce(v -> 'email_login_on' = 'true', false), 'google', coalesce(v -> 'google_login_on' = 'true', false)),
-    'pay_online', coalesce(v -> 'pay_online_on' = 'true', false), 'paused', coalesce(v -> 'orders_paused' = 'true', false),
+    'pay_online', coalesce(v -> 'pay_online_ways', '[]') <> '[]', 'paused', coalesce(v -> 'orders_paused' = 'true', false),
     'too_old', case when p ->> 'build' ~ '^[0-9]{1,9}$' then coalesce((p ->> 'build')::integer < (v -> 'app_least' -> (p ->> 'app') ->> (p ->> 'platform'))::integer, false) else false end)
-  from (select coalesce(jsonb_object_agg(name, value), '{}') as v from settings where name in ('otp_login_on', 'email_login_on', 'google_login_on', 'pay_online_on', 'orders_paused', 'app_least')) s
+  from (select coalesce(jsonb_object_agg(name, value), '{}') as v from settings where name in ('otp_login_on', 'email_login_on', 'google_login_on', 'pay_online_ways', 'orders_paused', 'app_least')) s
 $$;
 revoke all on function app_status_v1(jsonb) from public;
 grant execute on function app_status_v1(jsonb) to anon, authenticated, service_role;
 
-create function admin_switch_v1(p_name text, p_on boolean) returns jsonb   -- stop all orders; paying online
+create function admin_switch_v1(p_name text, p_on boolean) returns jsonb   -- stop all orders
 language plpgsql security definer set search_path = public as $$
 begin
   if not is_admin() then return jsonb_build_object('ok', false, 'error', 'not_allowed', 'message', 'Only an admin can do this.'); end if;
-  if p_name not in ('orders_paused', 'pay_online_on') or p_on is null then return jsonb_build_object('ok', false, 'error', 'invalid_request', 'message', 'The request is not complete.'); end if;
+  if p_name <> 'orders_paused' or p_name is null or p_on is null then return jsonb_build_object('ok', false, 'error', 'invalid_request', 'message', 'The request is not complete.'); end if;
   update settings set value = to_jsonb(p_on), updated_by = auth.uid(), updated_at = now() where name = p_name;
   return jsonb_build_object('ok', true, 'on', p_on);
 end $$;

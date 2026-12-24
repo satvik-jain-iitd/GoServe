@@ -179,3 +179,12 @@ Deno.test("a live project with a forgotten setting stops the payment; it never m
   for (const url of ["https://somethingelse.supabase.co", "https://api.justgoserve.com"]) await assertRejects(() => at(url), GatewayError, "PAYMENTS_PROVIDER is not set");
   assertEquals((await at("http://127.0.0.1:54321")).provider, "fake");
 });
+
+Deno.test("create: the page gets the company's public key, and never the secret one; the fake gateway has none", async () => {
+  const real = await gatewayFromEnv(() => undefined), keyed = { ...new FakeGateway(), createOrder: () => Promise.resolve({ provider_order_id: "order_1", amount_paise: 28000, currency: "INR" }), provider: "razorpay", key: "rzp_test_public" } as unknown as FakeGateway;
+  assertEquals("key" in await (await post(makeHandler(deps({ gateway: real })), "create", { order_id: O })).json(), false);
+  for (const existing of [null, "order_1"]) {
+    const o = await (await post(makeHandler(deps({ gateway: keyed, prepare: async () => ({ ok: true, amount_paise: 28000, existing }) })), "create", { order_id: O })).json();
+    assertEquals([o.key, o.provider_order_id, JSON.stringify(o).includes("secret")], ["rzp_test_public", "order_1", false]);
+  }
+});

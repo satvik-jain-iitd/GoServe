@@ -32,7 +32,7 @@ class WhoMayOrder(unittest.TestCase):
         self.assertEqual(say(run(place(), place(session=GUEST), place(session="demo"), place(session="00000000-0000-0000-0000-0000000000ff"))), [(True, True)] + [(False, "sign_in_first")] * 3)
 
     def test_the_landmark_and_the_app_are_kept_and_the_way_to_pay_is_known_from_the_first_second(self):
-        r = run("update settings set value = 'true' where name = 'pay_online_on'", place(method="online", landmark="  Blue gate  ", platform="android", version="1.2"),
+        r = run("update settings set value = '[\"upi\"]' where name = 'pay_online_ways'", place(method="online", landmark="  Blue gate  ", platform="android", version="1.2"),
                 final="(select jsonb_agg(r) from res) as rs, (select row_to_json(o) from (select landmark, client_platform, client_version, payment_method, address from orders) o) as o, (select count(*) from notices) as rung")
         self.assertEqual(r["o"], {"landmark": "Blue gate", "client_platform": "android", "client_version": "1.2", "payment_method": "online", "address": "Flat 4, Green Park"}, r)
         self.assertEqual(say(run(place(method="online"))), [(False, "way_closed")])
@@ -40,7 +40,7 @@ class WhoMayOrder(unittest.TestCase):
     def test_an_online_order_does_not_ring_in_the_kitchen_before_its_money_is_there(self):
         cook = "00000000-0000-0000-0000-0000000000c5"
         ring = [f"update kitchens set synthetic = false where id = {P.K}", f"insert into auth.users (id) values ('{cook}')", f"insert into kitchen_staff (kitchen_id, user_id) values ({P.K}, '{cook}')", f"insert into notice_devices (person, app, kind, address) values ('{cook}', 'kitchen', 'web', 'x')",
-                "update settings set value = 'true' where name = 'pay_online_on'"]
+                "update settings set value = '[\"upi\"]' where name = 'pay_online_ways'"]
         n = "(select count(*) from notices where kind = 'kitchen_ring') as n"
         self.assertEqual([run(*ring, place(method=m), final=n)["n"] for m in ("cod", "online")], [1, 0])
 

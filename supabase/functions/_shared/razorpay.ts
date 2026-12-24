@@ -25,7 +25,7 @@ export const razorpay = (env: (k: string) => string | undefined = (k) => Deno.en
     throw new GatewayError(`the gateway said ${res.status}${text(a?.error?.code) ? ` ${a.error.code}` : ""}${text(a?.error?.description) ? `: ${String(a.error.description).slice(0, 120)}` : ""}`, final);
   };
   return {
-    provider: "razorpay",
+    provider: "razorpay", key: id,
     createOrder: async (amount_paise, receipt) => {
       const o = await call("POST", "/orders", {
         amount: amount_paise, currency: "INR", receipt: receipt.slice(0, 40), notes: { order_id: receipt },

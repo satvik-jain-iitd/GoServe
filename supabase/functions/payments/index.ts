@@ -104,11 +104,12 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       return paid.ok ? json(200, { ok: true, paid: !paid.owed_back && !paid.held }) : refuse(paid);
     }
     if (!prep.ok) return refuse(prep);
-    if (prep.existing) return json(200, { ok: true, provider: deps.gateway.provider, provider_order_id: prep.existing, amount_paise: prep.amount_paise, currency: "INR" });
+    const who = { ok: true, provider: deps.gateway.provider, ...(deps.gateway.key ? { key: deps.gateway.key } : {}) };
+    if (prep.existing) return json(200, { ...who, provider_order_id: prep.existing, amount_paise: prep.amount_paise, currency: "INR" });
     const made = await deps.gateway.createOrder(prep.amount_paise, b.order_id);
     const stored = await deps.store(b.order_id, session, deps.gateway.provider, made.provider_order_id);
     if (!stored.ok) return refuse(stored);
-    return json(200, { ok: true, provider: deps.gateway.provider, provider_order_id: made.provider_order_id, amount_paise: made.amount_paise, currency: made.currency });
+    return json(200, { ...who, provider_order_id: made.provider_order_id, amount_paise: made.amount_paise, currency: made.currency });
   } catch {
     return json(502, { ok: false, error: "payment_unavailable" });   // no detail: a gateway or database message must never reach an app
   }

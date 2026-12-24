@@ -98,6 +98,7 @@ paths:
                         type: array
                         items: { type: string, format: uuid }
                       swap: { type: boolean, description: "On a sold-out dish: replace it with the server's one alternative at the same quantity, with the swap discount. On a dish that is on sale it does nothing." }
+                      out: { type: boolean, description: "The customer took this dish off the bill because it is sold out. It is never priced or ordered; it is sent so that the bill can still show it." }
                 address:
                   type: object
                   required: [pin_code]
@@ -105,6 +106,8 @@ paths:
                     pin_code: { type: string, pattern: "^[0-9]{6}$" }
                 coupon_code: { type: string, maxLength: 40 }
                 no_coupon: { type: boolean, description: "true: apply no coupon, not even the best one. Not allowed together with coupon_code." }
+                fee_as_of: { type: string, maxLength: 40, description: "The time of the delivery fee the app loaded. Something that is not a time is ignored." }
+                ask: { type: boolean, description: "true: a sold-out dish is not refused. The bill of the dishes that stand comes back, with sold_out and was_to_pay_paise." }
       responses:
         "200":
           description: The quote. Prices come from the catalog; a price in the request is ignored.
@@ -314,6 +317,7 @@ paths:
                         type: array
                         items: { type: string, format: uuid }
                       swap: { type: boolean, description: "On a sold-out dish: replace it with the server's one alternative at the same quantity, with the swap discount. On a dish that is on sale it does nothing." }
+                      out: { type: boolean, description: "The customer took this dish off the bill because it is sold out. It is never priced or ordered; it is sent so that the bill can still show it." }
                 address:
                   type: object
                   required: [pin_code, text]
@@ -567,7 +571,7 @@ paths:
     post:
       operationId: postPaymentsCreate
       summary: Start an online payment for an order the caller placed
-      description: "TEST DOUBLE until the owner's Razorpay KYC click: the gateway is FakeGateway (docs/product/founder-checklist.md). The amount comes from the order in the database, never from the request. The order becomes online and waits for the payment; cash on delivery never calls this."
+      description: "Razorpay with PAYMENTS_PROVIDER=razorpay and its keys; the FakeGateway on the test project only. The amount comes from the order in the database, never from the request. The order becomes online and waits for the payment; cash on delivery never calls this."
       x-handler: ../supabase/functions/payments/index.ts
       x-contract-handler: ../supabase/functions/payments/fixture.ts
       requestBody:
@@ -1509,6 +1513,31 @@ components:
               from: { type: string }
               to: { type: string }
               discount_paise: { type: integer, minimum: 0 }
+        was_to_pay_paise: { type: integer, minimum: 0, description: "Only with ask: what the bill would be if every dish could be had." }
+        sold_out:
+          description: "Only with ask: every dish that is sold out, in the order of the bill, and every dish the customer took out."
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [menu_item_id, name, qty, line_paise, answer, alternative, to_pay_with_paise]
+            properties:
+              menu_item_id: { type: string }
+              name: { type: string }
+              qty: { type: integer, minimum: 1 }
+              line_paise: { type: integer, minimum: 0 }
+              back: { const: true, description: "The customer took it out and it is on sale again." }
+              answer: { enum: [swap, out, null] }
+              alternative:
+                type: [object, "null"]
+                additionalProperties: false
+                required: [menu_item_id, name, price_paise, discount_paise]
+                properties:
+                  menu_item_id: { type: string }
+                  name: { type: string }
+                  price_paise: { type: integer, minimum: 0 }
+                  discount_paise: { type: integer, minimum: 0 }
+              to_pay_with_paise: { type: [integer, "null"], minimum: 0, description: "What is to pay if the alternative is swapped in. If the dish is taken out it is to_pay_paise." }
         offers:
           description: "Every valid coupon that applies to this cart, best saving first (a tie: the smaller code). The first one is applied unless the customer typed a code."
           type: array
@@ -1665,6 +1694,7 @@ components:
         ok:
           const: true
         provider: { type: string }
+        key: { type: string, description: "The payment company's public key id. The page opens the payment with it. Absent with the FakeGateway." }
         provider_order_id: { type: string }
         amount_paise: { type: integer, minimum: 0 }
         currency: { const: INR }

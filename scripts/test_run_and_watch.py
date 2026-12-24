@@ -48,7 +48,7 @@ class OneQuestion(unittest.TestCase):
         return one(*steps, "set local role anon", final=f"app_status_v1('{p}') as s")["s"]
 
     def test_the_switches_and_a_stop(self):
-        s = self.ask("update settings set value = 'true' where name in ('otp_login_on', 'orders_paused')", "update settings set value = 'false' where name in ('google_login_on', 'email_login_on', 'pay_online_on')")
+        s = self.ask("update settings set value = 'true' where name in ('otp_login_on', 'orders_paused')", "update settings set value = 'false' where name in ('google_login_on', 'email_login_on')")
         self.assertEqual((s["login"], s["paused"], s["pay_online"], s["too_old"]), ({"otp": True, "google": False, "email": False}, True, False, False))
 
     def test_only_an_installed_build_below_the_least_one_is_too_old(self):

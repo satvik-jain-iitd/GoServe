@@ -92,6 +92,7 @@ Deno.test("quote: the 200, the 422 and the 400 answers are in the contract, and 
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D1, qty: 2, option_ids: [] }], coupon_code: "FLAT50" }));
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D1, qty: 2, option_ids: [] }], no_coupon: true }));   // story #589
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D2, qty: 1, option_ids: [] }] }));   // sold out: 422
+  await checkAnswer("/quote", "post", await post({ ...base, ask: true, lines: [{ menu_item_id: D1, qty: 1 }, { menu_item_id: D2, qty: 1 }] }));   // CR-0101: sold out, and still 200
   await checkAnswer("/quote", "post", await post({ ...base, lines: "no" }));   // 400
   const body = await (await post({ ...base, lines: [{ menu_item_id: D1, qty: 1, option_ids: [] }] })).json();
   body.lines[0].price = 1;   // not unit_paise

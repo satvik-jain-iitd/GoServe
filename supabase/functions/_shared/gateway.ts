@@ -7,6 +7,7 @@ export type Word = { kind: "paid"; provider_order_id: string; provider_payment_i
 export type RefundState = "sent" | "done" | "failed";
 export type Gateway = {
   provider: string;
+  key?: string;   // the public half of the key: the page opens the payment with it. Never the secret one
   createOrder: (amount_paise: number, receipt: string) => Promise<{ provider_order_id: string; amount_paise: number; currency: string }>;
   refund: (provider_payment_id: string, amount_paise: number, key: string) => Promise<{ refund_id: string; done: boolean }>;   // the same key is the same refund, however often it is asked
   refundState: (provider_payment_id: string, provider_refund_id: string) => Promise<RefundState>;
