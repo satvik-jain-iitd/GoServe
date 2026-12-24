@@ -97,7 +97,7 @@ class RingsWhenItCanBeAccepted(unittest.TestCase):
         self.assertEqual(run(WEB(KITCHEN), NEW("online"), q(f"payment_switch_to_cash_v2('{O2}', '{CUST}')"), final=RINGS(O2))["rings"], ["new"])
 
     def test_the_reminder_and_the_end_count_from_the_payment(self):
-        r = run(WEB(KITCHEN), create(), paid(), AGE(40), PAID_AGO(5), AGAIN, WATCH, final=f"{RINGS()}, {ORD}, (select count(*) from order_alarms where order_id = '{O}') as alarms")
+        r = run(WEB(KITCHEN), create(), paid(), AGE(40), PAID_AGO(3), AGAIN, WATCH, final=f"{RINGS()}, {ORD}, (select count(*) from order_alarms where order_id = '{O}') as alarms")
         self.assertEqual((r["rings"][-1:], r["ord"]["status"], r["alarms"]), (["new"], "placed", 0), r)
         r = run(WEB(KITCHEN), create(), paid(), AGE(40), PAID_AGO(11), AGAIN, AGAIN, WATCH, final=f"{RINGS()}, (select count(*) from order_alarms where order_id = '{O}' and kind = 'not_accepted') as alarms")
         self.assertEqual((r["rings"].count("again"), r["alarms"]), (1, 1), r)
@@ -106,7 +106,7 @@ class RingsWhenItCanBeAccepted(unittest.TestCase):
         r = run(WEB(KITCHEN), create(), AGE(11), AGAIN, WATCH, final=f"{RINGS()}, (select count(*) from order_alarms where order_id = '{O}') as alarms")
         self.assertEqual((r["rings"], r["alarms"]), ([], 0), r)
         r = run(create(), AGE(31), WATCH, final=f"{ORD}, {PAY}")
-        self.assertEqual((r["ord"], r["pay"]), ({"status": "cancelled", "cancel_reason": "The payment was not finished in 30 minutes."}, ["failed"]), r)
+        self.assertEqual((r["ord"], r["pay"]), ({"status": "cancelled", "cancel_reason": "The payment was not finished in 15 minutes."}, ["failed"]), r)
 
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")

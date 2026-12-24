@@ -29,7 +29,7 @@ EV = lambda ev, m: f"insert into order_events (order_id, kitchen_id, session_id,
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class OrderWatch(unittest.TestCase):
     def test_a_fresh_order_has_no_alarm_and_stays_placed(self):
-        r = run(make_order("placed"), AGE(5), WATCH, final=ALARMS + ", " + ORD)
+        r = run(make_order("placed"), AGE(3), WATCH, final=ALARMS + ", " + ORD)   # 24 Dec 2026: the alarm comes at 4 minutes (CR-0171)
         self.assertEqual((r["alarms"], r["ord"]["status"]), ([], "placed"), r)
 
     def test_not_accepted_for_11_minutes_is_an_alarm_not_a_cancel(self):
@@ -57,9 +57,9 @@ class OrderWatch(unittest.TestCase):
         self.assertEqual(r["ord"]["status"], "accepted", r)
 
     def test_ready_for_6_minutes_with_no_rider_is_an_alarm_and_a_second_run_adds_nothing(self):
-        no_rider = f"update orders set rider_id = null where id = '{O}'"   # #1879: the Ready step's dispatch may hand it to the test rider (it does on an empty database)
-        r = run(make_order("ready"), no_rider, EV("order.ready", 6), WATCH, WATCH, final=f"(select count(*) from order_alarms where kind = 'no_rider' and order_id = '{O}') as n")
-        self.assertEqual(r["n"], 1, r)   # one row per order and kind; the dispatch that ran may have found a rider (the alarm then ends, so no open alarm is checked here)
+        no_rider = [f"update orders set rider_id = null where id = '{O}'", "update riders set online = false"]   # nobody is online: the job looks for a rider first, and an order that finds one has no alarm
+        r = run(make_order("ready"), *no_rider, EV("order.ready", 6), WATCH, WATCH, final=f"(select count(*) from order_alarms where kind = 'no_rider' and order_id = '{O}') as n")
+        self.assertEqual(r["n"], 1, r)   # one row per order and kind
 
     def test_ready_for_3_minutes_has_no_alarm(self):
         r = run(make_order("ready"), EV("order.ready", 3), WATCH, final=ALARMS)
