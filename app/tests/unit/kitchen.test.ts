@@ -246,7 +246,7 @@ describe("item 18: a kitchen row of another day shows its date", () => {
 import { cashByRider } from "../../src/lib/kitchen";
 import { olderDue } from "../../src/lib/pastDays";
 describe("cancelled orders are never cash owed (item 30)", () => {
-  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: null, cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
+  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: "cash", cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
   const all = [o("ddb6a500", "cancelled"), o("older-delivered", "delivered"), o("today", "delivered", { created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:30:00Z", delivered_at: "2026-12-01T10:30:00Z" })];
   it("the hand-over sheet's older cash leaves out the cancelled order", () => {
     const rows = cashByRider([all[2]], all);

@@ -39,7 +39,7 @@ export async function fetchOnlyKitchen(c: Pick<SupabaseClient, "from">): Promise
   const { data, error } = await c.from("kitchens").select(KITCHEN_COLS).eq("active", true).eq("synthetic", false).limit(2);
   return !error && data?.length === 1 ? (data[0] as KitchenCard) : null;
 }
-/** The cash the rider holds from today's deliveries: every order is cash at the door (paid_by unset or "cash"). */
+/** The cash the rider holds from today's deliveries: only what was written down as cash. */
 export { cashInHand, handedOver } from "./kitchen";   // story #229: one cash rule for both screens
 /** The kitchen's hours as the cash day needs them ("HH:MM" or null). */
 export const hoursOf = (k: KitchenCard | null): Hours | null => (k ? { opens: hhmmOf(k.opens_at), closes: hhmmOf(k.closes_at) } : null);

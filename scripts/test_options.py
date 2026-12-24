@@ -63,9 +63,9 @@ class Options(unittest.TestCase):
     def test_a_customer_can_read_groups_and_options_but_not_change_them(self):
         r = run("set local role anon", "select (select count(*) from option_groups) as g, (select count(*) from options) as o")
         self.assertEqual(r[-1], {"g": 2, "o": 5}, r)
-        self.assertIn("row-level security", str(run("set local role anon", f"insert into options (group_id, name) values ({G}, 'x')")))
+        self.assertRegex(str(run("set local role anon", f"insert into options (group_id, name) values ({G}, 'x')")), "row-level security|permission denied")
         r = run("set local role anon", f"update options set price_paise = 0 where group_id = {G}", f"reset role", f"select count(*) as n from options where price_paise = 0 and group_id = {G}")
-        self.assertEqual(r[-1], {"n": 0}, r)   # an update by a customer changes no row
+        self.assertTrue("permission denied" in str(r) or r[-1] == {"n": 0}, r)   # an update by a customer is refused, or changes no row
 
 
 if __name__ == "__main__":

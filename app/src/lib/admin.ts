@@ -1,4 +1,5 @@
 // The admin app's data calls and input rules (story A2). Row level security lets only an admin write these tables; the people functions check it again.
+import { withPeople } from "./people";
 import { newId } from "./newId";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderBill } from "./orders";
@@ -214,15 +215,13 @@ export const sumNumbers = (rows: DayNumbers[]) =>
   rows.reduce((t, r) => ({ orders: t.orders + r.orders, delivered: t.delivered + r.delivered, cancelled: t.cancelled + r.cancelled, cash_paise: t.cash_paise + Number(r.cash_paise) }), { orders: 0, delivered: 0, cancelled: 0, cash_paise: 0 });
 
 export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
-  const base = "id, kitchen_id, status, created_at, updated_at, total_paise, items, address, customer_name, customer_phone, cancel_reason, rider_id, bill";
-  const read = (cols: string) => c.from("orders").select(cols).or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
-  let { data, error } = await read(`${base}, money_due_reason, money_due_note`);
-  if (error) ({ data, error } = await read(base));   // story #1319: a database without the money-due columns yet still lists the orders (the mark just does not show)
+  const { data, error } = await c.from("orders").select("id, kitchen_id, status, created_at, updated_at, total_paise, items, cancel_reason, rider_id, bill, money_due_reason")
+    .or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
   if (error) throw error;
-  return (data ?? []) as unknown as AdminOrder[];
+  return (await withPeople(c, (data ?? []) as { id: string }[])) as unknown as AdminOrder[];
 }
 // QA call (1 Dec 2026): the open order alarms, oldest first, one plain fact each. A database without the function (or a refusal) gives none: the group simply does not show.
-export type AdminAlarm = { order_id: string; kind: "not_accepted" | "no_rider" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
+export type AdminAlarm = { order_id: string; kind: "not_accepted" | "not_ready" | "no_rider" | "rider_quiet" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
 export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
   const { data, error } = await c.rpc("admin_alarms_v1");
   return error || !Array.isArray(data) ? [] : (data as AdminAlarm[]);

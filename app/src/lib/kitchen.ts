@@ -5,7 +5,7 @@ import type { OrderBill } from "./orders";
 // The rider's steps (out for delivery, delivered) belong to story #50, so after Ready the kitchen has no button.
 export type OrderLine = { menu_item_id: string; name: string; qty: number; price_paise: number; extras_paise?: number };
 export type Order = {
-  id: string; session_id: string; status: string; address: string; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
+  id: string; session_id: string; status: string; address?: string | null; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
   payment_method?: string | null; paid_at?: string | null;   // story #552: online orders wait for the payment
   customer_name?: string | null; customer_phone?: string | null;
   kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
@@ -102,7 +102,9 @@ export const hhmmOf = (t: string | null | undefined): string | null => (t ? t.sl
 export const mergeOrder = (orders: Order[], incoming: Order): Order[] => {
   const old = orders.find((o) => o.id === incoming.id);
   if (old && Date.parse(old.updated_at) > Date.parse(incoming.updated_at)) return orders;
-  const next = old?.paid_by && !incoming.paid_by ? { ...incoming, paid_by: old.paid_by } : incoming;
+  // The live line does not carry the person (people.ts): what is known of him stays.
+  const who = old && incoming.address === undefined ? { address: old.address, customer_name: old.customer_name, customer_phone: old.customer_phone, drop_lat: old.drop_lat, drop_lng: old.drop_lng, money_due_note: old.money_due_note } : {};
+  const next = { ...incoming, ...who, ...(old?.paid_by && !incoming.paid_by ? { paid_by: old.paid_by } : {}) };
   return [...orders.filter((o) => o.id !== incoming.id), next].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 };
 
@@ -127,7 +129,8 @@ export const trackerSteps = (status: string): { status: string; label: string; s
 };
 
 // Story #229: the evening hand-over. The kitchen confirms a rider's cash; the rows are stamped cash_handed_at and leave "in hand" on both screens.
-export const isCash = (o: Done): boolean => !o.paid_by || o.paid_by === "cash";
+// Only what was written down as cash is cash. An empty paid_by is an order whose money nobody has written down (not collected, or the customer said yes first): it is not in the rider's pocket.
+export const isCash = (o: Done): boolean => o.paid_by === "cash";
 export const cashInHand = (today: Done[]): number => today.filter((o) => isCash(o) && !o.cash_handed_at).reduce((n, o) => n + o.total_paise, 0);
 export const handedOver = (today: Done[]): number => today.filter((o) => isCash(o) && !!o.cash_handed_at).reduce((n, o) => n + o.total_paise, 0);
 /** One line per rider with cash: what they hold from today, what they handed over today, and older cash never handed over (the rpc stamps that too, so the row must show it). */

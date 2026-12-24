@@ -33,6 +33,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
         }
         const scope = appRole === "rider" ? riderScope(await ensureSession()) : scopeFor(kitchen, sessionId);
         if (!alive) return;   // the screen went off while the login was read: listening now would leave a line open that nobody closes, and the next screen could not listen at all
+        const known = new Set<string>();
         const reload = async () => {
           const rows = await fetchOrders(client, scope);
           if (alive) setOrders((cur) => rows.reduce(mergeOrder, cur));
@@ -41,6 +42,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
           if (!alive) return;
           if (event === "INSERT") setLags((cur) => [...cur, Math.max(0, Date.now() - Date.parse(o.created_at))]);
           setOrders((cur) => mergeOrder(cur, o));
+          if (appRole === "rider" && o.address === undefined && !known.has(o.id)) { known.add(o.id); void reload().catch(() => { known.delete(o.id); }); }   // a new job: the person comes with the read, not with the live line
         }, () => void reload().catch(() => {}), (id) => {
           if (!alive) return;
           setOrders((cur) => cur.filter((o) => o.id !== id));

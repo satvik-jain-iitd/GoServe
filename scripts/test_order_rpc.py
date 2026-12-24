@@ -60,7 +60,7 @@ class OrderRpc(unittest.TestCase):
     def test_even_if_granted_by_mistake_row_level_security_still_blocks_the_write(self):
         r = run("grant execute on function place_order(text,text,jsonb,text) to authenticated", "set local role authenticated",
                 "select set_config('request.jwt.claims', '{\"sub\":\"00000000-0000-0000-0000-0000000000e1\",\"role\":\"authenticated\"}', true)", PLACE)
-        self.assertIn("row-level security", str(r))
+        self.assertRegex(str(r), "row-level security|permission denied")
 
     def test_a_session_can_place_at_most_20_orders_but_a_retry_still_works(self):
         fill = ("do $$ begin for i in 1..20 loop perform place_order('s1', 'k' || i, jsonb_build_array(jsonb_build_object("
