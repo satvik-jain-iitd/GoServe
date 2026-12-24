@@ -188,3 +188,13 @@ Deno.test("create: the page gets the company's public key, and never the secret 
     assertEquals([o.key, o.provider_order_id, JSON.stringify(o).includes("secret")], ["rzp_test_public", "order_1", false]);
   }
 });
+
+Deno.test("tend: photos to remove are removed; a round that fails says nothing and stops no money", async () => {
+  const dropped: string[][] = [];
+  const base = { secret: () => MONEY, due: async () => [], sent: async () => {}, failed: async () => {}, open: async () => [], unsure: async () => [] };
+  const go = (left: () => Promise<string[]>, drop: (n: string[]) => Promise<void>) => makeHandler({ ...deps(), tend: { ...base, left, drop } })(new Request("https://x.test/payments/tend", { method: "POST", headers: { "x-money-secret": MONEY }, body: "{}" }));
+  assertEquals((await go(async () => ["o/a.jpg"], async (n) => { dropped.push(n); })).status, 200);
+  assertEquals((await go(async () => [], async (n) => { dropped.push(n); })).status, 200);
+  assertEquals((await go(async () => ["o/b.jpg"], async () => { throw new Error("no"); })).status, 200);
+  assertEquals(dropped, [["o/a.jpg"]]);
+});

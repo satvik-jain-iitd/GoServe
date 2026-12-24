@@ -30,6 +30,7 @@ export type Deps = {
     failed: (id: number, why: string, final: boolean) => Promise<unknown>;
     open: () => Promise<{ provider: string; provider_order_id: string }[]>;           // payments nobody told us about
     unsure: () => Promise<{ id: number; provider_payment_id: string; provider_refund_id: string }[]>;   // refunds the gateway took and never spoke of again
+    left?: () => Promise<string[]>; drop?: (names: string[]) => Promise<void>;   // photos to remove
   };
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +61,10 @@ export async function tendMoney(gateway: Gateway, t: NonNullable<Deps["tend"]>, 
     const state: RefundState | null = await gateway.refundState(r.provider_payment_id, r.provider_refund_id).catch(() => null);
     if (state === "done") await t.sent(r.id, r.provider_refund_id, true).catch(() => {});
     if (state === "failed") await t.failed(r.id, "the gateway could not pay it back", true).catch(() => {});
+  }
+  if (t.left) {   // the photos of accounts that are gone, and those a customer took back: only the storage door can remove a file
+    const names = await t.left().catch(() => [] as string[]);
+    if (names.length) await t.drop!(names).catch(() => {});   // not removed: they stand on the list till the next round
   }
   return { sent, failed, found };
 }
@@ -144,6 +149,15 @@ const live = async (): Promise<Deps> => ({
     failed: (id, why, final) => rpc("refund_failed_v1", { p_id: id, p_error: why, p_final: final }),
     open: () => rpc("payments_to_ask_v1", { p_n: 10 }),
     unsure: () => rpc("refunds_to_ask_v1", { p_n: 10 }),
+    left: async () => {
+      const res = await fetch(`${url()}/rest/v1/photo_leavings?select=name&order=at&limit=50`, { headers: keyHeaders(service()) });
+      return res.ok ? ((await res.json()) as { name: string }[]).map((x) => x.name) : [];
+    },
+    drop: async (names) => {
+      const gone = await fetch(`${url()}/storage/v1/object/order-photos`, { method: "DELETE", headers: keyHeaders(service()), body: JSON.stringify({ prefixes: names }) });
+      if (!gone.ok) throw new Error("photos not removed");
+      await fetch(`${url()}/rest/v1/photo_leavings?name=in.(${names.map((n) => `"${n}"`).join(",")})`, { method: "DELETE", headers: keyHeaders(service()) });
+    },
   },
 });
 export const handler = withCors(withRunLog("payments", async (req) => {
