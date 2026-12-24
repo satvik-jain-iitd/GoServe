@@ -17,8 +17,8 @@ test("the rider knows where to go and whom to call; the cook sees neither the nu
   await ready(id);
   const page = r.page.locator("body");
   await expect(page).toContainText("Flat 4"); await expect(page).toContainText("Blue gate");
-  await r.page.getByRole("button", { name: new RegExp(`^Pick up ${id.slice(0, 8)}`) }).click();   // with the food in his hand he may call and go
-  await expect(r.page.getByRole("link", { name: /^Call / })).toHaveAttribute("href", /9876500009$/);
+  await r.page.getByRole("button", { name: new RegExp(`^Pick up ${id.slice(0, 4)}`) }).click();   // with the food in his hand he may call and go
+  await expect(r.page.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", /9876500009$/);
   await expect(r.page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /28\.\d+.*77\.\d+/);
   expect(await ask(cook, "order_people_v1", { p_orders: [id] })).toEqual([]);
   expect(await ask(await staff("Imran", "rider"), "order_people_v1", { p_orders: [id] }), "another rider").toEqual([]);
@@ -134,7 +134,7 @@ test("the owner cancels an order that is being cooked: all four screens and the 
   await until(() => told(k), (m) => m.some((x) => x.title === "Cancelled. Stop cooking"), "the cook is stopped");
   await until(() => told(c), (m) => m.some((x) => /cancelled your order/.test(x.title)), "the customer is told");
   await sees(c, /cancel/i); await expect(a.page.getByText("Done 1")).toBeVisible({ timeout: 35_000 });
-  await expect(r.page.getByRole("button", { name: new RegExp(`^Pick up ${id.slice(0, 8)}`) })).toBeHidden({ timeout: 35_000 });
+  await expect(r.page.getByRole("button", { name: new RegExp(`^Pick up ${id.slice(0, 4)}`) })).toBeHidden({ timeout: 35_000 });
   await fair();
 });
 

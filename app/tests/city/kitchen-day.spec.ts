@@ -1,6 +1,6 @@
 // A day of the kitchen with all four apps open: busy, sold out, a no with its reason, the rider's code, the photo of the day, and what customers said.
 import { expect, test } from "@playwright/test";
-import { ask, clean, customer, db, edge, fair, KITCHEN, orders, phone, picture, sees, staff, statusOf, told, until, type Person, type Phone } from "./world";
+import { ask, clean, customer, db, edge, fair, goesOnline, KITCHEN, orders, phone, picture, sees, staff, statusOf, told, until, type Person, type Phone } from "./world";
 
 let cook: Person, rahul: Person, owner: Person, k: Phone, r: Phone, a: Phone;
 const latest = () => db<{ id: string; promised_at: string; created_at: string; ready_by: string }>("select id, promised_at, created_at, ready_by from orders order by created_at desc limit 1")[0];
@@ -32,7 +32,7 @@ test("busy gives everybody 15 minutes more, closed stops new orders, and the own
 });
 
 test("the rider reads his code to the cook: a wrong one gives nothing away, the right one sends the food on its way on every screen", async ({ browser }) => {
-  db("update settings set value = 'true' where name = 'pickup_code_on'"); await r.page.getByRole("button", { name: "Go online" }).click(); await until(() => db<{ online: boolean }>("select online from riders")[0].online, (v) => v === true, "the rider is online");
+  db("update settings set value = 'true' where name = 'pickup_code_on'"); await goesOnline(r);
   const c = await customer(browser), id = await orders(c, ["Dal Makhani"]), no = id.slice(0, 4);
   await k.page.getByRole("button", { name: `Accept ${no}` }).click(); await k.page.getByRole("button", { name: "Cooking", exact: true }).click(); await k.page.getByRole("button", { name: `Start ${no}` }).click(); await k.page.getByRole("button", { name: `Ready ${no}` }).click(); await until(() => statusOf(id), (s) => s === "ready", "ready");
   const slip = k.page.getByRole("region", { name: `Order ${no}` }); await expect(slip).toContainText(/Rahul is (here|coming|\d+ min away)/, { timeout: 75_000 }); await k.page.getByRole("button", { name: `Enter his code ${no}` }).click();

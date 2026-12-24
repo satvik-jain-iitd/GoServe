@@ -144,6 +144,13 @@ export async function hook(event: string, entity: object, secret = "city-hook-se
   const r = await fetch(`${DOOR}/functions/v1/payments/webhook`, { method: "POST", headers: { apikey: KEYS.anon, "content-type": "application/json", "x-razorpay-signature": createHmac("sha256", secret).update(raw).digest("hex") }, body: raw });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
+/** The rider begins his day by hand: Go online, his yes to the page about his place (CR-0185), and the server knows him as online. */
+export async function goesOnline(r: Phone, first = true): Promise<void> {
+  await r.page.getByRole("button", { name: "Go online" }).click();
+  if (first) await r.page.getByRole("dialog", { name: "Your location" }).getByRole("button", { name: "I agree" }).click();   // his phone is asked for its place only after this
+  await expect(r.page.getByRole("button", { name: "Go offline" })).toBeVisible();
+  await until(() => db<{ online: boolean }>("select online from riders")[0].online, (v) => v === true, "the rider is online");
+}
 /** An installed app on this person's phone, for alerts; what was sent to it. */
 export const app = (who: Person, name: string) => db(`insert into notice_devices (person, app, kind, address) values ('${who.id}', '${name}', 'android', 'city-${name}-${who.id}')`);
 export const heard = async (who: Person, name: string): Promise<any[]> => (await edge.seen()).filter((s) => s.kind === "fcm" && s.to === `city-${name}-${who.id}`).map((s) => s.message);

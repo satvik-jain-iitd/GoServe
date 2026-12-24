@@ -1,15 +1,14 @@
 // One order through all four apps at the same time, from the tap to the money in the kitchen's drawer. After every step: what the server holds, what stands on each screen, and who was told.
 import { expect, test } from "@playwright/test";
-import { ask, clean, customer, db, edge, fair, orders, phone, picture, sees, staff, statusOf, tap, tick, told, until } from "./world";
+import { ask, clean, customer, db, edge, fair, goesOnline, orders, phone, picture, sees, staff, statusOf, tap, tick, told, until } from "./world";
 
 test("one order, four apps open, everybody sees the same and is told once", async ({ browser }) => {
   clean(); await edge.set({ reset: true });
   const cook = await staff("Sunita", "kitchen"), rahul = await staff("Rahul", "rider"), owner = await staff("Satvik", "admin");
   const k = await phone(browser, "kitchen", { who: cook }), r = await phone(browser, "rider", { who: rahul }), a = await phone(browser, "admin", { who: owner });
-  await r.page.getByRole("button", { name: "Go online" }).click();
-  await until(() => db<{ online: boolean }>("select online from riders")[0].online, (v) => v === true, "the rider is online");
+  await goesOnline(r);
   const c = await customer(browser);
-  const id = await orders(c, ["Dal Makhani", "Aloo Paratha"], { note: "Less spicy" }), no = id.slice(0, 8), four = id.slice(0, 4);
+  const id = await orders(c, ["Dal Makhani", "Aloo Paratha"], { note: "Less spicy" }), four = id.slice(0, 4);
 
   // Placed: the kitchen's page and its alert, the owner's list, the customer's own word.
   await expect(k.page.getByRole("button", { name: `Accept ${four}` })).toBeVisible();
@@ -43,12 +42,12 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   await picture("Food is ready", all);
 
   // On the road, at the door, handed over, paid in cash.
-  await r.page.getByRole("button", { name: new RegExp(`^Pick up ${no}`) }).click();
+  await r.page.getByRole("button", { name: new RegExp(`^Pick up ${four}`) }).click();
   await until(() => statusOf(id), (s) => s === "out_for_delivery", "on the way on the server");
   await sees(c, /On the way/);
   await until(() => told(c), (m) => m.some((x) => /On the way$/.test(x.title) && x.body === "Rahul is bringing your order."), "the customer hears it is on the way");
   await r.page.getByRole("button", { name: "I am at the door" }).click();
-  await r.page.getByRole("button", { name: `Arriving ${no}` }).click();
+  await r.page.getByRole("button", { name: `Arriving ${four}` }).click();
   const door = (await until(() => told(c), (m) => m.some((x) => x.kind === "door"), "the customer hears he is at the door")).find((x) => x.kind === "door");
   expect(door).toMatchObject({ title: "Rahul is at your door", body: "Keep ₹330 ready." });
   // One tap on the alert, his app closed: the same call the phone's own worker makes, with nothing but the receipt from the message.
