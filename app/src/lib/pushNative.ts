@@ -1,13 +1,14 @@
 // Story #554: order alerts on a phone wrapper (Android or iOS). A browser uses the web push (push.ts); a wrapper that hands over a device token also registers it
-// with POST /push/register, with its platform, so FCM or APNs can reach it.
+// with its platform (device_save_v1), so FCM or APNs can reach it.
 // PLACEHOLDER (owner click): FCM and Apple Developer — no wrapper bridge exists yet, so no real device token is ever handed over. When the owner has the Firebase
 // project and the Apple key: the wrapper sets `window.GoServeNative = { platform, pushToken }`, `bridgeBuilt` below becomes true, VITE_PUSH_NATIVE=real is set in
 // .github/workflows/deploy-app.yml. The backend half is supabase/functions/_shared/fcm.ts and apns.ts. Both are listed under the FCM and Apple rows of
 // docs/product/founder-checklist.md ("code seam").
 import { askShell, inAppAgent } from "./shellBridge";
-import { getClient } from "./supabase";
+import { forgetPhone, savePhone, type AlertApp } from "./phone";
 
 type Env = { VITE_PUSH_NATIVE?: string };
+type Ask = (call: string, ms?: number) => Promise<string | null>;
 type Wrapper = { GoServeNative?: { platform?: string; pushToken?: () => Promise<string> } };
 export type Native = { platform: "android" | "ios"; token: string };
 
@@ -43,13 +44,11 @@ export async function wrapperToken(w: object): Promise<Native | null> {
   }
 }
 
-export async function registerNative(d: Native): Promise<boolean> {
+/** Saves the device token for this app. An app that understands the new messages says so ("speaks"); it also gets its phone key, which can only say "I am here". */
+export async function registerNative(d: Native, app: AlertApp = "customer", ask: Ask = askShell): Promise<boolean> {
   try {
-    const session = (await getClient().auth.getSession()).data.session?.access_token ?? "";
-    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/push/register`, {
-      method: "POST", headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${session}` }, body: JSON.stringify(d),
-    });
-    return res.ok && (await res.json().catch(() => null))?.ok === true;
+    const speaks = typeof navigator !== "undefined" && inAppAgent(navigator.userAgent) ? ((await ask("speaks")) ?? "").trim() : "";
+    return (await savePhone(app, { kind: d.platform, address: d.token, ...(speaks ? { version: speaks } : {}) }, (id, key) => { if (speaks) void ask(`phone:${app}:${id}:${key}`); })) === null;
   } catch {
     return false;
   }
@@ -57,10 +56,7 @@ export async function registerNative(d: Native): Promise<boolean> {
 
 // Story 1991: Order alerts off, and sign out, remove this phone's device row (the login is still on, so only the caller's own row goes).
 // True when the row is gone or this phone has no token. Never throws, and gives up after `wait` ms, so a sign out with no network still finishes.
-const forgetMine = async (token: string) => {
-  const { data, error } = await getClient().rpc("push_device_forget_mine_v2", { p_token: token });
-  return !error && (data as { ok?: boolean } | null)?.ok === true;
-};
+const forgetMine = async (token: string) => (await forgetPhone("customer", token)) !== null;
 export async function forgetNative(w: object, forget: (token: string) => Promise<boolean> = forgetMine, wait = 2000): Promise<boolean> {
   try {
     const t = await wrapperToken(w);
@@ -80,7 +76,6 @@ export async function alertsOffNative(w: object, forget: (token: string) => Prom
 }
 
 // Epic 1986, W5: the Play app's WebView has no Notification API. The page reads the app's state and asks through the bridge, only on a tap (no ask at launch, story 1990).
-type Ask = (call: string, ms?: number) => Promise<string | null>;
 export async function appAlertsPermission(ask: Ask = askShell): Promise<NotificationPermission> {
   const s = await ask("alertsState");
   return s === "granted" ? "granted" : s === "denied" ? "denied" : "default";   // no answer is not called blocked
@@ -97,7 +92,7 @@ export async function appToken(w: object, ask: Ask = askShell): Promise<Native |
 }
 
 // Story #1851: the re-save at app start and after sign in. A phone wrapper registers its device token; only a browser re-saves the web push.
-export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = registerNative, web: () => Promise<unknown>): Promise<void> {
+export async function resaveAlerts(w: object, native: (d: Native) => Promise<boolean> = (d) => registerNative(d), web: () => Promise<unknown>): Promise<void> {
   const t = await wrapperToken(w);
   if (t) await native(t); else await web();
 }

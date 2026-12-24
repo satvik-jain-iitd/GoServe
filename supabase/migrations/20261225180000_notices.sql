@@ -59,14 +59,28 @@ begin
   returning id into v_id;
   return jsonb_build_object('ok', true, 'id', v_id) || case when v_key is not null then jsonb_build_object('key', v_key) else '{}'::jsonb end;
 end $$;
-create function device_forget_v1(p_address text, p_app text default null) returns jsonb   -- signed out, or alerts off: this phone is told nothing more
+-- Signed out, or alerts off: this phone is told nothing more. The answer says how many of our apps still use this address, so a browser knows when to give it back.
+create function device_forget_v1(p_address text, p_app text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_a text := btrim(coalesce(p_address, '')); v_me text := auth.uid()::text;
+begin
+  delete from notice_devices where address = v_a and person = v_me and (p_app is null or app = p_app);
+  if p_app is null or p_app = 'customer' then   -- the rows the pages of before saved
+    delete from push_subscriptions where endpoint = v_a and session_id = v_me; delete from push_devices where token = v_a and session_id = v_me;
+  end if;
+  return jsonb_build_object('ok', true, 'left', (select count(*) from notice_devices where address = v_a and dead_at is null));
+end $$;
+-- A browser changed its address by itself. Who knows the old one is that browser: nobody else ever sees it.
+create function device_renew_v1(p_old text, p_new text, p_p256dh text, p_auth text) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
-  delete from notice_devices where address = btrim(coalesce(p_address, '')) and person = auth.uid()::text and (p_app is null or app = p_app);
-  return jsonb_build_object('ok', true);
+  if coalesce(btrim(p_old), '') = '' or coalesce(btrim(p_new), '') = '' or length(p_new) > 4096 or p_new !~ '^https://' or coalesce(p_p256dh, '') = '' or coalesce(p_auth, '') = '' then return false; end if;
+  update notice_devices set address = btrim(p_new), p256dh = p_p256dh, auth = p_auth, seen_at = now(), dead_at = null where address = btrim(p_old) and kind = 'web' and not exists (select 1 from notice_devices x where x.address = btrim(p_new) and x.app = notice_devices.app);
+  return found;
 end $$;
-revoke all on function device_save_v1(jsonb), device_forget_v1(text, text) from public, anon;
+revoke all on function device_save_v1(jsonb), device_forget_v1(text, text), device_renew_v1(text, text, text, text) from public, anon;
 grant execute on function device_save_v1(jsonb), device_forget_v1(text, text) to authenticated;
+grant execute on function device_renew_v1(text, text, text, text) to anon, authenticated;
 
 -- The pages and apps of today save their phones the old way. Until they are gone, each such row is copied: into the app of the person's work, and the customer's.
 create function notice_device_copy() returns trigger
@@ -228,9 +242,9 @@ declare n notices;
 begin
   update notices set closed_at = now(), why = p_why, next_at = null where person = p_person and app = p_app and tag = p_tag and closed_at is null returning * into n;
   if n.id is null or p_why = 'replaced' then return; end if;
-  -- An installed app takes the line away. A browser must show something for every message, so it is left alone.
+  -- An installed app takes the line away. A browser must show something for every message, so it hears only that a ring is over, and says so without a sound.
   insert into notice_sends (notice_id, device_id, round, stop) select n.id, d.id, n.round + 1, true from notice_devices d
-   where d.dead_at is null and d.kind in ('android', 'ios') and exists (select 1 from notice_sends s where s.notice_id = n.id and s.device_id = d.id and s.taken_at is not null) on conflict do nothing;
+   where d.dead_at is null and (d.kind in ('android', 'ios') or d.kind = 'web' and n.level = 'ring') and exists (select 1 from notice_sends s where s.notice_id = n.id and s.device_id = d.id and s.taken_at is not null) on conflict do nothing;
 end $$;
 
 create function notice_put(p_person text, p_app text, p_kind text, p_tag text, p_step text, p_order uuid, p_kitchen uuid, p_words jsonb, p_version bigint, p_ends timestamptz default null) returns void

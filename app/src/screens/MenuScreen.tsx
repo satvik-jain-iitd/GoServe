@@ -20,6 +20,7 @@ type Props = {
   qty: Record<string, number>; cartCount: number; cartTotal: number;
   onAdd: (id: string) => void; onChange: (id: string, delta: number) => void; onOpenCart: () => void;
   onChangePin: () => void; onOrders: () => void;
+  open?: string; onOpened?: () => void;   // an alert's dish that is back: its sheet opens when the menu is there
   capsule?: ReactNode;   // story 1895: the live-order capsule, just above the tabs and the cart bar
   address: string; label: string; photo: string | null; onProfile: () => void;   // story #975: the top area and the circle
   todayPhoto?: string | null; banner?: Slide[] | null;   // CR-0074: today's real photo from the kitchen that serves the customer, then the common set from Admin, Menu banner photos
@@ -73,6 +74,8 @@ export function MenuScreen(p: Props) {
   const [photoBad, setPhotoBad] = useState(false);   // story #975: a photo that cannot load leaves the first letter, never a broken picture
   const [filterOpen, setFilterOpen] = useState(false);
   const [dish, setDish] = useState<Dish | null>(null);
+  const { open, onOpened } = p;
+  useEffect(() => { if (!open || !p.dishes) return; const d = p.dishes.find((x) => x.id === open && x.available !== false); if (d) setDish(d); onOpened?.(); }, [open, p.dishes]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.closed !== null) setDish(null); }, [p.closed !== null]);   // eslint-disable-line react-hooks/exhaustive-deps -- story #1162: a closing kitchen closes the dish sheet
   const where = p.address.trim() || (p.pin ? `Pin code ${p.pin}` : "Choose where to deliver");   // story #975: the one saved address until the saved list (#976) lands
   const initial = p.name.trim().charAt(0).toUpperCase();

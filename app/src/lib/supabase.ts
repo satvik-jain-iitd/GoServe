@@ -22,7 +22,10 @@ export const isLeaving = () => leaving;
 // Story 1996: it also drops the person's details kept on this phone (leaveDevice), so the next person does not see them.
 // Review of 1996 (e2e G4): the staff apps share the login with the customer tab, not the customer's bag, so their sign out leaves the phone's details alone.
 const staffApp = (path: string) => /^\/(admin|kitchen|rider)(\/|$)/.test(path);
-export const signOutHere = (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0], path: string = typeof window === "undefined" ? "/" : window.location.pathname) => { markLeaving(); if (!staffApp(path)) leaveDevice(s); return c.auth.signOut({ scope: "local" }); };
+// 24 Dec: whoever signs out is told nothing more on this phone, in all four apps (main.tsx says how; it never holds the sign out for more than 2 seconds).
+let lastThing: (() => Promise<void>) | null = null;
+export const beforeSignOut = (f: () => Promise<void>) => { lastThing = f; };
+export const signOutHere = async (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0], path: string = typeof window === "undefined" ? "/" : window.location.pathname) => { markLeaving(); if (!staffApp(path)) leaveDevice(s); await lastThing?.(); return c.auth.signOut({ scope: "local" }); };
 
 // Retries are off and the wait is short: with a bad network the saved menu should show in seconds, not after the library's retries.
 const MENU_TIMEOUT_MS = 4000;

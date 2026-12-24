@@ -9,8 +9,8 @@ import { useBackCloses } from "../lib/back";
 import { DishList } from "./KitchenTools";
 import { PickupCodeSheet } from "./PickupCodeSheet";
 import { useCodeSwitch } from "../lib/handoverCode";
-import { alertsState, kitchenPush, ringOnce, startRing, unlockSound } from "../lib/push";
-import { readOff, writeOff } from "../lib/alerts";
+import { ringOnce, startRing, unlockSound } from "../lib/push";
+import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { OrderSheet } from "./OrderSheet";
 import type { KitchenGateState } from "./KitchenGate";
 
@@ -74,27 +74,10 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
     closeAsk();
     setHandoverError(await onHandover(id));
   };
-  // Owner, 1 Dec: a phone notification (queued by the database) and, while this app is open, a loud ring that repeats until no order waits for Accept. Staff only (the demo console has no gate).
-  const push = (ask: boolean) => kitchenPush({
-    vapidKey: import.meta.env.VITE_VAPID_PUBLIC_KEY ?? "",
-    supported: () => "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined",
-    subscribe: async (key) => (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource })),
-    save: async (payload) => (await getClient().rpc("save_push", payload)).error?.message ?? null,
-  }, ask, () => Notification.requestPermission(), () => Notification.permission);
-  const supportedHere = typeof Notification !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
-  const [alerts, setAlerts] = useState(() => alertsState(typeof Notification === "undefined" ? undefined : Notification.permission, supportedHere, readOff(window.localStorage)));
+  // Owner, 1 Dec: an alert on the phone for every new order (the server decides, notices.sql) and, while this app is open, a loud ring that repeats until no order waits for Accept. Staff only (the demo console has no gate).
   const staff = !!gate;
-  const pushRef = useRef(push);
-  pushRef.current = push;   // the effect below calls the latest push without listing it
-  const saved = useRef(false);   // one save per open of the app: the tap below saves too, so the effect does not save a second time
-  useEffect(() => { if (staff && alerts === "on" && !saved.current) { saved.current = true; void pushRef.current(false); } }, [staff, alerts]);   // an allowed phone saves its subscription again for this staff member, with no question
-  const turnOnAlerts = async () => {
-    unlockSound();
-    writeOff(window.localStorage, false);
-    const r = await push(true);
-    if (r === "on") saved.current = true;
-    setAlerts(r === "on" ? "on" : r === "denied" ? "blocked" : "ask");
-  };
+  const { state: alerts, turnOn: turnOnAlerts } = useAlerts("kitchen", staff);
+  useAlertLink(staff ? "kitchen" : undefined, (l) => { if (l.order) setOpenId(l.order); });
   useEffect(() => { if (!staff) return; const k = () => unlockSound(); window.addEventListener("pointerdown", k, { once: true }); return () => window.removeEventListener("pointerdown", k); }, [staff]);   // any tap lets the ring sound
   const waiting = fresh.length > 0;
   useEffect(() => (staff && waiting ? startRing(ringOnce) : undefined), [staff, waiting]);   // rings until Accept or Decline leaves none waiting

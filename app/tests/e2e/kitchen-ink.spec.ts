@@ -161,7 +161,7 @@ const phoneAlerts = (perm: "default" | "granted") => async (context: import("@pl
     navigator.vibrate = () => { (window as unknown as { __buzz: number }).__buzz++; return true; };
   }, perm);
 };
-const saves = (net: Awaited<ReturnType<typeof setup>>) => net.calls.rpc.filter((c) => c.name === "save_push").length;
+const saves = (net: Awaited<ReturnType<typeof setup>>) => net.calls.rpc.filter((c) => c.name === "device_save_v1").length;
 const buzz = (page: Page) => page.evaluate(() => (window as unknown as { __buzz: number }).__buzz);
 
 test("K-A1 a phone that has not decided shows the alerts strip; Turn on asks once, saves the subscription and the strip goes", async ({ page, context }) => {

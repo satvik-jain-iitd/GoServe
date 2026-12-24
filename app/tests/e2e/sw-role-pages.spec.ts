@@ -26,12 +26,21 @@ test("story 1842 offline: /customer/?fcm_token=abc still opens the customer app"
   expect(await manifestOf(page)).toBe("/manifests/customer.webmanifest");
 });
 
-test("story 1842 the story page at / still shows, online and offline", async ({ page, context }) => {
+test("24 Dec: each app has its own worker at its own address, and none sits at / for all of them", async ({ page }) => {
+  for (const role of ["customer", "kitchen", "rider", "admin"]) { await page.goto(`/${role}/`); await page.evaluate(async () => { await navigator.serviceWorker.ready; }); }
+  const paths = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort());
+  expect(paths).toEqual(["/admin/", "/customer/", "/kitchen/", "/rider/"]);
+});
+
+test("24 Dec: the one worker of before goes at the next visit, when nobody hears through it", async ({ page }) => {
+  await page.goto("/privacy/");
+  await page.evaluate(async () => { const r = await navigator.serviceWorker.register("/sw.js", { scope: "/" }); while (!r.active) await new Promise((go) => setTimeout(go, 50)); });
+  await page.goto("/customer/");
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname))).toEqual(["/customer/"]);
+});
+
+test("story 1842 the story page at / still shows", async ({ page }) => {
   await withWorker(page);
   await page.goto("/");
   expect(await manifestOf(page)).toBeNull();
-  await context.setOffline(true);
-  await page.goto("/");
-  expect(await manifestOf(page)).toBeNull();
-  await expect(page.locator("body")).not.toBeEmpty();
 });

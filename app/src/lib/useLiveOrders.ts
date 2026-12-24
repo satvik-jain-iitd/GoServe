@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { mergeOrder, type Order } from "./kitchen";
 import { fetchOrders, rereadEvery, watchOrders } from "./live";
 import { currentSession, myKitchen, riderScope, scopeFor } from "./session";
+import { onWorkerWord } from "./phone";
 import { ensureSession, getClient } from "./supabase";
 
 // `appRole` is set on /kitchen/ and /rider/. Kitchen: a staff user reads the kitchen's orders (S-M5). Rider: the orders assigned to them (A5).
 // Everywhere else the session's orders.
+const TRY_AGAIN_MS = [2_000, 5_000, 10_000, 30_000];   // 24 Dec: a login or a first read that failed used to end the list until the page was opened again; the kitchen then heard nothing
 export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
@@ -20,9 +22,12 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
     if (!active) return;
     let stop = () => {};
     let alive = true;
-    setLoading(true);
-    setError(null);
-    (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = (n: number) => { if (alive) timer = setTimeout(() => void start(n + 1), TRY_AGAIN_MS[Math.min(n, TRY_AGAIN_MS.length - 1)]); };
+    const start = async (n: number) => {
+      stop();
+      stop = () => {};
+      if (n === 0) { setLoading(true); setError(null); }
       try {
         const sessionId = await currentSession();
         const client = getClient();
@@ -52,16 +57,21 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
         document.addEventListener("visibilitychange", onWake);
         const stopWatch = stop;
         const stopReread = rereadEvery(reload);   // story #967: the safety net, a read every 30 s
-        stop = () => { stopWatch(); stopReread(); document.removeEventListener("visibilitychange", onWake); };
+        const stopWord = onWorkerWord(() => void reload().catch(() => {}), () => {});   // an alert came: this list reads at once
+        stop = () => { stopWatch(); stopReread(); stopWord(); document.removeEventListener("visibilitychange", onWake); };
         await reload();
+        if (alive) setError(null);
       } catch {
         if (alive) setError("Could not load orders. Check your connection and try again.");
+        later(n);
       } finally {
         if (alive) setLoading(false);
       }
-    })();
+    };
+    void start(0);
     return () => {
       alive = false;
+      clearTimeout(timer);
       stop();
     };
   }, [active, appRole]);

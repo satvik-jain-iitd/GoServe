@@ -31,24 +31,24 @@ const rolePages = (): Plugin => ({
     const story = bundle["story.html"];
     if (!story || story.type !== "asset") throw new Error("role-pages: story.html is not in the bundle");
     index.source = noNotes(String(story.source))
-      .replace(/<link rel="manifest"[^>]*>/, "")                   // the story is not an installable app
-      .replace(/<script id="vite-plugin-pwa:register-sw"[^>]*><\/script>/, "");   // and it runs no script but the theme switch
+      .replace(/<link rel="manifest"[^>]*>/, "");                  // the story is not an installable app
     delete bundle["story.html"];
   },
 });
 
+// The worker is registered by main.tsx, one for each app at its own address (lib/phone.ts), not by the plugin at "/".
 // The push handlers (story A7) are written at build time with this project's address and public key, then loaded by the generated service worker.
 const pushWorker = (): Plugin => ({
   name: "push-worker",
   generateBundle() {
-    this.emitFile({ type: "asset", fileName: "push-sw.js", source: minifySync("push-sw.js", pushWorkerSource(process.env.VITE_SUPABASE_URL ?? "", process.env.VITE_SUPABASE_ANON_KEY ?? "")).code });   // minified: smaller, and without our notes
+    this.emitFile({ type: "asset", fileName: "push-sw.js", source: minifySync("push-sw.js", pushWorkerSource(process.env.VITE_SUPABASE_URL ?? "", process.env.VITE_SUPABASE_ANON_KEY ?? "", process.env.VITE_VAPID_PUBLIC_KEY ?? "")).code });   // minified: smaller, and without our notes
   },
 });
 
 export default defineConfig({
   define: { __INTERNAL_PAGES__: JSON.stringify(INTERNAL_PAGES) },
   build: { target: ["chrome87", "safari14.1"], cssTarget: ["chrome87", "safari14.1"], rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
-  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
+  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", injectRegister: false, manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
     importScripts: ["push-sw.js"],
     // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
     ignoreURLParametersMatching: [/.*/],

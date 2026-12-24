@@ -7,6 +7,7 @@ import { SignIn } from "./SignIn";
 import { StaffLanding, Waiting } from "../ui";
 import { GoogleWelcome } from "./OtpSheet";
 import { ScooterIcon } from "../ui/LineIcons";
+import { useAlerts } from "../lib/useAlerts";
 
 export function RiderGate({ children }: { children: (gate: RiderGateState) => ReactNode }) {
   const [rider, setRider] = useState<RiderRow | null | undefined>(undefined);   // undefined: still loading
@@ -16,6 +17,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const [error, setError] = useState<string | null>(null);
   const [noLocation, setNoLocation] = useState(false);   // story 1497: the phone refused the location while Online; the rider is told, since the customer cannot see him
   const lastSent = useRef<number | null>(null);
+  const alerts = useAlerts("rider", !!rider);
 
   useEffect(() => {
     ensureSession().then(async (id) => {
@@ -72,6 +74,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const flip = async () => {
     if (!uid) return;
     const next = !rider.online;
+    if (next && alerts.state === "ask") void alerts.turnOn();   // a rider who works must hear of a delivery: the phone asks at the tap that starts his work
     setError(null);
     if (await setOnline(getClient(), uid, next)) setRider({ ...rider, online: next });
     else setError("Could not change your status. Try again.");

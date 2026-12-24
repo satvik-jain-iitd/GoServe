@@ -104,7 +104,7 @@ class Kitchen(unittest.TestCase):
     def test_the_answer_stops_it_everywhere_and_the_next_order_rings_on(self):
         r = run(cook, cook2, order(), TAKE, go("accepted"), TAKE)
         self.assertEqual(lines(r, kind="kitchen_ring"), [("New order", "2 Veg thali, 1 Rajma chawal.\nNote: Less spicy. No onion", "answered")] * 2, r)
-        self.assertEqual([(x["kind"], x["message"].get("stop")) for x in r["rs"][1]], [("android", True)], r)   # a browser would have to show something, so it is left alone
+        self.assertEqual([(x["kind"], x["message"].get("stop")) for x in r["rs"][1]], [("android", True), ("web", True)], r)
         one = json.dumps([{"menu_item_id": D2, "name": "Khichdi", "qty": 1}])
         r = run(cook, order(), order(O2, items=one, note="null"), "update orders set created_at = now() - interval '1 minute' where id = '%s'" % O, go("accepted"), TICK)
         self.assertEqual(lines(r, kind="kitchen_ring"), [("New order", "1 Khichdi.", None)], r)   # one line rang through; it speaks of the one that is left
@@ -340,6 +340,21 @@ class Phones(unittest.TestCase):
         no = done({"ok": False, "error": "down"})
         r = run(cus, order(), [[TAKE, no, late] for _ in range(4)], final=ALL + ", (select jsonb_agg(jsonb_build_array(tries, error)) from notice_sends) as s")
         self.assertEqual(([len(x) for x in r["rs"]], r["s"]), ([1, 1, 1, 0], [[3, "down"]]), r)
+
+    def test_a_browser_that_gives_its_address_back_hears_whether_another_app_still_needs_it(self):
+        sub = f"insert into push_subscriptions (session_id, endpoint, p256dh, auth) values ('{COOK}', 'https://p.test/a', 'k', 'a')"
+        r = run(sub, ask(COOK, "device_forget_v1('https://p.test/a', 'kitchen')"), ask(COOK, "device_forget_v1('https://p.test/a', 'customer')"),
+                final="(select jsonb_agg(r order by i) from res) as rs, (select count(*) from push_subscriptions) as old, (select count(*) from notice_devices) as n")
+        self.assertEqual(([x["left"] for x in r["rs"]], r["old"], r["n"]), ([1, 0], 0, 0), r)
+
+    def test_a_browser_changes_its_address_by_itself_and_stays_known(self):
+        r = run(dev(COOK, "kitchen"), "update notice_devices set address = 'https://p.test/old', dead_at = now()", "set local role anon", "insert into res (r) select to_jsonb(device_renew_v1('https://p.test/old', 'https://p.test/new', 'k2', 'a2'))", "insert into res (r) select to_jsonb(device_renew_v1('https://p.test/nobody', 'https://p.test/x', 'k', 'a'))",
+                "insert into res (r) select to_jsonb(device_renew_v1('https://p.test/new', 'http://plain', 'k', 'a'))", "reset role", final="(select jsonb_agg(r order by i) from res) as rs, (select jsonb_agg(jsonb_build_array(address, p256dh, person, dead_at is null)) from notice_devices) as d")
+        self.assertEqual((r["rs"], r["d"]), ([True, False, False], [["https://p.test/new", "k2", COOK, True]]), r)
+
+    def test_a_browser_that_rang_hears_that_it_is_over_and_a_customers_browser_does_not(self):
+        r = run(dev(COOK, "kitchen"), dev(CUST, "customer"), order(), TICK, "update notice_sends set taken_at = now(), sent_at = now()", go("accepted"), TICK, final="(select coalesce(jsonb_agg(jsonb_build_array(n.app, n.kind)), '[]') from notice_sends s join notices n on n.id = s.notice_id where s.stop) as stops")
+        self.assertEqual(r["stops"], [["kitchen", "kitchen_ring"]], r)
 
     def test_nobody_reads_the_tables_or_runs_the_inside_from_an_app_and_n8ns_door_is_shut(self):
         r = run(final="(select coalesce(jsonb_agg(t), '[]') from unnest(array['notices','notice_sends','notice_devices','notice_kinds','notice_wishes','notice_choices','order_claims']) t where has_table_privilege('authenticated', t, 'select') or has_table_privilege('anon', t, 'select')) as t, "

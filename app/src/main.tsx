@@ -10,12 +10,14 @@ import { roleFromPath, roleTitle } from "./lib/roles";
 import { applyTheme } from "./lib/theme";
 import { dropOldJoin } from "./lib/session";
 import { claimDevice, startOver } from "./lib/deviceOwner";
-import { getClient } from "./lib/supabase";
+import { beforeSignOut, getClient } from "./lib/supabase";
 import { lockZoom } from "./lib/zoomLock";
 import { reloadForBuild, watchForUpdates } from "./lib/updates";
 import { initAnalytics, reportUncaught } from "./lib/analytics";
 import { watchScrollEdges } from "./lib/scrollEdges";
 import { listenShell } from "./lib/shellBridge";
+import { startWorker } from "./lib/phone";
+import { leavePhone } from "./lib/useAlerts";
 
 // Our own pages (24 Dec 2026): the health page and the style guide are for us and the tests. The flag is a constant of the build, so a release build drops these two lines
 // and never holds their code. Anything that reaches a phone can be read there; what must stay ours stays on the server.
@@ -43,6 +45,7 @@ const path = window.location.pathname;
 const Internal = path.replace(/\/$/, "") === "/health" ? HealthScreen : styleguideOn(path, import.meta.env.VITE_STYLEGUIDE) ? Styleguide : null;
 const role = roleFromPath(path);
 if (role) document.title = roleTitle(role);
+if (role && role !== "ops") { void startWorker(role); beforeSignOut(() => leavePhone(role)); }   // each app has its own worker, so its alerts carry its own name
 if (role === "customer") void initAnalytics(import.meta.env);   // story #207: only when VITE_POSTHOG_KEY is set (dev builds)
 
 // Story #740: an error React cannot recover from also reaches PostHog error tracking (dev builds); the console line stays.

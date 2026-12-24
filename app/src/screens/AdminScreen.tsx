@@ -1,5 +1,5 @@
 // The founder's app on the Ink v3 boards A1 to A4 and A8 (story H12, #195; story A2): the gate, Orders, City (the kitchen, staff and menu tools until the A5 to A7 layer), Numbers, Simulator (H7, #190).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cityCount, claimInvites, HAS_PASSWORD, isAdmin, listInvites, listKitchens, listPeople, listRiders, type Invite, type KitchenRow, type Person, type RiderListRow } from "../lib/admin";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { AdminCity } from "./AdminCity";
@@ -7,6 +7,7 @@ import { AdminNumbers } from "./AdminNumbers";
 import { AdminOrders } from "./AdminOrders";
 import { AdminSettings, SettingsInner, settingsTitle, type SettingsView } from "./AdminSettings";
 import { useBackCloses } from "../lib/back";
+import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { SignIn } from "./SignIn";
 import { StaffLanding, Tabs } from "../ui";
 
@@ -57,6 +58,17 @@ export function AdminScreen() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // What needs you rings on this phone too. The phone's question comes with the first tap after the sign in, once.
+  const { state: alerts, turnOn } = useAlerts("admin", allowed === true);
+  const askAlerts = useRef(turnOn);
+  askAlerts.current = turnOn;
+  useEffect(() => {
+    if (!allowed || alerts !== "ask") return;
+    const once = () => void askAlerts.current();
+    window.addEventListener("click", once, { once: true });
+    return () => window.removeEventListener("click", once);
+  }, [allowed, alerts]);
+  useAlertLink(allowed ? "admin" : undefined, (l) => { if (l.order) { setTab("orders"); setOpenOrder(l.order); } });
 
   if (allowed === null) return <><header className="ui-head"><h1>Orders</h1></header><div className="ui-pad"><p className="ui-meta">Loading…</p></div></>;
   if (!allowed) return (   // A1 when there is no Google sign-in yet, A2 when the account is not on the admin list

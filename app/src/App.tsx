@@ -32,7 +32,6 @@ import { readPastDays } from "./lib/pastDays";
 import { readSupportPhone } from "./lib/supportPhone";
 import { fetchKitchen, fetchOnlyKitchen, LOCATION_EVERY_MS, riderChangePaid, type KitchenCard, type RiderGateState } from "./lib/rider";
 import { KitchenGate, type KitchenGateState } from "./screens/KitchenGate";
-import { enablePush, watchSession } from "./lib/push";
 import { takeReturn } from "./lib/auth";
 import { alertsState, readOff, turnAlertsOff, writeOff, type Alerts } from "./lib/alerts";
 import { isPhone, loadProfile, markPlace, placeMark, saveProfile } from "./lib/profile";
@@ -72,7 +71,9 @@ import { emailLoginOn, googleLoginOn, otpLoginOn, rememberEmailSetting, remember
 import { watchEmailSwitch, watchGoogleSwitch, watchOtpSwitch } from "./lib/otpSwitch";
 import { createPayment, switchToCash, simulatePaid, type PayMethod } from "./lib/payments";
 import { openGateway } from "./lib/payGateway";
-import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, forgetNative, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { alertsOffNative, appAlertsPermission, appToken, askAppAlerts, registerNative, resaveAlerts, wrapperToken } from "./lib/pushNative";
+import { appWorker, forgetPhone, keepAlerts, webAlerts } from "./lib/phone";
+import { leavePhone, saveThisPhone, useAlertLink } from "./lib/useAlerts";
 import { inAppAgent } from "./lib/shellBridge";
 import { AdminScreen } from "./screens/AdminScreen";
 import { loadDraft, saveDraft } from "./lib/draft";
@@ -362,11 +363,10 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (p !== "granted") { setReminder("none"); return false; }
       const device = native ?? (await appToken(window));   // Firebase may hand the token over a moment after the yes
       if (!device || !(await registerNative(device))) return void failAlerts();
-      navigator.serviceWorker?.ready?.then((reg) => reg.pushManager?.getSubscription?.().then((sub) => sub?.unsubscribe?.())).catch(() => undefined);
       setReminder("on");
       return true;
     }
-    await pushWith(() => Notification.requestPermission()).then((r) => {
+    await webAlerts("customer", true).then((r) => {
       track("push_subscribe", r, typeof Notification === "undefined" ? "no_notification_api" : Notification.permission);
       if (r === "denied") return setReminder("none");
       if (r === "unsupported") return void Notification.requestPermission().then((p) => setReminder(p === "granted" ? "on" : "none"), () => setReminder("none"));
@@ -441,8 +441,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (app === "failed") return setAlertsError("Could not turn off alerts. Try again.");
       if (app === "off") { writeOff(window.localStorage, true); return setReminder("off"); }
       const r = await turnAlertsOff({
-        subscription: async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) as { endpoint: string; unsubscribe: () => Promise<boolean> } | null,
-        remove: async (endpoint) => (await getClient().from("push_subscriptions").delete().eq("endpoint", endpoint)).error?.message ?? null,
+        subscription: async () => (await appWorker("customer")).pushManager.getSubscription(),
+        remove: async (endpoint) => ((await forgetPhone("customer", endpoint)) === null ? "failed" : null),
         setOff: (off) => writeOff(window.localStorage, off),
       });
       return r === "off" ? setReminder("off") : setAlertsError("Could not turn off alerts. Try again.");
@@ -453,30 +453,21 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (!native || !(await registerNative(native))) { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
       return setReminder("on");
     }
-    const r = await pushWith(async () => "granted");
+    const r = await webAlerts("customer", false);
     if (r === "failed") { writeOff(window.localStorage, true); return setAlertsError(ALERTS_FAILED); }
     setReminder("on");
   }
-  // The browser's subscription, saved for the current session. `permission` asks (the Allow tap) or only reads (the re-save below).
-  const pushWith = (permission: () => Promise<NotificationPermission | string>) => enablePush({
-    vapidKey: import.meta.env.VITE_VAPID_PUBLIC_KEY ?? "",
-    supported: () => "serviceWorker" in navigator && "PushManager" in window,
-    permission,
-    subscribe: async (key) => (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource })),
-    save: async (payload) => (await getClient().rpc("save_push", payload)).error?.message ?? null,
-  });
-  // Story #613: alerts already allowed on this phone: at app start and after every sign in or sign out the subscription moves to the current session, so the push is queued for its orders. Never asks.
+  // Story #613: alerts already allowed on this phone: at app start and after every sign in or sign out this phone is saved for the current session, so it hears of its orders. Never asks. A save that did not work is tried again (keepAlerts).
   useEffect(() => {
     if (lock !== "customer" || (typeof Notification === "undefined" && !inApp)) return;
-    return watchSession(
-      (cb) => { const { data } = getClient().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); },
-      () => {
-        if (readOff(window.localStorage)) return;
-        // Epic 1986, W5: in the Play app the re-save is only the device row, read from the app; the WebView has no web push.
-        if (inApp) return void appAlertsPermission().then(async (p) => { const t = p === "granted" ? await appToken(window) : null; if (t) await registerNative(t); });
-        if (Notification.permission === "granted") void resaveAlerts(window, registerNative, () => pushWith(async () => "granted"));
-      },
-    );
+    // Epic 1986, W5: in the Play app the re-save is only the device row, read from the app; the WebView has no web push.
+    const save = async () => {
+      if (inApp) return await saveThisPhone("customer", false);
+      let r: Awaited<ReturnType<typeof webAlerts>> = "failed";
+      await resaveAlerts(window, async (d) => { const ok = await registerNative(d); r = ok ? "on" : "failed"; return ok; }, async () => { r = await webAlerts("customer", false); });
+      return r;
+    };
+    return keepAlerts("customer", () => !readOff(window.localStorage) && (inApp || Notification.permission === "granted"), () => undefined, save);
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (lock && lock !== "customer") return;   // story H2: the kitchen, rider, ops and admin apps have nothing to sell
@@ -1024,6 +1015,14 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     setPlacedAt(o.created_at);
     setStep("placed");
   }
+  // A tap on an alert: the order it speaks of (also to rate it), or the dish that is back. It waits for the list, then goes there once.
+  const [link, setLink] = useState<{ order?: string; rate?: string; dish?: string } | null>(null);
+  useAlertLink(lock === "customer" ? "customer" : undefined, setLink);
+  useEffect(() => {
+    const o = link && orders.find((x) => x.id === (link.order ?? link.rate));
+    if (o) { setLink(null); openOrder(o); }
+    else if (link?.dish && step !== "menu") setStep("menu");
+  }, [link, orders]);   // eslint-disable-line react-hooks/exhaustive-deps
   const openOrderNow = orders.find((o) => !["delivered", "cancelled"].includes(o.status));
   // Story 1895 (board G2): the live order is a glass capsule on the menu, not a tag on You. The newest open order, else a declined one not yet opened.
   const [seenDeclined, setSeenDeclined] = useState(() => declinedSeen());
@@ -1033,19 +1032,8 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const capsule = capsuleRow && (capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive)
     ? <OrderCapsule line={capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive!} onOpen={() => openOrder(capsuleRow)} /> : null;
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
-  // Story 1594: this phone's push row and browser subscription end before the sign-out (the row delete needs the login). A failure here never blocks the sign-out (story 1583); no service worker is waited for more than 2 seconds.
-  async function endPush() {
-    await forgetNative(window);   // story 1991: the Android app's device row too; best effort, never throws
-    try {
-      const ready = await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
-      const sub = await ready?.pushManager.getSubscription();
-      if (!sub) return;
-      try { await getClient().from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } catch { /* offline: the browser still stops below */ }
-      await sub.unsubscribe();
-    } catch { /* no push on this phone, or the push service is down */ }
-  }
+  // Story 1594: this phone's row and the browser's subscription end before the sign-out (signOutHere, lib/supabase.ts).
   async function forgetMe() {
-    await endPush();
     try { await signOutHere(); } catch { /* offline: the local wipe still runs */ }
     try { window.localStorage.clear(); } catch { /* blocked storage: nothing to wipe */ }
     window.location.reload();
@@ -1057,7 +1045,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const { data, error: failed } = await getClient().rpc("delete_my_account");
     if (failed) return "Could not delete the account. Check your connection and try again.";
     if (data && data.ok === false) return String(data.message ?? "Could not delete the account.");
-    await endPush();   // the rows are gone with the account; the browser stops receiving too
+    await leavePhone("customer");   // the rows are gone with the account; the browser stops receiving too
     markLeaving();   // story 1586: the page reloads next; the SIGNED_OUT listener makes no guest
     try { await getClient().auth.signOut(); } catch { /* the login is already gone on the server */ }
     try { window.localStorage.clear(); window.sessionStorage.setItem("gs-account-deleted", "1"); } catch { /* blocked storage: nothing to wipe */ }
@@ -1395,7 +1383,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   ) : (
     <>
         {step === "menu" && (
-          <MenuScreen dishes={menu?.dishes ?? null} fromCache={menu?.fromCache ?? false} slow={menu?.slow ?? false} error={menuError} onRetry={() => setMenuTry((n) => n + 1)}
+          <MenuScreen open={link?.dish} onOpened={() => setLink(null)} dishes={menu?.dishes ?? null} fromCache={menu?.fromCache ?? false} slow={menu?.slow ?? false} error={menuError} onRetry={() => setMenuTry((n) => n + 1)}
             pin={pin} name={name} qty={cart} cartCount={count} cartTotal={total}
             kitchenName={kitchenName}
             todayPhoto={kitchenPage.today} banner={kitchenPage.banner} top={kitchenPage.top} food={kitchenPage.food} onAboutFood={() => setAboutFood(true)}
