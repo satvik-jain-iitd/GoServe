@@ -239,6 +239,12 @@ Deno.test("push: register and notify answer 200, 400, 401, 404 as the contract s
   const wb = await (await post("web", { outbox_id: 1 }, sec)).json();
   wb.endpoint = "https://p.example/a";   // a subscription address must never be a field of the answer
   await assertRejects(() => checkAnswer("/push/web", "post", new Response(JSON.stringify(wb), { status: 200 })), Error);
+  // 24 Dec: /push/send
+  const told = await post("send", {}, sec);
+  assertEquals(told.status, 200);
+  await checkAnswer("/push/send", "post", told);
+  await checkAnswer("/push/send", "post", await post("send", {}, { "x-push-secret": "nope" }));   // 401
+  await assertRejects(() => checkAnswer("/push/send", "post", new Response(JSON.stringify({ ok: true, sent: 1, failed: 0, forgotten: 0, address: "x" }), { status: 200 })), Error);
 });
 
 Deno.test("payments: switch-to-cash answers 200, 401, 404, 409 as the contract says and a wrong field is red", async () => {

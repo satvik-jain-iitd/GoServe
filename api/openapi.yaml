@@ -1358,6 +1358,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /push/send:
+    post:
+      operationId: postPushSend
+      summary: The database has lines to tell; every line goes to one installed app, browser or chat
+      description: "Not for apps. The caller is the database (pg_net), which proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). It takes no body fields. The function takes the waiting lines (notice_sends_take_v1), sends twenty at a time with 3 seconds for each, and reports each one (notice_sends_done_v1). Who is told, when, how loud and in which words is decided by the database alone. A line that failed is tried again by the next round (every 15 seconds); an address that is dead is forgotten."
+      x-handler: ../supabase/functions/push/index.ts
+      x-contract-handler: ../supabase/functions/push/fixture.ts
+      responses:
+        "200":
+          description: The waiting lines were tried.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushNotified"
+        "400":
+          description: The body is not JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The secret is wrong or missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The notify secret is not set (notify_not_configured).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     Error:

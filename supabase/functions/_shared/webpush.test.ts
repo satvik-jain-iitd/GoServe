@@ -43,3 +43,9 @@ Deno.test("a push carries its order as the topic; the end of an order waits 8 ho
   for (const about of [{ order_id, status: "ready" }, { order_id, status: "delivered" }, undefined]) await webSender(vapid, fake)(sub, "{}", about);
   assertEquals(seen.map((h) => [h.get("topic"), h.get("ttl")]), [["7e57ab1e0000400080000000000000f1", "600"], ["7e57ab1e0000400080000000000000f1", "28800"], [null, "600"]]);
 });
+
+Deno.test("noticeTopic: letters and digits, 32 at most, one for each place on the phone", async () => {
+  const { noticeTopic } = await import("./webpush.ts");
+  const O = "7e57ab1e-0000-4000-8000-0000000000f1", a = noticeTopic(`order:${O}`), b = noticeTopic(`rate:${O}`);
+  assertEquals([/^[0-9a-z]{1,32}$/i.test(a), a !== b, noticeTopic("")], [true, true, "goserve"]);
+});

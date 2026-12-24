@@ -1,11 +1,12 @@
 // Story #351: POST /push/register and POST /push/notify (story #1067 adds POST /push/web). TEST DOUBLE: the push service is FakePush until the owner's FCM and Apple Developer clicks (docs/product/founder-checklist.md).
 // register: the signed-in app saves its device token and platform. notify: the system (not an app) says an order changed; every device of that customer gets a push with the status text.
+// send (24 Dec, CR-0175): the database has lines to tell (notice_sends). This takes them, 20 at once, 3 seconds each, and says how each one went. It decides nothing: who, when, how loud and the words are the database's.
 // notify is guarded by our own secret (PUSH_NOTIFY_SECRET) in the x-push-secret header. A token the push service says is dead is forgotten.
-import { pushFromEnv, type Message, type Platform, type Push } from "../_shared/push.ts";
+import { pushFromEnv, type Message, type Platform, type Push, type Row, type Told } from "../_shared/push.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { vapidFromEnv } from "../_shared/vapid.ts";
-import { webSender, type WebSend, type WebSub } from "../_shared/webpush.ts";
+import { noticeTopic, webSender, type WebSend, type WebSub } from "../_shared/webpush.ts";
 
 type Refusal = { ok: false; error: string; message: string };
 // Story #1067: web push at once. The database asks route /web with an outbox row; the function claims it, sends one VAPID push per subscription with the words inside, forgets dead ones and reports.
@@ -19,7 +20,9 @@ export type WebDeps = {
   forget: (endpoint: string) => Promise<void>;
   done: (outbox: number, sent: number, failed: number, note?: string) => Promise<void>;
 };
+export type NoticeDeps = { take: (n: number) => Promise<Row[]>; done: (told: Told[]) => Promise<void>; web: WebSend | null; telegram?: (chat: string, text: string) => Promise<{ gone: boolean }> };
 export type Deps = {
+  notices?: NoticeDeps;
   web?: WebDeps;
   session: (req: Request) => Promise<string | null>;
   push: Push;
@@ -94,17 +97,49 @@ async function web(deps: Deps, outbox: unknown): Promise<Response> {
   return json(200, { ok: true, sent, failed, forgotten });
 }
 
+const AT_ONCE = 20;
+export async function sendNotices(push: Push, d: NoticeDeps, now: () => number = Date.now): Promise<{ sent: number; failed: number; forgotten: number }> {
+  const count = { sent: 0, failed: 0, forgotten: 0 }, end = now() + 15_000;
+  const one = async (r: Row): Promise<Told> => {
+    try {
+      const m = r.message;
+      if (r.kind === "web") {
+        if (!d.web) return { send: r.send, ok: false, error: "web_not_configured" };
+        const { status } = await d.web({ endpoint: r.address, p256dh: r.p256dh ?? "", auth: r.auth ?? "" }, JSON.stringify(m), { topic: noticeTopic(m.tag), ttl: r.ttl, quiet: m.level === "silent" });
+        if (GONE.has(status)) return { send: r.send, ok: false, gone: true };
+        return status >= 200 && status < 300 ? { send: r.send, ok: true } : { send: r.send, ok: false, error: `status ${status}` };
+      }
+      const a = r.kind === "telegram" ? await d.telegram?.(r.address, `${m.title}\n${m.body}`) ?? null : await push.notice?.(r) ?? null;
+      if (!a) return { send: r.send, ok: false, error: `${r.kind}_not_configured` };
+      return a.gone ? { send: r.send, ok: false, gone: true } : { send: r.send, ok: true };
+    } catch (e) {
+      return { send: r.send, ok: false, error: String((e as Error)?.message ?? "failed").replace(/https?:\/\/\S+/g, "[url]").slice(0, 100) };   // never a key or an address
+    }
+  };
+  while (now() < end) {
+    const rows = await d.take(100);
+    if (!rows.length) break;
+    for (let i = 0; i < rows.length; i += AT_ONCE) {
+      const told = await Promise.all(rows.slice(i, i + AT_ONCE).map(one));
+      await d.done(told);   // after each twenty: what went out is written down also when this call is cut off
+      for (const t of told) count[t.ok ? "sent" : t.gone ? "forgotten" : "failed"]++;
+    }
+  }
+  return count;
+}
+
 export const makeHandler = (deps: Deps) => async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const route = new URL(req.url).pathname.split("/").pop();
-  if (route !== "register" && route !== "notify" && route !== "web") return json(404, { ok: false, error: "not_found" });
+  if (route !== "register" && route !== "notify" && route !== "web" && route !== "send") return json(404, { ok: false, error: "not_found" });
   let b: any;
   try { b = await req.json(); } catch { return json(400, { ok: false, error: "invalid_request" }); }
   try {
-    if (route === "notify" || route === "web") {
+    if (route === "notify" || route === "web" || route === "send") {
       const secret = deps.secret();
       if (!secret) return json(503, { ok: false, error: "notify_not_configured" });
       if (!same(req.headers.get("x-push-secret") ?? "", secret)) return json(401, { ok: false, error: "unauthorized" });
+      if (route === "send") return deps.notices ? json(200, { ok: true, ...await sendNotices(deps.push, deps.notices) }) : json(503, { ok: false, error: "notify_not_configured" });
       if (route === "web") return await web(deps, b?.outbox_id);
       if (!UUID.test(b?.order_id)) return json(400, { ok: false, error: "invalid_request" });
       const job = await deps.job(b.order_id);
@@ -133,11 +168,24 @@ const rpc = async (fn: string, body: Record<string, unknown>) => {
   if (!res.ok) throw new Error("rpc failed");
   return parseBody(await res.text());
 };
+// Made once and kept while this server lives: Google's login holds for an hour, and asking for it again at every message cost half a second each time.
+let kept: Promise<{ push: Push; web: WebSend | null }> | null = null;
+const senders = () => (kept ??= (async () => { const vapid = await vapidFromEnv(); return { push: await pushFromEnv(), web: vapid ? webSender(vapid) : null }; })().catch((e) => { kept = null; throw e; }));
+const telegram = (): NoticeDeps["telegram"] => {
+  const bot = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  return bot ? async (chat, text) => {
+    const res = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(3000) }).catch(() => { throw new Error("telegram did not answer"); });
+    await res.body?.cancel();
+    if (!res.ok && res.status !== 403) throw new Error(`telegram said ${res.status}`);
+    return { gone: res.status === 403 };   // he blocked the bot
+  } : undefined;
+};
 const live = async (): Promise<Deps> => {
-  const vapid = await vapidFromEnv();
+  const { push, web: vapidSend } = await senders();
   return {
+  notices: { take: (n) => rpc("notice_sends_take_v1", { p_n: n }), done: async (told) => { await rpc("notice_sends_done_v1", { p: told }); }, web: vapidSend, telegram: telegram() },
   web: {
-    send: vapid ? webSender(vapid) : null,
+    send: vapidSend,
     job: (outbox) => rpc("push_web_job_v2", { p_outbox: outbox }),
     forget: async (endpoint) => { await rpc("push_web_forget_v2", { p_endpoint: endpoint }); },
     done: async (outbox, sent, failed, note) => { await rpc("push_web_done_v2", { p_outbox: outbox, p_sent: sent, p_failed: failed, p_note: note ?? null }); },
@@ -148,7 +196,7 @@ const live = async (): Promise<Deps> => {
     const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
-  push: await pushFromEnv(),
+  push,
   register: (session, platform, token) => rpc("register_push_device_v2", { p_session: session, p_platform: platform, p_token: token }),
   job: (order) => rpc("push_job_v2", { p_order: order }),
   forget: async (token) => { await rpc("push_device_forget_v2", { p_token: token }); },

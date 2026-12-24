@@ -17,5 +17,6 @@ export const handler = makeHandler({
     forget: async () => {},
     done: async () => {},
   },
+  notices: { take: async () => [], done: async () => {}, web: async () => ({ status: 201 }) },
   secret: () => CONTRACT_SECRET,
 });
