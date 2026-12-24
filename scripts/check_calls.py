@@ -5,7 +5,7 @@ Usage: check_calls.py [folder ...]   without a folder: app/src and supabase/func
 import os, re, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-DB = os.environ.get("GOSERVE_LOCAL_DB", "postgresql://postgres:postgres@127.0.0.1:54322/postgres")
+DB = os.environ.get("GOSERVE_LOCAL_DB") or os.environ.get("GS_DB_URL") or "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 CALL = re.compile(r"""(?:\b(?:rpc|gsCall)\(\s*["'`]|rpc/)([a-z][a-z0-9_]{3,})["'`]?\s*(?:,\s*\{([^{}]*)\})?""")
 
 
@@ -19,7 +19,8 @@ def calls(folder):
                 continue
             s = open(os.path.join(d, f), errors="ignore").read()
             for m in CALL.finditer(s):
-                args = tuple(sorted(set(re.findall(r"\b(p_[a-z0-9_]+)\s*(?=[:,}]|$)", m[2] or ""))))
+                body = re.match(r"[^;]{0,300}?body:\s*JSON\.stringify\(\s*\{([^{}]*)\}", s[m.end():], re.S) if m[0].startswith("rpc/") else None   # fetch(`.../rpc/name`, { body: JSON.stringify({ p_a: ... }) })
+                args = tuple(sorted(set(re.findall(r"\b(p_[a-z0-9_]+)\s*(?=[:,}]|$)", m[2] or (body[1] if body else "")))))
                 out.setdefault(m[1], set()).add((os.path.relpath(os.path.join(d, f), folder) + ":" + str(s[: m.start()].count("\n") + 1), args))
     return out
 

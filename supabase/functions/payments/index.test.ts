@@ -1,9 +1,9 @@
 // Story #348: POST /payments/create and POST /payments/webhook, built with a TEST DOUBLE (FakeGateway) until the owner's Razorpay KYC click.
 // The webhook checks an HMAC-SHA256 signature over `provider_order_id|provider_payment_id` with OUR secret (the Razorpay shape): a bad one is 400 and writes
 // nothing. The state is in the database (scripts/test_payments.py); the gateway is an injected dep. Everything is in process, no network.
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { makeHandler, sign, type Deps, type Due } from "./index.ts";
-import { fakeAllowed, FakeGateway, GatewayError } from "../_shared/gateway.ts";
+import { fakeAllowed, FakeGateway, gatewayFromEnv, GatewayError } from "../_shared/gateway.ts";
 
 const O = "7e57ab1e-0000-4000-8000-0000000000f1";
 const SECRET = "test-webhook-secret";
@@ -172,4 +172,10 @@ Deno.test("tend: a payment nobody told us about is found, and a refund nobody sp
 
 Deno.test("the fake gateway answers only on the test project and on our own machines", () => {
   assertEquals([undefined, "http://127.0.0.1:54321", "http://kong:8000", "https://tmxyizmkpwwfyazvrfhw.supabase.co", "https://somethingelse.supabase.co", "https://api.justgoserve.com"].map(fakeAllowed), [true, true, true, true, false, false]);
+});
+
+Deno.test("a live project with a forgotten setting stops the payment; it never makes one up", async () => {   // QA, 24 Dec 2026: this refusal could be taken out and no test noticed
+  const at = (url: string, more: Record<string, string> = {}) => gatewayFromEnv((n) => ({ SUPABASE_URL: url, ...more } as Record<string, string>)[n]);
+  for (const url of ["https://somethingelse.supabase.co", "https://api.justgoserve.com"]) await assertRejects(() => at(url), GatewayError, "PAYMENTS_PROVIDER is not set");
+  assertEquals((await at("http://127.0.0.1:54321")).provider, "fake");
 });

@@ -35,9 +35,9 @@ class Live(unittest.TestCase):
 class Calls(unittest.TestCase):
     def test_a_call_is_found_with_its_arguments_however_it_is_written(self):
         d = tempfile.mkdtemp()
-        open(os.path.join(d, "a.ts"), "w").write('await c.rpc("one_v1", { p_a: 1, p_b });\nfetch(`${url}/rest/v1/rpc/two_v1`, {});\nrpc("three_v1", {});\n')
+        open(os.path.join(d, "a.ts"), "w").write('await c.rpc("one_v1", { p_a: 1, p_b });\nfetch(`${url}/rest/v1/rpc/two_v1`, {});\nfetch(`${url}/rest/v1/rpc/four_v1`, { method: "POST", body: JSON.stringify({ p_x: 1, p_y: b?.z ?? null }) });\nrpc("three_v1", {});\n')
         open(os.path.join(d, "a.test.ts"), "w").write('c.rpc("not_this_one")')
-        self.assertEqual({k: [a for _, a in v] for k, v in check_calls.calls(d).items()}, {"one_v1": [("p_a", "p_b")], "two_v1": [()], "three_v1": [()]})
+        self.assertEqual({k: [a for _, a in v] for k, v in check_calls.calls(d).items()}, {"one_v1": [("p_a", "p_b")], "two_v1": [()], "three_v1": [()], "four_v1": [("p_x", "p_y")]})
 
     def test_what_is_wrong(self):
         have = {"one_v1": [(["p_a", "p_b"], 1, True)], "inside_v1": [([], 0, False)]}
@@ -45,7 +45,7 @@ class Calls(unittest.TestCase):
         self.assertEqual([x.split(":")[0] for x in w], ["gone_v1", "inside_v1", "one_v1"])
         self.assertIn("p_c", w[2])
 
-    @unittest.skipUnless(TOKEN and os.environ.get("GOSERVE_LOCAL_DB"), "needs a local database with every file")
+    @unittest.skipUnless(TOKEN and (os.environ.get("GOSERVE_LOCAL_DB") or os.environ.get("GS_DB_URL")), "needs a local database with every file")
     def test_every_call_of_the_page_and_of_the_functions_is_in_the_files(self):
         have = check_calls.functions()
         root = check_calls.ROOT

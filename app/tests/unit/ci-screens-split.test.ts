@@ -18,12 +18,12 @@ const step = (name: string) => {
   return app.slice(start, next > 0 ? next : undefined);
 };
 
-// Story 1641: the browser e2e tests are a job of their own (shards); the App job keeps the screen check.
-const browser = ci.slice(ci.indexOf("  browser:"), ci.indexOf("\n  guard:") > 0 ? ci.indexOf("\n  guard:") : undefined);
+// 24 Dec 2026: the whole browser suite runs from the owner's button (scripts/suite.sh); the App job keeps the screen check.
+const suite = readFileSync(new URL("../../../scripts/suite.sh", import.meta.url), "utf8");
 
 describe("ci.yml, App job: the screen spec runs once", () => {
-  it("the browser shards leave screens.spec.ts out by file name", () => {
-    expect(browser).toMatch(/npm run test:e2e -- --grep-invert 'screens\\\.spec\\\.ts'/);
+  it("the whole browser suite leaves screens.spec.ts out by file name", () => {
+    expect(suite).toMatch(/--grep-invert 'screens\\\.spec\\\.ts'/);
   });
   it("the App job has no e2e line, and one step runs scripts/screens.sh --check", () => {
     expect(app).not.toContain("npm run test:e2e");

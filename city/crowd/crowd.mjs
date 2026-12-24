@@ -38,7 +38,7 @@ sql("select pg_stat_statements_reset()");
 
 const ticks = [];   // the server's clock, as in real life
 const clock = setInterval(() => { const p = spawn("psql", [PG, "-XqAt", "-c", "call tick_run()"]), at = Date.now(); p.on("close", () => ticks.push(Date.now() - at)); }, 15_000);
-const k6 = spawn("docker", ["run", "--rm", "-i", "--network", "host", "--user", "0", "-v", `${resolve(HERE)}:/crowd:ro`, "-v", `${OUT}:/out`, "docker.io/grafana/k6:latest", "run", "--quiet", "--no-usage-report", "/crowd/crowd.js"], { stdio: ["ignore", "inherit", "inherit"] });
+const k6 = spawn("docker", ["run", "--rm", "-i", "--network", "host", "--user", "0", "-v", `${resolve(HERE)}:/crowd:ro`, "-v", `${OUT}:/out`, "grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e", "run", "--quiet", "--no-usage-report", "/crowd/crowd.js"], { stdio: ["ignore", "inherit", "inherit"] });
 await new Promise((r) => k6.on("close", r));
 sql("call tick_run()"); await new Promise((r) => setTimeout(r, 4000)); clearInterval(clock);
 

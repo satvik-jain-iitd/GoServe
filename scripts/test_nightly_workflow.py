@@ -10,8 +10,8 @@ class Workflow(unittest.TestCase):
     def setUp(self):
         self.t = W.read_text()
 
-    def test_runs_once_a_night_and_by_hand_and_nothing_else(self):
-        self.assertRegex(self.t, r"schedule:\s*\n\s*- cron: \"[^\"]+\"")
+    def test_runs_by_hand_and_nothing_else(self):   # owner, 24 Dec 2026: no suite starts by itself
+        self.assertNotIn("schedule:", self.t)
         self.assertIn("workflow_dispatch:", self.t)
         for bad in ("pull_request", "pull_request_target", "push:", "issues:", "release:"):
             self.assertNotIn(bad, self.t, f"a pull request or push must never get the dev service key ({bad})")

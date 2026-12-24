@@ -1,6 +1,6 @@
 // One order through all four apps at the same time, from the tap to the money in the kitchen's drawer. After every step: what the server holds, what stands on each screen, and who was told.
 import { expect, test } from "@playwright/test";
-import { ask, clean, customer, db, edge, fair, orders, phone, sees, staff, statusOf, tap, tick, told, until } from "./world";
+import { ask, clean, customer, db, edge, fair, orders, phone, picture, sees, staff, statusOf, tap, tick, told, until } from "./world";
 
 test("one order, four apps open, everybody sees the same and is told once", async ({ browser }) => {
   clean(); await edge.set({ reset: true });
@@ -20,6 +20,8 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   expect(JSON.stringify(ring)).not.toMatch(/9876500009|Flat 4|Blue gate/);   // nothing about the person on a locked phone
   expect((await until(() => told(c), (m) => m.length > 0, "the customer is told"))[0]).toMatchObject({ title: "Order placed" });
 
+  const all = [c, k, r, a]; await picture("Order placed", all);
+
   // The kitchen says yes.
   await k.page.getByRole("button", { name: `Open ticket ${no}` }).click();
   await k.page.getByRole("button", { name: new RegExp(`^Accept`) }).click();
@@ -38,6 +40,8 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   await sees(c, /Ready/);
   await until(() => told(c), (m) => m.some((x) => /Food is ready$/.test(x.title)), "the customer hears it is ready");
 
+  await picture("Food is ready", all);
+
   // On the road, at the door, handed over, paid in cash.
   await r.page.getByRole("button", { name: new RegExp(`^Pick up ${no}`) }).click();
   await until(() => statusOf(id), (s) => s === "out_for_delivery", "on the way on the server");
@@ -50,12 +54,15 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   // One tap on the alert, his app closed: the same call the phone's own worker makes, with nothing but the receipt from the message.
   expect(await tap(door, "coming")).toEqual({ ok: true });
   expect(db(`select 1 as x from order_events where order_id = '${id}' and event = 'order.coming'`)).toHaveLength(1);
+  await picture("At the door", all);
   await r.page.getByRole("button", { name: "Collect" }).click();
   await r.page.getByRole("button", { name: "Took cash" }).click();
   await until(() => statusOf(id), (s) => s === "delivered", "delivered on the server");
   await expect(c.page.getByText(/Delivered/).first()).toBeVisible();
   await until(() => told(c), (m) => m.some((x) => x.title === "Delivered" && x.level === "silent"), "the card ends without a sound");
   await expect(a.page.getByText("Done 1")).toBeVisible({ timeout: 35_000 });   // his list reads itself every 30 seconds
+
+  await picture("Delivered", all);
 
   // The cash goes from the rider's pocket into the kitchen's drawer, and the books add up.
   const books = async () => Object.fromEntries((await ask(owner, "money_balances_v1")).map((b: { acct: string; paise: number }) => [b.acct, b.paise]));

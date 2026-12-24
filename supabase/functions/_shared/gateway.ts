@@ -61,11 +61,11 @@ export const fakeAllowed = (url: string | undefined): boolean => {
   const host = new URL(url).hostname;
   return host === `${TEST_PROJECT}.supabase.co` || ["localhost", "127.0.0.1", "kong", "host.docker.internal"].includes(host);
 };
-export const gatewayFromEnv = async (): Promise<Gateway> => {
-  if (Deno.env.get("PAYMENTS_PROVIDER") === "razorpay") {
+export const gatewayFromEnv = async (env: (name: string) => string | undefined = (n) => Deno.env.get(n)): Promise<Gateway> => {
+  if (env("PAYMENTS_PROVIDER") === "razorpay") {
     const { razorpay } = await import("./razorpay.ts");
     return razorpay();
   }
-  if (!fakeAllowed(Deno.env.get("SUPABASE_URL"))) throw new GatewayError("PAYMENTS_PROVIDER is not set on a live project", true);
+  if (!fakeAllowed(env("SUPABASE_URL"))) throw new GatewayError("PAYMENTS_PROVIDER is not set on a live project", true);
   return new FakeGateway();
 };

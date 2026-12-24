@@ -6,28 +6,34 @@ import { describe, expect, it } from "vitest";
 const text = readFileSync(new URL("../../../.github/workflows/ci.yml", import.meta.url), "utf8");
 const jobsOf = (t: string) => Object.fromEntries([...t.split(/^jobs:\n/m)[1].matchAll(/^  ([a-z]+):\n((?:(?:    .*|)\n?)*)/gm)].map((m) => [m[1], m[2]]));
 const jobs = jobsOf(text);
-// Issue 1978: Boards and Regression run nightly and by hand, in reports.yml, not on every push.
+// Issue 1978: Boards and Regression run by hand, in reports.yml, not on every push.
 const reports = readFileSync(new URL("../../../.github/workflows/reports.yml", import.meta.url), "utf8");
 const reportJobs = jobsOf(reports);
 const lockVersion = (dir: string): string => JSON.parse(readFileSync(new URL(`../../../${dir}/package-lock.json`, import.meta.url), "utf8")).packages["node_modules/@playwright/test"].version;
 
 describe("ci.yml (story #895)", () => {
-  it("has the browser shards (story 1641) and the DB job (story 1863); Boards and Regression are in reports.yml (issue 1978)", () => {
+  it("has the look (24 Dec 2026) and the DB job (story 1863); Boards and Regression are in reports.yml (issue 1978)", () => {
     expect(Object.keys(jobs).sort()).toEqual(["app", "browser", "db", "gate", "guard", "site"]);
     expect(Object.keys(reportJobs).sort()).toEqual(["boards", "regression"]);
-    expect(reports).toMatch(/^on:\n  schedule:\n.*\n  workflow_dispatch:\n\n/m);
+    expect(reports).toMatch(/^on:\n  workflow_dispatch:\n\n/m);   // owner, 24 Dec 2026: no suite starts by itself
   });
   it("jobs.app keeps the name the repo ruleset requires (App (typecheck, unit, e2e, build))", () => expect(jobs.app).toMatch(/^    name: App \(typecheck, unit, e2e, build\)$/m));
-  it("the browser e2e tests run in parallel shards, and the App job keeps only the unit and screen checks (story 1641)", () => {
-    expect(jobs.browser).toMatch(/^ {6}fail-fast: false$/m);
-    const shards = (jobs.browser.match(/^ {8}shard: \[([^\]]+)\]$/m)?.[1] ?? "").split(",").map((n) => Number(n.trim()));
-    expect(shards.length, "a shard list of 2 or more").toBeGreaterThanOrEqual(2);
-    expect(shards, "the list is 1 to N in order").toEqual(shards.map((_, i) => i + 1));
-    expect(jobs.browser).toContain("--shard=${{ matrix.shard }}/${{ strategy.job-total }}");
+  it("every change is held against the locked design; the whole browser suite runs only when the owner presses the button (owner, 24 Dec 2026)", () => {
+    expect(jobs.browser).toContain("playwright test -c playwright.locked.config.ts");
+    expect(text).not.toContain("test:e2e -- ");
     expect(jobs.app).not.toContain("test:e2e");
     expect(jobs.app).toContain("screens.sh --check");
+    const suite = readFileSync(new URL("../../../.github/workflows/release-suite.yml", import.meta.url), "utf8"), script = readFileSync(new URL("../../../scripts/suite.sh", import.meta.url), "utf8");
+    expect(suite).toMatch(/^on:\n  workflow_dispatch:\n/m);
+    expect(suite).not.toMatch(/^  (?:schedule|push|pull_request|workflow_run)\b/m);
+    expect(suite).not.toMatch(/\bsecrets\./);
+    const shards = (suite.match(/shard: \[([^\]]+)\]/)?.[1] ?? "").split(",").map((n) => Number(n.trim()));
+    expect(shards, "the list is 1 to N in order").toEqual(shards.map((_, i) => i + 1));
+    expect(suite).toContain(`SHARD: "\${{ matrix.shard }}/${shards.length}"`);
+    for (const part of ["fast db city", "browser", "looks", "shell", "report"]) expect(suite).toContain(`scripts/suite.sh ${part}`);
+    for (const part of ["fast", "db", "city", "browser", "looks", "shell", "report"]) expect(script).toMatch(new RegExp(`^${part}\\(\\) \\{`, "m"));
   });
-  it("the gate waits for the browser shards and reads their result (story 1641)", () => {
+  it("the gate waits for the look and reads its result", () => {
     expect(jobs.gate).toMatch(/needs: \[site, app, browser, guard, db\]/);   // story 1863: the DB job is in the gate
     expect(jobs.gate).toContain("needs.browser.result");
     expect(jobs.gate).toContain("needs.db.result");
@@ -44,7 +50,7 @@ describe("ci.yml (story #895)", () => {
   it("every job has a timeout-minutes, so a hung step is cancelled and the check fails", () => {
     for (const [name, body] of Object.entries(jobs)) expect(body, name).toMatch(/^ {4}timeout-minutes: \d+$/m);
   });
-  it("uses the agreed limits: Site 15, App 30, Browser 20 (per shard, story 1641), Guard 10", () => {
+  it("uses the agreed limits: Site 15, App 30, the look 20, Guard 10", () => {
     expect(jobs.site).toMatch(/timeout-minutes: 15$/m);
     expect(jobs.app).toMatch(/timeout-minutes: 30$/m);   // story 1634: was 20; the App job was cancelled by the old limit (run 44450204797)
     expect(jobs.browser).toMatch(/timeout-minutes: 20$/m);
@@ -61,14 +67,14 @@ describe("ci.yml (story #895)", () => {
   });
   // Story 1891 (owner, 1 Dec 2026): a layer PR into a train/* branch runs the fast jobs only; the train's own PR into dev runs everything.
   const TRAIN_ONLY = "if: ${{ !startsWith(github.base_ref, 'train/') }}";
-  it("a PR with base train/x skips the browser shards and the App job's browser steps (story 1891)", () => {
+  it("a PR with base train/x skips the look and the App job's browser steps (story 1891)", () => {
     for (const name of ["browser"]) expect(jobs[name], name).toContain(`\n    ${TRAIN_ONLY}`);
     const step = (title: string) => jobs.app.split(/^      - /m).find((s) => s.includes(title)) ?? "";
     for (const title of ["The Bill with offers off", "Screens (the render gate, once)"]) expect(step(title), title).toContain(TRAIN_ONLY);
     for (const title of ["Type check", "Unit tests"]) expect(step(title), title).not.toContain("'train/'");
     for (const name of ["site", "guard", "db"]) expect(jobs[name], name).not.toContain("'train/'");
   });
-  it("a PR with base dev runs every job: the gate lets a skipped browser shard pass only when the base is train/* (story 1891)", () => {
+  it("a PR with base dev runs every job: the gate lets a skipped look pass only when the base is train/* (story 1891)", () => {
     expect(jobs.gate).toContain("startsWith(github.base_ref, 'train/')");
     expect(jobs.gate).toMatch(/needs\.browser\.result[\s\S]*skipped[\s\S]*\$TO_TRAIN/);
   });

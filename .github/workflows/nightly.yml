@@ -1,13 +1,10 @@
-name: Nightly four-role run
+name: Four-role run on dev
 
-# Story 1864 layer (c). Once a night, and by hand, the real dev app is driven through one order by four synthetic users (customer, kitchen, rider, admin),
+# Story 1864 layer (c). By hand (owner, 24 Dec 2026: no suite starts by itself; it ran every night before), the real dev app is driven through one order by four synthetic users (customer, kitchen, rider, admin),
 # then through the two races (cancel against accept, two riders on one order). The specs are app/tests/live/nightly*.live.spec.ts.
-# DEV ONLY. The run holds the dev project's service key, so it runs on a schedule or by hand and never on a pull request or a branch update: pull request code must never get that key.
+# DEV ONLY. The run holds the dev project's service key, so it runs by hand and never on a pull request or a branch update: pull request code must never get that key.
 # It knows no address and no secret of the live system (a test proves it). The specs also refuse any other project (assertDev). Each run removes every row it made.
-# A scheduled workflow runs from the default branch, so it starts only after a release carries this file to main.
 on:
-  schedule:
-    - cron: "30 20 * * *"   # 20:30 UTC = 02:00 in India
   workflow_dispatch:
 
 permissions:

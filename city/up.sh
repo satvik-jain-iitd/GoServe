@@ -38,7 +38,7 @@ SQL
 key() { node -p "JSON.parse(require('fs').readFileSync('$RUN/keys.json','utf8')).$1"; }
 
 docker run -d --name gs_rest --network "$NET" -p 127.0.0.1:54331:3000 -e PGRST_DB_URI="postgres://authenticator:postgres@db:5432/postgres" -e PGRST_DB_SCHEMAS=public,storage -e PGRST_DB_EXTRA_SEARCH_PATH=public,extensions \
-  -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$CITY_SECRET" -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest:latest >/dev/null
+  -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$CITY_SECRET" -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest@sha256:ffef8afee67c1496cf617f21720073295ea5cf8809e8b9b9c1adbb58853f68fe >/dev/null
 docker run -d --name gs_auth --network "$NET" -p 127.0.0.1:54332:9999 -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://localhost:54321 -e GOTRUE_DB_DRIVER=postgres \
   -e GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:postgres@db:5432/postgres" -e GOTRUE_SITE_URL=http://localhost:4200 -e GOTRUE_JWT_SECRET="$CITY_SECRET" -e GOTRUE_JWT_EXP=3600 -e GOTRUE_JWT_AUD=authenticated \
   -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=true -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_EXTERNAL_PHONE_ENABLED=true \

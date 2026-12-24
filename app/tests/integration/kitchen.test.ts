@@ -12,7 +12,7 @@ const service = process.env.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY;
 const KITCHEN = "11111111-1111-1111-1111-111111111111";
 
 // Only the dev project: a wrong key in the environment must never run these against production.
-const isDev = !!url && url.includes("tmxyizmkpwwfyazvrfhw");
+const isDev = !!url && (url.includes("tmxyizmkpwwfyazvrfhw") || url === "http://127.0.0.1:54321");   // the test server, or the city on this machine (city/up.sh, 24 Dec 2026)
 describe.skipIf(!isDev || !anon || !service)("kitchen live list on goserve-dev", () => {
   const admin = createClient(url!, service!, { auth: { persistSession: false } });
   const keys: string[] = [];

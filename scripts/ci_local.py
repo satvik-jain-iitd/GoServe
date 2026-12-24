@@ -29,7 +29,7 @@ STEPS = {
     ("ci.yml", "app", "The Bill with offers off (the dev deploy's switches)"): None,
     ("ci.yml", "app", "Screens (the render gate, once)"): None,   # off Linux screens.sh prints one line and exits 0 (#1975)
     ("ci.yml", "browser", "Install dependencies"): "the same npm ci as the app job",
-    ("ci.yml", "browser", "End-to-end tests (build included)"): None,   # every shard at once: --shard=1/1
+    ("ci.yml", "browser", "Every screen against its drawing"): None,
     ("ci.yml", "guard", "Guard unit tests"): None,
     ("ci.yml", "guard", "n8n order workflow tests"): None,
     ("ci.yml", "guard", "Changed files"): None,
@@ -66,7 +66,7 @@ def expressions(p):
     return {
         "github.workspace": ROOT, "github.base_ref": "dev", "github.head_ref": head, "github.event_name": "pull_request",
         "github.event.pull_request.title": p[1] if p else git("log", "-1", "--format=%s"), "github.event.pull_request.number": p[0] if p else "",
-        "github.token": "", "matrix.shard": "1", "strategy.job-total": "1",
+        "github.token": "",
     }
 
 

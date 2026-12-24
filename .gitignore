@@ -53,3 +53,4 @@ ops/android/**/*.jks
 ops/android/**/*.keystore
 supabase/.temp/
 screens-out/
+suite-out/

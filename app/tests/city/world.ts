@@ -2,7 +2,7 @@
 // Razorpay are played by the city's edge (city/gate.mjs). Names, numbers and places are made up.
 import { execFileSync } from "node:child_process";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export const KEYS = JSON.parse(readFileSync(`${process.env.CITY_RUN ?? "/tmp/goserve-city"}/keys.json`, "utf8")) as { anon: string; service: string };
@@ -66,6 +66,13 @@ export async function phone(browser: Browser, app: "customer" | "kitchen" | "rid
   const page = await context.newPage();
   await page.goto(`/${app}/`);
   return { app, page, context, id };
+}
+let shot = 0;
+/** For the owner's report (scripts/suite.sh): what stands on each phone at this moment. Without the report nothing is kept. */
+export async function picture(step: string, phones: Phone[]): Promise<void> {
+  const to = process.env.SUITE_OUT; if (!to) return;
+  mkdirSync(`${to}/pictures`, { recursive: true });
+  for (const p of phones) await p.page.screenshot({ path: `${to}/pictures/${String(++shot).padStart(2, "0")}--${step.replaceAll(" ", "-")}--${p.app[0].toUpperCase()}${p.app.slice(1)}.jpg`, type: "jpeg", quality: 55, scale: "css", animations: "disabled" });
 }
 /** What was told to this phone, in order. */
 export const told = async (p: Phone): Promise<any[]> => (await edge.seen()).filter((s) => s.kind === "push" && s.to === p.id).map((s) => s.message);
