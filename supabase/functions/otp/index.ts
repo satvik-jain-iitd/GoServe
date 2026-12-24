@@ -2,24 +2,25 @@
 // TEST DOUBLE: the SMS sender is injected (`sms`). The dev sender, FakeSms, delivers nothing: the code only exists as a hash in `otp_codes`, and a test or the
 // owner can read it with the service key. The real sender is one function and one env var (OTP_SMS_PROVIDER), added when the owner picks and clicks the
 // provider (docs/product/founder-checklist.md). Until then this endpoint cannot log a real customer in.
-// The rules (3 sends in 10 minutes, 5 tries, 10 minutes, one use) are in the database. On the right code the phone is linked to the CALLER's own user,
+// The rules (how many codes for a person, a number, an internet address and a day; 5 tries; 10 minutes; one use) are in the database (20261225190000_safe_doors.sql). On the right code the phone is linked to the CALLER's own user,
 // so the user id does not change and the guest orders stay with the account. A phone that already belongs to another user answers phone_in_use.
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
+import { callerIp, testServer } from "../_shared/server.ts";
 
 type Refusal = { ok: false; error: string; message: string };
 export type Deps = {
   session: (req: Request) => Promise<string | null>;
-  issue: (phone: string) => Promise<{ ok: true; code: string; expires_in_s: number } | Refusal>;
+  issue: (phone: string, person: string, ip: string | null) => Promise<{ ok: true; code: string; expires_in_s: number } | Refusal>;
   // CR-0052, CR-0066: answers whether a message or a call really left (false: no company is set, so the app says that nothing is sent). by "call": the code is read out on a phone call
   sms: (phone: string, code: string, by: "sms" | "call") => Promise<boolean>;
-  check: (phone: string, code: string) => Promise<{ ok: true; phone: string } | Refusal>;
+  check: (phone: string, code: string, person: string, ip: string | null) => Promise<{ ok: true; phone: string } | Refusal>;
   link: (userId: string, phone: string) => Promise<{ ok: true } | Refusal>;
   // story #558, the returning customer: who a token belongs to, and the one database move of a guest's orders to the signed-in account
   identify: (token: string) => Promise<{ id: string; anonymous: boolean } | null>;
   claim: (from: string, to: string) => Promise<{ ok: true; orders: number } | Refusal>;
   // story #1959: can a code reach this number at all (a real sender, or the fixed test code)? The app hides the mobile way when it cannot.
-  ready: () => boolean;
+  ready: () => boolean | Promise<boolean>;
   // story #1959: a number that already has an account. Who owns it (a confirmed number; staff flagged), and a session for that owner, made on the server.
   owner: (phone: string) => Promise<{ id: string; staff: boolean } | null>;
   grant: (userId: string, phone: string) => Promise<{ ok: true; session: Session } | Refusal>;
@@ -42,7 +43,7 @@ const refuse = (r: Refusal) => json(STATUS[r.error] ?? 422, { ok: false, error: 
 export const makeHandler = (deps: Deps) => async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const route = new URL(req.url).pathname.split("/").pop();
-  if (route === "ready") return json(200, { ok: true, ready: deps.ready() });   // true or false only: never the code, never which of the two made it true
+  if (route === "ready") return json(200, { ok: true, ready: await deps.ready() });   // true or false only: never the code, never which of the two made it true
   if (route !== "send" && route !== "verify" && route !== "claim" && route !== "email" && route !== "email-signup") return json(404, { ok: false, error: "not_found" });
   let b: any;
   try { b = await req.json(); } catch { return json(400, { ok: false, error: "invalid_request" }); }
@@ -102,13 +103,13 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
       try { await deps.sweep(); } catch { console.error("otp: putting back stale grant holds failed"); }   // never stops the sign-in; the next route sweeps again
     }
     if (route === "send") {
-      const issued = await deps.issue(b.phone);
+      const issued = await deps.issue(b.phone, user, callerIp(req));
       if (!issued.ok) return refuse(issued);
       let sent = false;
       try { sent = await deps.sms("91" + b.phone, issued.code, b.by === "call" ? "call" : "sms"); } catch { return json(502, { ok: false, error: "sms_unavailable" }); }
       return json(200, { ok: true, expires_in_s: issued.expires_in_s, sent });   // never the code
     }
-    const checked = await deps.check(b.phone, b.code);
+    const checked = await deps.check(b.phone, b.code, user, callerIp(req));
     if (!checked.ok) return refuse(checked);
     const linked = await deps.link(user, checked.phone);
     if (!linked.ok && linked.error === "phone_in_use") {
@@ -181,6 +182,12 @@ export const makeGrant = (f: typeof fetch, base: string, serviceKey: string, ano
 // Story #1959: the mobile way is ready when a real sender is set (OTP_SMS_PROVIDER) or the fixed test code is (OTP_FIXED_CODE, six digits).
 const SIX = /^[0-9]{6}$/;
 export const mobileReady = (env: { OTP_SMS_PROVIDER?: string; OTP_FIXED_CODE?: string }) => !!env.OTP_SMS_PROVIDER || SIX.test(env.OTP_FIXED_CODE ?? "");
+// 24 Dec (system design review): the code everybody knows opened any account on any server. Now it opens every number only on the test server and a developer's machine. On the live server it
+// opens the numbers listed in OTP_TEST_NUMBERS (ten digits, with commas: ours, and the one the app shops use for their check), and none at all once real customers are on
+// (settings live_customers) or a real sender is set. When the switch cannot be read, the answer is no.
+export type FixedEnv = { url?: string; code?: string; numbers?: string; sender?: string };
+export const fixedOpens = (e: FixedEnv, phone: string, liveCustomers: boolean): boolean =>
+  SIX.test(e.code ?? "") && /^[6-9][0-9]{9}$/.test(phone) && (testServer(e.url) || (!e.sender && !liveCustomers && (e.numbers ?? "").split(",").map((n) => n.trim()).includes(phone)));
 const live: Deps = {
   ready: () => mobileReady({ OTP_SMS_PROVIDER: Deno.env.get("OTP_SMS_PROVIDER"), OTP_FIXED_CODE: Deno.env.get("OTP_FIXED_CODE") }),
   identify,
@@ -206,10 +213,10 @@ const live: Deps = {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     return token ? ((await identify(token))?.id ?? null) : null;
   },
-  issue: (phone) => rpc("otp_send_v2", { p_phone: phone }),
+  issue: (phone, person, ip) => rpc("otp_send_v3", { p_phone: phone, p_person: person, p_ip: ip }),
   // FakeSms: delivers nothing. Swap this one line for the provider's sender when the owner clicks.
   sms: async () => false,
-  check: (phone, code) => rpc("otp_verify_v2", { p_phone: phone, p_code: code }),
+  check: (phone, code, person, ip) => rpc("otp_verify_v3", { p_phone: phone, p_code: code, p_person: person, p_ip: ip }),
   link: async (userId, phone) => {
     const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify({ phone, phone_confirm: true }) });
     if (res.ok) return { ok: true };
@@ -217,15 +224,23 @@ const live: Deps = {
     throw new Error("link failed");
   },
 };
-// Story #665 (owner, 28 Oct): until an SMS provider is clicked, the code is fixed. With OTP_FIXED_CODE set (six digits), `check` accepts it for any number before the
-// database check. `issue` and `sms` are untouched, so the send rules still hold. A wrong code still goes to the database. Risk, said once: anyone can sign in as any
-// number while this is set; it is the owner's call for the test phase (the privacy page already says the app is in testing).
-export const withFixedCode = (deps: Deps, fixed: string | undefined): Deps =>
-  fixed && SIX.test(fixed)
-    ? { ...deps, check: (phone, code) => (code === fixed && /^[6-9][0-9]{9}$/.test(phone) ? Promise.resolve({ ok: true as const, phone: stored(phone) }) : deps.check(phone, code)) }
-    : deps;
+// Story #665 (owner, 28 Oct): until an SMS provider is clicked, the code is fixed (OTP_FIXED_CODE, six digits), for the numbers fixedOpens lets in. `issue` and `sms` are untouched, so the
+// send rules still hold. Any other code, and any other number, still goes to the database.
+export const withFixedCode = (deps: Deps, env: () => FixedEnv, liveCustomers: () => Promise<boolean>): Deps => ({
+  ...deps,
+  check: async (phone, code, person, ip) => {
+    const e = env();
+    return code === e.code && fixedOpens(e, phone, testServer(e.url) ? false : await liveCustomers().catch(() => true)) ? { ok: true as const, phone: stored(phone) } : await deps.check(phone, code, person, ip);
+  },
+});
+const liveCustomers = async () => {
+  const res = await fetch(`${url()}/rest/v1/settings?select=value&name=eq.live_customers&limit=1`, { headers: { apikey: service(), authorization: `Bearer ${service()}` } });
+  if (!res.ok) throw new Error("read failed");
+  return (await res.json())[0]?.value === true;
+};
 // The env is read when a code is checked, not at import: the test run has no env permission.
-const liveWithFixed: Deps = { ...live, check: (phone, code) => withFixedCode(live, Deno.env.get("OTP_FIXED_CODE")).check(phone, code) };
+const fixedEnv = (): FixedEnv => ({ url: Deno.env.get("SUPABASE_URL"), code: Deno.env.get("OTP_FIXED_CODE"), numbers: Deno.env.get("OTP_TEST_NUMBERS"), sender: Deno.env.get("OTP_SMS_PROVIDER") });
+const liveWithFixed: Deps = withFixedCode(live, fixedEnv, liveCustomers);
 export const handler = withCors(withRunLog("otp", makeHandler(liveWithFixed), writeRunLog));   // story #356: one run_log row per call
 
 if (import.meta.main) Deno.serve(handler);

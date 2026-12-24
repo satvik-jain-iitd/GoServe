@@ -82,6 +82,9 @@ describe("customerLine at Place order (story 1580)", () => {
     ["internal_error", 500, TRY_LATER],
     ["unknown", 503, TRY_LATER],
     ["unknown", 401, "Your sign-in ended. Sign in again to place your order."],
+    ["sign_in_first", 422, "Sign in to place your order."],
+    ["two_on_the_way", 422, "Two orders are on the way. Place the next one when one has come."],
+    ["way_closed", 422, "Paying online is off right now. Choose another way to pay."],
     ["brand_new_code", 422, NOT_PLACED],
   ])("%s (%i) -> its own line", (code, status, line) => {
     const got = customerLine("place", code, "server text", null, status);

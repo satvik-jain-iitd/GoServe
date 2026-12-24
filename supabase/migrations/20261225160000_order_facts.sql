@@ -148,14 +148,17 @@ declare
   v_t text;
   v_phone text := coalesce((select phone from customers where user_id = p_user), (select phone from auth.users where id = p_user));   -- read before the login and the profile go
 begin
-  update orders set customer_name = null, customer_phone = null, address = '[deleted]', pin_code = null, drop_lat = null, drop_lng = null, instructions = null, money_due_note = null
+  update orders set customer_name = null, customer_phone = null, address = '[deleted]', landmark = null, pin_code = null, drop_lat = null, drop_lng = null, instructions = null, money_due_note = null
    where session_id = p_user::text;
   delete from order_tracking where session_id = p_user::text or order_id in (select id from orders where session_id = p_user::text);
   delete from order_trace where order_id in (select id from orders where session_id = p_user::text);
   update order_ratings set comment = null where comment is not null and order_id in (select id from orders where session_id = p_user::text);
   update decision_log set session_id = 'gone' where session_id = p_user::text;
-  foreach v_t in array array['feedback', 'push_subscriptions', 'push_outbox', 'push_devices', 'open_alerts', 'coupons', 'notice_wishes', 'consent_choices'] loop
+  foreach v_t in array array['feedback', 'push_subscriptions', 'push_outbox', 'push_devices', 'open_alerts', 'coupons', 'notice_wishes', 'notice_choices', 'consent_choices'] loop
     if to_regclass('public.' || v_t) is not null then execute format('delete from %I where session_id = $1', v_t) using p_user::text; end if;
+  end loop;
+  foreach v_t in array array['notices', 'notice_devices'] loop
+    if to_regclass('public.' || v_t) is not null then execute format('delete from %I where person = $1', v_t) using p_user::text; end if;
   end loop;
   delete from session_links where member = p_user or session_id = p_user::text;
   perform delete_my_leftovers(p_user, v_phone);

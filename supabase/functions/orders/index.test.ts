@@ -267,3 +267,13 @@ Deno.test("the customer saw the full price but the promise now gives a gift: the
   assertEquals((await res.json()).error, "price_changed");
   assertEquals(placed.length, 0);
 });
+
+Deno.test("24 Dec: how it is paid, the landmark and the app go to the database; anything else in them is left out", async () => {
+  placed.length = 0;
+  const h = makeHandler(deps());
+  await post(h, body({ method: "online", address: { pin_code: "110016", text: "Flat 4", landmark: "  Blue gate " }, app: { platform: "android", version: "a1b2c3d" } }));
+  await post(h, body());
+  await post(h, body({ address: { pin_code: "110016", text: "Flat 4", landmark: 5 }, app: { platform: "toaster", version: {} } }));
+  assertEquals(placed.map((a) => a[10]), [{ method: "online", landmark: "Blue gate", platform: "android", version: "a1b2c3d" }, { method: "cod", landmark: null, platform: null, version: null }, { method: "cod", landmark: null, platform: null, version: null }]);
+  assertEquals((await post(h, body({ method: "gold" }))).status, 400);
+});

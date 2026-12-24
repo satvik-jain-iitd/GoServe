@@ -126,7 +126,8 @@ class Main(unittest.TestCase):
         self.assertEqual(kinds[16], "POST")                    # then the secrets
         self.assertEqual(os.stat(vault).st_mode & 0o777, 0o600)
         keys = [l.split("=")[0] for l in open(vault) if "=" in l]
-        self.assertEqual(keys, ["PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET"])
+        self.assertEqual(keys, ["PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET", "MONEY_SECRET"])
+        self.assertNotIn("OTP_FIXED_CODE", str(fake.writes))   # 24 Dec 2026: the code everybody knows is never set by a release
         for l in open(vault):
             if "=" in l:
                 self.assertNotIn(l.strip().split("=")[1], out)  # no value is printed
@@ -198,7 +199,7 @@ class Story1909(unittest.TestCase):
 
     def test_T2_dry_run_with_both_fresh_keys_in_the_vault_says_none(self):
         v = os.path.join(tempfile.mkdtemp(), "v.env")
-        open(v, "w").write("PAYMENTS_WEBHOOK_SECRET=a\nPUSH_NOTIFY_SECRET=b\n")
+        open(v, "w").write("PAYMENTS_WEBHOOK_SECRET=a\nPUSH_NOTIFY_SECRET=b\nMONEY_SECRET=c\n")
         self.assertIn("not yet in the vault file: none", run(Fake(ALL), [], vault=v))
 
     def test_T3_apply_refuses_to_remake_a_secret_prod_already_has(self):

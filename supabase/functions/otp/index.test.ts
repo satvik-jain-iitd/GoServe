@@ -2,7 +2,7 @@
 // The rules (3 sends in 10 minutes, 5 tries, 10 minutes, one use) are in the database (scripts/test_otp.py); this handler checks the request, sends the
 // code through an injected sender, and on the right code links the phone to the caller's own user, so the guest orders stay with the account.
 import { assertEquals } from "jsr:@std/assert@1";
-import { makeGrant, makeHandler, mobileReady, withFixedCode, type Deps } from "./index.ts";
+import { makeGrant, makeHandler, mobileReady, fixedOpens, withFixedCode, type Deps } from "./index.ts";
 
 const sent: unknown[][] = [];
 const linked: unknown[][] = [];
@@ -133,33 +133,53 @@ Deno.test("claim: a refusal from the database keeps its code, and a failure is 5
 });
 
 // Story #665: until the owner clicks an SMS provider the code is fixed (env OTP_FIXED_CODE). The send rules still run; only `check` accepts the fixed code.
-Deno.test("fixed code: check accepts it for any number without the database, and a wrong code still reaches the database", async () => {
+// 24 Dec (system design review): the code everybody knows opens every number only on the test server; on the live one only the listed numbers, and none once real customers are on.
+const LIVE = "https://live.supabase.co", TEST = "http://127.0.0.1:54321", N1 = "9876543210", N2 = "9876500000";
+const refusing = (asked: unknown[][] = []) => deps({ check: async (...a) => { asked.push(a); return { ok: false, error: "wrong_code", message: "That code is not right." }; } });
+Deno.test("fixed code: on the test server it opens any number without the database; a wrong code still reaches it", async () => {
   const asked: unknown[][] = [];
-  const base = deps({ check: async (...a) => { asked.push(a); return { ok: false, error: "wrong_code", message: "That code is not right." }; } });
-  const fixed = withFixedCode(base, "123456");
-  assertEquals(await fixed.check("9876543210", "123456"), { ok: true, phone: "919876543210" });   // story #802a: the same form the database and Supabase Auth store
+  const fixed = withFixedCode(refusing(asked), () => ({ url: TEST, code: "123456" }), async () => true);
+  assertEquals(await fixed.check(N1, "123456", "u1", null), { ok: true, phone: "919876543210" });   // story #802a: the same form the database and Supabase Auth store
   assertEquals(asked.length, 0);
-  assertEquals((await fixed.check("9876543210", "654321")).ok, false);
-  assertEquals(asked.length, 1);
+  assertEquals((await fixed.check(N1, "654321", "u1", "1.2.3.4")).ok, false);
+  assertEquals(asked, [[N1, "654321", "u1", "1.2.3.4"]]);
+});
+
+Deno.test("fixed code: on the live server only a listed number, never with live customers, a real sender, or a switch that cannot be read", async () => {
+  const opens = (e: object, live: () => Promise<boolean>, n: string) => withFixedCode(refusing(), () => ({ url: LIVE, code: "123456", numbers: ` ${N1}, 9000000001`, ...e }), live).check(n, "123456", "u1", null).then((r) => r.ok);
+  const off = async () => false;
+  assertEquals(await opens({}, off, N1), true);
+  assertEquals(await opens({}, off, N2), false);
+  assertEquals(await opens({ numbers: undefined }, off, N1), false);
+  assertEquals(await opens({}, async () => true, N1), false);
+  assertEquals(await opens({}, () => Promise.reject(new Error("down")), N1), false);
+  assertEquals(await opens({ sender: "msg91" }, off, N1), false);
 });
 
 Deno.test("fixed code: issue and sms are untouched, so the send rules hold", async () => {
-  const base = deps({ issue: async () => ({ ok: false, error: "too_many_sends", message: "m" }) });
-  const fixed = withFixedCode(base, "123456");
-  assertEquals((await fixed.issue("9876543210")).ok, false);
+  const fixed = withFixedCode(deps({ issue: async () => ({ ok: false, error: "too_many_sends", message: "m" }) }), () => ({ url: TEST, code: "123456" }), async () => false);
+  assertEquals((await fixed.issue(N1, "u1", null)).ok, false);
 });
 
-Deno.test("fixed code: no env or a code that is not six digits changes nothing", () => {
-  const base = deps();
-  assertEquals(withFixedCode(base, undefined), base);
-  assertEquals(withFixedCode(base, "12345"), base);
+Deno.test("fixed code: none set, or not six digits, changes nothing; it is only for a valid Indian mobile", () => {
+  for (const code of [undefined, "", "12345", "1234567", "abcdef"]) assertEquals(fixedOpens({ url: TEST, code }, N1, false), false, String(code));
+  for (const p of ["5876543210", "987654321", "98765432100", "abcdefghij"]) assertEquals(fixedOpens({ url: TEST, code: "123456" }, p, false), false, p);
 });
 
 Deno.test("fixed code: a handler with it signs a number in on 123456", async () => {
   linked.length = 0;
-  const res = await post(makeHandler(withFixedCode(deps({ check: async () => ({ ok: false, error: "wrong_code", message: "m" }) }), "123456")), "verify", { phone: "9876543210", code: "123456" });
+  const res = await post(makeHandler(withFixedCode(refusing(), () => ({ url: TEST, code: "123456" }), async () => false)), "verify", { phone: N1, code: "123456" });
   assertEquals(res.status, 200);
   assertEquals(linked.length, 1);
+});
+
+Deno.test("send and verify: the database hears who asks and from which internet address, so it can set a ceiling", async () => {
+  const seen: unknown[][] = [];
+  const h = makeHandler(deps({ issue: async (...a) => { seen.push(a); return { ok: true, code: "482913", expires_in_s: 600 }; }, check: async (...a) => { seen.push(a); return { ok: false, error: "wrong_code", message: "m" }; } }));
+  const ask = (route: string, ip: string | null) => h(new Request(`https://x.test/otp/${route}`, { method: "POST", headers: { authorization: "Bearer t", ...(ip ? { "x-forwarded-for": ip } : {}) }, body: JSON.stringify({ phone: N1, code: "111111" }) }));
+  await ask("send", "49.36.1.2, 10.0.0.1"); await ask("verify", "2409:4050::1"); await ask("send", "<script>"); await ask("send", null);
+  assertEquals(seen.map((a) => a.slice(-1)[0]), ["49.36.1.2", "2409:4050::1", null, null]);
+  assertEquals(seen.every((a) => typeof a.at(-2) === "string"), true);
 });
 
 // Story #1959 (S6 of epic #1953): the app asks if the mobile way can deliver a code. The answer is true or false, never the code, never the reason.
@@ -178,14 +198,6 @@ Deno.test("ready: true with a real sender or a six digit fixed code, false with 
   assertEquals(mobileReady({ OTP_FIXED_CODE: "12345" }), false);
   assertEquals(mobileReady({ OTP_FIXED_CODE: "123456" }), true);
   assertEquals(mobileReady({ OTP_SMS_PROVIDER: "msg91" }), true);
-});
-
-Deno.test("fixed code: it passes only for a valid Indian mobile; any other number goes to the database", async () => {
-  let asked = 0;
-  const d = withFixedCode(deps({ check: async () => { asked++; return { ok: false, error: "wrong_code", message: "m" }; } }), "123456");
-  assertEquals((await d.check("9876543210", "123456")).ok, true);
-  for (const p of ["5876543210", "987654321", "98765432100", "abcdefghij"]) assertEquals((await d.check(p, "123456")).ok, false, p);
-  assertEquals(asked, 4);
 });
 
 // Story #1959 (S6 of epic #1953): a number that already has an account. The otp function is the one judge of the code; after the code passes it signs the guest in

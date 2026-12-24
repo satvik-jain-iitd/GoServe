@@ -22,8 +22,8 @@ def vault_path():
 
 
 VAULT = vault_path()
-FIXED_CODE = "123456"   # public by design for the test phase (#665)
-FRESH = ("PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET")   # never the dev value: generated here
+# 24 Dec 2026: the fixed sign-in code (OTP_FIXED_CODE) is not set here any more: it opened any account. Whoever needs it on prod sets it by hand, with the numbers it may open (OTP_TEST_NUMBERS).
+FRESH = ("PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET", "MONEY_SECRET")   # never the dev value: generated here
 SUPERSEDED = {"0023_one_kitchen_per_staff.sql"}   # its index is dropped by the v2 staff_many_kitchens migration, so a good prod does not have it
 # PUSH_PROVIDER and PAYMENTS_PROVIDER stay unset on prod: unset means the fake adapters, as the code defaults (push.ts, gateway.ts)
 
@@ -220,7 +220,7 @@ def main(argv, env=os.environ):
         funcs = [one]
     have_funcs = sorted(f["slug"] for f in release_db._call("GET", ref, "/functions"))
     have_secrets = sorted(s["name"] for s in release_db._call("GET", ref, "/secrets"))
-    want = ["OTP_FIXED_CODE", *FRESH]
+    want = [*FRESH]
     vault = read_vault()
     mig_only = "--migrations-only" in argv   # story #1909: one migration file, nothing else
     if mig_only:
@@ -284,11 +284,12 @@ def main(argv, env=os.environ):
         print("done (functions only)")
         return
     ensure_fresh(vault)
-    release_db._call("POST", ref, "/secrets", [{"name": "OTP_FIXED_CODE", "value": FIXED_CODE}, *({"name": k, "value": vault[k]} for k in FRESH)])
+    release_db._call("POST", ref, "/secrets", [{"name": k, "value": vault[k]} for k in FRESH])
     print("secrets set:", want)
-    release_db.sql(ref, "delete from vault.secrets where name in ('push_notify_url', 'push_notify_secret')")
-    release_db.sql(ref, f"select vault.create_secret('{url}/functions/v1/push/notify', 'push_notify_url'), vault.create_secret('{vault['PUSH_NOTIFY_SECRET']}', 'push_notify_secret')")
-    print("push vault pair written")
+    release_db.sql(ref, "delete from vault.secrets where name in ('push_notify_url', 'push_notify_secret', 'money_url', 'money_secret')")
+    release_db.sql(ref, f"select vault.create_secret('{url}/functions/v1/push/notify', 'push_notify_url'), vault.create_secret('{vault['PUSH_NOTIFY_SECRET']}', 'push_notify_secret'), "
+                        f"vault.create_secret('{url}/functions/v1/payments/tend', 'money_url'), vault.create_secret('{vault['MONEY_SECRET']}', 'money_secret')")   # what the database's own clock calls: alerts and money
+    print("push and money vault pairs written")
     if not release_db.get_auth(ref).get("external_anonymous_users_enabled"):
         release_db.set_auth(ref)
         print("anonymous sign-in switched on")

@@ -10,9 +10,12 @@ const NOT_PLACED = "Something went wrong. Your order was not placed and nothing 
 const TRY_LATER = "We could not place your order. Nothing was charged. Try again in a minute.";
 export const SIGN_IN_LINE = "Your sign-in ended. Sign in again to place your order.";
 export const PRICE_CHANGED_LINE = "The price changed. Check the new total, then tap Place order.";   // with a quote the Bill shows the new total; without one the line still tells the way
-// story 1580: every refusal the orders function and place_order_v2 can answer, each with its way out
+// story 1580: every refusal the orders function and place_order_v3 can answer, each with its way out
 const PLACE_LINES: Record<string, string> = {
   not_served: "We do not deliver to this place yet. Choose another address.",
+  sign_in_first: "Sign in to place your order.",
+  two_on_the_way: "Two orders are on the way. Place the next one when one has come.",
+  way_closed: "Paying online is off right now. Choose another way to pay.",
   point_required: "Set your place on the map, then place the order.",
   invalid_address: "Add a delivery address.",
   empty_order: "Your bag is empty. Add a dish, then place the order.",

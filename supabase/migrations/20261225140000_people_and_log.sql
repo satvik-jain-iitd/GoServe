@@ -8,9 +8,10 @@
 -- 5 A customer who proved his number could type another one over it.
 
 -- 1. People -------------------------------------------------------------------------------------------------------------------------------------------------------
-create function order_people_v1(p_orders uuid[]) returns table (order_id uuid, customer_name text, customer_phone text, address text, pin_code text, drop_lat double precision, drop_lng double precision, money_due_note text)
+alter table orders add column landmark text check (char_length(landmark) <= 120);   -- CR-0119: the rider reads it first, so the order keeps it apart from the address (place_order_v3)
+create function order_people_v1(p_orders uuid[]) returns table (order_id uuid, customer_name text, customer_phone text, address text, landmark text, pin_code text, drop_lat double precision, drop_lng double precision, money_due_note text)
 language sql stable security definer set search_path = public as $$
-  select o.id, o.customer_name, o.customer_phone, o.address, o.pin_code, o.drop_lat, o.drop_lng, case when o.session_id = auth.uid()::text then null else o.money_due_note end
+  select o.id, o.customer_name, o.customer_phone, o.address, o.landmark, o.pin_code, o.drop_lat, o.drop_lng, case when o.session_id = auth.uid()::text then null else o.money_due_note end
     from orders o
    where o.id = any (p_orders[1:200])
      and (o.session_id = auth.uid()::text or (select is_admin())
@@ -25,7 +26,7 @@ declare v_cols text;
 begin
   if p_on then
     select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into v_cols from information_schema.columns
-     where table_schema = 'public' and table_name = 'orders' and column_name not in ('customer_name', 'customer_phone', 'address', 'pin_code', 'drop_lat', 'drop_lng', 'money_due_note');
+     where table_schema = 'public' and table_name = 'orders' and column_name not in ('customer_name', 'customer_phone', 'address', 'landmark', 'pin_code', 'drop_lat', 'drop_lng', 'money_due_note');
     revoke select on orders from anon, authenticated;
     execute format('grant select (%s) on orders to authenticated', v_cols);
     return 'hidden';

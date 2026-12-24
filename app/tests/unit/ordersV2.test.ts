@@ -22,7 +22,7 @@ describe("placeOrderV2", () => {
     expect(init.headers.authorization).toBe("Bearer tok");
     expect(init.headers.apikey).toBe("anon");
     expect(JSON.parse(init.body)).toEqual({ kitchen_id: "k-1", lines: [{ menu_item_id: "d1", qty: 2, option_ids: [] }], address: { pin_code: "110016", text: "Flat 4, Green Park", lat: 28.5677, lng: 77.2432 },
-      idempotency_key: "key-12345678", expected_to_pay_paise: 29000 });
+      app: { platform: "other", version: "dev" }, idempotency_key: "key-12345678", expected_to_pay_paise: 29000 });
     expect(r.order).toMatchObject({ id: "o1", status: "placed", total_paise: 29000, updated_at: "2026-10-29T10:00:00Z" });
     expect(r.created).toBe(true);
   });

@@ -1,6 +1,6 @@
 // Story #354: POST /orders/{id}/rating in the same function (the food and rider scores of a delivered order).
 // Story #347: POST /orders. Re-quote the cart (the only bill math, #345), compare with the price the customer saw, then place the order in one
-// database transaction (place_order_v2), which checks the kitchen, the dishes, the add-ons and the item total again.
+// database transaction (place_order_v3), which asks who places it (a person who signed in; two cash orders on the way at most) and checks the kitchen, the dishes, the add-ons and the item total again.
 // The same idempotency key answers the same order. The data sources are injected so the tests need no network.
 import { live as liveQuote, parse, runQuote, type Deps as QuoteDeps } from "../quote/index.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
@@ -10,8 +10,16 @@ type Placed = { ok: true; created: boolean; order: Record<string, unknown> } | {
 export type Deps = QuoteDeps & {
   existing: (session: string, key: string) => Promise<Record<string, unknown> | null>;   // story #537: the order this caller already made with this key
   rate: (order: string, session: string, food: number, rider: number | null, comment: string | null) => Promise<{ ok: true } | { ok: false; error: string; message: string }>;   // story #354
-  place: (session: string, key: string, kitchen: string, lines: unknown, address: string, itemTotal: number, bill: Record<string, unknown>, drop: Drop | null, instructions: string | null, pin: string) => Promise<Placed>;   // story #1145: the pin of the address the order goes to
+  place: (session: string, key: string, kitchen: string, lines: unknown, address: string, itemTotal: number, bill: Record<string, unknown>, drop: Drop | null, instructions: string | null, pin: string, more: More) => Promise<Placed>;   // story #1145: the pin of the address the order goes to
   needsPoint: () => Promise<boolean>;   // story 1528: the settings switch order_needs_point. Read only for an order with no point.
+};
+// 24 Dec: how it will be paid (an order that is still being paid must not ring in the kitchen), the landmark apart from the address, and the app that sent it.
+export type More = { method: "cod" | "online"; landmark: string | null; platform: "ios" | "android" | "other" | null; version: string | null };
+const short = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const moreOf = (b: any): More | null => {
+  const method = b?.method ?? "cod", platform = b?.app?.platform ?? null;
+  if (method !== "cod" && method !== "online") return null;
+  return { method, landmark: short(b?.address?.landmark, 120), platform: ["ios", "android", "other"].includes(platform) ? platform : null, version: short(b?.app?.version, 40) };
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const bad = () => json(400, { ok: false, error: "invalid_request" });
@@ -38,7 +46,7 @@ const noteOf = (v: unknown): { ok: true; note: string | null } | { ok: false } =
   v === undefined || v === null ? { ok: true, note: null } : typeof v === "string" ? { ok: true, note: v.trim() || null } : { ok: false };
 
 // Story 905: the customer app's device fix, saved on the order. A missing or bad fix is null.
-// Story 1528: every order has an exact point. With the settings switch order_needs_point on, an order with no point is refused here and again in place_order_v2.
+// Story 1528: every order has an exact point. With the settings switch order_needs_point on, an order with no point is refused here and again in place_order_v3.
 // The switch starts off: it goes on only after every live build sends a point. Off, an order with no point still goes, as before.
 const POINT_REQUIRED = { ok: false, error: "point_required", message: "Set your place on the map to place the order." };
 type Drop = { lat: number; lng: number };
@@ -55,8 +63,8 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
   const key = b?.idempotency_key, expected = b?.expected_to_pay_paise, text = b?.address?.text;
   if (!q || typeof key !== "string" || key.length < 8 || key.length > 64 || !Number.isInteger(expected) || expected < 0
     || typeof text !== "string" || text.trim().length === 0 || text.length > 300) return bad();
-  const note = noteOf(b?.instructions);
-  if (!note.ok) return bad();
+  const note = noteOf(b?.instructions), more = moreOf(b);
+  if (!note.ok || !more) return bad();
   if (note.note && note.note.length > NOTE_MAX) return json(422, { ok: false, error: "instructions_too_long", message: `Keep the note to ${NOTE_MAX} characters.` });
   try {
     const session = await deps.session(req);
@@ -65,13 +73,13 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
     const prior = await deps.existing(session, key);
     if (prior) return json(200, { ok: true, created: false, order: Object.fromEntries(ORDER_FIELDS.map((f) => [f, prior[f]])) });
     const drop = dropOf(b?.address);
-    if (!drop && await deps.needsPoint().catch(() => false)) return json(422, POINT_REQUIRED);   // a read that fails counts as off here: place_order_v2 checks the switch again, so an old build never gets a 502 for it   // after the retry answer above: an order that exists is never refused
+    if (!drop && await deps.needsPoint().catch(() => false)) return json(422, POINT_REQUIRED);   // a read that fails counts as off here: place_order_v3 checks the switch again, so an old build never gets a 502 for it   // after the retry answer above: an order that exists is never refused
     const out = await runQuote(deps, q, session);
     if (!out.ok) return json(422, out.error === "dish_sold_out" ? { ...out, error: "sold_out" } : out);   // story #619: the refusal carries the server's alternative
     const quote = { ...out, kitchen_id: q.kitchen };
     if (out.to_pay_paise !== expected) return json(409, { ok: false, error: "price_changed", message: "A price changed. Check the bill again.", quote });
     const { ok: _ok, lines: _lines, offers: _offers, effective, ...bill } = out;   // the offers are for the screen, not for the order; story #619: a swap orders the lines after the swap, not the sold-out one
-    const res = await deps.place(session, key, q.kitchen, effective ?? q.lines, text.trim(), out.item_total_paise, { ...bill, lines: out.lines }, drop, note.note, q.pin);
+    const res = await deps.place(session, key, q.kitchen, effective ?? q.lines, text.trim(), out.item_total_paise, { ...bill, lines: out.lines }, drop, note.note, q.pin, more);
     if (!res.ok) return json(res.error === "price_changed" ? 409 : 422, { ok: false, error: res.error, message: res.message });
     const order = Object.fromEntries(ORDER_FIELDS.map((f) => [f, res.order[f]]));
     return json(res.created ? 201 : 200, { ok: true, created: res.created, order });
@@ -99,11 +107,11 @@ const live: Deps = {
     if (!res.ok) throw new Error("rate failed");
     return await res.json();
   },
-  place: async (session, key, kitchen, lines, address, itemTotal, bill, drop, instructions, pin) => {
+  place: async (session, key, kitchen, lines, address, itemTotal, bill, drop, instructions, pin, more) => {
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/place_order_v2`, {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/place_order_v3`, {
       method: "POST", headers: { apikey: service, authorization: `Bearer ${service}`, "content-type": "application/json" },
-      body: JSON.stringify({ p_session: session, p_key: key, p_kitchen: kitchen, p_lines: lines, p_address: address, p_item_total: itemTotal, p_bill: bill, p_drop_lat: drop?.lat ?? null, p_drop_lng: drop?.lng ?? null, p_instructions: instructions, p_pin: pin }),
+      body: JSON.stringify({ p: { session, key, kitchen, lines, address, item_total: itemTotal, bill, drop_lat: drop?.lat ?? null, drop_lng: drop?.lng ?? null, instructions, pin, ...more } }),
     });
     if (!res.ok) throw new Error("place failed");
     return await res.json();
