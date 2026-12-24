@@ -156,7 +156,8 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
     if ((b?.platform !== "android" && b?.platform !== "ios") || typeof b?.token !== "string" || !b.token.trim()) return json(400, { ok: false, error: "invalid_request" });
     const saved = await deps.register(session, b.platform, b.token);
     return saved.ok ? json(200, { ok: true }) : refuse(saved);
-  } catch {
+  } catch (e) {
+    console.error("push:", String((e as Error)?.message ?? e).slice(0, 200));   // for our own function log: the answer below says nothing
     return json(502, { ok: false, error: "push_unavailable" });   // no detail: a database or push-service message must never reach an app
   }
 };
