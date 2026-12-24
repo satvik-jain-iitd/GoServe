@@ -1,7 +1,7 @@
 // Story #345: POST /quote. Lines + address + optional coupon in, the one bill out. The data sources are injected so the tests need no network.
 // Prices come from the catalog, never from the request. Reads use the project's own URL; rules come from the versioned params row `quote_rules`.
 import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
-import { quote, pickAlternative, feeRules, DEFAULT_RULES, DEFAULT_SWAP_PCT, MAX_QTY, type Catalog, type Coupon, type MenuRow, type Rules } from "./quote.ts";
+import { askQuote, type Ask, type Asked, type Refusal, nothingToPay, picksFor, quote, feeRules, DEFAULT_RULES, DEFAULT_SWAP_PCT, type Catalog, type Coupon, type MenuRow, type Quote, type Rules } from "./quote.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
@@ -24,10 +24,10 @@ const MAX_LINES = 30;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const bad = () => json(400, { ok: false, error: "invalid_request" });
 
-type Line = { menu_item_id: string; qty: number; option_ids: string[]; swap?: boolean };
+type Line = Ask;
 // Story 1774: an optional fee_as_of that is not a time is ignored (the live fee), never an error for the customer.
 const timeOf = (v: unknown): string | null => { const t = typeof v === "string" && v.length > 0 && v.length <= 40 ? Date.parse(v) : NaN; return Number.isFinite(t) ? new Date(t).toISOString() : null; };
-export function parse(b: any): { kitchen: string; lines: Line[]; code: string | null; none: boolean; pin: string; feeAsOf: string | null } | null {
+export function parse(b: any): { kitchen: string; lines: Line[]; code: string | null; none: boolean; pin: string; feeAsOf: string | null; ask: boolean } | null {
   if (!b || typeof b !== "object" || !UUID.test(b.kitchen_id) || !Array.isArray(b.lines) || b.lines.length > MAX_LINES) return null;
   if (typeof b.address?.pin_code !== "string" || !/^\d{6}$/.test(b.address.pin_code)) return null;
   if (b.coupon_code != null && (typeof b.coupon_code !== "string" || b.coupon_code.length > 40)) return null;
@@ -37,23 +37,29 @@ export function parse(b: any): { kitchen: string; lines: Line[]; code: string | 
   for (const l of b.lines) {
     const ids = l?.option_ids ?? [];
     if (!UUID.test(l?.menu_item_id) || !Array.isArray(ids) || ids.length > 20 || !ids.every((i: unknown) => typeof i === "string" && UUID.test(i))) return null;
-    lines.push({ menu_item_id: l.menu_item_id, qty: l.qty, option_ids: ids, ...(l.swap === true ? { swap: true } : {}) });
+    lines.push({ menu_item_id: l.menu_item_id, qty: l.qty, option_ids: ids, ...(l.swap === true ? { swap: true } : {}), ...(l.out === true ? { out: true } : {}) });
   }
-  return { kitchen: b.kitchen_id, lines, code: b.coupon_code ? b.coupon_code.trim().toUpperCase() : null, none: b.no_coupon === true, pin: b.address.pin_code, feeAsOf: timeOf(b.fee_as_of) };
+  return { kitchen: b.kitchen_id, lines, code: b.coupon_code ? b.coupon_code.trim().toUpperCase() : null, none: b.no_coupon === true, pin: b.address.pin_code, feeAsOf: timeOf(b.fee_as_of), ask: b.ask === true };
 }
 
 // The quote itself, shared with POST /orders (#347): one way to price a cart. Throws when a data source fails.
-export async function runQuote(deps: Deps, q: { kitchen: string; lines: Line[]; code: string | null; none: boolean; pin: string; feeAsOf?: string | null }, session: string | null = null): Promise<(Extract<ReturnType<typeof quote>, { ok: true }> & { offers: Offer[]; early_friend_paise?: number }) | { ok: false; error: string; message: string }> {
+export type Priced = Quote & { offers: Offer[]; early_friend_paise?: number };
+type Q = { kitchen: string; lines: Line[]; code: string | null; none: boolean; pin: string; feeAsOf?: string | null };
+export async function runQuote(deps: Deps, q: Q, session?: string | null): Promise<Priced | Refusal>;
+export async function runQuote(deps: Deps, q: Q, session: string | null, ask: true): Promise<Asked<Priced> | Refusal>;   // CR-0101: the bill's own question; see askQuote
+export async function runQuote(deps: Deps, q: Q, session: string | null = null, ask = false): Promise<Priced | Asked<Priced> | Refusal> {
   const catalog = await deps.catalog(q.kitchen, q.lines.map((l) => l.menu_item_id), q.lines.flatMap((l) => l.option_ids));
   const checks = new Map<string, Awaited<ReturnType<Deps["validate"]>>>();
   for (const l of q.lines) if (catalog.dishes[l.menu_item_id] && l.option_ids.every((o) => catalog.options[o])) checks.set(l.menu_item_id + l.option_ids.join(), await deps.validate(l.menu_item_id, l.option_ids));
   // story #619 layer b: only when a requested dish is sold out do we read the whole menu and the percent, and check the pick can be ordered with no add-ons
-  const soldOut = q.lines.map((l) => catalog.dishes[l.menu_item_id]).filter((d) => d && !d.available);
-  const menu = soldOut.length && deps.menu ? await deps.menu(q.kitchen) : [];
-  const swap_pct = soldOut.length && deps.swapPct ? Math.min(50, Math.max(0, Math.floor(await deps.swapPct()))) : DEFAULT_SWAP_PCT;
-  for (const d of soldOut) {
-    const alt = pickAlternative(d, menu, swap_pct);
-    if (alt) checks.set(alt.menu_item_id, await deps.validate(alt.menu_item_id, []));
+  const soldOut = q.lines.some((l) => catalog.dishes[l.menu_item_id]?.available === false);
+  const menu = soldOut && deps.menu ? await deps.menu(q.kitchen) : [];
+  const swap_pct = soldOut && deps.swapPct ? Math.min(50, Math.max(0, Math.floor(await deps.swapPct()))) : DEFAULT_SWAP_PCT;
+  for (let more = soldOut; more;) {   // a pick that needs add-ons makes room for the next nearest, which is checked in its turn
+    more = false;
+    for (const alt of Object.values(picksFor(q.lines, catalog.dishes, menu, swap_pct, (id) => checks.get(id)?.ok !== false))) {
+      if (alt && !checks.has(alt.menu_item_id)) { checks.set(alt.menu_item_id, await deps.validate(alt.menu_item_id, [])); more = true; }
+    }
   }
   const typed = q.code ? await deps.coupon(q.code, session) : null;
   if (q.code && !typed) return { ok: false, error: "coupon_invalid", message: `${q.code} is not a valid code.` };
@@ -64,18 +70,24 @@ export async function runQuote(deps: Deps, q: { kitchen: string; lines: Line[]; 
   const list = await deps.coupons(session);
   const first = list.some((c) => c.first_order_only) || typed?.first_order_only ? await deps.firstOrder(q.kitchen) : false;
   const input = { lines: q.lines, first_order: first, menu, swap_pct };
-  const offers: Offer[] = [];
-  for (const c of list) {
-    const r = quote(input, catalog, rules, c, validate);
-    if (r.ok && r.discount_paise - (r.swap_discount_paise ?? 0) > 0) offers.push({ code: c.code, title: c.title, saves_paise: r.discount_paise - (r.swap_discount_paise ?? 0) });   // the swap discount is not a coupon
-  }
-  offers.sort((a, b) => b.saves_paise - a.saves_paise || (a.code < b.code ? -1 : 1));
-  const chosen = q.none ? null : typed ?? list.find((c) => c.code === offers[0]?.code) ?? null;
-  const out = quote(input, catalog, rules, chosen, validate);
-  if (!out.ok) return out;
+  const forSale: Catalog = { ...catalog, dishes: Object.fromEntries(Object.values(catalog.dishes).map((d) => [d.id, { ...d, available: true }])) };
   // story #1145: the early-friend gift, from the database's one rule; shown on the bill and taken off what is paid. A request can never name it.
-  const gift = session && deps.earlyFriend ? Math.max(0, Math.floor(await deps.earlyFriend(session, q.pin, out.item_total_paise))) : 0;
-  return gift > 0 ? { ...out, offers, early_friend_paise: gift, to_pay_paise: Math.max(out.to_pay_paise - gift, 0) } : { ...out, offers };
+  const gifts = new Map<number, Promise<number>>();
+  const giftFor = (total: number) => { if (!session || !deps.earlyFriend) return Promise.resolve(0); if (!gifts.has(total)) gifts.set(total, deps.earlyFriend(session, q.pin, total)); return gifts.get(total)!; };
+  const price = async (lines: Line[], all = false): Promise<Priced | Refusal> => {
+    const of = (c: Coupon | null) => quote({ ...input, lines }, all ? forSale : catalog, rules, c, validate);
+    const offers: Offer[] = [];
+    for (const c of list) {
+      const r = of(c);
+      if (r.ok && r.discount_paise - (r.swap_discount_paise ?? 0) > 0) offers.push({ code: c.code, title: c.title, saves_paise: r.discount_paise - (r.swap_discount_paise ?? 0) });   // the swap discount is not a coupon
+    }
+    offers.sort((a, b) => b.saves_paise - a.saves_paise || (a.code < b.code ? -1 : 1));
+    const out = of(q.none ? null : typed ?? list.find((c) => c.code === offers[0]?.code) ?? null);
+    if (!out.ok) return out;
+    const gift = Math.max(0, Math.floor(await giftFor(out.item_total_paise)));
+    return gift > 0 ? { ...out, offers, early_friend_paise: gift, to_pay_paise: Math.max(out.to_pay_paise - gift, 0) } : { ...out, offers };
+  };
+  return ask ? await askQuote<Priced>(input, catalog, validate, price, { ...nothingToPay(rules), offers: [] }) : await price(q.lines);
 }
 
 export const makeHandler = (deps: Deps) => async (req: Request): Promise<Response> => {
@@ -85,7 +97,7 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
   const q = parse(body);
   if (!q) return bad();
   try {
-    const out = await runQuote(deps, q, await deps.session(req));
+    const session = await deps.session(req), out = q.ask ? await runQuote(deps, q, session, true) : await runQuote(deps, q, session);
     if (!out.ok) return json(422, out);
     const { effective: _effective, ...shown } = out;   // the lines to order are for POST /orders, not for the screen
     return json(200, { ...shown, kitchen_id: q.kitchen });

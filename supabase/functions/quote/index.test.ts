@@ -164,3 +164,29 @@ Deno.test("no login, no gift", async () => {
   const q = await (await post(makeHandler(deps({ coupons: async () => [], earlyFriend: async () => 10000 })), body())).json();
   assertEquals(q.early_friend_paise, undefined);
 });
+
+// CR-0101 (24 Dec 2026): the bill asks with ask: true. A sold-out dish is then no refusal: it is named, and every total is worked out the same way, coupon and gift included.
+const D2 = "7e57ab1e-0000-4000-8000-0000000000d2", D3 = "7e57ab1e-0000-4000-8000-0000000000d3", D4 = "7e57ab1e-0000-4000-8000-0000000000d4";
+const board = [{ id: D1, name: "Thali", price_paise: 12500, available: true, veg: true }, { id: D2, name: "Rajma", price_paise: 11000, available: false, veg: true }, { id: D3, name: "Chhole", price_paise: 11000, available: true, veg: true }, { id: D4, name: "Khichdi", price_paise: 9000, available: true, veg: true }];
+const bill = (o: Partial<Deps> = {}) => deps({ catalog: async (_k, ids) => ({ options: {}, dishes: Object.fromEntries(board.filter((d) => ids.includes(d.id)).map((d) => [d.id, d])) }), coupons: async () => [], menu: async () => board, swapPct: async () => 10, ...o });
+const two = (more: Record<string, unknown> = {}) => body({ ask: true, lines: [{ menu_item_id: D1, qty: 1 }, { menu_item_id: D2, qty: 2, ...more }] });
+
+Deno.test("ask: the sold-out dish is named with both totals; without ask the old refusal stands", async () => {
+  const res = await post(makeHandler(bill()), two()), q = await res.json();
+  assertEquals([res.status, q.to_pay_paise, q.was_to_pay_paise, q.sold_out], [200, 12500, 34500, [{ menu_item_id: D2, name: "Rajma", qty: 2, line_paise: 22000, answer: null, alternative: { menu_item_id: D3, name: "Chhole", price_paise: 11000, discount_paise: 1100 }, to_pay_with_paise: 32300 }]]);
+  assertEquals("effective" in q, false);
+  assertEquals((await post(makeHandler(bill()), { ...two(), ask: false })).status, 422);
+});
+
+Deno.test("ask: the total above an answer is the bill after it, with a coupon that needs a minimum and with the early-friend gift", async () => {
+  const from200: Coupon = { ...flat, min_order_paise: 20000 };
+  const h = makeHandler(bill({ coupons: async () => [from200], earlyFriend: async (_s, _p, total) => Math.min(10000, total) }));
+  const q = await (await post(h, two(), "POST", true)).json(), after = await (await post(h, two({ swap: true }), "POST", true)).json();
+  assertEquals([q.to_pay_paise, q.sold_out[0].to_pay_with_paise, q.was_to_pay_paise], [2500, 34500 - 2200 - 5000 - 10000, 34500 - 5000 - 10000]);
+  assertEquals([after.to_pay_paise, after.sold_out[0].answer], [q.sold_out[0].to_pay_with_paise, "swap"]);
+});
+
+Deno.test("a suggestion that needs a choice of add-ons makes room for the next nearest dish", async () => {
+  const q = await (await post(makeHandler(bill({ validate: async (id) => (id === D3 ? { ok: false, error: "option_required", message: "Pick one." } : { ok: true }) })), two())).json();
+  assertEquals(q.sold_out[0].alternative.menu_item_id, D4);
+});
