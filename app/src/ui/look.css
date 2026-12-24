@@ -27,7 +27,7 @@
 /* One shape for every question on the way in */
 .ui-ask { position: fixed; inset: 0; z-index: 1; max-width: 32rem; margin: 0 auto; background: var(--md-background); color: var(--md-on-background); overflow: hidden; }
 .ui-ask > form { height: 100%; }
-.ui-ask-in { position: relative; isolation: isolate; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; padding: 44px 20px max(20px, env(safe-area-inset-bottom)); }
+.ui-ask-in { position: relative; isolation: isolate; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; padding: max(44px, calc(env(safe-area-inset-top) + 8px)) 20px max(20px, env(safe-area-inset-bottom)); }
 .ui-ask-top { position: absolute; left: 0; right: 0; top: 0; z-index: -1; height: 128px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
 .ui-ask h1 { flex: none; margin: 0; color: #fff; font-family: var(--gs-font-display); font-weight: 800; font-size: 24px; line-height: 28px; letter-spacing: -0.02em; }
 .ui-ask-sub { flex: none; display: block; min-height: 19px; margin: 4px 0 0; font-size: 14px; line-height: 19px; color: rgb(255 255 255 / 0.9); text-wrap: balance; }
@@ -35,7 +35,7 @@
 .ui-ask-sub .ui-link::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 48px; transform: translateY(-50%); }
 .ui-reel { container: ui-reel / size; }
 .ui-ask.welcome .ui-ask-top { height: calc(40px + 32.7%); }
-.ui-ask.staff .ui-ask-in { padding-top: 40px; }
+.ui-ask.staff .ui-ask-in { padding-top: max(40px, calc(env(safe-area-inset-top) + 8px)); }
 .ui-ask.staff .ui-ask-top { height: 181px; }
 .ui-ask.staff h1 { font-size: 26px; line-height: 32px; }
 .ui-ask.staff .ui-ask-sub { margin-top: 2px; font-size: 15px; line-height: 20px; }
@@ -54,6 +54,10 @@
 .ui-ask-small a { position: relative; color: var(--md-on-background); text-decoration: underline; text-underline-offset: 2px; }
 .ui-ask-small a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
 .ui-ask .ui-field label { line-height: 17px; }
+[data-theme="night"] .ui-ask .ui-field input { background: var(--gs-cream); }
+.ui-ask .ui-btn.big:has(> svg + span) { gap: 17px; }
+.ui-ask .ui-code-wait { color: var(--md-on-background); }
+[data-theme="night"] .ui-ask .ui-btn.big:disabled { color: rgb(255 255 255 / 0.7); }
 .ui-label-row { display: flex; align-items: baseline; justify-content: space-between; }
 .ui-label-row > span { font-size: 14px; line-height: 20px; color: var(--gs-text-muted); }
 .ui-one-google { color: var(--gs-quiet); }
@@ -61,6 +65,7 @@
 .ui-91 > span { position: absolute; left: 0; top: 10px; bottom: 10px; width: 51px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--md-outline); font-family: var(--gs-font-mono); font-size: 16px; color: var(--gs-text-muted); }
 body .ui-ask .otp-phone.otp-box.ui-91 input, body .ui-ask .otp-phone.otp-box.ui-91 input:focus-visible { padding-left: 64px; }
 .ui-ask .otp-phone.otp-box, .ui-ask .otp-boxes input { background: var(--md-background); }
+[data-theme="night"] .ui-ask .otp-phone.otp-box { background: #141c2e; }
 .ui-ask .otp-boxes { margin: 0; }
 .ui-ask .otp-boxes input[aria-invalid="true"] { border: 2px solid var(--md-error); }
 body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error); }
@@ -88,8 +93,8 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 @media (prefers-reduced-motion: reduce) { .ui-ask-alert, .ui-road-rider, .ui-road-rider .ui-wheel { animation: none !important; transition: none !important; } }
 @media (max-height: 699px) {
   .ui-road { top: -46px; }
-  .ui-ask-in { padding-top: 34px; }
-  .ui-ask.staff .ui-ask-in { padding-top: 40px; }
+  .ui-ask-in { padding-top: max(34px, calc(env(safe-area-inset-top) + 8px)); }
+  .ui-ask.staff .ui-ask-in { padding-top: max(40px, calc(env(safe-area-inset-top) + 8px)); }
   .ui-food > img { height: 100%; }
   .ui-food.deep > img { height: max(100%, 440px); }
 }
@@ -123,7 +128,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-page-foot { flex: none; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); }
 
 /* We don't reach here yet (CR-0078) */
-.ui-nk { padding: 38px 20px max(20px, env(safe-area-inset-bottom)); }
+.ui-nk { padding: max(38px, calc(env(safe-area-inset-top) + 8px)) 20px max(20px, env(safe-area-inset-bottom)); }
 .ui-nk-place { flex: none; color: #fff; }
 .ui-nk-place p { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--gs-font-display); font-size: 21px; font-weight: 700; line-height: 26px; }
 .ui-nk-place p svg { flex: none; color: var(--gs-warm-yellow); }
@@ -135,7 +140,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-nk-line { flex: none; height: 36px; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 14px; font-weight: 600; }
 
 /* The co-founder's letter (CR-0093) */
-.ui-letter-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 44px 20px 24px; }
+.ui-letter-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(44px, calc(env(safe-area-inset-top) + 8px)) 20px 24px; }
 .ui-letter { box-sizing: border-box; padding: 18px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--gs-raised); color: var(--md-on-background); box-shadow: 0 10px 28px rgb(38 53 40 / 0.16); display: flex; flex-direction: column; gap: 12px; }
 .ui-letter-kicker { margin: 0; font-family: var(--gs-font-mono); font-size: 12px; line-height: 18px; color: var(--gs-text-muted); }
 .ui-letter-pin { flex: none; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #edf2e9; }
@@ -172,7 +177,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-open-more { left: 0; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 
 /* The top of every screen that is not a question (CR-0079): the title and the way back on the coloured top. What stands on its lower half gets .ui-under behind it */
-.ui-head { position: relative; z-index: 2; box-sizing: border-box; padding: 40px 20px 14px 12px; border: 0; background: var(--gs-top); color: #fff; }
+.ui-head { position: relative; z-index: 2; box-sizing: border-box; padding: max(40px, calc(env(safe-area-inset-top) + 8px)) 20px 14px 12px; border: 0; background: var(--gs-top); color: #fff; }
 .ui-head.round { border-radius: 0 0 20px 20px; }
 .ui-head.wide { flex-wrap: wrap; row-gap: 10px; }
 .ui-head h1 { color: #fff; font-size: 22px; line-height: 28px; }
@@ -234,7 +239,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-found-none p { margin: 0; font-size: 16px; line-height: 22px; color: var(--gs-text-muted); }
 
 /* The map (CR-0069, 0100, 0149): the search on the coloured top, the card as a sheet at the foot. The pin and the dot keep their Day colours, because the map is light in Night too */
-.ui-pinmap-top { left: 0; right: 0; top: 0; gap: 4px; padding: 40px 20px 16px 12px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
+.ui-pinmap-top { left: 0; right: 0; top: 0; gap: 4px; padding: max(40px, calc(env(safe-area-inset-top) + 8px)) 20px 16px 12px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
 .ui-pinmap-back { width: 44px; border: 0; background: transparent; color: var(--gs-warm-yellow); box-shadow: none; }
 .ui-pinmap-search { border: 0; border-radius: 6px; background: #fff; color: #46524a; box-shadow: none; }
 [data-theme="night"] .ui-pinmap-search { border: 1px solid var(--gs-warm-yellow); background: var(--gs-cream); color: var(--gs-text-muted); }
@@ -257,7 +262,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 [data-theme="night"] .ui-bar > button:last-child { border-radius: 0 5px 5px 0; }
 
 /* The menu (CR-0053, 0072 to 0074, 0084, 0085). The address and the search never move; the coloured panel behind the banner scrolls away under them */
-.ui-top { position: relative; z-index: 3; padding: 36px 20px 12px; border: 0; background: var(--gs-top); color: #fff; transition: border-radius 160ms ease; }
+.ui-top { position: relative; z-index: 3; padding: max(36px, calc(env(safe-area-inset-top) + 8px)) 20px 12px; border: 0; background: var(--gs-top); color: #fff; transition: border-radius 160ms ease; }
 :has(> .ui-scroll[data-scrolled]) > .ui-top, .ui-top.round { border-radius: 0 0 20px 20px; box-shadow: 0 4px 12px rgb(38 53 40 / 0.16); }
 .ui-where-label svg:first-child, [data-theme="night"] .ui-where-label svg { color: var(--gs-warm-yellow); }
 .ui-where-label svg { color: #fff; }
@@ -369,7 +374,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 @media (max-height: 699px) { .ui-dish-top .ui-dish-photo { height: 200px; } }
 
 /* A page with a taller head: a title and one line under it (About your food, and the staff apps) */
-.ui-tall-head { flex: none; display: flex; gap: 12px; padding: 40px 20px 14px 16px; color: #fff; }
+.ui-tall-head { flex: none; display: flex; gap: 12px; padding: max(40px, calc(env(safe-area-inset-top) + 8px)) 20px 14px 16px; color: #fff; }
 .ui-tall-head .ui-back { position: relative; width: 24px; height: 32px; padding: 0; background: transparent; color: var(--gs-warm-yellow); }
 .ui-tall-head .ui-back::after { content: ""; position: absolute; inset: -8px -12px; }
 .ui-tall-head .ui-back svg { flex: none; width: 24px; height: 24px; }
@@ -388,3 +393,4 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-about li b { display: block; font-size: 17px; font-weight: 600; line-height: 23px; color: var(--md-on-background); }
 .ui-about { --gs-nonveg: #7a3b20; --gs-veg: #1e7b34; }   /* the two marks as the law draws them, on white, Day and Night */
 .ui-about li .ui-veg, .ui-about li i > svg[viewBox="0 0 12 12"] { border-radius: 2px; background: #fff; }
+[data-theme="night"] .ui-saved-empty-icon { background: #5e6b88; }

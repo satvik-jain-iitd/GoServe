@@ -47,8 +47,8 @@ const pushWorker = (): Plugin => ({
 
 export default defineConfig({
   define: { __INTERNAL_PAGES__: JSON.stringify(INTERNAL_PAGES) },
-  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
-  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*"], workbox: {
+  build: { target: ["chrome87", "safari14.1"], cssTarget: ["chrome87", "safari14.1"], rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
+  plugins: [react(), rolePages(), pushWorker(), VitePWA({ registerType: "autoUpdate", manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
     importScripts: ["push-sw.js"],
     // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
     ignoreURLParametersMatching: [/.*/],

@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 type Screen = { gsScreen?: string; gsDepth?: number; gsSheet?: boolean } | null;
 const sheets: { close: () => void }[] = [];
 let skip = 0;   // history moves this file made itself and still waits for: their popstate is not a Back press
-const waiting: (() => void)[] = [];   // pushes and replaces held until those moves land
+let waiting: (() => void)[] = [];   // pushes and replaces held until those moves land
 let depth = 0;   // screen steps on top of the menu
 let onScreen: ((screen: string) => void) | null = null;
 let started = false;
@@ -23,7 +23,7 @@ function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   window.addEventListener("popstate", (e) => {
-    if (skip > 0) { skip--; if (skip === 0) waiting.splice(0).forEach((fn) => fn()); return; }
+    if (skip > 0) { skip--; if (skip === 0) { const now = waiting; waiting = []; now.forEach((fn) => fn()); } return; }
     if (/access_token=/.test(window.location.hash)) { window.history.back(); return; }   // the sign-in return is not a step a customer goes back to
     const top = sheets.pop();
     if (top) { top.close(); return; }
@@ -42,12 +42,15 @@ export function useBackCloses(open: boolean, close: () => void) {
     start();
     const me = { close: () => latest.current() };
     sheets.push(me);
-    write(() => window.history.pushState({ ...(window.history.state ?? {}), gsSheet: true }, "", here()));
+    let stepped = false;   // its step is in the history only once the moves before it have landed
+    const push = () => { stepped = true; window.history.pushState({ ...(window.history.state ?? {}), gsSheet: true }, "", here()); };
+    write(push);
     return () => {
       const i = sheets.indexOf(me);
       if (i < 0) return;   // Back closed it: its step is already gone
       sheets.splice(i, 1);
-      drop(1);   // closed by its own button: take its step away
+      if (stepped) drop(1);   // closed by its own button: take its step away
+      else waiting = waiting.filter((fn) => fn !== push);   // closed before its step was made: there is nothing to take away, and a real step stays
     };
   }, [open]);
 }

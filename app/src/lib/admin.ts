@@ -1,4 +1,5 @@
 // The admin app's data calls and input rules (story A2). Row level security lets only an admin write these tables; the people functions check it again.
+import { newId } from "./newId";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderBill } from "./orders";
 import { shrinkPhoto } from "./photo";
@@ -178,7 +179,7 @@ type Store = SupabaseClient["storage"];
 // The photo is shrunk, then uploaded under a new path every time, so a year in the cache is safe. Returns the public address, or null when the upload failed.
 export async function uploadDishPhoto(c: { storage: Store }, kitchenId: string, file: File): Promise<string | null> {
   const photo = await shrinkPhoto(file);
-  const path = photoPath(kitchenId, photo.name, crypto.randomUUID());
+  const path = photoPath(kitchenId, photo.name, newId());
   const up = await c.storage.from("menu").upload(path, photo, { contentType: photo.type, cacheControl: "31536000" });
   return up.error ? null : c.storage.from("menu").getPublicUrl(path).data.publicUrl;
 }

@@ -65,7 +65,7 @@ describe("the opening on the screen", () => {
   });
   it("blocked storage never makes every open a first one", () => { expect(introSeen()).toBe(true); });
   it("covers the first checks; the pin and ring is kept for waits after it", () => {
-    expect(app).toMatch(/wall && start\.show && <Opening key=\{startTry\} film=\{film\} ready=/);
+    expect(app).toMatch(/wall && start\.show && <Opening key=\{startTry\} film=\{film\} quick=\{again\} ready=/);
     expect(app).toMatch(/start\.show \? null : <Waiting \/>/);
   });
 });

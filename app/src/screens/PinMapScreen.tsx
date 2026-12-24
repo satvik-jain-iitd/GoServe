@@ -10,7 +10,8 @@ import { Go, Pair } from "../ui/Pair";
 import { fetchKitchens } from "../lib/area";
 import { getClient } from "../lib/supabase";
 import type { Map as LMap, Marker } from "leaflet";
-import { currentPlace, locLine, locWhy, findAddress, type Looked, type Place } from "../lib/locate";
+import { tooRough } from "../lib/geo";
+import { currentPlace, followPhone, locLine, locWhy, findAddress, type Looked, type Place } from "../lib/locate";
 import { isPin } from "../lib/area";
 import { addressText, boxOf, cardWords, serveAt, stripsFor, type Serve, type Strip } from "../lib/pinMap";
 import { metres, tileUrl } from "../lib/riderMap";
@@ -37,7 +38,7 @@ type Props = {
   kitchen?: { pins: string[] };   // story #1052 (board A12): a kitchen's place. No serviceability, no details step: Confirm hands the point back. "Inside <pin>" when the words are in one of its pin codes
   onPoint?: (p: { at: Place; words: Looked | null }) => void;
   recent?: boolean;   // story 1530: the place came from search, so Confirm makes a recent, not a saved address: the details ask no name
-  onBack: () => void; onSearch: (at: Place, guess: boolean) => void; onSave: (a: Saved) => void;   // story 1530 (board LF14): one search. The bar opens the Deliver to search; `at` is where the pin is, so Back shows the map as it was
+  onBack: () => void; onSearch: (at: Place, guess: boolean) => void; onSave: (a: Saved) => void | string | null | Promise<string | null | void>;   // answers words when it could not be saved: the sheet stays, with every field as it is. story 1530 (board LF14): one search. The bar opens the Deliver to search; `at` is where the pin is, so Back shows the map as it was
   lookup?: (p: Place) => Promise<Looked | null>; serve?: (p: Place, pin: string | null) => Promise<Serve | null>;
 };
 
@@ -166,7 +167,7 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
 
   useEffect(() => {
     let gone = false;
-    let watch: number | null = null;
+    let stop = () => {};
     void Promise.all([import("leaflet"), import("leaflet/dist/leaflet.css")]).then(([L]) => {
       if (gone || !box.current) return;
       const map = L.map(box.current, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, boxZoom: false, keyboard: false }).setView([center.lat, center.lng], zoom, { animate: false });
@@ -187,28 +188,25 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
       if (liftNow()) show(map, center, zoom);   // 1392: a short screen measured before the map came: put the start place under the pin
       if (!kitchen) void kitchensNear().then((list) => drawKitchens(L, map, list), () => undefined);   // story #1138: not on the kitchen admin's own pin screen
       settleRef.current(center);
-      void navigator.permissions?.query({ name: "geolocation" as PermissionName }).then((perm) => {   // only when already allowed: this screen never asks
-        if (gone || perm.state !== "granted" || !("geolocation" in navigator)) return;
-        watch = navigator.geolocation.watchPosition((p) => {
-          const at = { lat: p.coords.latitude, lng: p.coords.longitude };
-          setHere(at);
-          const m = live.current;
-          if (!m) return;
-          if (!m.dot) m.dot = m.L.marker([at.lat, at.lng], { interactive: false, keyboard: false, icon: m.L.divIcon({ className: "gs-here-dot", iconSize: [26, 26], iconAnchor: [13, 13], html: "<i></i>" }) }).addTo(m.map);
-          else m.dot.setLatLng([at.lat, at.lng]);
-          if (follow && !touched.current && root.current?.dataset.step === "pin") {   // story 1502: once, and never after the person moved the map
-            touched.current = true;
-            setGuess(false);   // story 1994: the phone's own place, not a guess
-            const c = pinAt(m.map);
-            if (metres(at.lat, at.lng, c.lat, c.lng) > 30) show(m.map, at, 17);   // already there (the start was the phone's place): no move, so no second lookup
-          }
-        }, () => undefined, { enableHighAccuracy: true });
-      }).catch(() => undefined);
+      stop = followPhone((p) => {   // only when already allowed: this screen never asks
+        const at = { lat: p.lat, lng: p.lng };
+        setHere(at);
+        const m = live.current;
+        if (!m) return;
+        if (!m.dot) m.dot = m.L.marker([at.lat, at.lng], { interactive: false, keyboard: false, icon: m.L.divIcon({ className: "gs-here-dot", iconSize: [26, 26], iconAnchor: [13, 13], html: "<i></i>" }) }).addTo(m.map);
+        else m.dot.setLatLng([at.lat, at.lng]);
+        if (follow && !touched.current && root.current?.dataset.step === "pin" && !tooRough(p.accuracy)) {   // story 1502: once, and never after the person moved the map
+          touched.current = true;
+          setGuess(false);   // story 1994: the phone's own place, not a guess
+          const c = pinAt(m.map);
+          if (metres(at.lat, at.lng, c.lat, c.lng) > 30) show(m.map, at, 17);   // already there (the start was the phone's place): no move, so no second lookup
+        }
+      });
     });
     return () => {
       gone = true;
       if (timer.current) clearTimeout(timer.current);
-      if (watch !== null) navigator.geolocation.clearWatch(watch);
+      stop();
       live.current?.map.remove(); live.current = null;
     };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -330,7 +328,7 @@ function Credit({ ola, onMap }: { ola: boolean; onMap?: boolean }) {
   return <span className={`mono ui-pinmap-credit${onMap ? " on-map" : ""}`}>{ola && <><a href={OSM} target="_blank" rel="noopener noreferrer">Ola Maps</a> · </>}<a href={OSM} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>;
 }
 
-function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, onHeight }: { pick: PinPick; recent?: boolean; edit?: { label: string; address: string; house?: string | null; landmark?: string | null }; draft: Draft | null; onDraft: (d: Draft) => void; onChange: () => void; onSave: (a: Saved) => void | Promise<void>; onHeight: (h: number) => void }) {
+function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, onHeight }: { pick: PinPick; recent?: boolean; edit?: { label: string; address: string; house?: string | null; landmark?: string | null }; draft: Draft | null; onDraft: (d: Draft) => void; onChange: () => void; onSave: (a: Saved) => void | string | null | Promise<string | null | void>; onHeight: (h: number) => void }) {
   const el = useRef<HTMLElement>(null);
   const tell = useRef(onHeight);
   tell.current = onHeight;
@@ -361,7 +359,8 @@ function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, on
   const pin = needPin ? pinText.trim() : pick.words?.pin ?? "";
   const ready = house.trim().length >= 1 && (recent || (label.length >= 1 && label.length <= 30)) && (!needArea || area.trim().length >= 2) && isPin(pin);   // Save stays asleep until it can work
   const [saving, setSaving] = useState(false);   // CR-0095: Save address shows the moving line until the address is kept
-  const save = async () => { if (!ready || saving) return; setSaving(true); await onSave({ pin, address: addressText(house, landmark, needArea ? area : found), label, from: pick.at, house: house.trim(), landmark: landmark.trim(), area: needArea ? area.trim() : "", pinTyped: needPin }); setSaving(false); };
+  const [fault, setFault] = useState<string | null>(null);
+  const save = async () => { if (!ready || saving) return; setSaving(true); setFault(null); const no = await onSave({ pin, address: addressText(house, landmark, needArea ? area : found), label, from: pick.at, house: house.trim(), landmark: landmark.trim(), area: needArea ? area.trim() : "", pinTyped: needPin }); setSaving(false); setFault(no || null); };
   // CR-0070: the keyboard walks him through. Its key reads Next and Done, so the page moves the cursor itself; no spell-check, no correcting, a capital on each word.
   const landIn = useRef<HTMLInputElement>(null);
   const words = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false, autoComplete: "off" } as const;
@@ -378,6 +377,7 @@ function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, on
         <JoinedBar label="Save as" options={CHIPS} value={chip} onPick={setChip} /></div>}
       {!recent && chip === "Other" && <div className="ui-field"><label htmlFor="pd-name">Name this place</label><input id="pd-name" className="ui-eg" type="text" maxLength={30} value={custom} onChange={(e) => setCustom(e.target.value)} /></div>}
       {/* CR-0043 (owner, 11 Dec): no "what is missing" line (story 1170's lines removed as redundant); Save sleeps until it can work, and the sheet keeps one height */}
+      {fault && <p role="alert" className="ui-ask-line">{fault}</p>}
       <Go off={!ready} busy={saving} onClick={() => void save()}>{edit ? "Save changes" : recent ? "Deliver here" : "Save address"}</Go>
     </section>
   );

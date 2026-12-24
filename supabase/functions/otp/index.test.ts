@@ -10,7 +10,7 @@ const claimed: unknown[][] = [];
 const deps = (o: Partial<Deps> = {}): Deps => ({
   session: async (req) => (req.headers.get("authorization") ? "u1" : null),
   issue: async () => ({ ok: true, code: "482913", expires_in_s: 600 }),
-  sms: async (...a) => { sent.push(a); },
+  sms: async (...a) => { sent.push(a); return true; },
   check: async () => ({ ok: true, phone: "919876543210" }),
   link: async (...a) => { linked.push(a); return { ok: true }; },
   identify: async (token) => (token === "guest-tok" ? { id: "g1", anonymous: true } : token === "old-tok" ? { id: "u-old", anonymous: false } : null),
@@ -27,9 +27,18 @@ Deno.test("send: the code goes to the sender, never into the answer", async () =
   const res = await post(makeHandler(deps()), "send", { phone: "9876543210" });
   const text = await res.text();
   assertEquals(res.status, 200);
-  assertEquals(JSON.parse(text), { ok: true, expires_in_s: 600 });
+  assertEquals(JSON.parse(text), { ok: true, expires_in_s: 600, sent: true });
   assertEquals(text.includes("482913"), false);
-  assertEquals(sent, [["919876543210", "482913"]]);
+  assertEquals(sent, [["919876543210", "482913", "sms"]]);
+});
+
+Deno.test("send: says when nothing was sent, and passes on that a call was asked for (CR-0052, CR-0066)", async () => {
+  sent.length = 0;
+  const no = await post(makeHandler(deps({ sms: async () => false })), "send", { phone: "9876543210" });
+  assertEquals(await no.json(), { ok: true, expires_in_s: 600, sent: false });
+  await post(makeHandler(deps()), "send", { phone: "9876543210", by: "call" });
+  await post(makeHandler(deps()), "send", { phone: "9876543210", by: "pigeon" });
+  assertEquals(sent.map((s) => s[2]), ["call", "sms"]);
 });
 
 Deno.test("send: each refusal has its status and the sender is not called", async () => {

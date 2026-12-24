@@ -1,6 +1,7 @@
 // The Supabase side of the phone: an anonymous session (its id is the session id, ADR-010) and the menu read.
 // The client is made on first use, so a missing key shows a message instead of a blank page.
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import { abortIn, endingFetch } from "./abortIn";
 import { leaveDevice, wasSignedIn } from "./deviceOwner";
 import type { Dish } from "./menu";
 
@@ -9,7 +10,7 @@ export const getClient = (): SupabaseClient => {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("The app is not set up: missing Supabase keys.");
-  return (client ??= createClient(url, key));
+  return (client ??= createClient(url, key, { global: { fetch: endingFetch() } }));   // every read and login has an end, so Try again can ask again
 };
 
 // Every Sign out button ends this phone's login only. The default scope is global and ends the same person's logins on every phone and app (story 1583).
@@ -36,7 +37,7 @@ export async function fetchMenuRows(kitchenId?: string): Promise<Dish[]> {
   let q = getClient().from("menu_items").select("id, name, price_paise, image_url, image_credit, veg, category, available, description");   // story #619: a sold-out dish comes too, with its flag
   if (kitchenId) q = q.eq("kitchen_id", kitchenId);
   const { data, error } = await q.order("name")
-    .retry(false).abortSignal(AbortSignal.timeout(MENU_TIMEOUT_MS));
+    .retry(false).abortSignal(abortIn(MENU_TIMEOUT_MS));
   if (error) throw error;
   return data ?? [];
 }

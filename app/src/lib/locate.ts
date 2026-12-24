@@ -90,6 +90,17 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const geoState = async (): Promise<string | undefined> => {
   try { return (await navigator.permissions?.query({ name: "geolocation" as PermissionName }))?.state; } catch { return undefined; }   // never asked
 };
+/** Is GoServe blocked right now? Asks nothing of the customer. An answer that cannot be read is "not blocked": the tap then finds out. */
+export const blockedNow = async (shell: Shell = shellNow()): Promise<boolean> => (shell.inShell ? await shell.state() : await geoState()) === "denied";
+/** Follows the phone while a screen shows it. Asks nothing: only with a yes given before, which the Play app knows from Android and a browser from its own list. Answers the way to stop. */
+export function followPhone(onFix: (at: Phone) => void, shell: Shell = shellNow()): () => void {
+  let gone = false, watch: number | null = null;
+  void (async () => {
+    if ((shell.inShell ? await shell.state() : await geoState()) !== "granted" || gone || !("geolocation" in navigator)) return;
+    watch = navigator.geolocation.watchPosition((p) => { if (!gone) onFix({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: num(p.coords.accuracy), speed: num(p.coords.speed) }); }, () => undefined, { enableHighAccuracy: true });
+  })().catch(() => undefined);
+  return () => { gone = true; if (watch !== null) navigator.geolocation.clearWatch(watch); };
+}
 /** A tap's read of the phone: every screen's "Use my current location" comes here. In the Play app Android asks first; with no yes, nothing is read. */
 export const currentPlace = async (shell: Shell = shellNow()): Promise<Phone> => {
   // Story 1995: the "no" carries the state, so the words say "blocked" only when the app's settings are the one way left (state "denied").

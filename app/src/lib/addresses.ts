@@ -13,6 +13,8 @@ export const NEAR_M = 100;   // the start value of the setting address_near_m (s
 const byUsed = (a: SavedAddress, b: SavedAddress) => b.last_used_at.localeCompare(a.last_used_at);
 
 // Story 1529 (owner, 15 Nov 2026, this reverses story #1035): on open the saved address the phone is at is picked: the nearest one with a pin inside nearM. None: null.
+/** The one box with the house, the street and the colony is filled. A row from before that box has its words only in the address: it is asked for once, with those words in the field. */
+export const hasHouse = (a: Pick<SavedAddress, "house">): boolean => (a.house ?? "").trim() !== "";
 export const hasPoint = (a: SavedAddress): a is SavedAddress & Place => a.lat !== null && a.lng !== null;
 // Story 1548: slack is how rough the phone's fix is (metres). A saved address is near when the fix could be inside the near distance of it.
 export const nearSaved = (list: SavedAddress[], at: Place, nearM: number, slack = 0): SavedAddress | null =>

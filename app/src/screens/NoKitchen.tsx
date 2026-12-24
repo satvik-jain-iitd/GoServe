@@ -3,14 +3,14 @@
 // After Tell me the co-founder's letter shows (story 1129, CR-0093).
 import { useEffect, useRef, useState } from "react";
 import { cardWords } from "../lib/pinMap";
-import { KICKER, MOTTO, RULE, SIGN, SITE, TITLE, letterParas, letterText } from "../lib/founderLetter";
+import { KICKER, MOTTO, letterPlace, RULE, SIGN, SITE, TITLE, letterParas, letterText } from "../lib/founderLetter";
 import { Icon } from "../ui/icons";
 import { Pair, type Part } from "../ui/Pair";
 import { Reel, type Slide } from "../ui/Reel";
 
 const LINKEDIN = "https://www.linkedin.com/in/satvik-jain-iitd/";
 
-type Props = { address: string; ask: "idle" | "busy" | "done"; error: string | null; offerPaise: number | null; slides?: Slide[]; onChange: () => void; onTell: () => void;
+type Props = { address: string; pin?: string | null; ask: "idle" | "busy" | "done"; error: string | null; offerPaise: number | null; slides?: Slide[]; onChange: () => void; onTell: () => void;
   onSaved?: () => void };   // story 1529 (board LF-NOKITCHEN-Away): a customer with saved addresses can go to one from here
 
 // Story 1129 (board NK-L2): the co-founder's letter. Its words live in lib/founderLetter.ts, one list for the screen and for the shared text.
@@ -105,9 +105,9 @@ function FounderNote({ place, offerPaise, onChange }: { place: string; offerPais
   );
 }
 
-export function NoKitchen({ address, ask, error, offerPaise, slides, onChange, onTell, onSaved }: Props) {
+export function NoKitchen({ address, pin, ask, error, offerPaise, slides, onChange, onTell, onSaved }: Props) {
   const place = cardWords(address.trim() || null);
-  if (ask === "done") return <FounderNote place={place.name} offerPaise={offerPaise} onChange={onChange} />;
+  if (ask === "done") return <FounderNote place={letterPlace(address, pin ?? null)} offerPaise={offerPaise} onChange={onChange} />;
   const change: Part = { icon: "pin", word: "Change", say: "Change location", onClick: onChange };
   const tell: Part = { icon: "bell", word: "Tell me", say: "Tell me when you come here", kind: "main", busy: ask === "busy", onClick: onTell };
   return (

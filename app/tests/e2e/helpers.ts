@@ -37,7 +37,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
   // CR-0080: the opening plays on every open. A spec that is not about it does what a person in a hurry does: one tap, which goes straight on.
   if (!intro) await context.addInitScript(() => {
     try { window.localStorage.setItem("gs_intro_seen", "1"); } catch { /* blocked */ }
-    const tap = () => { const o = document.querySelector(".ui-open:not([data-tapped])"); if (o) { o.setAttribute("data-tapped", ""); o.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); } };
+    const tap = () => { const o = document.querySelector(".ui-open:not([data-tapped])"); if (o) { o.setAttribute("data-tapped", ""); o.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); o.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); } };
     new MutationObserver(tap).observe(document, { childList: true, subtree: true });
   });
   // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.

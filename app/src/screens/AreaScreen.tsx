@@ -3,21 +3,21 @@
 // The phone not giving its place says why in one line above the bar (bug 1526, CR-0149): blocked, so Search is the filled half and Use my location sleeps; no internet, or
 // no kitchens read, so the same tap is tried again. While the phone or the kitchen is looked for the rider rides on over the photo and the menu follows.
 import { useEffect, useRef, useState } from "react";
-import { currentPlace, locWhy, type LocWhy, type Place } from "../lib/locate";
+import { blockedNow, currentPlace, locWhy, type LocWhy, type Phone } from "../lib/locate";
 import { Ask, FoodPhoto, Ride } from "../ui/Ask";
 import { Pair } from "../ui/Pair";
 
-type Props = { busy: boolean; error: string | null; onRetry: () => void;   // error: the kitchen of the place could not be read; onRetry reads it again
-  onHere: (at: Place) => void; onSearch: () => void;   // onHere: the menu opens at the phone's place, not confirmed yet
+type Props = { busy: boolean; error: string | null; onRetry?: () => void;   // error: the kitchen of the place could not be read; onRetry does the same again. Without it the tap looks for the phone
+  onHere: (at: Phone) => void; onSearch: () => void;   // onHere: the menu opens at the phone's place, not confirmed yet
   finding?: { leaving: boolean; onLeft: () => void; onRetry?: () => void };   // the kitchen of the place is being found. leaving: it was found, the rider rides out, then onLeft. CR-0034: onRetry reads the kitchens again after a stall
 };
 const NO_NET = "No internet. Connect and tap again.";
 const STALL_MS = 4000;
 /** One line for each cause (CR-0149). Blocked stays blocked until the phone's settings change, so Search is the way on. */
 const lineOf = (why: LocWhy): { text: string; blocked: boolean } =>
-  why === "denied" || why === "still" || why === "refused" ? { text: "Location is blocked in your phone. Search works.", blocked: true }
-  : why === "off" || why === "switchOff" || why === "either" ? { text: "Location is off in your phone. Search works.", blocked: false }
-  : { text: "Could not find you. Tap again, or search.", blocked: false };
+  why === "denied" || why === "still" ? { text: "Location is blocked in your phone. Search works.", blocked: true }
+  : why === "off" || why === "switchOff" ? { text: "Location is off in your phone. Search works.", blocked: false }
+  : { text: "Could not find you. Tap again, or search.", blocked: false };   // also after one No, or a question that was closed: the phone can still ask, so the same tap works
 
 export function AreaScreen({ busy, error, onRetry, onHere, onSearch, finding }: Props) {
   const [locating, setLocating] = useState(false);
@@ -45,6 +45,14 @@ export function AreaScreen({ busy, error, onRetry, onHere, onSearch, finding }: 
     try { onHere(await currentPlace()); } catch (e) { setWhy((w) => locWhy(e, w === "net" ? null : w)); } finally { setLocating(false); }
   }
 
+  // Blocked, then allowed in the phone's settings: back in the app the button is awake again, with no tap needed to find out.
+  useEffect(() => {
+    if (why !== "denied" && why !== "still") return;
+    const back = () => { if (document.visibilityState === "visible") void blockedNow().then((yes) => { if (!yes) setWhy(null); }); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [why]);
+
   const photo = <FoodPhoto food="dal" deep shade="linear-gradient(to bottom, rgba(10,12,10,.45), rgba(10,12,10,.12) 45%, rgba(10,12,10,0) 60%)"><Ride how={leaving ? "out" : finding ? "on" : "in"} /></FoodPhoto>;
   if (finding) return (
     <Ask label="Your address" title="Finding your kitchen" sub={stalled ? "This is taking longer than usual." : "The menu opens in a moment."} photo={photo} busy>
@@ -53,12 +61,12 @@ export function AreaScreen({ busy, error, onRetry, onHere, onSearch, finding }: 
   );
   const told = why === null ? null : why === "net" ? { text: NO_NET, blocked: false } : lineOf(why);
   const line = error ?? told?.text ?? null, blocked = !error && !!told?.blocked;
-  const working = locating || (busy && !!error);
+  const working = locating || busy;
   return (
-    <Ask label="Your address" title={locating ? "Finding you" : "Where does the food go?"} sub="We use it only to find your address and the kitchen near you." photo={photo} busy={working}>
+    <Ask label="Your address" title={working ? "Finding you" : "Where does the food go?"} sub="We use it only to find your address and the kitchen near you." photo={photo} busy={working}>
       {line && !working && <p role={error ? "alert" : "status"} className="ui-ask-line">{line}</p>}
       <Pair label="Your address" parts={[{ icon: "find", word: "Search", say: "Search for my address", kind: blocked ? "main" : undefined, onClick: onSearch },
-        { icon: "here", word: "Use my location", say: "Use my current location", kind: "main", busy: working, off: blocked, onClick: () => (error ? onRetry() : void useLocation()) }]} />
+        { icon: "here", word: "Use my location", say: "Use my current location", kind: "main", busy: working, off: blocked, onClick: () => (error && onRetry ? onRetry() : void useLocation()) }]} />
     </Ask>
   );
 }

@@ -22,3 +22,7 @@ export function letterParas(place: string, offerPaise: number | null) {
 export function letterText(place: string, offerPaise: number | null) {
   return [KICKER, `*${TITLE.join(" ")}*`, ...letterParas(place, offerPaise).paras, RULE, `*${MOTTO[0]}*\n${MOTTO[1]}`, SIGN, SITE].join("\n\n");
 }
+
+/** The place the letter names: the first part of the address that is a place's name. Never a house number, and never "Pin on the map": then the postal code says it. */
+export const letterPlace = (address: string, pin: string | null): string => address.split(",").map((x) => x.trim()).find((x) => x && !HOUSE.test(x)) ?? (pin || "your area");
+const HOUSE = /^(flat|house|h\.? ?no|plot|shop|floor)\b|^[a-z]{0,3}[-/ ]?\d+[a-z]?([-/]\d+[a-z]?)*$/i;   // "H-12", "4/3", "Flat 9"; "Sector 14" is a place

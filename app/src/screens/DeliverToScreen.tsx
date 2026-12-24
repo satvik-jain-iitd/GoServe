@@ -20,7 +20,8 @@ type Props = {
   onBack?: () => void;   // story 1529: none when there is no place at all (no menu to go back to); the arrow's space is kept
   current: string | null;   // story 1529, boards LF5 and LF2: the place is "Where you are now"; these are its words. null: a saved address, or no place
   why: LocWhy | null; finding: boolean;   // bug 1526: why the phone was not found (the box says the true line), and a tap's find is running
-  onSelect: (id: string) => void; onUseLocation: () => void; onAddNew: (words?: string) => void;
+  onSelect: (id: string) => void; onUseLocation: (still: () => boolean) => void;   // still: this screen is still open when the phone answers. A late answer after Back opens nothing
+  onAddNew: (words?: string) => void;
   onEditOnMap: (a: SavedAddress) => void; onRemove: (id: string) => Promise<void>;
 };
 
@@ -37,6 +38,8 @@ const SHORT = 2;   // two recent searches, then View all. Saved addresses all sh
 export const iconFor = (label: string, near: boolean) => (near ? SEND : /home|ghar|nani|house/i.test(label) ? HOME : /office|work|shop/i.test(label) ? BRIEFCASE : PIN);
 
 export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, onRecent, selectedId, here, near, current, why, finding, search, onPlace, onBack, onSelect, onUseLocation, onAddNew, onEditOnMap, onRemove }: Props) {
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [menuFor, setMenuFor] = useState<SavedAddress | null>(null);
@@ -91,7 +94,7 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
         </label>
       </header>
       <div className="ui-scroll ui-deliver-to">
-        {!q && <Pair label="Another place" parts={[{ icon: "here", word: "Use my location", say: "Use current location", busy: finding, onClick: onUseLocation }, { icon: "plus", word: "Add new", say: "Add new address", onClick: () => onAddNew() }]} />}   {/* board LF13: while the customer types only the results show */}
+        {!q && <Pair label="Another place" parts={[{ icon: "here", word: "Use my location", say: "Use current location", busy: finding, onClick: () => onUseLocation(() => open.current) }, { icon: "plus", word: "Add new", say: "Add new address", onClick: () => onAddNew() }]} />}   {/* board LF13: while the customer types only the results show */}
         {going && !q && (
           <section aria-label="Serving at" className={going.here ? "ui-going here" : "ui-going"}>
             <div>{going.here ? PIN : OFF}<span className="ui-going-words"><span className="ui-going-title"><span className="ui-going-t">{going.title}</span>{going.here && <span className="ui-tag ready">Selected</span>}</span><span className="ui-going-sub">{going.sub}</span></span></div>

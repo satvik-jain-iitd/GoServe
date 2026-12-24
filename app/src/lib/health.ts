@@ -1,4 +1,5 @@
 // The health page's checks (story #54). Each one answers OK or FAIL with a time and a plain note. Nothing is written.
+import { abortIn } from "./abortIn";
 import type { OrderDeps } from "./orders";
 
 export type Check = { name: "Supabase" | "n8n" | "Jev"; ok: boolean; ms: number | null; note: string };
@@ -14,7 +15,7 @@ const NOTES: Record<string, string> = {
 export async function checkSupabase(fetchFn: typeof fetch, url: string, anonKey: string): Promise<Check> {
   const t0 = performance.now();
   try {
-    const res = await fetchFn(`${url}/rest/v1/menu_items?select=id&limit=1`, { headers: { apikey: anonKey }, signal: AbortSignal.timeout(WAIT_MS) });
+    const res = await fetchFn(`${url}/rest/v1/menu_items?select=id&limit=1`, { headers: { apikey: anonKey }, signal: abortIn(WAIT_MS) });
     const ms = Math.round(performance.now() - t0);
     return res.ok ? { name: "Supabase", ok: true, ms, note: "" } : { name: "Supabase", ok: false, ms, note: `Unexpected answer (${res.status}).` };
   } catch {
@@ -29,7 +30,7 @@ export async function checkOrderApi(deps: OrderDeps): Promise<[Check, Check]> {
   const failN8n = (note: string, ms: number | null): [Check, Check] => [{ name: "n8n", ok: false, ms, note }, skipped];
   let res: Response;
   try {
-    res = await deps.fetchFn(deps.url, { method: "POST", headers: { "content-type": "application/json", "x-gs-token": deps.token }, body: JSON.stringify({ action: "health" }), signal: AbortSignal.timeout(WAIT_MS) });
+    res = await deps.fetchFn(deps.url, { method: "POST", headers: { "content-type": "application/json", "x-gs-token": deps.token }, body: JSON.stringify({ action: "health" }), signal: abortIn(WAIT_MS) });
   } catch {
     return failN8n("No answer.", null);
   }

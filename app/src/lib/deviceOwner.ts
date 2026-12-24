@@ -19,10 +19,15 @@ export const GUEST_KEY = "gs-device-guest";   // "1" when the account that holds
 /** Story 1586: the holder of the phone was a real user (an owner is recorded and it is not a guest). A guest login that shows up later must not take the phone from them. */
 export const wasSignedIn = (s: Store = window.localStorage): boolean => { try { return !!s.getItem(OWNER_KEY) && s.getItem(GUEST_KEY) !== "1"; } catch { return false; } };
 
+// The page starts again for another person. Until it has, nothing of the last one may be written back: the screens still hold the bag and the address, and they save what they hold.
+let over = false;
+export const startingOver = (): boolean => over;
+export const startOver = (): void => { over = true; window.location.reload(); };
+
 /** Answers true when it cleared another account's state (the caller may then reload, because the screens already hold the old state in memory). */
-export function claimDevice(s: Store = window.localStorage, live = false): boolean {
+export function claimDevice(s: Store = window.localStorage, live = false, real?: string): boolean {   // real: the id the server just signed in, for the moment when the phone's own copy of the login is not read again yet
   try {
-    const who = signedIn(s, storageKeys(s));
+    const who = real ? { id: real, guest: false } : signedIn(s, storageKeys(s));
     if (!who) return false;
     const me = who.id;
     const owner = s.getItem(OWNER_KEY);

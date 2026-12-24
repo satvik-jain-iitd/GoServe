@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { COLOURS, CUES, clockAt, frame, logoAt, type Film, type Goal, type Stage } from "../lib/opening";
 import { foodUrl } from "./Ask";
 
-const SKIP_MS = 200;
+const SKIP_MS = 200, LOGO_MS = 1000, HELD_MS = 3000;
 const Mark = ({ c, g }: { c: string; g: string }) => (
   <>
     <circle cx="0" cy="-1" r="56" fill="none" stroke={c} strokeWidth="5.400" />
@@ -20,11 +20,12 @@ function goalOf(film: HTMLElement): (Goal & { src: string }) | null {
   return { card: { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, r: parseFloat(getComputedStyle(under).borderTopLeftRadius) || 10 }, top: top.getBoundingClientRect().bottom - o.top, src: img?.currentSrc || img?.src || foodUrl("tadka") };
 }
 
-type Props = { film: Film; ready: boolean; stalled?: boolean; onRetry?: () => void; onPlay?: () => void; onDone: () => void };   // onPlay: the film has left the logo (the first open is used up)
-export function Opening({ film, ready, stalled, onRetry, onPlay, onDone }: Props) {
+type Props = { quick?: boolean; film: Film; ready: boolean; stalled?: boolean; onRetry?: () => void; onPlay?: () => void; onDone: () => void };   // onPlay: the film has left the logo (the first open is used up)
+export function Opening({ quick, film, ready, stalled, onRetry, onPlay, onDone }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const now = useRef({ ready, stalled, onPlay, onDone }); now.current = { ready, stalled, onPlay, onDone };
-  const skip = useRef(false);
+  const skip = useRef(!!quick), finger = useRef(0);   // when the finger went down; 0: it is up
+  const up = () => { requestAnimationFrame(() => requestAnimationFrame(() => { finger.current = 0; })); };   // the click comes just after the finger
   const night = typeof document !== "undefined" && document.documentElement.dataset.theme === "night";
   const c = night ? COLOURS.night : COLOURS.day;
   useEffect(() => {
@@ -36,10 +37,14 @@ export function Opening({ film, ready, stalled, onRetry, onPlay, onDone }: Props
     const put = (t: number, goal: Goal) => { for (const [k, v] of Object.entries(frame(film, t, stage, goal))) { const e = parts[k]; if (!e) continue; const { d, fill, ...css } = v; if (d) e.setAttribute("d", String(d)); if (fill) e.setAttribute("fill", String(fill)); Object.assign(e.style, Object.fromEntries(Object.entries(css).map(([n, x]) => [n, String(x)]))); } };
     const none: Goal = { card: { x: 20, y: 109, w: stage.w - 40, h: stage.h - 231, r: 10 }, top: 128 };
     const hold = CUES[film].let[0], logos = [...el.querySelectorAll<HTMLImageElement>(".ui-open-logo")];
-    let start = performance.now(), raf = 0, readyAt: number | null = null, goal: Goal | null = null, fade: number | null = null, over = false;
-    const end = () => { if (over) return; over = true; now.current.onDone(); };
+    let nextAt: number | null = null, start = performance.now(), raf = 0, readyAt: number | null = null, goal: Goal | null = null, fade: number | null = null, over = false;
+    // The finger that skipped the film may still be down when the film has gone: it stays, clear, until the finger is up, so that the tap presses nothing under it.
+    const end = () => { if (over) return; if (finger.current && performance.now() - finger.current < HELD_MS) { raf = requestAnimationFrame(end); return; } over = true; now.current.onDone(); };
     const run = (n: number) => {
-      if (readyAt === null && !logos.every((i) => i.complete)) { start = n; raf = requestAnimationFrame(run); return; }   // the logo is a picture: the clock starts when it is here, or has failed
+      if (skip.current && now.current.ready && fade === null) fade = n;   // the tap first: it works whatever is still missing
+      if (now.current.ready) nextAt ??= n;
+      const late = nextAt !== null && n - nextAt > LOGO_MS;   // a picture that hangs never holds the app: the next screen waits for it one second at most
+      if (fade === null && readyAt === null && !late && !logos.every((i) => i.complete)) { start = n; raf = requestAnimationFrame(run); return; }   // the logo is a picture: the clock starts when it is here, or has failed
       const since = (n - start) / 1000;
       if (readyAt === null && now.current.ready) readyAt = since;
       if (readyAt !== null && !goal && since >= hold) {   // the next screen is drawn: where do its photo and its top stand?
@@ -48,7 +53,7 @@ export function Opening({ film, ready, stalled, onRetry, onPlay, onDone }: Props
         goal = g;
         if ((!g || still || skip.current) && fade === null) fade = n;
       }
-      if (skip.current && now.current.ready && fade === null) fade = n;
+      if (late && fade === null && !logos.every((i) => i.complete)) fade = n;   // no logo to film: straight on
       if (fade !== null) {
         now.current.onPlay?.();
         const p = Math.min(1, (n - fade) / SKIP_MS);
@@ -70,7 +75,7 @@ export function Opening({ film, ready, stalled, onRetry, onPlay, onDone }: Props
   const logo = logoAt({ w: Math.min(innerWidth, 512), h: innerHeight, night });
   const at = { left: logo.x, top: logo.y, width: logo.w, height: logo.h };
   return (
-    <div ref={root} className="ui-open" style={{ background: c.page }} onPointerDown={() => { if (!now.current.stalled) skip.current = true; }}>
+    <div ref={root} className="ui-open" style={{ background: c.page }} onPointerDown={() => { if (!now.current.stalled) { skip.current = true; finger.current = performance.now(); } }} onPointerUp={up} onPointerCancel={up}>
       <div role="status" aria-label="Loading" className="sr-only" data-of="start" />
       <div className="ui-open-top" data-p="top" style={{ background: c.top }} />
       {film === "box" && <div className="ui-open-shadow" data-p="shadow" />}

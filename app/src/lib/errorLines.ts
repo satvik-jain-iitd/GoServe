@@ -1,6 +1,7 @@
 import { openingClock } from "./area";
 
 // Story #659 (copy audit A.4 and table L): the server's words never reach a customer's screen. Every refusal becomes one line of ours.
+export const NOT_SAVED = "No internet. Connect and tap again.";   // a save that did not arrive: the sheet stays as it is
 export const NO_INTERNET = "No internet. Check your internet and try again.";
 export const NO_PRICE = "We could not get your price. Try again in a minute.";   // story 1766: the Bill reached the server and it gave no price
 const GENERIC = "Something went wrong. Please try again.";

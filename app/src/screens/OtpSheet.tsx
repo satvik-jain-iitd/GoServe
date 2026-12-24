@@ -1,6 +1,7 @@
 // Epic #1953: the customer's way in: the welcome with the ways to sign in, the number, the email, the password and the code. The logic is the epic's (stories #1954 to
 // #1958) and the review's (CR-0006 to CR-0023); the look is the locked design's (CR-0051, 0052, 0065, 0066, 0079, 0148, 0149; 24 Dec 2026): the title on the
 // coloured top, a photo of the food, the field at the thumb and one bar. No logo here: it shows once, in the opening (CR-0080).
+import { keepCodeStep, loadCodeStep } from "../lib/codeStep";
 import { useEffect, useRef, useState } from "react";
 import { useBackCloses } from "../lib/back";
 import { capture } from "../lib/analytics";
@@ -40,7 +41,8 @@ const MIN_PW = 8;
 const GOOGLE_EMAIL = { ok: false as const, error: "google", message: "This email signs in with Google. Tap Other ways." };
 // CR-0149: the words of a refusal on these screens. The server names the case; a case that is not here keeps the server's own line.
 const WORDS: Record<string, string> = { wrong_code: "That code is not right. Type it again.", code_expired: "This code is too old. Get a new one.", wrong_password: "Wrong password. Forgot it? Tap Other ways." };
-const wordsOf = (e: { error: string; message: string }) => WORDS[e.error] ?? e.message;
+// With one way only there is no "Other ways" button, so no line may name it.
+const wordsOf = (e: { error: string; message: string }, one: boolean) => { const w = WORDS[e.error] ?? e.message; return !one ? w : e.error === "google" ? "This email signs in with Google. Use another email." : e.error === "wrong_password" ? "Wrong password. Type it again." : w; };
 const blurField = () => { const a = document.activeElement; if (a instanceof HTMLElement && a.matches("input")) a.blur(); };
 
 // Story #1958 (S5): a tap on any place that is not a field or a button closes the keyboard and presses nothing.
@@ -48,9 +50,10 @@ const closeKeyboardOnBlank = (e: React.PointerEvent) => { if (!(e.target as HTML
 
 export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, from }: { phone: string; ways: Ways; onVerified: (phone: string | null) => void; note?: string | null; slides?: Slide[]; still?: boolean; from?: Food }) {   // still: the opening is on, the photos wait for its end. from: the photo the opening ended on
   const google = useGoogle({ mode: "signin", orMobile: ways.mobile });
-  const [noSms, setNoSms] = useState(false);   // CR-0052: until the SMS company is set the server sends nothing, and the code step says so
-  const [step, setStep] = useState<Step>("ways");
-  const [phone, setPhone] = useState(isMobile(start) ? start : "");
+  const [kept] = useState(loadCodeStep);   // the page was ended while he read the SMS: the six boxes again
+  const [noSms, setNoSms] = useState(kept?.noSms ?? false);   // CR-0052: until the SMS company is set the server sends nothing, and the code step says so
+  const [step, setStep] = useState<Step>(kept && ways.mobile ? "code" : "ways");
+  const [phone, setPhone] = useState(kept?.phone ?? (isMobile(start) ? start : ""));
   const [email, setEmail] = useState("");
   const [has, setHas] = useState<EmailState>("new");   // what the server said the email has: new sets a password, password enters it
   const [password, setPassword] = useState("");
@@ -63,7 +66,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
   const [sending, setSending] = useState<"send" | "sms" | "call" | null>(null);   // which button the wait belongs to
   const [checking, setChecking] = useState(false);   // CR-0016: busy because the code is checked (not because a new code is sent)
   const [shape, setShape] = useState(false);   // CR-0018: the email field was left (or Next pressed) with something typed that is not a complete email
-  const [until, setUntil] = useState(0);   // the time the resend opens
+  const [until, setUntil] = useState(kept?.until ?? 0);   // the time the resend opens
   const [now, setNow] = useState(() => Date.now());
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const inFlight = useRef(0);
@@ -94,12 +97,14 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
 
   // CR-0019 (review 10 Dec): leaving a step drops the answer it waits for, so a late answer never opens the next step
   function back() {
+    keepCodeStep(null);
     setError(null);
     inFlight.current++; setBusy(false); setSending(null); setChecking(false);
     if (step === "code" || step === "password") { setPassword(""); setShown(false); setStep(step === "code" ? "mobile" : "email"); } else setStep("ways");
   }
   // CR-0023: Other ways to sign in, from any step, goes to the welcome; the email stays kept for Continue with email, the password is cleared
   function toWays() {
+    keepCodeStep(null);
     setError(null);
     inFlight.current++; setBusy(false); setSending(null); setChecking(false); setPassword(""); setShown(false); setStep("ways");
   }
@@ -126,7 +131,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
     setError(null);
     blurField();
     const r = has === "new" ? await emailSignUp(email1, password) : await emailSignIn(email1, password);
-    if (me !== inFlight.current) return;
+    if (me !== inFlight.current) { if (r.ok) onVerified(null); return; }
     setBusy(false);
     if (r.ok) { capture("code_ok"); onVerified(null); return; }
     setError(r);
@@ -148,6 +153,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
     setStep("code");
     setNow(Date.now());
     setUntil(Date.now() + RESEND_S * 1000);
+    keepCodeStep({ phone, until: Date.now() + RESEND_S * 1000, at: Date.now(), noSms: r.sent === false });
   }
   async function verify(c = code) {
     if (busy || c.length !== 6) return;   // edge 14: a double tap checks once; CR-0014: a tap on Verify while the sixth digit's check runs sends nothing
@@ -156,10 +162,10 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
     setChecking(true);
     setError(null);
     const r = await verifyCode(phone, c);
-    if (me !== inFlight.current) return;   // edge 15: Back before the answer
+    if (me !== inFlight.current) { if (r.ok) { keepCodeStep(null); onVerified(phone); } return; }   // Back before the answer (edge 15): a no is dropped; a yes has signed him in, so the app goes on
     setBusy(false);
     setChecking(false);
-    if (r.ok) { capture("code_ok"); onVerified(phone); return; }
+    if (r.ok) { keepCodeStep(null); capture("code_ok"); onVerified(phone); return; }
     setError(r);
     if (r.error === "wrong_code") { putDigits(Array(6).fill("")); setRetry((n) => n + 1); }
     if (r.error === "code_expired") setUntil(0);   // a true line, and Resend is awake at once
@@ -221,7 +227,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
               onChange={(e) => { const d = cleanPhone(e.target.value); setPhone(d); setError(null); if (d.length === 10) blurField(); }} />
           </div>
         </div>
-        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : gap}
+        {error ? <Line text={wordsOf(error, one)} wrong={wrong} /> : gap}
         <span className="sr-only" role="status">{heard}</span>
         {bar("Send code", "next", ok && error?.error !== "too_many_sends")}
       </Ask>
@@ -241,7 +247,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
               onKeyDown={(e) => { if (e.key === "Enter" && email1 && !isEmail(email1)) setShape(true); }} />   {/* CR-0018: a sleeping button sends no form, so the key itself says what is missing */}
           </div>
         </div>
-        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : short ? <Line text="Enter your full email, like name@example.com." wrong /> : gap}
+        {error ? <Line text={wordsOf(error, one)} wrong={wrong} /> : short ? <Line text="Enter your full email, like name@example.com." wrong /> : gap}
         <span className="sr-only" role="status">{heard}</span>
         {bar("Continue", "next", ok && error?.error !== "google", error?.error === "google")}
       </Ask>
@@ -261,7 +267,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
             <button type="button" className="ui-link ui-pw-show" onClick={() => setShown((v) => !v)}>{shown ? "Hide" : "Show"}</button>
           </div>
         </div>
-        {error ? <Line text={wordsOf(error)} wrong={wrong} /> : gap}
+        {error ? <Line text={wordsOf(error, one)} wrong={wrong} /> : gap}
         <span className="sr-only" role="status">{heard}</span>
         {bar(has === "new" ? "Continue" : "Sign in", "check", ok)}
       </Ask>
@@ -282,7 +288,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
             onKeyDown={(e) => { if (e.key === "Backspace" && !d && i > 0) boxes.current[i - 1]?.focus(); }} />
         ))}
       </div>
-      <Line text={error && wordsOf(error)} wrong={wrong} />
+      <Line text={error && wordsOf(error, one)} wrong={wrong} />
       {noSms ? !error && <div className="ui-ask-gap" /> : (
         <div className="ui-ask-zone">
           {wait > 0 ? <span role="timer" className="ui-code-wait">Resend code in <b>{wait} sec</b></span>

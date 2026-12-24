@@ -11,7 +11,8 @@ type Refusal = { ok: false; error: string; message: string };
 export type Deps = {
   session: (req: Request) => Promise<string | null>;
   issue: (phone: string) => Promise<{ ok: true; code: string; expires_in_s: number } | Refusal>;
-  sms: (phone: string, code: string) => Promise<void>;
+  // CR-0052, CR-0066: answers whether a message or a call really left (false: no company is set, so the app says that nothing is sent). by "call": the code is read out on a phone call
+  sms: (phone: string, code: string, by: "sms" | "call") => Promise<boolean>;
   check: (phone: string, code: string) => Promise<{ ok: true; phone: string } | Refusal>;
   link: (userId: string, phone: string) => Promise<{ ok: true } | Refusal>;
   // story #558, the returning customer: who a token belongs to, and the one database move of a guest's orders to the signed-in account
@@ -103,8 +104,9 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
     if (route === "send") {
       const issued = await deps.issue(b.phone);
       if (!issued.ok) return refuse(issued);
-      try { await deps.sms("91" + b.phone, issued.code); } catch { return json(502, { ok: false, error: "sms_unavailable" }); }
-      return json(200, { ok: true, expires_in_s: issued.expires_in_s });   // never the code
+      let sent = false;
+      try { sent = await deps.sms("91" + b.phone, issued.code, b.by === "call" ? "call" : "sms"); } catch { return json(502, { ok: false, error: "sms_unavailable" }); }
+      return json(200, { ok: true, expires_in_s: issued.expires_in_s, sent });   // never the code
     }
     const checked = await deps.check(b.phone, b.code);
     if (!checked.ok) return refuse(checked);
@@ -206,7 +208,7 @@ const live: Deps = {
   },
   issue: (phone) => rpc("otp_send_v2", { p_phone: phone }),
   // FakeSms: delivers nothing. Swap this one line for the provider's sender when the owner clicks.
-  sms: async () => {},
+  sms: async () => false,
   check: (phone, code) => rpc("otp_verify_v2", { p_phone: phone, p_code: code }),
   link: async (userId, phone) => {
     const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: { apikey: service(), authorization: `Bearer ${service()}`, "content-type": "application/json" }, body: JSON.stringify({ phone, phone_confirm: true }) });

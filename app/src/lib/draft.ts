@@ -1,6 +1,7 @@
 // The customer's unfinished order: which screen, the cart (dish id to quantity) and the address. Kept in this browser so a refresh does not lose it (story B1).
 // The tracker screen is saved as the menu: after a refresh the open order is found again from the server instead (resume.ts).
 import type { Cart } from "./cart";
+import { startingOver } from "./deviceOwner";
 
 export type DraftStep = "menu" | "cart" | "bill";
 export type Draft = { step: DraftStep | "placed" | "orders"; cart: Cart; address: string; name: string; phone: string };
@@ -21,6 +22,7 @@ export function loadDraft(store: Storage = window.localStorage): Draft {
 }
 
 export function saveDraft(d: Draft, store: Storage = window.localStorage): void {
+  if (startingOver()) return;
   try {
     store.setItem(KEY, JSON.stringify({ step: d.step === "placed" || d.step === "orders" ? "menu" : d.step, cart: d.step === "placed" ? {} : d.cart, address: d.address, name: d.name, phone: d.phone }));
   } catch { /* storage blocked: nothing is kept */ }
