@@ -1326,7 +1326,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   ) : pinMap && !focusSearch ? (
     <PinMapScreen center={pinMap.center} follow={pinMap.follow} guessed={pinMap.guess} edit={pinMap.edit} kicker={pinMap.edit ? `Editing ${pinMap.edit.label}` : undefined} confirmLabel={pinMap.edit ? "Save changes" : "Confirm & proceed"} onBack={() => { setFocusSearch(false); setPinMap(null); }} recent={!!pinMap.recent?.typed} onSearch={(at, guess) => { setPinMap({ ...pinMap, center: at, follow: false, guess }); setFocusSearch(true); }}
       onInvite={async (f) => { const err = await askArea(f.pin, f.at); if (err) return err; setAreaAsk("done"); setPinMap(null); setFarPick(f); return null; }}
-      onSave={(a) => { const e = pinMap.edit, r = pinMap.recent; setPinMap(null); if (!e && needArea) setSettingUp(true); if (e) void saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else void saveNew(a); }} />
+      onSave={async (a) => { const e = pinMap.edit, r = pinMap.recent; if (!e && needArea) setSettingUp(true); if (e) await saveEdit(e.id, a); else if (r?.typed) useSearched(a, r); else await saveNew(a); setPinMap(null); }} />
   ) : pinMap ? deliverTo : farPick ? (
     <NoKitchen address={farPick.address} ask={areaAsk} error={areaAskError} offerPaise={areaOffer} onTell={() => undefined}
       onChange={() => { const at = farPick.at; setFarPick(null); setAreaAsk("idle"); setPinMap({ center: at }); }} />

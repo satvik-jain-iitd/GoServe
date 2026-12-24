@@ -7,7 +7,7 @@ export type Part = {
   icon?: IconName; mark?: ReactNode;   // mark: a picture in place of an icon (Google's own letter)
   word: string | null;                 // null: the icon alone (three ways to sign in, CR-0052)
   say?: string;                        // what a screen reader hears, when the word on the button is shorter than the thought
-  kind?: "main" | "warn" | "danger";   // main: filled. warn: walnut words, it only asks. danger: walnut ground, the tap does it
+  kind?: "main" | "warn" | "takes" | "danger";   // main: filled. warn: walnut words, it only asks. takes: the tap does it and it can be undone. danger: walnut ground, the tap does it
   busy?: boolean; off?: boolean; onClick?: () => void; submit?: boolean; id?: string; ref?: Ref<HTMLButtonElement>; expanded?: boolean;
 };
 export function Pair({ parts, label, className }: { parts: Part[]; label?: string; className?: string }) {

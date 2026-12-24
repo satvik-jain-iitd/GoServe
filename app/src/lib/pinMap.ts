@@ -19,7 +19,7 @@ export function stripsFor(o: { serve: Serve | null; here: Place | null; pin: Pla
     if (m > FAR_FROM_PHONE_M) out.push({ kind: "warn", text: "Far from your current location" });   // story #1871: no km for the customer (rule 30)
   }
   if (o.serve?.serviceable) out.push({ kind: "ready", text: "We deliver here" });
-  else if (o.serve) out.push({ kind: "error", text: "Not in our area yet" });
+  else if (o.serve) out.push({ kind: "warn", text: "We don't reach here yet" });
   return out.slice(0, 2);
 }
 

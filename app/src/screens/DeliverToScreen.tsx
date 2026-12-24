@@ -5,7 +5,11 @@ import { hasPoint, hereRow, lastUsed, type Place, type SavedAddress, type Spot }
 import type { Recent } from "../lib/recents";
 import { locWords, type LocWhy } from "../lib/locate";
 import { fromOla, splitMatch, usePlaces, type PlaceHit, type Search } from "../lib/placeSearch";
+import { distanceM } from "../lib/addresses";
+import { farText } from "../lib/distance";
 import { ClearCross, useSheetFit } from "../ui";
+import { Icon } from "../ui/icons";
+import { Pair } from "../ui/Pair";
 
 type Props = {
   focusSearch?: boolean;   // story #1133: the cursor starts in the search
@@ -27,17 +31,15 @@ const SEND = I(<path d="M21 3L3 11l7 3 3 7z" />);
 const OFF = I(<><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /><path d="M3 3l18 18" /></>);
 const PIN = I(<><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></>);
 const CLOCK = I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
-export const LOCATE = I(<><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>);   // story 1548: the same icon on the box "Where should we deliver?"
 const DOWN = <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>;
 const UNDO_S = 6;
-const SHORT = 2;   // story 1608: two rows, then View all
-const iconFor = (label: string, near: boolean) => (near ? SEND : /home|ghar|nani|house/i.test(label) ? HOME : /office|work|shop/i.test(label) ? BRIEFCASE : PIN);
+const SHORT = 2;   // two recent searches, then View all. Saved addresses all show (board S019, five of them)
+export const iconFor = (label: string, near: boolean) => (near ? SEND : /home|ghar|nani|house/i.test(label) ? HOME : /office|work|shop/i.test(label) ? BRIEFCASE : PIN);
 
 export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, onRecent, selectedId, here, near, current, why, finding, search, onPlace, onBack, onSelect, onUseLocation, onAddNew, onEditOnMap, onRemove }: Props) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [menuFor, setMenuFor] = useState<SavedAddress | null>(null);
-  const [all, setAll] = useState(false);   // board C12 and C13: two rows (story 1608), then View all
   const [allRecent, setAllRecent] = useState(false);
   useBackCloses(!!forMap, () => onBack?.());
   // Story #1051 (board C10): a removed row leaves the list at once; the delete itself waits UNDO_S seconds so Undo can bring it back. Leaving the page does not lose it.
@@ -62,11 +64,12 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
   const [wasFinding, setWasFinding] = useState(finding);
   if (wasFinding !== finding) { setWasFinding(finding); if (!finding) setFirst(hereId); }
   if (first === null && hereId !== null) setFirst(hereId);   // the here row is never hidden: found after the screen opened, nothing was here before, so nothing jumps away
+  // CR-0097: how far each of the customer's own places is, in a straight line from the phone. With no place of the phone nothing shows and the tile keeps its size.
+  const far = (p: { lat: number | null; lng: number | null }) => (here && p.lat !== null && p.lng !== null ? farText(distanceM(here, { lat: p.lat, lng: p.lng })) : "");
   const rows = [...left.filter((a) => a.id === first), ...left.filter((a) => a.id !== first)];
   const picked = gone && gone.a.id === selectedId ? lastUsed(rows)?.id ?? null : selectedId;   // board C10: the row that takes over carries Selected while Undo is open
   const q = query.trim().toLowerCase();
   const matches = q ? rows.filter((a) => `${a.label} ${a.address}`.toLowerCase().includes(q)) : rows;
-  const shown = !q && !all && matches.length > SHORT ? matches.slice(0, SHORT) : matches;
   const recentHits = q ? recents.filter((r) => `${r.name} ${r.address}`.toLowerCase().includes(q)) : recents;   // typing filters the recents like the saved rows
   const recentShown = !q && !allRecent && recentHits.length > SHORT ? recentHits.slice(0, SHORT) : recentHits;
   // Story 1036, changed by 1519: typing filters the saved rows and, after 3 letters and a pause, asks for places near the phone. Enter asks at once (story 1530: the arrow button is gone).
@@ -77,40 +80,36 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
   const bold = (text: string) => { const [a, m, b] = splitMatch(text, query.trim()); return m ? <>{a}<b>{m}</b>{b}</> : text; };
   return (
     <>
-      <header className="ui-head">
-        {onBack ? <button type="button" className="ui-back" aria-label="Back" onClick={onBack}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 18l-6-6 6-6" /></svg></button> : <span className="ui-back" aria-hidden="true" />}
+      <header className="ui-head round wide">
+        {onBack ? <button type="button" className="ui-back" aria-label="Back" onClick={onBack}><Icon name="prev" /></button> : <span className="ui-back" aria-hidden="true" />}
         <h1>Serving at</h1>
-        <span className="meta">{rows.length} saved</span>
-      </header>
-      <div className="ui-scroll ui-deliver-to">
+        {rows.length > 0 && <span className="meta">{rows.length} saved</span>}
         <label className="ui-search-box">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <Icon name="find" size={20} stroke={2.2} />
           <input ref={searchRef} type="search" autoFocus={focusSearch} aria-label="Search an area or address" placeholder="Search an area or address" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />
           <ClearCross show={query !== ""} onClear={() => setQuery("")} input={searchRef} />
         </label>
-        {!q && <div className="ui-two-cards">
-          <button type="button" className="ui-card-btn" disabled={finding} onClick={onUseLocation}>{LOCATE}<span>{finding ? "Finding you…" : "Use current location"}</span></button>
-          <button type="button" className="ui-card-btn" onClick={() => onAddNew()}>{I(<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M12 8v8M8 12h8" /></>)}<span>Add new address</span></button>
-        </div>}   {/* board LF13: while the customer types only the results show */}
+      </header>
+      <div className="ui-scroll ui-deliver-to">
+        {!q && <Pair label="Another place" parts={[{ icon: "here", word: "Use my location", say: "Use current location", busy: finding, onClick: onUseLocation }, { icon: "plus", word: "Add new", say: "Add new address", onClick: () => onAddNew() }]} />}   {/* board LF13: while the customer types only the results show */}
         {going && !q && (
           <section aria-label="Serving at" className={going.here ? "ui-going here" : "ui-going"}>
             <div>{going.here ? PIN : OFF}<span className="ui-going-words"><span className="ui-going-title"><span className="ui-going-t">{going.title}</span>{going.here && <span className="ui-tag ready">Selected</span>}</span><span className="ui-going-sub">{going.sub}</span></span></div>
           </section>
         )}
         {rows.length === 0 && !q ? (
-          <section aria-label="Saved addresses" className="ui-saved-empty"><span className="ui-saved-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg></span><h2>No saved address yet</h2></section>
-        ) : (
+          <section aria-label="Saved addresses" className="ui-saved-empty"><span className="ui-saved-empty-icon" aria-hidden="true"><Icon name="pin" size={26} /></span><h2>No saved address yet</h2></section>
+        ) : (!q || matches.length > 0) && (
         <section aria-label="Saved addresses">
           <h2 className="mono ui-saved-head">{q ? `Saved · ${matches.length} match` : "Saved addresses"}</h2>
-          {q && matches.length === 0 && <button type="button" className="ui-row" onClick={() => onAddNew(query.trim())}><span className="ui-row-label"><span>Add new address</span><span className="ui-row-sub">{query.trim()}</span></span><span className="go" aria-hidden="true">›</span></button>}
           <div className="ui-saved-card">
           <ul className="ui-saved-list">
-            {shown.map((a) => {
+            {matches.map((a) => {
               const isHere = a.id === hereId;
               const pinned = hasPoint(a);   // board LF11: an old row with no pin cannot be picked; the tap sets its pin
               return (
-                <li key={a.id} className={pinned ? "ui-saved-row" : "ui-saved-row unpinned"}>
-                  <span className="ui-chip-box" aria-hidden="true">{iconFor(a.label, isHere)}<span className="mono">{isHere ? "here" : ""}</span></span>
+                <li key={a.id} className={`ui-saved-row${pinned ? "" : " unpinned"}${a.id === picked && !going?.here ? " pick" : ""}`}>
+                  <span className="ui-chip-box" aria-hidden="true">{iconFor(a.label, isHere)}<span className="mono">{isHere ? "here" : far(a)}</span></span>
                   <button type="button" className="ui-saved-main" aria-label={pinned ? `Serve at ${a.label}` : `${a.label} has no pin. Set the pin`} onClick={() => onSelect(a.id)}>
                     <span className="ui-saved-label"><span>{bold(a.label)}</span>{a.id === picked && !going?.here && <span className="ui-tag ready">Selected</span>}</span>
                     <span className="ui-saved-addr">{pinned ? bold(a.address) : "Set the pin"}</span>
@@ -120,7 +119,6 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
               );
             })}
           </ul>
-          {!q && !all && matches.length > SHORT && <button type="button" className="ui-view-all" onClick={() => setAll(true)}>View all {DOWN}</button>}
           </div>
         </section>
         )}
@@ -130,8 +128,8 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
             <div className="ui-saved-card">
               <ul className="ui-saved-list">
                 {recentShown.map((r) => (
-                  <li key={r.id} className="ui-saved-row">
-                    <span className="ui-chip-box" aria-hidden="true">{CLOCK}<span className="mono" /></span>   {/* story #1871: no distance for the customer (rule 30); the empty line keeps the box its size */}
+                  <li key={r.id} className={r.id === recentId && !going?.here ? "ui-saved-row pick" : "ui-saved-row"}>
+                    <span className="ui-chip-box" aria-hidden="true">{CLOCK}<span className="mono">{far(r)}</span></span>
                     <button type="button" className="ui-saved-main" aria-label={`Serve at ${r.name}`} onClick={() => onRecent(r)}>
                       <span className="ui-saved-label"><span>{bold(r.name)}</span>{r.id === recentId && !going?.here && <span className="ui-tag ready">Selected</span>}</span>
                       <span className="ui-saved-addr">{bold(r.address)}</span>
@@ -148,8 +146,8 @@ export function DeliverToScreen({ focusSearch, forMap, list, recents, recentId, 
             {found.state === "busy" && <p className="mono ui-saved-head">Searching…</p>}
             {found.state === "short" && <p className="ui-field-error" role="alert">Type at least 3 letters to search places.</p>}
             {found.state === "error" && <p className="ui-field-error" role="alert">Could not search places. Try again.</p>}
-            {found.state === "ok" && <h2 className="mono ui-saved-head">{found.hits.length ? `Places · ${found.hits.length} found` : "Places · 0 found"}</h2>}
-            {found.state === "ok" && found.hits.length === 0 && <p className="ui-row-sub">No place found. Try the start of a colony name or a pin code.</p>}
+            {found.state === "ok" && found.hits.length > 0 && <h2 className="mono ui-saved-head">{`Places · ${found.hits.length} found`}</h2>}
+            {found.state === "ok" && found.hits.length === 0 && matches.length === 0 && <div className="ui-found-none" role="status"><i aria-hidden="true"><Icon name="find" size={40} /></i><h2>No place found</h2><p>Try the start of a colony name or a pin code.</p></div>}
             <ul className="ui-saved-list">
               {found.hits.map((h, i) => (
                 <li key={`${i}-${h.name}`} className="ui-saved-row ui-place-row">
@@ -177,8 +175,7 @@ function MenuSheet({ a, onClose, onEdit, onRemove }: { a: SavedAddress; onClose:
     <div ref={fit} className="ui-sheet-back" onClick={onClose}>
       <section className="ui-sheet" role="dialog" aria-modal="true" aria-label={`${a.label}, edit or remove`} onClick={(e) => e.stopPropagation()}>
         <div className="ui-sheet-head"><h2>{a.label}</h2></div>
-        <button type="button" className="ui-btn ghost big" onClick={onEdit}>Edit</button>
-        <button type="button" className="ui-btn ghost big" onClick={onRemove}>Remove</button>
+        <Pair label={`${a.label}, edit or remove`} parts={[{ icon: "bin", word: "Remove", kind: "takes", onClick: onRemove }, { icon: "edit", word: "Edit", kind: "main", onClick: onEdit }]} />
       </section>
     </div>
   );

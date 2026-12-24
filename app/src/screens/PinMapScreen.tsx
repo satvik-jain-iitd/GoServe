@@ -4,7 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useBackCloses } from "../lib/back";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DishPlate, JoinedBar } from "../ui";
+import { JoinedBar } from "../ui";
+import { Icon } from "../ui/icons";
+import { Go, Pair } from "../ui/Pair";
 import { fetchKitchens } from "../lib/area";
 import { getClient } from "../lib/supabase";
 import type { Map as LMap, Marker } from "leaflet";
@@ -14,6 +16,7 @@ import { addressText, boxOf, cardWords, serveAt, stripsFor, type Serve, type Str
 import { metres, tileUrl } from "../lib/riderMap";
 
 const TILES = tileUrl(import.meta.env.VITE_MAP_TILES);
+const CLOSE_ENOUGH = 16;   // the lowest zoom at which one building can be told from the next
 const SETTLE_MS = 400;
 const LOOKUP_MS = 6000;   // story 1393: a lookup that never answers ends here; the place-only answer then stands
 // Story 1426: a lookup or serve call that never answers counts as no answer after LOOKUP_MS.
@@ -45,6 +48,7 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
   const [words, setWords] = useState<Looked | null>(null);
   const [failed, setFailed] = useState(false);
   const [served, setServed] = useState<Serve | null>(null);
+  const [wide, setWide] = useState(false);
   const [noAnswer, setNoAnswer] = useState(false);   // story 1426 (board PE1): the serve check for the place under the pin gave no answer
   const [busy, setBusy] = useState(true);
   const [here, setHere] = useState<Place | null>(null);
@@ -141,7 +145,7 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
   // Story #1138 (board C6e): each GoServe kitchen with a place is drawn as the #937 plate with its tag. Not interactive. Where its art would touch the pin it is taken off the map,
   // and where its tag would run under the pin or the card the tag is hidden, so the pin and the card are never covered.
   const drawKitchens = (L: typeof import("leaflet"), map: LMap, list: { lat: number | null; lng: number | null; synthetic?: boolean }[]) => {
-    const html = renderToStaticMarkup(<span className="gs-kitchen-in"><DishPlate size={28} stroke="var(--md-primary)" halo /><span className="gs-kitchen-tag">GoServe Kitchen</span></span>);
+    const html = renderToStaticMarkup(<span className="gs-kitchen-in"><img src="/brand/kitchen-mark.webp" width={44} height={44} alt="" /><span className="gs-kitchen-tag">GoServe Kitchen</span></span>);
     const marks = list.filter((k): k is { lat: number; lng: number; synthetic?: boolean } => typeof k.lat === "number" && typeof k.lng === "number" && !k.synthetic)
       .map((k) => L.marker([k.lat, k.lng], { interactive: false, keyboard: false, zIndexOffset: -500, icon: L.divIcon({ className: "gs-kitchen-mark", iconSize: [0, 0], html }) }));
     const hits = (a: DOMRect, b: DOMRect) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
@@ -151,7 +155,7 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
         if (!map.getBounds().pad(0.2).contains(m.getLatLng())) { if (map.hasLayer(m)) m.remove(); continue; }
         if (!map.hasLayer(m)) m.addTo(map);
         const el = m.getElement();
-        const art = el?.querySelector("svg")?.getBoundingClientRect(), tag = el?.querySelector(".gs-kitchen-tag")?.getBoundingClientRect();
+        const art = el?.querySelector("img")?.getBoundingClientRect(), tag = el?.querySelector(".gs-kitchen-tag")?.getBoundingClientRect();
         if (art && avoid.some((r) => hits(art, r))) { m.remove(); continue; }   // never under the pin or the card
         if (tag) el?.classList.toggle("no-tag", avoid.some((r) => hits(tag, r)));
       }
@@ -175,6 +179,8 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
         if (was && map.latLngToContainerPoint([was.lat, was.lng]).distanceTo(map.latLngToContainerPoint(c)) < 3) { releaseMoved(); return; }
         settleRef.current({ lat: c.lat, lng: c.lng });
       });
+      const near = () => setWide(!kitchen && map.getZoom() < CLOSE_ENOUGH);   // CR-0069: from far away nobody can point at a building
+      map.on("zoomend", near); near();
       map.on("dragstart dblclick", byHand);   // story 1389: a drag or a double tap by the person
       box.current.addEventListener("touchstart", (e) => { if (e.touches.length > 1) byHand(); }, { passive: true });   // a pinch
       live.current = { map, L, dot: null };
@@ -283,29 +289,31 @@ export function PinMapScreen({ center, zoom = 17, follow, guessed, kicker, confi
   // CR-0036 (review 11 Dec): the strip is there from the first frame. While the place is checked (the map opening, moving or resting before the answer) it says so;
   // then the answer takes its place, so nothing above the button appears, vanishes or jumps. A place-only no stays neutral as before (story 1393).
   const checking = busy && !noAnswer && !finding;
-  const strips: Strip[] = kitchen ? (words?.pin && kitchen.pins.includes(words.pin) ? [{ kind: "ready", text: `Inside ${words.pin}` }] : []) : checking ? [{ kind: "check", text: "Checking this place…" }] : stripsFor({ serve: served, here, pin: point });
+  const unsure = noAnswer && !kitchen;
+  const strips: Strip[] = kitchen ? (words?.pin && kitchen.pins.includes(words.pin) ? [{ kind: "ready", text: `Inside ${words.pin}` }] : []) : wide ? [{ kind: "warn", text: "Zoom in to set the pin on your building" }] : far || unsure ? [] : checking ? [{ kind: "check", text: "Checking this place…" }] : stripsFor({ serve: served, here, pin: point });
   return (
     <section ref={root} className="ui-pinmap" role="region" aria-label="Pin map" data-step={pick ? "details" : "pin"}>
       <div ref={box} className="ui-pinmap-map" role="application" aria-label="Map" />
       <span className="ui-pinmap-pin" data-testid="map-pin" aria-hidden="true">
         <svg viewBox="177 354 60 80"><circle cx="207" cy="400" r="30" fill="var(--md-primary)" opacity="0.14" /><ellipse cx="207" cy="404" rx="7" ry="3" fill="var(--md-on-surface)" opacity="0.3" />
           <path d="M207 360 c-9 0 -15 7 -15 15 c0 11 15 29 15 29 s15 -18 15 -29 c0 -8 -6 -15 -15 -15z" fill="var(--md-primary)" /><circle cx="207" cy="375" r="5" fill="#ffffff" /></svg></span>
-      {(!moved || guess) && !kitchen && !pick && <p role={cramped ? undefined : "status"} aria-hidden={cramped || undefined} className={cramped ? "ui-pinmap-hint cramped" : "ui-pinmap-hint"}>Move the map to set the pin</p>}   {/* story 1389, board PH1 */}
+      {(!moved || guess || wide) && !kitchen && !pick && <p role={cramped ? undefined : "status"} aria-hidden={cramped || undefined} className={cramped ? "ui-pinmap-hint cramped" : "ui-pinmap-hint"}>{wide ? "Zoom in to set the pin" : "Move the map to set the pin"}</p>}   {/* story 1389, board PH1 */}
       <div className="ui-pinmap-top">
-        <button type="button" className="ui-pinmap-back" aria-label="Back" onClick={onBack}>{I(<path d="M19 12H5M11 18l-6-6 6-6" />)}</button>
-        {!pick && !kitchen && <button type="button" className="ui-pinmap-search" aria-label="Search an area or address" onClick={() => onSearch(point, guess)}>{I(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 20)}<span>Search an area or address</span></button>}
+        <button type="button" className="ui-pinmap-back" aria-label="Back" onClick={onBack}><Icon name="prev" /></button>
+        {!kitchen && <button type="button" className="ui-pinmap-search" aria-label="Search an area or address" onClick={() => onSearch(point, guess)}>{I(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 20)}<span>Search an area or address</span></button>}
       </div>
       {!pick && <div ref={card} className="ui-pinmap-card">
         <button type="button" className="ui-pinmap-here" onClick={() => void toPhone()}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg><span>Current Location</span></button>
         {kicker && <span className="mono ui-pinmap-kicker">{kicker}</span>}
-        <div className="ui-pinmap-place"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" fill="#ffffff" /></svg><span className="ui-pinmap-name">{name.name}</span></div>
-        {(kitchen ? words?.address : editLine ? `${editLine} · ${name.rest}`.replace(/ · $/, "") : name.rest) && <span className="ui-pinmap-addr">{kitchen ? words?.address : editLine ? `${editLine} · ${name.rest}`.replace(/ · $/, "") : name.rest}</span>}   {/* board A12 repeats the whole address under the name */}
+        <div className="ui-pinmap-place"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" fill="#ffffff" /></svg><span className="ui-pinmap-name">{far ? cardWords(null).name : name.name}</span></div>   {/* where we do not reach, the card keeps its height and its words (board S009) */}
+        {!far && (kitchen ? words?.address : editLine ? `${editLine} · ${name.rest}`.replace(/ · $/, "") : name.rest) && <span className="ui-pinmap-addr">{kitchen ? words?.address : editLine ? `${editLine} · ${name.rest}`.replace(/ · $/, "") : name.rest}</span>}   {/* board A12 repeats the whole address under the name */}
         {failed && <span className="ui-pinmap-addr ui-pinmap-quiet">Could not read the address, the pin still counts</span>}
         {note && <span role="alert" className="ui-pinmap-addr ui-pinmap-quiet">{note}</span>}
         {strips.map((s) => <span key={s.kind} role="status" className={`ui-pinmap-strip ${s.kind}`}>{s.text}</span>)}
-        {noAnswer && !kitchen && <span role="status" className="ui-pinmap-strip warn">We could not check this place. Check your internet.</span>}   {/* story 1426, board PE1: yellow, not the red no */}
-        {noAnswer && !kitchen ? <button type="button" className="ui-btn big" disabled={busy} aria-busy={busy} onClick={() => { settled.current = null; settle(point); }}>Try again</button> :
-        <button type="button" className="ui-btn big" disabled={busy || sending || finding || guess} aria-busy={finding || undefined} onClick={() => void (far ? invite(far) : confirm())}>{finding ? "Finding the address…" : far ? "Invite the founders here" : confirmLabel}</button>}
+        {(far || unsure) && !wide && <span role="status" className="ui-pinmap-strip warn">{far ? "We don't reach here yet" : "We could not check this place. Try again."}</span>}   {/* CR-0149: yellow is a note; the button under it is the way on */}
+        {unsure && !wide ? <Go icon="retry" busy={busy} onClick={() => { settled.current = null; settle(point); }}>Try again</Go>
+          : far && !wide ? <Pair label="This place" parts={[{ icon: "bell", word: "Tell me", say: "Tell me when you come here", busy: sending, onClick: () => void invite(far) }, { icon: "check", word: "Confirm", off: true, kind: "main" }]} />
+          : <Go off={busy || guess || wide} busy={finding} onClick={() => void confirm()}>{confirmLabel}</Go>}
         <Credit ola={words?.from === "ola"} />
       </div>}
       {pick && <Credit onMap ola={pick.words?.from === "ola"} />}   {/* story 2029: since #1500 Ola's words show on the sheet, so their credit sits on the map just above it (Ola Platform Terms section 15); the sheet keeps its height */}
@@ -322,7 +330,7 @@ function Credit({ ola, onMap }: { ola: boolean; onMap?: boolean }) {
   return <span className={`mono ui-pinmap-credit${onMap ? " on-map" : ""}`}>{ola && <><a href={OSM} target="_blank" rel="noopener noreferrer">Ola Maps</a> · </>}<a href={OSM} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>;
 }
 
-function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, onHeight }: { pick: PinPick; recent?: boolean; edit?: { label: string; address: string; house?: string | null; landmark?: string | null }; draft: Draft | null; onDraft: (d: Draft) => void; onChange: () => void; onSave: (a: Saved) => void; onHeight: (h: number) => void }) {
+function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, onHeight }: { pick: PinPick; recent?: boolean; edit?: { label: string; address: string; house?: string | null; landmark?: string | null }; draft: Draft | null; onDraft: (d: Draft) => void; onChange: () => void; onSave: (a: Saved) => void | Promise<void>; onHeight: (h: number) => void }) {
   const el = useRef<HTMLElement>(null);
   const tell = useRef(onHeight);
   tell.current = onHeight;
@@ -352,20 +360,25 @@ function DetailsSheet({ pick, edit, recent, draft, onDraft, onChange, onSave, on
   const label = chip === "Other" ? custom.trim() : chip;
   const pin = needPin ? pinText.trim() : pick.words?.pin ?? "";
   const ready = house.trim().length >= 1 && (recent || (label.length >= 1 && label.length <= 30)) && (!needArea || area.trim().length >= 2) && isPin(pin);   // Save stays asleep until it can work
-  const save = () => { if (ready) onSave({ pin, address: addressText(house, landmark, needArea ? area : found), label, from: pick.at, house: house.trim(), landmark: landmark.trim(), area: needArea ? area.trim() : "", pinTyped: needPin }); };
+  const [saving, setSaving] = useState(false);   // CR-0095: Save address shows the moving line until the address is kept
+  const save = async () => { if (!ready || saving) return; setSaving(true); await onSave({ pin, address: addressText(house, landmark, needArea ? area : found), label, from: pick.at, house: house.trim(), landmark: landmark.trim(), area: needArea ? area.trim() : "", pinTyped: needPin }); setSaving(false); };
+  // CR-0070: the keyboard walks him through. Its key reads Next and Done, so the page moves the cursor itself; no spell-check, no correcting, a capital on each word.
+  const landIn = useRef<HTMLInputElement>(null);
+  const words = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false, autoComplete: "off" } as const;
+  const onKey = (go: () => void) => (e: React.KeyboardEvent) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } };
   return (
     <section ref={el} className="ui-pinmap-details" role="dialog" aria-label={edit ? "Edit address" : "Address details"}>
       <div className="ui-sheet-head ui-pinmap-details-head"><h2>{edit ? "Edit address" : "Address details"}</h2></div>   {/* 1404 (owner, 13 Nov): no step count on the sheet, on either way in */}
       <div className="ui-pinmap-where">{I(PIN_PATH, 22)}<span className="ui-pinmap-where-words"><b>{name.name}</b>{name.rest && <span>{name.rest}</span>}</span><button type="button" className="ui-pinmap-change" onClick={onChange}>Change</button></div>
       {needArea && <div className="ui-field"><label htmlFor="pd-area">Area or street</label><input id="pd-area" ref={areaIn} className="ui-eg" type="text" maxLength={200} value={area} onChange={(e) => setArea(e.target.value)} /></div>}
       {needPin && <div className="ui-field"><label htmlFor="pd-pin">Pin code</label><input id="pd-pin" className="mono-input ui-eg" type="tel" inputMode="numeric" maxLength={6} placeholder="e.g. 123456" value={pinText} onChange={(e) => setPinText(e.target.value.replace(/\D/g, ""))} /></div>}
-      <div className="ui-field"><label htmlFor="pd-house">House, street, colony, ward</label><input id="pd-house" ref={houseIn} className="ui-eg" type="text" placeholder="e.g. Flat 4, Green Park" maxLength={120} value={house} onChange={(e) => setHouse(e.target.value)} /></div>
-      <div className="ui-field"><label htmlFor="pd-landmark">Landmark (optional)</label><input id="pd-landmark" className="ui-eg" type="text" placeholder="e.g. near the park gate" maxLength={120} value={landmark} onChange={(e) => setLandmark(e.target.value)} /></div>
+      <div className="ui-field"><label htmlFor="pd-house">House, street, colony, ward</label><input id="pd-house" ref={houseIn} className="ui-eg" type="text" {...words} enterKeyHint="next" onKeyDown={onKey(() => landIn.current?.focus())} placeholder="e.g. Flat 4, Green Park" maxLength={120} value={house} onChange={(e) => setHouse(e.target.value)} /></div>
+      <div className="ui-field"><label htmlFor="pd-landmark">Landmark (optional)</label><input id="pd-landmark" ref={landIn} className="ui-eg" type="text" {...words} enterKeyHint="done" onKeyDown={onKey(() => landIn.current?.blur())} placeholder="e.g. near the park gate" maxLength={120} value={landmark} onChange={(e) => setLandmark(e.target.value)} /></div>
       {!recent && <div className="ui-pinmap-saveas"><span className="mono ui-pinmap-kicker">Save as</span>
         <JoinedBar label="Save as" options={CHIPS} value={chip} onPick={setChip} /></div>}
       {!recent && chip === "Other" && <div className="ui-field"><label htmlFor="pd-name">Name this place</label><input id="pd-name" className="ui-eg" type="text" maxLength={30} value={custom} onChange={(e) => setCustom(e.target.value)} /></div>}
       {/* CR-0043 (owner, 11 Dec): no "what is missing" line (story 1170's lines removed as redundant); Save sleeps until it can work, and the sheet keeps one height */}
-      <button type="button" className="ui-btn big" disabled={!ready} onClick={save}>{edit ? "Save changes" : recent ? "Deliver here" : "Save address"}</button>
+      <Go off={!ready} busy={saving} onClick={() => void save()}>{edit ? "Save changes" : recent ? "Deliver here" : "Save address"}</Go>
     </section>
   );
 }

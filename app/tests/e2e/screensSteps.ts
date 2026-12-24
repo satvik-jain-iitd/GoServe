@@ -40,7 +40,12 @@ const RECENT_ROWS = [   // invented samples: a recent has a name, the customer's
   { id: "r1", name: "Sample Nagar", address: "Flat 2, near the park gate, Sample Nagar", pin_code: "110016", lat: 28.5711, lng: 77.2460, house: "Flat 2", landmark: "the park gate", used_at: "2026-10-26T10:00:00Z" },
   { id: "r2", name: "Example Market", address: "Shop 9, Example Market, Sampletown", pin_code: "110016", lat: 28.5615, lng: 77.2389, house: "Shop 9", landmark: null, used_at: "2026-10-25T10:00:00Z" },
 ];
-const viaSheet = (page: Page) => page.getByRole("dialog", { name: "Where to bring your food?" }).getByRole("button", { name: "View all" }).click();   // stories 1529 and 1526: the phone was not found and there are saved addresses
+const viaSheet = async (page: Page) => {   // CR-0096: with more than two addresses the sheet has View all; else it is closed and the address on the menu's top opens the page
+  const sheet = page.getByRole("dialog", { name: "Where to bring your food?" }), all = sheet.getByRole("button", { name: /^View all/ });
+  await expect(sheet).toBeVisible();
+  if (await all.count()) return void (await all.click());
+  await page.keyboard.press("Escape"); await toDeliverTo(page);
+};   // stories 1529 and 1526: the phone was not found and there are saved addresses
 async function deliverFrom(context: BrowserContext, page: Page, path: string, rows: number, o: { serve?: boolean; locate?: boolean; recents?: object[] } = {}) {
   const net = await setup(context, page, [], { pin: o.locate === false ? null : "110016" });   // the test kitchen serves 110016; the rows keep the boards words. Phone not found: a new phone takes the address used last
   net.state.addresses = BOARD_ROWS.slice(0, rows);
@@ -169,7 +174,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.nearPin = "110099";   // no kitchen serves the place the phone is at
     await context.addInitScript((h) => { window.localStorage.setItem("gs-place", JSON.stringify({ address: h.address, pin: h.pin_code, lat: h.lat, lng: h.lng, house: "", landmark: "", confirmed: true, id: h.id })); window.localStorage.setItem("gs-pin", h.pin_code); }, home);
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.6139, longitude: 77.209 });
-    await page.goto(path); await expect(whereBox(page).getByText("We do not deliver here yet")).toBeVisible();
+    await page.goto(path); await expect(whereBox(page).getByText("We don't reach here yet")).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); },
   // Story #1049: the first-open boards. The first-open screen is the location ask (A1, with step 3 of 4); Use my location opens the pin map at the phone (A1p).
   "first-open-ask": async (context, page, path) => {   // board A1
@@ -196,7 +201,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
   "location-off": async (context, page, path) => {   // story #1056, board SW3: the sheet over the menu (bug 1526, board LF-SHEET-Blocked)
     const net = await setup(context, page, [], { pin: null });
-    net.state.addresses = [{ id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sample Road, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" }];
+    net.state.addresses = BOARD_ROWS;   // CR-0096: the two last used, then View all 5
     await page.addInitScript(() => { Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: "denied" }) }, configurable: true }); });
     await page.goto(path); await expect(page.getByRole("dialog", { name: "Where to bring your food?" })).toBeVisible(); },
   "add-dish": async (context, page, path) => {   // story 923: the admin's Add dish form
@@ -241,10 +246,10 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
   // Story 1051: the boards of batch B. The data is the boards' own (a phone in the sample town, the rows of C12), so the picture and the board can be laid side by side.
   "deliver-five": async (context, page, path) => {   // boards C12 (this; two rows and View all since story 1608)
     await deliverFrom(context, page, path, 5);
-    await expect(page.getByRole("button", { name: "View all" })).toBeVisible(); },
+    await expect(page.getByRole("listitem")).toHaveCount(5); },
   "deliver-all": async (context, page, path) => {   // board C13: View all opened
     await STEPS["deliver-five"](context, page, path);
-    await page.getByRole("button", { name: "View all" }).click(); await expect(page.getByRole("listitem")).toHaveCount(5); },
+    await expect(page.getByRole("listitem")).toHaveCount(5); },
   "deliver-recents": async (context, page, path) => {   // story 1530, board LF4b: two saved rows, then "Recently searched" with two rows
     await deliverFrom(context, page, path, 2, { recents: RECENT_ROWS });
     await expect(page.getByRole("region", { name: "Recently searched" }).getByRole("listitem")).toHaveCount(2); },
@@ -265,12 +270,12 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await expect(page.locator(".gs-here-dot")).toBeVisible();   // story 1502: the map follows the phone's first place; the phone moves only after that
     await context.setGeolocation({ latitude: 29.5677, longitude: 77.2432 });   // the phone moves away after the map opened: the pin is now far from it
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("Not in our area yet")).toBeVisible(); await expect(page.getByText(/^Far from your current location$/)).toBeVisible(); },
+    await expect(page.getByText("We don't reach here yet")).toBeVisible(); await expect(page.getByText(/^Far from your current location$/)).toBeVisible(); },
   "pin-map-far-off": async (context, page, path) => {   // board C6d-off: the pin far outside our area, the phone's location off, so no distance line
     await deliverFrom(context, page, path, 3, { serve: false, locate: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("Not in our area yet")).toBeVisible();
+    await expect(page.getByText("We don't reach here yet")).toBeVisible();
     await expect(page.getByText(/Far from your current location/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
     await expect(page.getByText(/\b0 km\b/)).toHaveCount(0); },
   "pin-details": async (context, page, path) => {   // story #1038: the details sheet over the map, board C7-PinDetails

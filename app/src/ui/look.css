@@ -8,6 +8,8 @@
 .ui-pair > button > svg { flex: none; }
 .ui-pair > button.main { background: var(--md-primary); color: var(--md-on-primary); }
 .ui-pair > button.warn { color: var(--md-error); }
+[data-theme="night"] .ui-pair > button.takes { background: var(--md-error-fill); color: #fff; }
+.ui-pair > button.takes { color: var(--md-error); }   /* it takes something away at once and can be undone: walnut words in Day, a walnut ground in Night, where brown words on navy cannot be read (CR-0097) */
 .ui-pair > button.danger { background: var(--md-error-fill); color: #fff; }
 .ui-pair > button:not(:disabled, [aria-disabled="true"]):active { opacity: 0.86; }
 .ui-pair > button:focus-visible { outline: 3px solid var(--gs-warm-yellow); outline-offset: -4px; }
@@ -168,3 +170,88 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 .ui-open-logo.letters { clip-path: inset(-1px 11.300% -1px 0); }
 .ui-open-logo.pin { clip-path: inset(-1px -1px -1px 88.700%); }
 .ui-open-more { left: 0; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+
+/* The top of every screen that is not a question (CR-0079): the title and the way back on the coloured top. What stands on its lower half gets .ui-under behind it */
+.ui-head { position: relative; z-index: 2; box-sizing: border-box; padding: 40px 20px 14px 12px; border: 0; background: var(--gs-top); color: #fff; }
+.ui-head.round { border-radius: 0 0 20px 20px; }
+.ui-head.wide { flex-wrap: wrap; row-gap: 10px; }
+.ui-head h1 { color: #fff; font-size: 22px; line-height: 28px; }
+.ui-head .meta { color: rgb(255 255 255 / 0.9); }
+.ui-head .ui-back { color: var(--gs-warm-yellow); }
+.ui-head > .ui-search-box { flex: 0 0 calc(100% - 8px); margin-left: 8px; }
+.ui-head .ui-search-box { height: 48px; min-height: 48px; border: 0; border-radius: 6px; background: #fff; color: #46524a; padding: 0 14px; }
+.ui-head .ui-search-box:focus-within { border: 0; padding: 0 14px; box-shadow: 0 0 0 2px var(--gs-warm-yellow); }
+.ui-head .ui-search-box input { color: #263528; }
+.ui-head .ui-search-box input::placeholder { color: #46524a; opacity: 1; }
+[data-theme="night"] .ui-head .ui-search-box { border: 1px solid var(--gs-warm-yellow); background: var(--gs-cream); color: var(--gs-warm-yellow); }
+[data-theme="night"] .ui-head .ui-search-box input { color: var(--md-on-background); }
+[data-theme="night"] .ui-head .ui-clear-x { color: var(--gs-warm-yellow); }
+[data-theme="night"] .ui-head .ui-search-box input::placeholder { color: var(--gs-text-muted); }
+.ui-under { position: absolute; left: 0; right: 0; top: -1px; height: 74px; z-index: 0; background: var(--gs-top); border-radius: 0 0 20px 20px; }
+
+/* Sheets: a white page (navy in Night) with 20 px upper corners; the page behind is dark navy in Night, never green */
+.ui-sheet { max-width: 32rem; padding: 26px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; }
+[data-theme="night"] .ui-sheet { background: var(--gs-raised); }
+[data-theme="night"] .ui-sheet-back { background: rgb(8 14 28 / 0.62); }
+.ui-sheet h2 { margin: 0; font-family: var(--gs-font-display); font-size: 24px; font-weight: 800; line-height: 28px; letter-spacing: -0.02em; }
+.ui-sheet .ui-pair { margin-top: 20px; }
+.ui-yellow { margin: 12px 0 0; padding: 10px 14px; border-radius: 6px; background: var(--gs-warm-yellow); color: #263528; font-size: 15px; font-weight: 600; line-height: 21px; }   /* yellow is a note, never an error (CR-0149) */
+
+/* The saved-address card, the same on every screen that shows a place (CR-0087, 0096, 0097) */
+.ui-saved-card { border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--gs-raised); box-shadow: 0 2px 8px rgb(38 53 40 / 0.06); padding: 4px 14px; }
+[data-theme="night"] .ui-saved-card { border-color: var(--gs-edge); box-shadow: none; }
+.ui-saved-card .ui-saved-row { padding: 14px 0; }
+.ui-saved-card .ui-chip-box { border: 1px solid var(--md-outline-variant); background: var(--gs-ice); }
+.ui-chip-box .mono { font-size: 11.5px; letter-spacing: -0.03em; color: inherit; }
+[data-theme="night"] .ui-saved-card .ui-chip-box { background: var(--gs-cream); border-color: var(--gs-edge); color: #fff; }
+[data-theme="night"] .ui-saved-row.pick .ui-chip-box { border-color: var(--gs-warm-yellow); color: var(--gs-warm-yellow); }
+[data-theme="night"] .ui-saved-head { color: #d3dae8; }
+[data-theme="night"] .ui-saved-label .ui-tag.ready, [data-theme="night"] .ui-going .ui-tag.ready { background: transparent; color: var(--gs-warm-yellow); box-shadow: inset 0 0 0 1.5px var(--gs-warm-yellow); }
+[data-theme="night"] .ui-saved-row .ui-saved-label { color: #fff; }
+[data-theme="night"] .ui-saved-row .ui-saved-addr { color: #d3dae8; }
+[data-theme="night"] .ui-saved-label .ui-tag.placed { color: var(--gs-warm-yellow); }
+.ui-saved-row .ui-btn.icon { color: var(--gs-quiet); }
+.ui-blocked-why { margin: 6px 0 14px; font-size: 15px; line-height: 21px; color: var(--gs-text-muted); }
+.ui-undo-bar { border-radius: 6px; background: #263528; color: #fff; opacity: 1; }
+[data-theme="night"] .ui-undo-bar { background: var(--gs-top); }
+.ui-undo-bar .mono { opacity: 0.6; }
+.ui-undo-bar button, [data-theme="night"] .ui-undo-bar button { color: var(--gs-warm-yellow); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ui-saved-row.go { width: 100%; grid-template-columns: 56px minmax(0, 1fr) 14px; border: 0; border-bottom: 1px solid var(--md-outline-variant); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-blocked .ui-saved-card { padding: 0; }
+.ui-blocked .ui-saved-row.go { padding: 12px 14px; }
+.ui-blocked .ui-saved-row.go > .ui-chip-box { align-self: center; }
+.ui-blocked .ui-saved-row.go:nth-last-child(2):not(:first-child), .ui-blocked .ui-saved-row.go:last-child { border-bottom: 0; }
+.ui-blocked .ui-saved-card > .ui-view-all { width: calc(100% - 28px); margin: 0 14px; }
+.ui-blocked .ui-chip-box svg { width: 22px; height: 22px; }
+.ui-saved-row.go > .arrow { align-self: center; color: var(--md-primary); font-size: 22px; font-weight: 700; line-height: 1; }
+.ui-saved-card > .ui-view-all { width: 100%; margin: 0; font-size: 16px; font-weight: 600; }
+.ui-deliver-to { padding: 16px 20px 24px; gap: 16px; }
+.ui-deliver-to > .ui-pair { margin-bottom: 18px; }
+.ui-saved-empty-icon { background: transparent; }
+.ui-found-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 96px; text-align: center; }
+.ui-found-none i { width: 88px; height: 88px; margin-bottom: 9px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gs-warm-yellow); color: #263528; }
+.ui-found-none h2 { margin: 0; font-family: var(--gs-font-display); font-size: 24px; font-weight: 800; line-height: 28px; letter-spacing: -0.02em; }
+.ui-found-none p { margin: 0; font-size: 16px; line-height: 22px; color: var(--gs-text-muted); }
+
+/* The map (CR-0069, 0100, 0149): the search on the coloured top, the card as a sheet at the foot. The pin and the dot keep their Day colours, because the map is light in Night too */
+.ui-pinmap-top { left: 0; right: 0; top: 0; gap: 4px; padding: 40px 20px 16px 12px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
+.ui-pinmap-back { width: 44px; border: 0; background: transparent; color: var(--gs-warm-yellow); box-shadow: none; }
+.ui-pinmap-search { border: 0; border-radius: 6px; background: #fff; color: #46524a; box-shadow: none; }
+[data-theme="night"] .ui-pinmap-search { border: 1px solid var(--gs-warm-yellow); background: var(--gs-cream); color: var(--gs-text-muted); }
+[data-theme="night"] .ui-pinmap-search svg { color: var(--gs-warm-yellow); }
+.ui-pinmap-pin { --md-primary: #45654e; --md-on-surface: #263528; }
+.gs-here-dot { --gs-raised: #fff; --gs-earth-mid: #8a5a2b; }
+.ui-pinmap-card { left: 0; right: 0; bottom: 0; padding: 24px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--md-background); }
+.ui-pinmap-here { bottom: calc(100% + 24px); border-radius: 6px; background: var(--md-background); }
+.ui-pinmap-card .ui-pinmap-credit { position: absolute; left: 12px; top: -26px; padding: 2px 6px; border-radius: 6px; background: var(--md-background); }   /* the licence asks for it while the map is not Google's (CR-0100) */
+.ui-pinmap-details { padding: 24px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--md-background); }
+.ui-pinmap-details .ui-field input { background: var(--md-background); }
+[data-theme="night"] .ui-pinmap-strip.ready { display: flex; align-items: center; gap: 10px; background: var(--gs-top); color: #fff; }
+[data-theme="night"] .ui-pinmap-strip.ready::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #5f7f68 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 9.3l3 3 6-6.3'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.gs-kitchen-in { flex-direction: column; gap: 5px; transform: translate(-50%, -22px); }
+.gs-kitchen-in img { width: 44px; height: 44px; filter: drop-shadow(0 2px 4px rgb(38 53 40 / 0.35)); }
+.gs-kitchen-tag { padding: 3px 9px; border-radius: 6px; font-size: 12px; line-height: 16px; }
+/* What is chosen in a bar: lime in Day; in Night navy with a yellow edge and a yellow word (CR-0094) */
+[data-theme="night"] .ui-bar > button[aria-pressed="true"] { background: var(--gs-top); color: var(--gs-warm-yellow); box-shadow: inset 0 0 0 2px var(--gs-warm-yellow); }
+[data-theme="night"] .ui-bar > button:first-child { border-radius: 5px 0 0 5px; }
+[data-theme="night"] .ui-bar > button:last-child { border-radius: 0 5px 5px 0; }

@@ -34,7 +34,12 @@ export async function shownHours(page: Page, kitchen: object) {
 export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true, intro = false } = {}) {
   // Design review card CR-0003: the welcome's intro plays on the first open of a phone and holds the buttons back for about 5 s. A spec gets a phone that
   // has seen it, unless it asks for the intro (intro: true).
-  if (!intro) await context.addInitScript(() => { try { window.localStorage.setItem("gs_intro_seen", "1"); } catch { /* blocked */ } });
+  // CR-0080: the opening plays on every open. A spec that is not about it does what a person in a hurry does: one tap, which goes straight on.
+  if (!intro) await context.addInitScript(() => {
+    try { window.localStorage.setItem("gs_intro_seen", "1"); } catch { /* blocked */ }
+    const tap = () => { const o = document.querySelector(".ui-open:not([data-tapped])"); if (o) { o.setAttribute("data-tapped", ""); o.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); } };
+    new MutationObserver(tap).observe(document, { childList: true, subtree: true });
+  });
   // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.
   if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) { window.localStorage.setItem("gs-pin", p.pin); window.localStorage.setItem("gs-place", JSON.stringify(p)); } } catch { /* blocked */ } }, placeAt(pin));
   const calls: Calls = { place: [], riderWrites: [], customerWrites: [], menuReads: [], menuWrites: [], uploads: [], uploadMeta: [], kitchenWrites: [], signups: 0, status: [], decide: [], health: [], feedback: [], confirm: [], rpc: [], orderReads: [], staffReads: [], riderReads: [], sim: [], geocode: [], places: [], serve: [], addressWrites: [], recentWrites: [], engine: [] };

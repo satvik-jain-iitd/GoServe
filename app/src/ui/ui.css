@@ -1237,7 +1237,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
     html:not(.gs-noglass) :has(.ui-scroll[data-scrolled]) > :is(.ui-head, .ui-top)::after { opacity: 1; }
     /* CR-0024 (review 10 Dec): the foot lip is replaced by the edge shadow and "See below" (scrollEdges.ts); the head lip stays. */
     html:not(.gs-noglass) .ui-sheet-back { -webkit-backdrop-filter: blur(var(--gs-glass-blur-back)); backdrop-filter: blur(var(--gs-glass-blur-back)); }   /* the blur is fixed; the tint stays the standard half-dim, and only it fades */
-    html:not(.gs-noglass) .ui-undo-bar, html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
+    html:not(.gs-noglass) .otp-toast { background: var(--gs-glass-dark) !important; -webkit-backdrop-filter: blur(var(--gs-glass-blur)); backdrop-filter: blur(var(--gs-glass-blur)); box-shadow: inset 0 0 0 1px var(--gs-glass-edge), var(--gs-elev-2); }
   }
 }
 
