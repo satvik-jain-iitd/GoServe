@@ -1,5 +1,5 @@
 -- Stage 9, web (CR-0147): the photo of the packed food (12) and tomorrow's shopping (10). Both sleep: nothing of them shows until what stands below is true.
--- Undo: drop functions kitchen_pack_on_v1, pack_say_v1, my_pack_photo_v1, kitchen_buy_v1, ai_pack_leaves; the trigger ai_pack_leaves on order_photos.
+-- Undo: drop functions kitchen_pack_on_v1, pack_say_v1, my_pack_photo_v1, kitchen_buy_v1, ai_unit_kind, ai_pack_leaves; the trigger ai_pack_leaves on order_photos.
 
 -- 1. The photo step wakes by itself when customers say Wrong or missing often: at least 5 orders and 1 of 20 in four weeks. What the admin set for a kitchen comes first.
 create or replace function kitchen_pack_on_v1(p_kitchen uuid) returns boolean language plpgsql stable security definer set search_path = public as $$
@@ -35,12 +35,15 @@ revoke all on function ai_pack_leaves() from public, anon, authenticated;
 drop trigger if exists ai_pack_leaves on order_photos;
 create trigger ai_pack_leaves after delete on order_photos for each row execute function ai_pack_leaves();
 
--- 2. Everything tomorrow's shopping stands on. Without shops, a list of what the kitchen buys and a count it answers nothing.
+-- 2. Everything tomorrow's shopping stands on. An empty list of things: the kitchen has not written down yet what it buys (160). A count or a purchase in another kind of unit than the thing has now is left out.
+-- Grams and kilograms are one kind, litres and millilitres another, pieces the third. An amount of one kind says nothing about another.
+create or replace function ai_unit_kind(p_unit text) returns text language sql immutable as $$ select case when p_unit in ('kg', 'g') then 'g' when p_unit in ('l', 'ml') then 'ml' when p_unit = 'pc' then 'pc' end $$;
+revoke all on function ai_unit_kind(text) from public, anon; grant execute on function ai_unit_kind(text) to authenticated;
+alter table kitchen_items add column if not exists added_at timestamptz not null default now();   -- the order in which the kitchen wrote its list; a change does not move a thing
 create or replace function kitchen_buy_v1(p_kitchen uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_day date := india_day() + 1; v_from timestamptz := (v_day - 28)::timestamp at time zone 'Asia/Kolkata';
 begin
   if not coalesce(is_admin() or is_my_kitchen(p_kitchen), false) then raise exception 'not_staff' using errcode = '42501'; end if;
-  if not exists (select 1 from kitchen_items where kitchen_id = p_kitchen) or not exists (select 1 from kitchen_stock_counts where kitchen_id = p_kitchen and counted_at > now() - interval '14 days') then return null; end if;
   return (with o as (select o.items, to_char(o.created_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD"T"HH24') as slot from orders o where o.kitchen_id = p_kitchen and o.created_at >= v_from and o.status <> 'cancelled' and extract(isodow from o.created_at at time zone 'Asia/Kolkata') = extract(isodow from v_day)
                         and (o.session_id !~ '^[0-9a-f-]{36}$' or chose(o.session_id::uuid, 'P4'))),
     dish as (select o.slot, i ->> 'menu_item_id' as id, sum((i ->> 'qty')::int) as n from o, jsonb_array_elements(o.items) i group by 1, 2),
@@ -50,9 +53,10 @@ begin
       'dishes', coalesce((select jsonb_object_agg(id, s) from (select id, jsonb_object_agg(slot, n) as s from dish group by 1) x), '{}'),
       'special', coalesce((select jsonb_agg(distinct s.day) from special_days s join kitchens k on k.id = p_kitchen and (k.city is null or lower(k.city) = lower(s.city)) where s.day between v_day - 28 and v_day), '[]'),
       'recipes', coalesce((select jsonb_agg(jsonb_build_object('dishId', menu_item_id, 'makesPortions', makes_portions, 'item', item, 'amount', amount, 'unit', unit)) from dish_recipe_lines where kitchen_id = p_kitchen), '[]'),
-      'items', (select jsonb_agg(jsonb_build_object('item', i.item, 'unit', i.unit, 'pack', i.pack_amount, 'vendor', v.name)) from kitchen_items i left join kitchen_vendors v on v.id = i.usual_vendor_id where i.kitchen_id = p_kitchen),
-      'counts', (select jsonb_agg(jsonb_build_object('kitchenId', p_kitchen, 'item', item, 'amount', amount, 'unit', unit, 'countedAt', counted_at)) from kitchen_stock_counts where kitchen_id = p_kitchen and counted_at > now() - interval '14 days'),
-      'buys', coalesce((select jsonb_agg(jsonb_build_object('kitchenId', p_kitchen, 'vendor', v.name, 'item', b.item, 'amount', b.amount, 'unit', b.unit, 'paidPaise', b.paid_paise, 'boughtAt', b.bought_at)) from kitchen_purchases b join kitchen_vendors v on v.id = b.vendor_id where b.kitchen_id = p_kitchen and b.bought_at > now() - interval '30 days'), '[]'),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('item', i.item, 'unit', i.unit, 'pack', i.pack_amount, 'vendor', v.name) order by i.added_at, i.item) from kitchen_items i left join kitchen_vendors v on v.id = i.usual_vendor_id where i.kitchen_id = p_kitchen), '[]'),
+      'shops', coalesce((select jsonb_agg(name order by typed_at, name) from kitchen_vendors where kitchen_id = p_kitchen), '[]'),
+      'counts', coalesce((select jsonb_agg(jsonb_build_object('kitchenId', p_kitchen, 'item', c.item, 'amount', c.amount, 'unit', c.unit, 'countedAt', c.counted_at)) from kitchen_stock_counts c join kitchen_items i on i.kitchen_id = c.kitchen_id and lower(trim(i.item)) = lower(trim(c.item)) and ai_unit_kind(i.unit) = ai_unit_kind(c.unit) where c.kitchen_id = p_kitchen and c.counted_at > now() - interval '14 days'), '[]'),
+      'buys', coalesce((select jsonb_agg(jsonb_build_object('kitchenId', p_kitchen, 'vendor', v.name, 'item', b.item, 'amount', b.amount, 'unit', b.unit, 'paidPaise', b.paid_paise, 'boughtAt', b.bought_at)) from kitchen_purchases b join kitchen_vendors v on v.id = b.vendor_id join kitchen_items i on i.kitchen_id = b.kitchen_id and lower(trim(i.item)) = lower(trim(b.item)) and ai_unit_kind(i.unit) = ai_unit_kind(b.unit) where b.kitchen_id = p_kitchen and b.bought_at > now() - interval '30 days'), '[]'),
       'sold', coalesce((select jsonb_agg(jsonb_build_object('dish', i ->> 'menu_item_id', 'at', s.created_at, 'n', (i ->> 'qty')::int)) from orders s, jsonb_array_elements(s.items) i where s.kitchen_id = p_kitchen and s.status <> 'cancelled' and s.created_at > (select at from since)), '[]')));
 end $$;
 revoke all on function kitchen_buy_v1(uuid) from public, anon; grant execute on function kitchen_buy_v1(uuid) to authenticated;

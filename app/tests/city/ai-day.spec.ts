@@ -93,3 +93,24 @@ test("the photo of the packed food goes from the kitchen's camera to the custome
   await until(() => db(`select 1 as x from storage.objects where bucket_id = 'pack' and name = '${path}'`), (r) => r.length === 0, "the file is gone too"); expect(db("select 1 as x from photo_leavings")).toEqual([]);
   db(`delete from params where key like 'pack_photo_mode:%'`); await fair();
 });
+
+test("the kitchen writes down what it buys, counts its store, buys, and the list knows it on the other phone too", async ({ browser }) => {
+  test.setTimeout(240_000); clean(); await edge.set({ reset: true }); db("truncate kitchen_purchases, kitchen_stock_counts, kitchen_items, kitchen_vendors");
+  const cook = await staff("Sunita", "kitchen"), stranger = await guest("Meera"), k = await phone(browser, "kitchen", { who: cook }), k2 = await phone(browser, "kitchen", { who: cook });
+  const open = async (p: typeof k) => { await p.page.getByRole("button", { name: "Today", exact: true }).click(); await p.page.getByRole("button", { name: /^Tomorrow's shopping/ }).click(); };
+  await open(k); const add = k.page.getByRole("dialog", { name: "Add one", exact: true });
+  await k.page.getByRole("button", { name: "Add the first one" }).click(); await add.getByLabel("What is it?").fill("Rice"); await add.getByLabel("Shop").fill("Sharma Kirana"); await add.getByRole("button", { name: "Save" }).click(); await expect(k.page.getByText("1 thing from 1 shop")).toBeVisible();
+  await k.page.getByRole("button", { name: "Add one" }).click(); await add.getByLabel("What is it?").fill("Curd"); await add.getByRole("button", { name: "g", exact: true }).click(); await add.getByLabel("One pack is").fill("500"); await add.getByRole("button", { name: "Save" }).click(); await expect(k.page.getByText("2 things from 1 shop")).toBeVisible();
+  await k.page.getByRole("button", { name: "Count the store", exact: true }).click(); await k.page.getByLabel("Curd, in kg").fill("0.5"); await k.page.getByRole("dialog", { name: "Count the store" }).getByRole("button", { name: "Save" }).click();
+  await until(() => db<{ item: string; amount: number }>("select item, amount::float8 as amount from kitchen_stock_counts order by item"), (r) => JSON.stringify(r.map((x) => [x.item, x.amount])) === '[["Curd",0.5],["Rice",0]]', "the count is kept");
+  // It bought 3 kg of rice on each of the last seven days: now the list can say how much.
+  db(`insert into kitchen_purchases (kitchen_id, vendor_id, item, amount, unit, paid_paise, bought_at, typed_by) select '${KITCHEN}', (select id from kitchen_vendors), 'Rice', 3, 'kg', 19500, now() - d * interval '1 day', '${cook.id}' from generate_series(1, 7) d`);
+  await open(k2); const list = k2.page.getByRole("dialog", { name: "Tomorrow's shopping" }); await expect(list.getByRole("button", { name: /^Rice/ })).toContainText(/\d+ kg/); await expect(list.getByText("0.5 kg in the store").or(list.getByText("500 g in the store"))).toBeVisible();
+  await list.getByRole("button", { name: /^Rice/ }).click(); await k2.page.getByLabel("Paid").fill("520"); await picture("Tomorrow's shopping", [k, k2]); await k2.page.getByRole("button", { name: "Bought", exact: true }).click(); await expect(list.getByText("Bought, ₹520")).toBeVisible();
+  expect(db("select paid_paise from kitchen_purchases where bought_at > now() - interval '5 minutes'")).toEqual([{ paid_paise: 52000 }]);
+  await k.page.reload(); await open(k); await expect(k.page.getByText("Bought, ₹520")).toBeVisible();
+  // Nobody else reads it or writes it.
+  expect(JSON.stringify(await ask(stranger, "kitchen_buy_v1", { p_kitchen: KITCHEN }))).not.toContain("Rice");
+  expect((await ask(stranger, "kitchen_item_save_v1", { p_kitchen: KITCHEN, p_item: "x", p_unit: "kg", p_pack: 1, p_shop: "x" })).ok).toBe(false);
+  db("truncate kitchen_purchases, kitchen_stock_counts, kitchen_items, kitchen_vendors"); await fair();
+});

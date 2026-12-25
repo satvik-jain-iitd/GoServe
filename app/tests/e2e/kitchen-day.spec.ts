@@ -172,3 +172,46 @@ test("KD-P2 awake: Ready is saved first; a photo that does not go says so and Sk
   await take(); await expect(packSheet(page)).toHaveCount(0); expect(net.calls.uploads.filter((u: string) => /\/object\/pack\/pack\/k-1\/2026-\d\d-\d\d\/7c3e02cc-/.test(u)).length).toBe(2); expect(sent(net, "pack_say_v1").at(-1)).toMatchObject({ p_order: PACK.id, p_path: expect.stringMatching(/^pack\/k-1\//) });
 });
 test("KD-P3 Skip leaves a line without a photo", async ({ context, page }) => { const net = await pack(context, page, true); await packSheet(page).getByRole("button", { name: "Skip" }).click(); await expect(packSheet(page)).toHaveCount(0); await expect.poll(() => sent(net, "pack_say_v1")).toEqual([{ p_order: PACK.id, p_path: null, p_width: null, p_bytes: null }]); });
+
+// CR-0191: what the kitchen types in for tomorrow's shopping. The server here keeps what it is told, like the real one.
+const store = (net: Awaited<ReturnType<typeof setup>>) => {
+  type B = Record<string, never> & { p_item: string; p_unit: string; p_pack: number; p_shop: string; p_rows: object[]; p_amount: number; p_paid_paise: number };
+  const s = { items: [] as { item: string; unit: string; pack: number; vendor: string }[], shops: [] as string[], counts: [] as object[], buys: [] as object[] }, now = () => NINE.toISOString(), A = net.state.answers as Record<string, unknown>;
+  A.kitchen_buy_v1 = () => ({ now: at(1), day: "2026-10-28", orders: {}, dishes: {}, special: [], recipes: [], sold: [], ...s });
+  A.kitchen_item_save_v1 = (b: B) => { const x = { item: b.p_item, unit: b.p_unit, pack: b.p_pack, vendor: b.p_shop }, i = s.items.findIndex((t) => t.item === b.p_item); if (i < 0) s.items.push(x); else s.items[i] = x; if (!s.shops.includes(b.p_shop)) s.shops.push(b.p_shop); return { ok: true }; };
+  A.kitchen_item_remove_v1 = (b: B) => { s.items = s.items.filter((t) => t.item !== b.p_item); return { ok: true }; };
+  A.kitchen_count_save_v1 = (b: B) => { s.counts = b.p_rows.map((r) => ({ kitchenId: "k-1", countedAt: now(), ...r })); return { ok: true }; };
+  A.kitchen_bought_v1 = (b: B) => { s.buys.push({ kitchenId: "k-1", vendor: b.p_shop, item: b.p_item, amount: b.p_amount, unit: b.p_unit, paidPaise: b.p_paid_paise, boughtAt: at(0.5) }); return { ok: true }; };
+  return s;
+};
+const shopRow = (page: Page) => page.getByRole("button", { name: /^Tomorrow's shopping/ }), dlg = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
+test("KD-S1 from the first thing to the one that is bought: each step leads to the next, and Back closes one thing at a time", async ({ context, page }) => {
+  const net = await open(context, page, [], store); await tab(page, "Today"); await expect(shopRow(page)).toContainText("Write down what you buy, once"); await shopRow(page).click();
+  await expect(page.getByText("Nothing here yet")).toBeVisible(); await page.getByRole("button", { name: "Add the first one" }).click();
+  const add = dlg(page, "Add one"); await add.getByRole("button", { name: "Save" }).click(); await expect(add.getByRole("alert")).toHaveText("Write what it is.");
+  await add.getByLabel("What is it?").fill("Rice"); await add.getByRole("button", { name: "Save" }).click(); await expect(add.getByRole("alert")).toHaveText("Write the name of the shop.");
+  await add.getByLabel("Shop").fill("Sharma Kirana"); await add.getByLabel("One pack is").fill("5"); await add.getByRole("button", { name: "Save" }).click(); await expect(add).toHaveCount(0);
+  await expect(page.getByText("1 thing from 1 shop")).toBeVisible(); await expect(page.getByText("In packs of 5 kg")).toBeVisible();
+  await page.getByRole("button", { name: "Add one" }).click(); await add.getByLabel("What is it?").fill(" rice "); await add.getByRole("button", { name: "Save" }).click(); await expect(add.getByRole("alert")).toHaveText("Rice is on the list already.");
+  await add.getByLabel("What is it?").fill("Eggs"); await add.getByRole("button", { name: "pc", exact: true }).click(); await add.getByLabel("One pack is").fill("30"); await add.getByLabel("Shop", { exact: true }).selectOption({ label: "A new shop" }); await add.getByLabel("Its name").fill("Egg Corner"); await add.getByRole("button", { name: "Save" }).click(); await expect(add).toHaveCount(0);
+  await page.getByRole("button", { name: "Count the store", exact: true }).click(); const count = dlg(page, "Count the store"); await count.getByLabel("Eggs, in pc").fill("1.5"); await count.getByRole("button", { name: "Save" }).click(); await expect(count.getByRole("alert")).toHaveText("Look at Eggs again.");
+  await count.getByLabel("Eggs, in pc").fill("12"); await count.getByRole("button", { name: "Save" }).click(); await expect(count).toHaveCount(0); expect(sent(net, "kitchen_count_save_v1")).toEqual([{ p_kitchen: "k-1", p_rows: [{ item: "Rice", amount: 0, unit: "kg" }, { item: "Eggs", amount: 12, unit: "pc" }] }]);
+  await page.goBack(); await expect(dlg(page, "What you buy")).toHaveCount(0); const list = dlg(page, "Tomorrow's shopping"); await expect(list.getByText("You decide how much")).toBeVisible(); await expect(list.getByText("12 pc in the store")).toBeVisible();
+  await list.getByRole("button", { name: /^Rice/ }).click(); const buy = dlg(page, "Did you buy rice?"); await buy.getByRole("button", { name: "Bought" }).click(); await expect(buy.getByRole("alert")).toHaveText("How much did you buy?");
+  await buy.getByLabel("Bought").fill("10"); await buy.getByLabel("Paid").fill("650"); await buy.getByRole("button", { name: "Bought" }).click(); await expect(buy).toHaveCount(0); await expect(list.getByText("Bought, ₹650")).toBeVisible();
+  expect(sent(net, "kitchen_bought_v1")).toEqual([{ p_kitchen: "k-1", p_item: "Rice", p_amount: 10, p_unit: "kg", p_paid_paise: 65000, p_shop: "Sharma Kirana" }]);
+  await page.goBack(); await expect(list).toHaveCount(0); await expect(shopRow(page)).toBeVisible();
+});
+test("KD-S2 what does not go through is not lost: the sheet stays with its words", async ({ context, page }) => {
+  let s!: ReturnType<typeof store>; const net = await open(context, page, [], (n) => { s = store(n); s.items.push({ item: "Rice", unit: "kg", pack: 1, vendor: "A" }); s.shops.push("A"); }), good = net.state.answers.kitchen_item_save_v1;
+  await tab(page, "Today"); await expect(shopRow(page)).toContainText("Count the store first"); await shopRow(page).click(); await page.getByRole("button", { name: /^What you buy/ }).click(); await page.getByRole("button", { name: /^Rice In packs/ }).click();
+  const sheet = dlg(page, "Rice"); net.state.answers.kitchen_item_save_v1 = "down"; await sheet.getByLabel("One pack is").fill("25"); await sheet.getByRole("button", { name: "Save" }).click(); await expect(sheet.getByRole("alert")).toHaveText("Could not save. Try again."); await expect(sheet.getByLabel("One pack is")).toHaveValue("25");
+  net.state.answers.kitchen_item_save_v1 = good; await sheet.getByRole("button", { name: "Save" }).click(); await expect(page.getByText("In packs of 25 kg")).toBeVisible();
+  await page.getByRole("button", { name: /^Rice In packs/ }).click(); await sheet.getByRole("button", { name: "Remove" }).click(); await expect(page.getByText("Nothing here yet")).toBeVisible(); expect(s.items).toEqual([]);
+  await page.getByRole("button", { name: "Back", exact: true }).click(); await expect(dlg(page, "What you buy")).toHaveCount(0); await expect(shopRow(page)).toContainText("Write down what you buy, once");
+});
+test("KD-S3 without the server's answer the row is not there; the pages pass the reading check", async ({ context, page }) => {
+  const net = await open(context, page, []); await tab(page, "Today"); await expect(page.getByText("Photo of today's food")).toBeVisible(); await expect(shopRow(page)).toHaveCount(0);
+  const s = store(net); s.items.push({ item: "Rice", unit: "kg", pack: 1, vendor: "A" }); s.shops.push("A"); await page.reload(); await tab(page, "Today"); await shopRow(page).click(); expect(await axeScan(page)).toEqual([]);
+  await page.getByRole("button", { name: /^What you buy/ }).click(); await page.getByRole("button", { name: "Add one" }).click(); await page.waitForTimeout(500); expect(await axeScan(page)).toEqual([]);
+});

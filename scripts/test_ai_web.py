@@ -292,15 +292,45 @@ class Asleep(unittest.TestCase):
         self.assertEqual(run(made, "update order_photos set taken_at = now() - interval '31 days'", "select ai_pack_prune()", final=gone)["n"], [self.PATH])
         self.assertIsNone(run(made, "select ai_pack_prune()", final=gone)["n"])
 
-    def test_the_shopping_sleeps_without_shops_and_a_count_and_is_the_kitchens_own(self):
-        buy = lambda who=COOK: ask(who, f"kitchen_buy_v1('{K}')")
-        shop = [f"insert into kitchen_vendors (id, kitchen_id, name, typed_by) values ('{O}', '{K}', 'Sharma Kirana', '{COOK}')", f"insert into kitchen_items (kitchen_id, item, unit, pack_amount, usual_vendor_id, typed_by) values ('{K}', 'Rice', 'kg', 1, '{O}', '{COOK}')"]
-        count = f"insert into kitchen_stock_counts (kitchen_id, item, amount, unit, counted_at, typed_by) values ('{K}', 'Rice', 2, 'kg', now(), '{COOK}')"
-        self.assertEqual([run(x, buy())["rs"][-1] for x in ([], shop, count)], [None, None, None])
-        r = run(shop, count, f"insert into kitchen_purchases (kitchen_id, vendor_id, item, amount, unit, paid_paise, bought_at, typed_by) values ('{K}', '{O}', 'Rice', 5, 'kg', 30000, now() - interval '1 day', '{COOK}')", order(), AT(6, 13, O), buy())["rs"][0]
-        self.assertEqual((r["items"], len(r["counts"]), r["buys"][0]["vendor"], list(r["orders"].values())), ([{"item": "Rice", "unit": "kg", "pack": 1, "vendor": "Sharma Kirana"}], 1, "Sharma Kirana", [1]))
-        with self.assertRaisesRegex(Exception, "not_staff"):
-            run(shop, count, buy(CUST))
+    BUY = lambda self, who=COOK: ask(who, f"kitchen_buy_v1('{K}')")
+    THING = lambda self, item="Rice", unit="kg", pack="1", shop="Sharma Kirana", who=COOK: ask(who, f"kitchen_item_save_v1('{K}', '{item}', '{unit}', {pack}, '{shop}')")
+    COUNT = lambda self, rows, who=COOK: ask(who, f"kitchen_count_save_v1('{K}', '{json.dumps(rows)}')")
+    BOUGHT = lambda self, item="Rice", amount="6", unit="kg", paid=39000, shop="Sharma Kirana", who=COOK: ask(who, f"kitchen_bought_v1('{K}', '{item}', {amount}, '{unit}', {paid}, '{shop}')")
+
+    def test_the_kitchen_types_in_what_it_buys_counts_it_and_buys_it(self):
+        self.assertEqual([run(self.BUY())["rs"][0][x] for x in ("items", "shops", "counts", "buys")], [[], [], [], []])
+        r = run(self.THING(), self.THING("  Green   chilli ", "g", "250", "Green Park Sabzi"), self.COUNT([{"item": "Rice", "amount": 2, "unit": "kg"}, {"item": "green chilli", "amount": 0.5, "unit": "kg"}, {"item": "Gone", "amount": 1, "unit": "kg"}]), self.BOUGHT(), self.BOUGHT(), order(), AT(6, 13, O), self.BUY())["rs"]
+        self.assertEqual(r[:5], [{"ok": True}] * 5)
+        b = r[5]
+        self.assertEqual((b["items"], b["shops"]), ([{"item": "Rice", "unit": "kg", "pack": 1, "vendor": "Sharma Kirana"}, {"item": "Green chilli", "unit": "g", "pack": 250, "vendor": "Green Park Sabzi"}], ["Sharma Kirana", "Green Park Sabzi"]))
+        self.assertEqual(sorted((c["item"], c["amount"], c["unit"]) for c in b["counts"]), [("Green chilli", 0.5, "kg"), ("Rice", 2, "kg")])
+        self.assertEqual([(x["vendor"], x["item"], x["amount"], x["paidPaise"]) for x in b["buys"]], [("Sharma Kirana", "Rice", 6, 39000)])   # the same tap twice is one purchase
+        self.assertEqual(list(b["orders"].values()), [1])
+
+    def test_a_thing_changes_under_its_name_and_goes_and_a_shop_is_one_shop_however_it_is_written(self):
+        r = run(self.THING(), self.THING("RICE", "kg", "5", "sharma  kirana"), self.BUY(), ask(COOK, f"kitchen_item_remove_v1('{K}', 'rice')"), self.BUY())["rs"]
+        self.assertEqual((r[2]["items"], r[2]["shops"]), ([{"item": "Rice", "unit": "kg", "pack": 5, "vendor": "Sharma Kirana"}], ["Sharma Kirana"]))
+        self.assertEqual((r[3], r[4]["items"], r[4]["shops"]), ({"ok": True}, [], ["Sharma Kirana"]))
+
+    def test_a_count_in_kilos_says_nothing_about_pieces(self):
+        r = run(self.THING("Lemon"), self.COUNT([{"item": "Lemon", "amount": 2, "unit": "kg"}]), self.BOUGHT("Lemon"), self.THING("Lemon", "pc", "12"), self.BUY())["rs"][-1]
+        self.assertEqual((r["counts"], r["buys"]), ([], []))
+
+    def test_what_makes_no_sense_is_refused_and_a_count_is_whole_or_nothing(self):
+        r = run(self.THING(""), self.THING(pack="0"), self.THING(pack="'NaN'"), self.THING("Egg", "pc", "1.5"), self.THING("Egg", "dozen"), self.THING(shop=" "), self.BOUGHT())["rs"]
+        self.assertEqual([x["error"] for x in r], ["name", "pack", "pack", "pack", "pack", "shop", "gone"])
+        r = run(self.THING(), self.COUNT([{"item": "Rice", "amount": 1, "unit": "kg"}, {"item": "Rice", "amount": -1, "unit": "kg"}]), self.COUNT([{"item": "Rice", "amount": 1, "unit": "l"}]), self.COUNT([{"item": "Rice", "amount": "2", "unit": "kg"}]), self.COUNT([]), self.BOUGHT(amount="0"), self.BOUGHT(paid=0), self.BOUGHT(unit="pc"), self.BUY())["rs"]
+        self.assertEqual([x["error"] for x in r[1:8]], ["count", "count", "count", "rows", "amount", "paid", "amount"])
+        self.assertEqual((r[8]["counts"], r[8]["buys"]), ([], []))
+
+    def test_nobody_else_sees_or_writes_it(self):
+        for who in (CUST, RIDER):
+            r = run(self.THING(who=who), self.COUNT([{"item": "Rice", "amount": 1, "unit": "kg"}], who), self.BOUGHT(who=who), ask(who, f"kitchen_item_remove_v1('{K}', 'Rice')"))["rs"]
+            self.assertEqual([x["error"] for x in r], ["not_allowed"] * 4)
+            with self.assertRaisesRegex(Exception, "not_staff"):
+                run(self.THING(), self.BUY(who))
+        with self.assertRaisesRegex(Exception, "permission denied"):
+            run(ask(COOK, f"ai_shop('{K}', 'x')"))
 
 
 if __name__ == "__main__":

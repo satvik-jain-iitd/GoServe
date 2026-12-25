@@ -270,3 +270,21 @@ button.ks-tick { cursor: pointer; }
 .ks-heard small { display: block; font-size: 15px; line-height: 20px; color: var(--gs-text-muted); }
 .ks-heard b { display: block; font-size: 22px; font-weight: 800; line-height: 29px; }
 .ks-shop .ks-row { grid-template-columns: 1fr auto; }
+/* CR-0191: what the kitchen buys, the count of its store, what was bought */
+.ks-things { display: contents; }
+button.ks-row.bare { text-align: left; }
+.ks-shop button.ks-row > svg { color: var(--md-on-background); }
+.ks-list.ks-end { margin-top: 26px; }
+.ks-first { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 24px; text-align: center; }
+.ks-first b { font-size: 20px; line-height: 27px; }
+.ks-first span { font-size: 16px; line-height: 22px; color: var(--gs-text-muted); }
+.ks-form { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 18px; }
+.af.ks-pack { grid-template-columns: 84px 1fr; align-items: end; gap: 12px; }
+.ks-pack .af > label { white-space: nowrap; }
+.ks-pack .af-in > input { height: 46px; font-weight: 700; }
+.ks-pack .as-bar.slim { height: 48px; margin: 0; }
+.ks-have { display: grid; grid-template-columns: auto 34px; gap: 8px; align-items: center; font-size: 17px; font-weight: 600; }
+.ks-have input { box-sizing: border-box; width: 84px; height: 44px; margin: 0; padding: 0 12px; border: 1px solid #45654e; border-radius: 6px; background: transparent; color: var(--md-on-background); font: inherit; font-weight: 700; text-align: right; }
+.ks-have input:focus { outline: 0; box-shadow: inset 0 0 0 1px #45654e; }
+[data-theme="night"] .ks-have input { border-color: #7c89a6; background: #0b1220; color-scheme: dark; }
+[data-theme="night"] .ks-have input:focus { border-color: #ffde59; box-shadow: inset 0 0 0 1px #ffde59; }

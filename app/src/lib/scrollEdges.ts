@@ -131,7 +131,7 @@ function mark() {
     if (el.hasAttribute("data-more") !== s.more) el.toggleAttribute("data-more", s.more);
   }
   const night = document.documentElement.getAttribute("data-theme") === "night";
-  const modal = document.querySelector('[aria-modal="true"], .ui-sheet-back');
+  const top1 = [...document.querySelectorAll('[aria-modal="true"], .ui-sheet-back')].filter((e) => e.getClientRects().length > 0).at(-1), modal = top1?.closest(".ui-sheet-back") ?? top1;   // the one on top: a sheet over a page that is itself a dialog
   if (rescan) { known = boxes(); rescan = false; }
   const found = new Set(known.filter((b) => b.isConnected && b.getAttribute("data-cue") !== "off").filter((b) => !(modal && !modal.contains(b)) && !b.closest('[aria-hidden="true"], [inert]')));
   for (const b of [...cues.keys()]) if (!found.has(b) || !b.isConnected) drop(b);
