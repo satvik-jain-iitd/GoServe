@@ -21,9 +21,6 @@ test("S2 the rider app, the ops app and the customer app each open on their own 
   await expect(page.getByRole("heading", { name: "Pick up", exact: true })).toBeVisible();   // H11: the Job tab with a delivery in hand (story 1441, board RP3)
   await expect(page.getByRole("button", { name: "Pick up 0f0f" })).toBeVisible();
   await expect(page).toHaveTitle("GoServe Rider");
-  await page.goto("/ops/");
-  await expect(page.getByRole("heading", { name: "Ops", exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("GoServe Ops");
   await page.goto("/customer/");
   await expect(page.getByRole("heading", { name: "Your order", exact: true })).toBeVisible();   // the session has an open order, so the customer app resumes it
   await expect(page.getByRole("navigation", { name: "Screen" })).toHaveCount(0);
@@ -39,7 +36,7 @@ test("S2 the demo console at / is unchanged: five tabs and the demo tools", asyn
 
 test("S2 each app points to its own manifest, with its own name, install identity and scope", async ({ page, context }) => {
   await setup(context, page);
-  for (const [path, role, name] of [["/kitchen/", "kitchen", "GoServe Kitchen"], ["/rider/", "rider", "GoServe Rider"], ["/ops/", "ops", "GoServe Ops"], ["/customer/", "customer", "GoServe"], ["/admin/", "admin", "GoServe Admin"]]) {
+  for (const [path, role, name] of [["/kitchen/", "kitchen", "GoServe Kitchen"], ["/rider/", "rider", "GoServe Rider"], ["/customer/", "customer", "GoServe"], ["/admin/", "admin", "GoServe Admin"]]) {
     await page.goto(path);
     const href = await page.locator("link[rel=manifest]").getAttribute("href");
     expect(href).toBe(`/manifests/${role}.webmanifest`);
@@ -78,7 +75,7 @@ test("S1 one device: a tap in the kitchen app reaches the order the customer app
 // The install bug of 22 Oct 2026: Add to Home Screen opened the domain, not /customer/. Chrome reads the manifest from the first HTML it gets,
 // so every role page must already carry its own manifest link before any script runs. These tests read the raw HTML, as the browser first sees it.
 test("S2 the first HTML of each role page already links its own manifest and title (no script needed)", async ({ request }) => {
-  for (const [path, role, title] of [["/customer/", "customer", "GoServe"], ["/kitchen/", "kitchen", "GoServe Kitchen"], ["/rider/", "rider", "GoServe Rider"], ["/ops/", "ops", "GoServe Ops"], ["/admin/", "admin", "GoServe Admin"]]) {
+  for (const [path, role, title] of [["/customer/", "customer", "GoServe"], ["/kitchen/", "kitchen", "GoServe Kitchen"], ["/rider/", "rider", "GoServe Rider"], ["/admin/", "admin", "GoServe Admin"]]) {
     const html = await (await request.get(path)).text();
     expect(html, path).toContain(`href="/manifests/${role}.webmanifest"`);
     expect(html, path).not.toContain('href="/manifest.webmanifest"');   // the default manifest would install the domain
@@ -106,7 +103,7 @@ test("S2 once the service worker is in charge, a role page still gets its own ma
 });
 
 test("S2 each role page uses its own tab icon and iPhone home-screen icon", async ({ request }) => {
-  for (const role of ["customer", "kitchen", "rider", "ops", "admin"]) {
+  for (const role of ["customer", "kitchen", "rider", "admin"]) {
     const html = await (await request.get(`/${role}/`)).text();
     expect(html, role).toContain(`<link rel="apple-touch-icon" href="/icons/${role}-192.png"`);
     expect(html, role).toContain(`<link rel="icon" href="/icons/${role}-192.png"`);

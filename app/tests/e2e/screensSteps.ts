@@ -121,23 +121,15 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: "Add a kitchen" }).click();
     await expect(page.getByLabel("Kitchen name")).toBeVisible(); },
-  // Story 1052: the boards A11 and A12 with their own data (a kitchen in the sample town). The clock is fixed, so the row says "set 27 Oct" where the board says "set 6 Nov".
-  "kitchen-pin": async (context, page, path) => {   // board A12: the kitchen's place on the shared map, Save location
+  "kitchen-pin": async (context, page, path) => {   // CR-0131: the kitchen's place and its reach on one map
     const net = await setup(context, page); net.state.admin = true;
-    net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
-    await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.5377, longitude: 77.2532 });
     await page.goto(path); await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: "Add a kitchen" }).click();
-    await page.getByLabel("Kitchen name").fill("Sampletown chhole bhature"); await page.getByLabel("Pin codes").fill("900001");
-    await page.locator(".ui-locrow").click(); await page.getByRole("button", { name: "Current Location" }).click();
-    await expect(page.getByRole("button", { name: "Save location" })).toBeEnabled(); },   // story 1500: no lookup at rest, so no "Inside <pin>" line
-  "add-kitchen-location": async (context, page, path) => {   // board A11: the Add a kitchen form with the Location row filled
+    await page.getByRole("button", { name: /^Set the place/ }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 10_000 }); },
+  "add-kitchen-location": async (context, page, path) => {   // CR-0130: the form with its place set
     await STEPS["kitchen-pin"](context, page, path);
-    await page.getByRole("button", { name: "Save location" }).click();
-    await expect(page.getByRole("region", { name: "Pin map" })).toHaveCount(0);   // story 1500: Save location looks the address up first; the form is typed in after the map closed
-    await page.getByLabel("Address").fill("Sample lane, near bus stand"); await page.getByLabel("Phone").fill("9876500011");
-    await page.getByLabel("Opens at").fill("11:00"); await page.getByLabel("Closes at").fill("22:00");
-    await expect(page.locator(".ui-locrow")).toContainText("Sample Garden Colony, Sample Road"); await page.getByRole("heading", { name: "Add a kitchen" }).click(); },   // a click on the title takes the focus off Closes at: no ring in the picture
+    await page.getByRole("button", { name: "Save" }).click(); await expect(page.getByText(/^Up to 3 km/)).toBeVisible(); },
   // Story 1053: the boards T4 and T5 with their own words (Rahul, 1.2 km, 20 sec ago). The clock is fixed at NINE, so the door time is the test's, not the board's 8:12 pm.
   "tracker-rider-row": async (context, page, path) => {   // board T4: On the way with the rider row, no map in the page
     const net = await setup(context, page, [order("out_for_delivery", new Date(NINE.getTime() - 60_000).toISOString())]);   //
@@ -204,22 +196,18 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.addresses = BOARD_ROWS;   // CR-0096: the two last used, then View all 5
     await page.addInitScript(() => { Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: "denied" }) }, configurable: true }); });
     await page.goto(path); await expect(page.getByRole("dialog", { name: "Where to bring your food?" })).toBeVisible(); },
-  "add-dish": async (context, page, path) => {   // story 923: the admin's Add dish form
+  "add-dish": async (context, page, path) => {   // CR-0132
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
-  "kitchen-dishes": async (context, page, path) => {   // story 1899: the admin's open kitchen with its dish rows (no baseline; the card-inset sweep adds it)
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Menu/ }).click(); await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
+  "dish-edit": async (context, page, path) => {   // CR-0132
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await expect(page.getByRole("button", { name: "Edit Butter Chicken" })).toBeVisible(); },
-  "dish-edit": async (context, page, path) => {   // story 936: the Edit dish sheet, board M2-DishEdit
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Menu/ }).click(); await page.getByRole("button", { name: /^Butter Chicken/ }).click(); await expect(page.getByText("Delete this dish")).toBeVisible(); },
+  "edit-kitchen": async (context, page, path) => {   // CR-0130
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Edit Butter Chicken" }).click(); await expect(page.getByRole("dialog", { name: "Edit Butter Chicken" })).toBeVisible(); },
-  "edit-kitchen": async (context, page, path) => {   // story #990: the Edit details sheet, board K-EditKitchen
-    const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Edit details" }).click(); await expect(page.getByRole("dialog", { name: "Edit Hauz Khas Kitchen" })).toBeVisible(); },
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Details/ }).click(); await expect(page.getByLabel("Kitchen name")).toHaveValue("Hauz Khas Kitchen"); },
   "deliver-to": async (context, page, path) => {   // story #976: the Deliver to page, board C2-AddressSheet
     const net = await setup(context, page, [], { pin: null }); net.state.addresses = [
       { id: "h1", label: "Home", address: "Z-4, Green Park Extension, New Delhi", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" },
@@ -282,14 +270,13 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await STEPS["pin-map"](context, page, path);
     await page.getByRole("button", { name: "Confirm & proceed" }).click();
     await expect(page.getByRole("dialog", { name: "Address details" })).toBeVisible(); },
-  "remove-kitchen": async (context, page, path) => {   // story 955: the danger sheet, board D1-RemoveKitchen
+  "remove-kitchen": async (context, page, path) => {   // CR-0133
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("region", { name: "Leaving GoServe" }).getByRole("button", { name: /Remove this kitchen/ }).click();
-    await expect(page.getByRole("dialog", { name: /^Remove / })).toBeVisible(); },
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Remove this kitchen/ }).click(); await expect(page.getByRole("dialog", { name: /^Remove / })).toBeVisible(); },
   "clear-everything": async (context, page, path) => {   // story 955: the danger sheet, board D2-ClearEverything
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await openSetting(page, "Simulator"); await page.getByRole("button", { name: "Clear everything" }).click();
+    await openSetting(page, "Simulator"); await page.getByRole("button", { name: /^Clear everything/ }).click();
     await expect(page.getByRole("dialog", { name: "Clear everything?" })).toBeVisible(); },
   "order-decline": async (context, page, path) => {   // CR-0108
     const net = await setup(context, page, [order("placed")]); net.state.kitchen = "k-1"; await page.goto(path);

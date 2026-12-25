@@ -14,7 +14,7 @@ const colours = new Set<string>(
 describe("orientation", () => {
   it("the console and every role app ask for portrait", () => {
     expect(manifest.orientation).toBe("portrait");
-    for (const r of ["customer", "kitchen", "rider", "ops", "admin"] as const) expect(roleManifest(r).orientation).toBe("portrait");
+    for (const r of ["customer", "kitchen", "rider", "admin"] as const) expect(roleManifest(r).orientation).toBe("portrait");
   });
 });
 

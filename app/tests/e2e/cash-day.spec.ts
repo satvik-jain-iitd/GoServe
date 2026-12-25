@@ -61,10 +61,10 @@ test("S3 cash from an older day that was never handed over is in the sum the coo
   await page.goto("/kitchen/");
   await tab(page, "Today").click();
   const row = page.getByRole("button", { name: /Cash from Amit/ });
-  await expect(row).toContainText("₹1280 to hand over");
+  await expect(row).toContainText("₹1,280 to hand over");
   await row.click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toContainText("₹1280");
+  await expect(sheet).toContainText("₹1,280");
   await sheet.getByRole("button", { name: "Not now" }).click();   // a No sends nothing
   await page.waitForTimeout(300);
   expect(net.calls.rpc.filter((c) => c.name === "kitchen_handover_v2")).toHaveLength(0);

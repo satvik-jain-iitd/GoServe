@@ -21,17 +21,6 @@ test("S2 the photo credit is not on the menu row, and the dish sheet carries the
   await expect(page.getByText("Photo: Wikimedia Commons, CC BY-SA 4.0", { exact: true })).toBeVisible();
 });
 
-test("S4 the admin Numbers tiles keep their own class and the menu keeps the grid", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.admin = true;
-  net.state.numbers = [{ day: "2026-10-23", kitchen_id: "k-1", kitchen_name: "Hauz Khas Kitchen", orders: 5, delivered: 3, cancelled: 1, cash_paise: 90000 }];
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "Numbers", exact: true }).click();
-  const tile = page.getByTestId("tile-orders");
-  await expect(tile).toBeVisible();
-  expect(await tile.evaluate((el) => ({ cls: el.className, dir: getComputedStyle(el).flexDirection }))).toEqual({ cls: "ui-stat", dir: "column" });
-});
-
 test("S4 (#292) a CC BY photo names its title and creator and the licence links to Creative Commons", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = [{ ...DISH, image_credit: '"Masala dosa" by Jane Doe, CC BY 2.0' }];

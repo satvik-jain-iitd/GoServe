@@ -38,16 +38,8 @@ test("shared Sheet: head Close is a link (no border, no background, underline, b
   expect(m.w).toBeGreaterThanOrEqual(44); expect(m.h).toBeGreaterThanOrEqual(44);
 });
 
-test("DangerSheet (named exception): the head control is an icon-only 44 px round cross, never a word button", async ({ page, context }) => {
-  const sheet = await danger(page, context);
-  const m = await sheet.evaluate((s) => { const b = s.querySelector(".ui-danger-head button")!, r = b.getBoundingClientRect(); return { text: b.textContent?.trim(), svg: !!b.querySelector("svg"), w: r.width, h: r.height, radius: getComputedStyle(b).borderTopLeftRadius }; });
-  expect(m.text).toBe(""); expect(m.svg).toBe(true);
-  expect(Math.round(m.w)).toBe(44); expect(Math.round(m.h)).toBe(44);
-  expect(parseFloat(m.radius)).toBeGreaterThanOrEqual(22);
-});
-
 test("guard: a head control that says Close is always the link", async ({ page, context }) => {
-  for (const open of [demo, danger]) {
+  for (const open of [demo]) {
     const sheet = await open(page, context);
     const bad = await sheet.evaluate((s) => [...s.querySelectorAll(".ui-sheet-head button, .ui-danger-head button")].filter((b) => /close/i.test(b.textContent ?? "") && !b.classList.contains("ui-link")).length);
     expect(bad).toBe(0);

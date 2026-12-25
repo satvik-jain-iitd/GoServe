@@ -19,16 +19,3 @@ test("S2 the address details on the map show the grey 123456 hint when the map g
   await expect(page.getByLabel("Pin code")).toHaveAttribute("placeholder", "e.g. 123456");
 });
 
-test("S3 the admin pin code boxes (Add kitchen, Edit kitchen) show 123456 too", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.admin = true;
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "City", exact: true }).click();
-  await page.getByRole("button", { name: "+ Add a kitchen" }).click();
-  await expect(page.getByLabel("Pin codes")).toHaveAttribute("placeholder", /^123456/);
-  await page.getByRole("button", { name: "Back to city" }).click();
-  await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
-  await page.getByLabel(/^Pin codes/).fill("");
-  await expect(page.getByLabel(/^Pin codes/)).toHaveAttribute("placeholder", /^123456/);
-});

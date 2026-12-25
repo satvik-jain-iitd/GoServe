@@ -40,10 +40,10 @@ test("S4 the welcome screen on a very short window gives way in its photo, so it
   expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(false);
 });
 
-test("S5 the demo console and the ops page, which are not framed phone screens, scroll inside their own box", async ({ page, context }) => {
+test("S5 the demo console, which is not a framed phone screen, scrolls inside its own box", async ({ page, context }) => {
   await page.setViewportSize({ width: 412, height: 500 });
   await setup(context, page);
-  for (const path of ["/console/", "/ops/"]) {
+  for (const path of ["/console/"]) {
     await page.goto(path);
     const shell = page.locator(".shell").first();
     await expect(shell).toBeVisible();

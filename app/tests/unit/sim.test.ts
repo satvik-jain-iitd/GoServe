@@ -1,6 +1,6 @@
 // Story H7 (#190): the admin Simulator tab talks to n8n GS MAIN 30 (webhook gs-sim) with the simulator token, never to the database.
 import { describe, expect, it, vi } from "vitest";
-import { CLEAR_WORD, KNOB_DEFAULTS, SEED_DEFAULTS, callSim, clearAll, clearShown, groupLine, SimError, tickLine } from "../../src/lib/sim";
+import { CLEAR_WORD, KNOB_DEFAULTS, SEED_DEFAULTS, callSim, clearAll, clearShown, SimError, tickLine } from "../../src/lib/sim";
 
 const deps = (res: () => Promise<Response>, seen: { url?: string; init?: RequestInit } = {}) => ({
   url: "https://n8n.test/webhook/gs-sim", token: async () => "aaa.bbb.ccc",
@@ -46,10 +46,6 @@ describe("the two seed groups", () => {
     expect(JSON.parse(seen.init?.body as string)).toEqual({ action: "seed_kitchens" });
     await callSim("seed_riders", { riders_per_kitchen: 3, online_pct: 70 }, deps(json(200, { ok: true, riders: 30 }), seen));
     expect(JSON.parse(seen.init?.body as string)).toEqual({ action: "seed_riders", riders_per_kitchen: 3, online_pct: 70 });
-  });
-  it("a group line says how many are synthetic and how many are real", () => {
-    expect(groupLine(10, 6)).toBe("10 synthetic · 6 real");
-    expect(groupLine(undefined, undefined)).toBe("0 synthetic · 0 real");
   });
 });
 

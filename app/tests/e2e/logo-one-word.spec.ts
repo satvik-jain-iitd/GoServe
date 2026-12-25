@@ -13,13 +13,3 @@ const centre = (page: Page, kicker: string) => page.evaluate((k) => {
 
 test.use({ viewport: { width: 390, height: 844 } });
 // The customer app and the staff sign-in carry no logo since CR-0079: it stands in the opening alone (tests/unit/start.test.ts, tests/e2e/locked/other-moments.spec.ts).
-test("L2 the admin landing is centred too", async ({ page, context }) => {
-  await setup(context, page, [], { guest: true });
-  await page.goto("/admin/");
-  await expect(page.locator("img.ui-lockup")).toBeVisible();
-  const m = await centre(page, "Admin · the city in one hand");
-  expect(m.natural).toEqual([1477, 246]);
-  expect(Math.abs(m.logoGap)).toBeLessThan(2);
-  expect(Math.abs(m.textGap)).toBeLessThan(2);
-});
-

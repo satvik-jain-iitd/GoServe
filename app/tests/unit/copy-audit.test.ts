@@ -34,9 +34,9 @@ describe("story #1044: the removed texts stay removed", () => {
     expect(hits(/textTransform:\s*["']uppercase["']/)).toEqual([]);
   });
 
-  it("every pin code placeholder is 123456 (owner, 8 Nov 2026), never 000000", () => {
+  it("no pin code placeholder is 000000 (owner, 8 Nov 2026); the kitchen form shows 110016, as in the approved drawing ad-060", () => {
     expect(hits(/placeholder=["{][^>]*000000/)).toEqual([]);
-    expect(hits('placeholder="123456, 123457"')).toEqual(["src/screens/AdminCity.tsx"]);
+    expect(hits('label="Pin codes" placeholder="110016"')).toEqual(["src/screens/AdminKitchen.tsx"]);
   });
 
   it("a phone number shows as 10 digits together, with the country code in front", () => {

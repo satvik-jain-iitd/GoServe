@@ -3,8 +3,7 @@ import { test, expect } from "@playwright/test";
 import { NINE, STEPS, screens } from "./screensSteps";
 
 const MIN = 12;
-const EXTRA = [{ name: "kitchen-dishes", path: "/admin/", width: 412, height: 915, step: "kitchen-dishes" }];   // screens with no baseline that still hold card boxes
-for (const s of [...screens, ...EXTRA]) {
+for (const s of screens.filter((x) => x.path !== "/admin/")) {   // the admin app is held box by box by locked/admin.spec.ts
   test(`card boxes on ${s.name} keep their content ${MIN} px inside`, async ({ page, context }) => {
     await page.clock.install({ time: NINE });
     await page.setViewportSize({ width: s.width, height: s.height });

@@ -23,15 +23,6 @@ const OFF = { id: "k-1", name: "Tau Ka Dhaba", address: "C-4, Hauz Khas", phone:
 
 const APPS: Record<string, (context: BrowserContext, page: Page) => Promise<void>> = {
   customer: async (context, page) => { await setup(context, page, [order("placed")]); await page.goto("/customer/"); await expect(page.getByRole("button", { name: "Cancel order" })).toBeVisible(); },
-  admin: async (context, page) => {
-    const net = await setup(context, page);
-    net.state.admin = true;
-    net.state.kitchens = [OFF];
-    await page.goto("/admin/");
-    await page.getByRole("button", { name: "City", exact: true }).click();
-    await page.getByRole("button", { name: /^Open kitchen Tau Ka Dhaba/ }).click();
-    await expect(page.getByRole("button", { name: "Turn kitchen back on" })).toBeVisible();
-  },
 };
 
 const read = (page: Page) => page.evaluate(() => {

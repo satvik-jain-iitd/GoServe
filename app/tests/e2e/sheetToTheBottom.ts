@@ -47,7 +47,7 @@ const admin = async (page: Page, context: BrowserContext, tab: string) => {
   const net = await setup(context, page); net.state.admin = true; net.state.kitchens = [KITCHEN];
   await page.goto("/admin/");
   if (tab === "Simulator") await openSetting(page, "Simulator"); else await page.getByRole("button", { name: tab, exact: true }).click();
-  if (tab === "City") await page.getByRole("button", { name: /^Open kitchen Sample Kitchen/ }).click();
+  if (tab === "City") await page.getByRole("button", { name: /^Sample Kitchen/ }).click();
 };
 const kitchen = async (page: Page, context: BrowserContext, path: string) => {
   const net = await setup(context, page, [order(path === "/kitchen/" ? "placed" : "accepted")]); net.state.kitchen = "k-1";
@@ -80,10 +80,8 @@ const SHEETS: [string, Open, string | RegExp, string?][] = [
   ["Cancel this order? (customer)", async (p, c) => { await customer(p, c, [order("placed", "2020-01-01T10:01:00Z")]); await p.getByRole("button", { name: "Cancel order" }).click(); }, "Cancel this order?"],
   ["Decline an order (kitchen)", async (p, c) => { await kitchen(p, c, "/kitchen/"); await p.getByRole("button", { name: "Decline 0f0f" }).click(); }, "Decline order 0f0f"],
   ["Feedback (console)", async (p, c) => { await kitchen(p, c, "/console/"); await p.getByRole("button", { name: "Feedback" }).click(); }, "Feedback"],
-  ["Remove a kitchen (admin)", async (p, c) => { await admin(p, c, "City"); await p.getByRole("region", { name: "Leaving GoServe" }).getByRole("button", { name: /Remove this kitchen/ }).click(); }, /^Remove /],
-  ["Edit a kitchen (admin)", async (p, c) => { await admin(p, c, "City"); await p.getByRole("button", { name: "Edit details" }).click(); }, "Edit Sample Kitchen"],
-  ["Edit a dish (admin)", async (p, c) => { await admin(p, c, "City"); await p.getByRole("button", { name: /^Edit Butter Chicken/ }).click(); }, "Edit Butter Chicken"],
-  ["Clear everything? (admin)", async (p, c) => { await admin(p, c, "Simulator"); await p.getByRole("button", { name: "Clear everything" }).click(); }, "Clear everything?"],
+  ["Remove a kitchen (admin)", async (p, c) => { await admin(p, c, "City"); await p.getByRole("button", { name: /^Remove this kitchen/ }).click(); }, /^Remove /],
+  ["Clear everything? (admin)", async (p, c) => { await admin(p, c, "Simulator"); await p.getByRole("button", { name: /^Clear everything/ }).click(); }, "Clear everything?"],
   ["the demo sheet (styleguide)", async (p) => { await p.goto("/styleguide/"); await p.getByRole("button", { name: "Open sheet" }).click(); }, "Demo sheet"],
 ];
 

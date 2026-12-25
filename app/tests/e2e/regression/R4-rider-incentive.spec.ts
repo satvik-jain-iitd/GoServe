@@ -11,7 +11,8 @@ test("TC R4.1 the admin turns the incentive on at ₹10; on a small phone the ri
   await page.goto("/admin/");
   await openSetting(page, "Rider app");
   await page.getByRole("switch", { name: /^Incentive/ }).click();
-  await expect(page.getByTestId("incentive-amount")).toHaveText("₹10");
+  await expect(page.getByLabel("For each delivery")).toHaveValue("₹10");
+  await expect.poll(() => net.state.incentiveSets.length).toBe(1);
   net.state.incentive = { ...net.state.incentive, log: [{ at: new Date(Date.now() - 60_000).toISOString(), on: true, amount_paise: 1000 }] };
   await page.goto("/rider/");
   await page.getByRole("button", { name: "Today", exact: true }).click();

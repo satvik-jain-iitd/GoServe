@@ -17,7 +17,8 @@ export function signOutScope() {
     const scopes = await watch(context);
     await page.goto("/admin/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("region", { name: "You" }).getByRole("button", { name: /Sign out/ }).click();
+    await page.getByRole("button", { name: /^Sign out/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
     await expect.poll(() => scopes).toEqual(["local"]);
   });
 

@@ -5,9 +5,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const dir = resolve(import.meta.dirname, "../e2e/locked");
-const BUILT = /^(an-|v3-|mm-0(0|1|2)|so-02|zp-01|zp-02|zp-03[0-3]|ph-c-(002|food|foot)|ai-c-(why|cancel|feedback|love|photo|you|data)|kd-|mm-04|mm-05[01]|ai-k-said|ph-k-veg|rd-|ph-r-loc)/;   // stages 2 to 6: from the opening to what is asked after the meal, the kitchen, the rider
+const BUILT = /^(an-|v3-|mm-0(0|1|2)|so-02|zp-01|zp-02|zp-03[0-3]|ph-c-(002|food|foot)|ai-c-(why|cancel|feedback|love|photo|you|data)|kd-|mm-04|mm-05[01]|ai-k-said|ph-k-veg|rd-|ph-r-loc|ad-|mm-054|mm-055|mm-056|mm-068|so-058l|so-074|ai-a-(settings|orders|said|photo|back|call|numbers))/;   // stages 2 to 7: from the opening to what is asked after the meal, the kitchen, the rider
 const REASON: [RegExp, string][] = [
   [/^an-/, "stills of the opening film; tests/unit/start.test.ts holds its numbers"],
+  [/^ai-a-orders-/, "ad-054 with one row for a wrong pin, which comes with stage 9; ad-054 holds the page until then"],
 ];
 const names = readdirSync(resolve(dir, "refs")).flatMap((f) => Object.keys(JSON.parse(readFileSync(resolve(dir, "refs", f), "utf8")) as object));
 const checks = readdirSync(dir).filter((f) => f.endsWith(".spec.ts")).map((f) => readFileSync(resolve(dir, f), "utf8")).join("\n");

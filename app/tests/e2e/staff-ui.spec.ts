@@ -40,18 +40,3 @@ test("S2 no phone, no call link", async ({ page, context }) => {
   await expect(page.getByRole("link", { name: /^Call/ })).toHaveCount(0);
 });
 
-test("S3 the admin Numbers tab has the day tiles and one row per kitchen", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.admin = true;
-  net.state.numbers = [
-    { day: "2026-10-23", kitchen_id: "k-1", kitchen_name: "Hauz Khas Kitchen", orders: 5, delivered: 3, cancelled: 1, cash_paise: 90000 },
-    { day: "2026-10-23", kitchen_id: "k-2", kitchen_name: "Rohini Kitchen", orders: 2, delivered: 2, cancelled: 0, cash_paise: 40000 },
-  ];
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "Numbers", exact: true }).click();   // H12: board A8, tiles then rows
-  for (const id of ["tile-orders", "tile-delivered", "tile-cash", "tile-kitchens"]) await expect(page.getByTestId(id)).toBeVisible();
-  const rows = page.getByRole("region", { name: "Per kitchen" }).locator(".ui-row");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText("₹900");
-});
-

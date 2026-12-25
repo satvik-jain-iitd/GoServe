@@ -77,45 +77,6 @@ test("AC-4 Rider Collect payment: To collect 200; an order placed at fee 0 colle
   }
 });
 
-const adminSlip = async (context: BrowserContext, page: Page, row: object) => {
-  const net = await setup(context, page, [{ ...row, customer_name: "Asha", customer_phone: "9000000000" }]);
-  net.state.admin = true;
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: /^Open order 0f0f0f0f/ }).click();
-  return page.locator(".ui-slip").first();
-};
-const deliveryRow = (slip: ReturnType<Page["locator"]>) => slip.locator(".ui-slip-lines").getByText("Delivery", { exact: true }).locator("..").locator("span").last();
-
-test("AC-5 Admin One order: Delivery 20, Cash at door 200, and the lines add up to it", async ({ page, context }) => {
-  const slip = await adminSlip(context, page, withFee(order("preparing"), 2000));
-  await expect(deliveryRow(slip)).toHaveText("₹20");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹200");
-  const parts = await slip.locator(".ui-slip-lines :scope > div span:last-child, .ui-slip-lines > div span:last-child").allTextContents();
-  expect(parts.map(rupees).reduce((n, v) => n + v, 0)).toBe(200);
-});
-
-test("AC-6 and story 780 Admin One order: with a bill and a fee of 0 it says Delivery Free", async ({ page, context }) => {
-  const slip = await adminSlip(context, page, withFee(order("preparing"), 0));
-  await expect(deliveryRow(slip)).toHaveText("Free");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹180");
-});
-
-test("story 780 Admin One order: an order with no bill prints no Delivery line, only its own total", async ({ page, context }) => {
-  const slip = await adminSlip(context, page, { ...order("preparing"), total_paise: 18000, items: ITEMS, bill: null });
-  await expect(slip.getByText("Delivery", { exact: true })).toHaveCount(0);
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹180");
-});
-
-test("an old order keeps its own total after the fee is 2000: slip, admin and rider read the stored order, not the setting", async ({ page, context }) => {
-  const net = await setup(context, page, [{ ...withFee(order("preparing"), 0), id: OLD_ID, rider_id: SESSION, customer_name: "Asha", customer_phone: "9000000000" }]);
-  net.state.feePaise = 2000;   // the admin has set the fee since this order was placed
-  net.state.admin = true;
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: /^Open order 0f0f0f0f|^Open order/ }).first().click();
-  const slip = page.locator(".ui-slip").first();
-  await expect(deliveryRow(slip)).toHaveText("Free");
-  await expect(slip.locator(".ui-slip-total span")).toHaveText("₹180");
-});
 
 test("kitchen app: a slip prints no money at all", async ({ page, context }) => {
   const net = await setup(context, page, [withFee(order("placed"), 2000)]);
@@ -125,17 +86,3 @@ test("kitchen app: a slip prints no money at all", async ({ page, context }) => 
   await expect(page.locator("main").getByText("₹")).toHaveCount(0);
 });
 
-test("AC-7 the fee line adds no height at 360x640: the delivered slip and the admin slip scroll the same with a fee of 20 and of 0 (the Delivery row is one row either way)", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  const over = () => page.evaluate(() => Math.max(...Array.from(document.querySelectorAll<HTMLElement>(".ui-scroll, main, body")).map((e) => e.scrollHeight - e.clientHeight)));
-  const heights: number[][] = [];
-  for (const fee of [2000, 0]) {
-    await deliveredSlip(context, page, fee);
-    const d = await over();
-    const adm = await adminSlip(context, page, withFee(order("preparing"), fee));
-    await expect(adm).toBeVisible();
-    heights.push([d, await page.locator(".ui-scroll").first().evaluate((e) => e.scrollHeight - e.clientHeight)]);
-  }
-  expect(Math.abs(heights[0][0] - heights[1][0])).toBeLessThanOrEqual(1);
-  expect(Math.abs(heights[0][1] - heights[1][1])).toBeLessThanOrEqual(1);
-});
