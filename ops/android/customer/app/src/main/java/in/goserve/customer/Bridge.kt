@@ -38,10 +38,10 @@ object Bridge {
         val reply = Consumer<String> { value: String? -> send.accept("$id|${value ?: ""}") }
         val call = msg.substring(bar + 1)
         when (call) {
-            "fcmToken" -> reply.accept(phone.fcmToken())
-            "alertsState" -> reply.accept(phone.alertsState())
-            "locationState" -> reply.accept(phone.locationState())
-            "locationOn" -> reply.accept(phone.locationOn())
+            "fcmToken" -> reply.accept(phone.fcmToken() ?: "")
+            "alertsState" -> reply.accept(phone.alertsState() ?: "")
+            "locationState" -> reply.accept(phone.locationState() ?: "")
+            "locationOn" -> reply.accept(phone.locationOn() ?: "")
             "askLocation" -> phone.askLocation(reply)
             "askAlerts" -> phone.askAlerts(reply)
             "googleSignIn" -> phone.googleSignIn(reply)
