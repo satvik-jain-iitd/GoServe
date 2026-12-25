@@ -40,6 +40,9 @@ export const ICONS = {
   upi: <><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M10.5 17.8h3M10 11l2 2 2-2M12 7v6" /></>,
   up: <path d="M6 15l6-6 6 6" />,
   go: <path d="M9 6l6 6-6 6" />,
+  back: <><path d="M7.500 5.500L4 9l3.500 3.500" /><path d="M4 9h10a5.500 5.500 0 0 1 0 11H8" /></>,
+  copy: <><rect x="8.500" y="8.500" width="11" height="11" rx="1.500" /><path d="M15.500 8.500v-4h-11v11h4" /></>,
+  power: <path d="M12 4v8M7 6.500a7.500 7.500 0 1 0 10 0" />,
 } satisfies Record<string, ReactNode>;
 export type IconName = keyof typeof ICONS;
 

@@ -13,9 +13,9 @@ const day = (iso: string, now: number) => {
   const d = new Date(iso), days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
   return days <= 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString("en-GB", { weekday: "long" });
 };
-const line = (who: string, score: number | null, top?: { reason: string; n: number }, loved = false): string => (score === null ? "No stars yet" : [`${who} ${score.toFixed(1)}`, top && `${top.n} said ${reasonOf(top.reason, loved)[1]}`].filter(Boolean).join(" · "));
+const line = (who: string, score: number | null, top?: { reason: string; n: number }, loved = false): string => (score === null ? "No stars yet" : [`${who} ${score.toFixed(1)}`.trim(), top && `${top.n} said ${reasonOf(top.reason, loved)[1]}`].filter(Boolean).join(" · "));
 export const saidLine = (s: Said): string => line("Food", s.food, s.better[0] ?? s.loved[0], !s.better[0]);
-export const riderSaidLine = (s: RiderSaid): string => line("You", s.rider, s.loved[0] ?? s.better[0], !!s.loved[0]);
+export const riderSaidLine = (s: RiderSaid, who = "You"): string => line(who, s.rider, s.loved[0] ?? s.better[0], !!s.loved[0]);
 type Count = { reason: string; n: number; dish?: string | null; dish_n?: number | null };
 type Quote = { stars: number; words: string; under: string };
 
@@ -42,5 +42,5 @@ function SaidPage({ sub, score, orders, none, better, loved, quotes, lovedFirst,
 }
 export const KitchenSaid = ({ said, now, onBack }: { said: Said; now: number; onBack: () => void }) => <SaidPage sub="The food, last 7 days" score={said.food} orders={said.orders} none="No stars yet. They come after the food is delivered." better={said.better} loved={said.loved} onBack={onBack}
   quotes={said.words.map((w) => ({ stars: w.stars, words: w.words, under: [w.dish, w.reason && reasonOf(w.reason, w.stars === 5)[1], day(w.at, now)].filter(Boolean).join(" · ") }))} />;
-export const RiderSaidPage = ({ said, onBack }: { said: RiderSaid; onBack: () => void }) => <SaidPage lovedFirst sub="You, last 7 days" score={said.rider} orders={said.orders} none="No stars yet. They change once a day, in the morning." better={said.better} loved={said.loved} onBack={onBack}
+export const RiderSaidPage = ({ said, onBack, sub = "You, last 7 days" }: { said: RiderSaid; onBack: () => void; sub?: string }) => <SaidPage lovedFirst sub={sub} score={said.rider} orders={said.orders} none="No stars yet. They change once a day, in the morning." better={said.better} loved={said.loved} onBack={onBack}
   quotes={said.words.map((w) => ({ stars: w.stars, words: w.words, under: w.reasons.map((r) => reasonOf(r, true)[1]).join(" · ") }))} />;

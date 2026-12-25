@@ -44,7 +44,7 @@ const path = window.location.pathname;
 const Internal = styleguideOn(path, import.meta.env.VITE_STYLEGUIDE) ? Styleguide : null;
 const role = roleFromPath(path);
 if (role) document.title = roleTitle(role);
-if (role && role !== "ops") { void startWorker(role); beforeSignOut(() => leavePhone(role)); }   // each app has its own worker, so its alerts carry its own name
+if (role) { void startWorker(role); beforeSignOut(() => leavePhone(role)); }   // each app has its own worker, so its alerts carry its own name
 if (role === "customer") void initAnalytics(import.meta.env);   // story #207: only when VITE_POSTHOG_KEY is set (dev builds)
 
 // Story #740: an error React cannot recover from also reaches PostHog error tracking (dev builds); the console line stays.

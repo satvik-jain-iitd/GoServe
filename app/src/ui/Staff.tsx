@@ -38,6 +38,28 @@ const D = {
   out: <path d="M13 4H6v16h7M10 12h10M16.500 8.500L20 12l-3.500 3.500" />,
   check: <path d="M5 12.500l4.500 4.500L19 7.500" />,
   retry: <><path d="M19.500 13a7.500 7.500 0 1 1-2-6.500L20 9" /><path d="M20 4v5h-5" /></>,
+  hat: <path d="M7 14.500A4 4 0 0 1 7.500 6.500a5 5 0 0 1 9 0A4 4 0 0 1 17 14.500V20H7zM7 17h10" />,
+  place: <><path d="M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21z" /><circle cx="12" cy="10.500" r="2.300" /></>,
+  photo: <><rect x="3.500" y="5" width="17" height="14" rx="1.500" /><circle cx="9" cy="10" r="1.600" /><path d="M4 17l5-4 3.500 3 3-2.500 4.500 4" /></>,
+  lock: <><rect x="5.500" y="10.500" width="13" height="9.500" rx="1.500" /><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500M12 14.500v2" /></>,
+  flask: <path d="M9.500 3.500h5M10.500 3.500v6L5 19a1.200 1.200 0 0 0 1 1.700h12a1.200 1.200 0 0 0 1-1.700l-5.500-9.500v-6M7.500 15h9" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />, down: <path d="M12 5v14M6 13l6 6 6-6" />, more: <path d="M6 9l6 6 6-6" />,
+  copy: <><rect x="8.500" y="8.500" width="11" height="11" rx="1.500" /><path d="M15.500 8.500v-4h-11v11h4" /></>,
+  crown: <path d="M4 18.500h16M4.500 15.500L4 7l4.500 3.500L12 5l3.500 5.500L20 7l-.5 8.500z" />,
+  user: <><circle cx="12" cy="8.500" r="3.500" /><path d="M5 20c0-4 3-6.500 7-6.500s7 2.500 7 6.500" /></>,
+  bike: <><circle cx="6" cy="16" r="3.500" /><circle cx="18" cy="16" r="3.500" /><path d="M6 16l4-7h5l3 7M10 9l3 7h-7M14 6h2.500" /></>,
+  send: <><path d="M20 4L3.500 11l6.500 2.500L12.500 20z" /><path d="M20 4L10 13.500" /></>,
+  box: <><path d="M4 8l8-4 8 4v8l-8 4-8-4z" /><path d="M4 8l8 4 8-4M12 12v8" /></>,
+  bowl: <><path d="M3.500 11h17a8.500 8 0 0 1-17 0zM8 19.500h8" /><path d="M7 8c1-2 3-3 5-3s4 1 5 3" /></>,
+  hot: <><path d="M8 4c-1.500 2 1.500 3 0 5M12 4c-1.500 2 1.500 3 0 5M16 4c-1.500 2 1.500 3 0 5" /><path d="M4 13h16a8 7 0 0 1-16 0z" /></>,
+  base: <><ellipse cx="12" cy="6" rx="7" ry="2.800" /><path d="M5 6v12c0 1.500 3 2.800 7 2.800s7-1.300 7-2.800V6M5 12c0 1.500 3 2.800 7 2.800s7-1.300 7-2.800" /></>,
+  card: <><rect x="3.500" y="6" width="17" height="12" rx="1.500" /><path d="M3.500 10h17" /></>,
+  pulse: <path d="M3 12.500h4l2.500-7 4.500 13 2.500-6H21" />,
+  brain: <><circle cx="6" cy="7" r="2.200" /><circle cx="6" cy="17" r="2.200" /><circle cx="18" cy="12" r="2.200" /><path d="M8 8l8 3M8 16l8-3M6 9.200v5.600" /></>,
+  bag: <path d="M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0" />,
+  bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5" />,
+  back: <><path d="M7.500 5.500L4 9l3.500 3.500" /><path d="M4 9h10a5.500 5.500 0 0 1 0 11H8" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
 };
 export type StaffSign = keyof typeof D;
 export const Sign = ({ name, size = 24, stroke = 1.9 }: { name: StaffSign; size?: number; stroke?: number }) => <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">{D[name]}</svg>;
@@ -80,20 +102,21 @@ export function Slip({ no, time, small, late, part, stamp, items, veg, note, bad
 }
 
 export type Amount = { a: string; under?: string; due?: boolean };
-export function Row({ sign, mark, image, bare, one, title, sub, amount, out, right, onClick, href, away, label }: { sign?: StaffSign; mark?: ReactNode; image?: string | null; bare?: boolean; one?: boolean; title: string; sub?: string; amount?: Amount; out?: boolean; right?: ReactNode; onClick?: () => void; href?: string; away?: boolean; label?: string }) {   // one: the line under the title stays one line
+export function Row({ sign, mark, image, bare, one, tone, danger, end, title, sub, amount, out, right, onClick, href, away, label }: { tone?: "y" | "g"; danger?: boolean | "sign"; end?: ReactNode; sign?: StaffSign; mark?: ReactNode; image?: string | null; bare?: boolean; one?: boolean; title: string; sub?: string; amount?: Amount; out?: boolean; right?: ReactNode; onClick?: () => void; href?: string; away?: boolean; label?: string }) {   // one: the line under the title stays one line. end: what stands before the arrow. tone y: it needs somebody, g: it is done
   const goes = !!(onClick || href);
   const inner = <>
-    {!bare && (image ? <img src={image} alt="" loading="lazy" /> : <span className="pi" aria-hidden="true">{mark ?? (sign && <Sign name={sign} />)}</span>)}
-    <span className="w"><b>{title}</b>{sub && <small>{sub}</small>}</span>
+    {!bare && (image ? <img src={image} alt="" loading="lazy" /> : <span className={["pi", tone, danger && "w"].filter(Boolean).join(" ")} aria-hidden="true">{mark ?? (sign && <Sign name={sign} />)}</span>)}
+    <span className="w"><b className={danger === true ? "danger" : undefined}>{title}</b>{sub && <small>{sub}</small>}</span>
     {amount && <span className="am"><b>{amount.a}</b>{amount.under && <small className={amount.due ? "due" : undefined}>{amount.under}</small>}</span>}
+    {end}
     {right ?? (goes ? <i aria-hidden="true">›</i> : null)}
   </>;
-  const c = ["ks-row", out && "out", bare && "bare", one && "one", amount && (goes ? "sum go" : "sum")].filter(Boolean).join(" ");
+  const c = ["ks-row", out && "out", bare && "bare", one && "one", end && "l", amount && (goes ? "sum go" : "sum")].filter(Boolean).join(" ");
   if (href) return <a className={c} aria-label={label} href={href} {...(away ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>;
   return onClick ? <button type="button" className={c} aria-label={label} onClick={onClick}>{inner}</button> : <div className={c}>{inner}</div>;
 }
 /** What stands at the thumb, above the tabs. text: one line over the bar; loud: it is an error. */
-export const StaffFoot = ({ text, loud, children }: { text?: string | null; loud?: boolean; children?: ReactNode }) => <div className="ks-foot over">{text && <p role={loud ? "alert" : "status"} className={children ? undefined : "last"}>{text}</p>}{children}</div>;
+export const StaffFoot = ({ text, loud, look, children }: { text?: string | null; loud?: boolean; look?: "ad"; children?: ReactNode }) => <div className={look ? `ks-foot over ${look}` : "ks-foot over"}>{text && <p role={loud ? "alert" : "status"} className={children ? undefined : "last"}>{text}</p>}{children}</div>;
 
 export function Three<K extends string>({ now, parts, label, onPick, busy }: { now: K; parts: [K, string][]; label: string; onPick: (k: K) => void; busy?: boolean }) {
   return <div className="ks-three" role="group" aria-label={label}>{parts.map(([k, w]) => <button key={k} type="button" aria-pressed={k === now} disabled={busy} onClick={() => { if (k !== now) onPick(k); }}>{w}</button>)}</div>;

@@ -26,7 +26,6 @@ import { orderAnswered, orderKey } from "./lib/orderKey";
 import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
 import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
-import { AdminGate } from "./screens/AdminGate";
 import { RiderGate } from "./screens/RiderGate";
 import { sayNotDelivered } from "./lib/riderDay";
 import { readRates, type Rates } from "./lib/incentive";
@@ -470,7 +469,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     return keepAlerts("customer", () => !readOff(window.localStorage) && (inApp || Notification.permission === "granted"), () => undefined, save);
   }, [lock]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (lock && lock !== "customer") return;   // story H2: the kitchen, rider, ops and admin apps have nothing to sell
+    if (lock && lock !== "customer") return;   // story H2: the kitchen, rider and admin apps have nothing to sell
     if (!lock) return void loadMenu(() => fetchMenuRows(), window.localStorage, MENU_KEY, { onLater: setMenu }).then((m) => { setMenu(m); setMenuError(null); }, (e: Error) => setMenuError(e.message));
     if (!pin) return;
     let alive = true;
@@ -1436,7 +1435,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       {!lock && <DemoBar autoOn={auto || demo} autoNote={autoNote} onAuto={toggleAuto} />}
       {role === "kitchen" && !framed && kitchenView}
       {role === "rider" && !framed && riderView}
-      {role === "ops" && (lock === "ops" ? <AdminGate>{opsView}</AdminGate> : opsView)}
+      {role === "ops" && opsView}
       {role === "customer" && !framed && customerView}
       {role === "admin" && !framed && <AdminScreen />}
       <FeedbackSheet role={lock ?? "console"} button={!lock} screen={`${window.location.pathname}${lock ? "" : ` (${role} tab)`}`}

@@ -1,11 +1,9 @@
 // The admin app's data calls and input rules (story A2). Row level security lets only an admin write these tables; the people functions check it again.
-import { withPeople } from "./people";
 import { newId } from "./newId";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OrderBill } from "./orders";
 import { shrinkPhoto } from "./photo";
 
-export type KitchenRow = { id: string; name: string; address: string | null; city?: string | null; phone: string | null; pin_codes: string[]; open: boolean; active: boolean; opens_at?: string | null; closes_at?: string | null; lat?: number | null; lng?: number | null; location_accuracy_m?: number | null; location_at?: string | null };
+export type KitchenRow = { id: string; name: string; address: string | null; city?: string | null; phone: string | null; pin_codes: string[]; open: boolean; active: boolean; opens_at?: string | null; closes_at?: string | null; lat?: number | null; lng?: number | null; location_accuracy_m?: number | null; location_at?: string | null; busy_until?: string | null; prep_minutes?: number; radius_m?: number; fssai?: string | null };
 export type PersonKind = "kitchen" | "rider" | "admin";
 // Story #985: the owner account is the one superadmin, hardcoded. The database holds the same address (owner_email() in migration 20261108100000); a unit test checks the two match.
 export const OWNER_EMAIL = "satvik.jain@iitdalumni.com";
@@ -40,6 +38,8 @@ const MESSAGES: Record<string, string> = {
   kitchens_pin_required: "Give the kitchen at least one pin code.",
   kitchens_phone_format: "The phone must be ten digits and start with 6, 7, 8 or 9.",
   kitchens_hours_differ: "The opening time and the closing time must be different.",
+  kitchens_fssai_check: "The food licence has 14 digits.",
+  kitchens_prep_minutes_check: "Cooks in: 5 to 90 minutes.",
   kitchens_name_unique: "A kitchen with this name already exists.",
   menu_items_price_positive: "The price must be more than zero.",
   menu_items_name_unique: "This kitchen already has a dish with this name.",
@@ -58,7 +58,7 @@ export const isAdmin = async (c: Client): Promise<boolean> => {
   return !error && data === true;
 };
 export async function listKitchens(c: Client): Promise<KitchenRow[]> {
-  const { data, error } = await c.from("kitchens").select("id, name, address, city, phone, pin_codes, open, active, opens_at, closes_at, lat, lng, location_accuracy_m, location_at").order("name");
+  const { data, error } = await c.from("kitchens").select("id, name, address, city, phone, pin_codes, open, active, opens_at, closes_at, lat, lng, location_accuracy_m, location_at, busy_until, prep_minutes, radius_m, fssai").order("name");
   if (error) throw error;
   return (data ?? []) as KitchenRow[];
 }
@@ -67,13 +67,12 @@ export type Loc = { lat: number; lng: number; accuracy: number | null; at: strin
 const locColumns = (l: Loc) => ({ lat: l.lat, lng: l.lng, location_accuracy_m: l.accuracy, location_at: l.at });
 export const locOf = (k: Pick<KitchenRow, "lat" | "lng" | "location_accuracy_m" | "location_at">): Loc | null =>
   typeof k.lat === "number" && typeof k.lng === "number" ? { lat: k.lat, lng: k.lng, accuracy: k.location_accuracy_m ?? null, at: k.location_at ?? "" } : null;
-export const addKitchen = async (c: Client, k: { name: string; address: string; city?: string; phone: string; pins: string[]; opensAt?: string; closesAt?: string; loc?: Loc | null }) =>
-  adminMessage((await c.from("kitchens").insert({ name: k.name, address: k.address || null, city: k.city?.trim() || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null, ...(k.loc ? locColumns(k.loc) : {}) })).error);
-export const setKitchenLocation = async (c: Client, id: string, loc: Loc) => adminMessage((await c.from("kitchens").update(locColumns(loc)).eq("id", id)).error);
-// Story #990: the details of a kitchen after Add. The location has its own call above.
-export type KitchenDetails = { name: string; address: string; city?: string; phone: string; pins: string[]; opensAt: string; closesAt: string };
-export const setKitchenDetails = async (c: Client, id: string, k: KitchenDetails) =>
-  adminMessage((await c.from("kitchens").update({ name: k.name, address: k.address || null, city: k.city?.trim() || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null }).eq("id", id)).error);
+/** One shape for a new kitchen and for its details (CR-0130). cooks: minutes; reach: metres, only written with a place. */
+export type KitchenDetails = { name: string; address: string; city?: string; phone: string; pins: string[]; opensAt: string; closesAt: string; cooks: number; fssai: string; loc?: Loc | null; reach?: number };
+const kitchenColumns = (k: KitchenDetails) => ({ name: k.name, address: k.address || null, city: k.city?.trim() || null, phone: k.phone || null, pin_codes: k.pins, opens_at: k.opensAt || null, closes_at: k.closesAt || null, prep_minutes: k.cooks, fssai: k.fssai || null, ...(k.loc ? locColumns(k.loc) : {}), ...(k.reach ? { radius_m: k.reach } : {}) });
+export const addKitchen = async (c: Client, k: KitchenDetails) => adminMessage((await c.from("kitchens").insert(kitchenColumns(k))).error);
+export const setKitchenPlace = async (c: Client, id: string, loc: Loc, reach: number) => adminMessage((await c.from("kitchens").update({ ...locColumns(loc), radius_m: reach }).eq("id", id)).error);
+export const setKitchenDetails = async (c: Client, id: string, k: KitchenDetails) => adminMessage((await c.from("kitchens").update(kitchenColumns(k)).eq("id", id)).error);
 export type RiderListRow = { user_id: string; name: string | null; phone: string | null; online: boolean; lat?: number | null; lng?: number | null; updated_at?: string };
 export async function listRiders(c: Client): Promise<RiderListRow[]> {
   const { data, error } = await c.from("riders").select("user_id, name, phone, online, lat, lng, updated_at").order("name");
@@ -114,23 +113,7 @@ export async function claimInvites(c: Client): Promise<number> {
     return 0;
   }
 }
-/** Story #900, #928: the admin removes a kitchen (deactivate, never delete). null when it worked, else a line that is true for the admin. */
 const COULD_NOT_REACH = "Could not reach GoServe. Check your connection and try again.";
-export async function removeKitchen(c: Client, kitchenId: string): Promise<string | null> {
-  const { data, error } = await c.rpc("kitchen_remove_v2", { p_kitchen: kitchenId });
-  if (error) {
-    if (error.message?.includes("not_allowed")) return "Only an admin can remove a kitchen.";
-    // The function missing on the project (PGRST202) or no network at all: the admin cannot fix this by tapping again, so the line says GoServe could not be reached.
-    if (error.code === "PGRST202" || !error.code || /fetch|network/i.test(error.message ?? "")) return COULD_NOT_REACH;
-    return "Could not remove the kitchen. Try again.";
-  }
-  if (data?.ok === true) return null;
-  if (data?.error !== "orders_open") return "Could not remove the kitchen. Try again.";
-  const { count } = await c.from("orders").select("id", { count: "exact", head: true }).eq("kitchen_id", kitchenId).not("status", "in", "(delivered,cancelled)");
-  return typeof count === "number" && count > 0
-    ? `This kitchen has ${count} open ${count === 1 ? "order" : "orders"}. Finish or cancel them first.`
-    : "This kitchen has open orders. Finish or cancel them first.";
-}
 /** Story #1280 (board A13): the admin turns an off kitchen back on. It comes back closed for orders. null when it worked, else a line that is true for the admin. */
 export async function turnKitchenOn(c: Client, kitchenId: string): Promise<string | null> {
   const { data, error } = await c.rpc("kitchen_turn_on", { p_kitchen: kitchenId });
@@ -192,49 +175,6 @@ export async function addDish(c: Client & { storage: Store }, d: { kitchenId: st
   }
   return adminMessage((await c.from("menu_items").insert({ kitchen_id: d.kitchenId, name: d.name, price_paise: d.paise, veg: d.veg, category: d.category || null, description: d.description?.trim() || null, image_url })).error);
 }
-export type DishChange = { name?: string; price_paise?: number; category?: string | null; veg?: boolean; available?: boolean; image_url?: string };   // story #936: any of these, one update
+export type DishChange = { description?: string | null; name?: string; price_paise?: number; category?: string | null; veg?: boolean; available?: boolean; image_url?: string };   // story #936: any of these, one update
 export const setDish = async (c: Client, id: string, change: DishChange) => adminMessage((await c.from("menu_items").update(change).eq("id", id)).error);
 export const deleteDish = async (c: Client, id: string) => adminMessage((await c.from("menu_items").delete().eq("id", id)).error);
-
-// Orders and the day's numbers (story A4). "Today" is the day in India, whatever the phone's own clock zone says.
-export type AdminOrder = { id: string; kitchen_id: string; status: string; created_at: string; updated_at?: string; total_paise: number; items: { name: string; qty: number; price_paise?: number; extras_paise?: number }[]; address: string; customer_name: string | null; customer_phone: string | null; cancel_reason: string | null; rider_id?: string | null; bill?: OrderBill | null; money_due_reason?: string | null; money_due_note?: string | null };
-export const LIVE = ["placed", "accepted", "preparing", "ready", "out_for_delivery"];
-export const liveOrders = (orders: AdminOrder[]): AdminOrder[] => orders.filter((o) => LIVE.includes(o.status));
-export const doneOrders = (orders: AdminOrder[]): AdminOrder[] => orders.filter((o) => !LIVE.includes(o.status));
-export type DayNumbers = { kitchen_id: string; kitchen_name: string; orders: number; delivered: number; cancelled: number; cash_paise: number; day?: string };
-
-export const istDayStart = (now: Date): string => {
-  const IST = 330 * 60 * 1000;   // UTC+5:30, no daylight saving
-  const local = new Date(now.getTime() + IST);
-  local.setUTCHours(0, 0, 0, 0);
-  return new Date(local.getTime() - IST).toISOString();
-};
-export const filterAdminOrders = (orders: AdminOrder[], kitchen: string, status: string): AdminOrder[] =>
-  orders.filter((o) => (!kitchen || o.kitchen_id === kitchen) && (!status || o.status === status));
-export const sumNumbers = (rows: DayNumbers[]) =>
-  rows.reduce((t, r) => ({ orders: t.orders + r.orders, delivered: t.delivered + r.delivered, cancelled: t.cancelled + r.cancelled, cash_paise: t.cash_paise + Number(r.cash_paise) }), { orders: 0, delivered: 0, cancelled: 0, cash_paise: 0 });
-
-export async function listTodayOrders(c: Client): Promise<AdminOrder[]> {
-  const { data, error } = await c.from("orders").select("id, kitchen_id, status, created_at, updated_at, total_paise, items, cancel_reason, rider_id, bill, money_due_reason")
-    .or(`created_at.gte.${istDayStart(new Date())},status.in.(${LIVE.join(",")})`).order("created_at", { ascending: false });   // item 4: today's orders and every live order of an older day, so a stuck one is seen
-  if (error) throw error;
-  return (await withPeople(c, (data ?? []) as { id: string }[])) as unknown as AdminOrder[];
-}
-// QA call (1 Dec 2026): the open order alarms, oldest first, one plain fact each. A database without the function (or a refusal) gives none: the group simply does not show.
-export type AdminAlarm = { order_id: string; kind: "not_accepted" | "not_ready" | "no_rider" | "rider_quiet" | "slow" | "no_ping"; kitchen_id: string; since: string; fact: string };
-export async function listAlarms(c: Client): Promise<AdminAlarm[]> {
-  const { data, error } = await c.rpc("admin_alarms_v1");
-  return error || !Array.isArray(data) ? [] : (data as AdminAlarm[]);
-}
-export async function dayNumbers(c: Client): Promise<DayNumbers[]> {
-  const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
-  const { data, error } = await c.rpc("day_numbers_v1", { p_day: today });   // that day only: the old view added up every day there ever was
-  if (error) throw error;
-  return (data ?? []) as DayNumbers[];
-}
-export const cancelOrder = async (c: Client, id: string, reason: string) => adminMessage((await c.rpc("cancel_order", { p_order: id, p_reason: reason })).error);
-
-// Story #1855: the city of each kitchen on the Admin City screen. The header counts the different cities; a row's second line starts with its city.
-export const cityCount = (ks: { city?: string | null }[]): number => new Set(ks.map((k) => k.city?.trim().toLowerCase()).filter(Boolean)).size;
-export const kitchenLine = (k: { city?: string | null; pin_codes: string[] }, staff: string[], invited: number): string =>
-  [k.city?.trim() || "", ...k.pin_codes, ...staff, ...(invited ? [`${invited} invited`] : [])].filter(Boolean).join(" · ") || "No pin code yet";

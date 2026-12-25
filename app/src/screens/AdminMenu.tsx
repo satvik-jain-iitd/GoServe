@@ -1,178 +1,88 @@
-// The menu of one kitchen on board A6 (story H12, #195; story A3): the dishes with sold out, a new price and delete, and the Add a dish form with a photo from the phone.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { addDish, deleteDish, listDishes, PHOTO_TYPES, photoProblem, rupeesToPaise, setDish, uploadDishPhoto, type DishChange, type DishRow } from "../lib/admin";
-import { dishProblem } from "../lib/validate";
+// CR-0132: the menu on its own page, and one page for a new and an old dish: the photo first, as large as on the menu, then the name, the price, its part of the menu, the short line, two switches.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { addDish, deleteDish, listDishes, PHOTO_TYPES, photoProblem, rupeesToPaise, setDish, uploadDishPhoto, type DishChange, type DishRow, type KitchenRow } from "../lib/admin";
 import { formatRupees } from "../lib/money";
 import { getClient } from "../lib/supabase";
-import { DangerSheet, DishPlate, VegMark, useSheetFit } from "../ui";
+import { dishProblem } from "../lib/validate";
+import { Waiting } from "../ui";
+import { Field, Inner, Next, Pick, Switch, Two, TypeSheet } from "../ui/Admin";
+import { Quiet, Row, Sign, StaffTop } from "../ui/Staff";
+import type { Go } from "./AdminScreen";
 
-export const revealLine = (el: HTMLElement | null) => window.setTimeout(() => { const box = el?.closest(".ui-scroll"); if (el && box) box.scrollTop = box.scrollHeight; }, 350);   // story 1700: the error line is the last thing in the scroll: go to the end, keyboard or not
-// Story #1700: a screen the admin leaves for a form comes back to the same place on the page (the dishes load after the page is back, so the menu does it).
-const left = { y: 0, back: false };
-export const markLeft = () => { left.y = document.querySelector(".ui-scroll")?.scrollTop ?? 0; left.back = true; };
-export const restoreLeft = () => { if (!left.back) return; left.back = false; const el = document.querySelector(".ui-scroll"); if (el) el.scrollTop = left.y; };
+const PARTS = ["Thali", "Mains", "Rice", "Breads", "Snacks", "Drinks", "Sweets"];
+/** The parts this kitchen has, in their own spelling, then the usual ones. */
+export const partsOf = (dishes: { category: string | null }[]): string[] => { const out: string[] = []; for (const c of [...dishes.map((d) => d.category?.trim() ?? ""), ...PARTS]) if (c && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c); return out; };
+export const offLine = (d: DishRow): string | undefined => (d.available !== false ? undefined : d.ran_out_at ? "Sold out today. Back tomorrow." : "Not on the menu.");
 
-export function AdminMenu({ kitchenId, kitchenName, onError, onAdd }: { kitchenId: string; kitchenName?: string; onError: (m: string | null) => void; onAdd: () => void }) {
-  const [dishes, setDishes] = useState<DishRow[]>([]);
-  const [editing, setEditing] = useState<DishRow | null>(null);   // story #936: the Edit sheet
-
-  const load = useCallback(async () => {
-    try { setDishes(await listDishes(getClient(), kitchenId)); } catch { onError("Could not load the dishes. Try again."); }
-  }, [kitchenId, onError]);
+function useDishes(kitchen: string) {
+  const [dishes, setDishes] = useState<DishRow[] | null>(null), [down, setDown] = useState(false);
+  const load = useCallback(async () => { setDown(false); try { setDishes(await listDishes(getClient(), kitchen)); } catch { setDown(true); } }, [kitchen]);
   useEffect(() => { void load(); }, [load]);
-  useLayoutEffect(() => { if (dishes.length) restoreLeft(); }, [dishes]);
+  return { dishes, down, load };
+}
+const Down = ({ title, sub, onBack, onAgain }: { title: string; sub: string; onBack: () => void; onAgain: () => void }) => <Inner title={title} sub={sub} onBack={onBack} foot={[{ icon: "retry", word: "Try again", kind: "main", onClick: onAgain }]}><Quiet sign="retry" title="Could not load">Check your internet and try again.</Quiet></Inner>;
 
+export function MenuPage({ k, onBack, go }: { k: KitchenRow; onBack: () => void; go: (p: Go) => void }) {
+  const { dishes, down, load } = useDishes(k.id);
+  if (!dishes) return down ? <Down title="Menu" sub={k.name} onBack={onBack} onAgain={() => void load()} /> : <><StaffTop title="Menu" sub={k.name} onBack={onBack} /><Waiting /></>;
   return (
-    <section className="ui-group" aria-label="Menu">
-      <h2>Menu <span className="mono">{dishes.length} {dishes.length === 1 ? "dish" : "dishes"}</span></h2>
-      {dishes.map((d) => (
-        <button key={d.id} type="button" className="ui-row ui-dish-line" aria-label={`Edit ${d.name}${d.available === false ? " Sold out" : ""} ${formatRupees(d.price_paise)}`}   /* the name holds all the visible text (WCAG 2.5.3) */ onClick={() => { onError(null); setEditing(d); }}>
-          <span className={`ui-dish-main${d.available === false ? " off" : ""}`}>
-            {d.image_url ? <img className="ui-dish-thumb" src={d.image_url} alt="" width={40} height={40} /> : <span className="ui-dish-thumb ui-ph" aria-hidden="true"><DishPlate size={26} /></span>}
-            <VegMark veg={d.veg !== false} />
-            <span className="ui-dish-text"><span>{d.name}</span>{d.available === false && <span className="ui-tag error">Sold out</span>}</span>
-          </span>
-          <span className={`mono ui-krow-price${d.available === false ? " off" : ""}`}>{formatRupees(d.price_paise)}</span>
-          <span className="ui-go" aria-hidden="true">›</span>
-        </button>
-      ))}
-      <div className="ui-pad-y"><button type="button" className="ui-btn ghost" onClick={() => { onError(null); markLeft(); onAdd(); }}>+ Add a dish</button></div>
-      {editing && <DishSheet dish={editing} kitchenId={kitchenId} kitchenName={kitchenName} onError={onError} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
-    </section>
+    <Inner title="Menu" sub={k.name} onBack={onBack} foot={[{ icon: "plus", word: "Add a dish", onClick: () => go({ k: "dish", kitchen: k.id, id: null }) }]}>
+      {dishes.length === 0 ? <Quiet sign="bowl" title="No dish yet">Customers see this kitchen when it has a dish.</Quiet> : <div className="ks-card rows bare" role="group" aria-label="Dishes">{dishes.map((d) => <Row key={d.id} sign="bowl" image={d.image_url} out={d.available === false} title={d.name} sub={offLine(d)} end={<span className="m">{formatRupees(d.price_paise)}</span>} onClick={() => go({ k: "dish", kitchen: k.id, id: d.id })} />)}</div>}
+    </Inner>
   );
 }
 
-// Story #936, board M2-DishEdit: one sheet with every field of a dish. Save sends only what changed. Delete asks once more with the danger sheet of #955.
-function DishSheet({ dish, kitchenId, kitchenName, onError, onClose, onDone }: { dish: DishRow; kitchenId: string; kitchenName?: string; onError: (m: string | null) => void; onClose: () => void; onDone: () => Promise<void> }) {
-  const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
-  const [name, setName] = useState(dish.name);
-  const [price, setPrice] = useState(String(dish.price_paise / 100));
-  const [category, setCategory] = useState(dish.category ?? "");
-  const [veg, setVeg] = useState(dish.veg !== false);
-  const [inStock, setInStock] = useState(dish.available !== false);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [word, setWord] = useState("");
-  const preview = photo ? URL.createObjectURL(photo) : dish.image_url;
-
+export function DishPage({ k, id, onBack }: { k: KitchenRow; id: string | null; onBack: () => void }) {
+  const { dishes, down, load } = useDishes(k.id), d = id ? dishes?.find((x) => x.id === id) : undefined, title = id ? d?.name ?? "Dish" : "Add a dish";
+  if (!dishes) return down ? <Down title={title} sub={k.name} onBack={onBack} onAgain={() => void load()} /> : <><StaffTop title={title} sub={k.name} onBack={onBack} /><Waiting /></>;
+  if (id && !d) return <Inner title="Dish" sub={k.name} onBack={onBack}><Quiet sign="bowl" title="This dish is gone">It is not on the menu any more.</Quiet></Inner>;
+  return <DishForm k={k} d={d ?? null} parts={partsOf(dishes)} onBack={onBack} />;
+}
+function DishForm({ k, d, parts, onBack }: { k: KitchenRow; d: DishRow | null; parts: string[]; onBack: () => void }) {
+  const start = { name: d?.name ?? "", price: d ? String(d.price_paise / 100) : "", part: d?.category ?? "", line: d?.description ?? "", veg: d ? d.veg !== false : true, on: d ? d.available !== false : true };
+  const [f, setF] = useState(start), [photo, setPhoto] = useState<File | null>(null), [more, setMore] = useState(!!d), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [leaving, setLeaving] = useState(false), [word, setWord] = useState("");
+  const set = <K extends keyof typeof f>(key: K) => (v: (typeof f)[K]) => { setF((o) => ({ ...o, [key]: v })); setError(null); };
+  const shown = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(() => () => { if (shown) URL.revokeObjectURL(shown); }, [shown]);
+  const dirty = !d || !!photo || (Object.keys(start) as (keyof typeof start)[]).some((x) => (typeof f[x] === "string" ? (f[x] as string).trim() : f[x]) !== start[x]);
   const save = async () => {
-    const paise = rupeesToPaise(price);
-    const rule = dishProblem({ name, price, category });
-    if (rule || paise === null) return setError(rule ?? "Type the price in rupees, for example 220 or 220.50.");
-    const problem = photo ? photoProblem(photo) : null;
-    if (problem) return setError(problem);
-    const change: DishChange = {};
-    if (name.trim() !== dish.name) change.name = name.trim();
-    if (paise !== dish.price_paise) change.price_paise = paise;
-    if (category.trim() !== (dish.category ?? "")) change.category = category.trim() || null;
-    if (veg !== (dish.veg !== false)) change.veg = veg;
-    if (inStock !== (dish.available !== false)) change.available = inStock;
-    setBusy(true);
-    setError(null);
-    if (photo) {
-      const url = await uploadDishPhoto(getClient(), kitchenId, photo);
-      if (!url) { setBusy(false); return setError("The photo could not be uploaded. Try again."); }
-      change.image_url = url;
+    const paise = rupeesToPaise(f.price), wrong = dishProblem({ name: f.name, price: f.price, category: f.part, description: f.line });
+    if (wrong || paise === null) return setError(wrong ?? "Type the price in rupees, for example 220.");
+    setBusy(true); setError(null);
+    let e: string | null = null;
+    if (!d) e = await addDish(getClient(), { kitchenId: k.id, name: f.name.trim(), paise, veg: f.veg, category: f.part, description: f.line, photo });
+    else {
+      const c: DishChange = {};
+      if (f.name.trim() !== d.name) c.name = f.name.trim();
+      if (paise !== d.price_paise) c.price_paise = paise;
+      if (f.part !== (d.category ?? "")) c.category = f.part || null;
+      if (f.line.trim() !== (d.description ?? "")) c.description = f.line.trim() || null;
+      if (f.veg !== start.veg) c.veg = f.veg;
+      if (f.on !== start.on) c.available = f.on;
+      if (photo) { const url = await uploadDishPhoto(getClient(), k.id, photo); if (url) c.image_url = url; else e = "The photo could not be uploaded. Try again."; }
+      if (!e && Object.keys(c).length) e = await setDish(getClient(), d.id, c);
     }
-    const failed = Object.keys(change).length === 0 ? null : await setDish(getClient(), dish.id, change);
     setBusy(false);
-    if (failed) return setError(failed);
-    await onDone();
+    if (e) setError(e); else onBack();
   };
-  const remove = async () => {
-    setBusy(true);
-    const failed = await deleteDish(getClient(), dish.id);
-    setBusy(false);
-    if (failed) { setDeleting(false); return setError(failed); }
-    onError(null);
-    await onDone();
-  };
-
-  if (deleting) {
-    return (
-      <DangerSheet id="delete-word" title={`Delete ${dish.name}?`} kicker="Asks once · the dish, not the orders" sentence="The dish leaves the menu now. Past orders keep its name and price."
-        facts={[["Goes", "The dish, its photo and its place on the menu."], ["Stays", "Past orders and bills that name it."]]}
-        word="DELETE" value={word} onValue={setWord} confirmLabel="Delete" leaveLabel="Keep the dish" after="Sold out keeps a dish; delete does not."
-        busy={busy} onConfirm={() => void remove()} onClose={() => { setDeleting(false); setWord(""); }} />
-    );
-  }
+  const remove = async () => { setBusy(true); const e = await deleteDish(getClient(), d!.id); setBusy(false); if (e) setError(e); else { setLeaving(false); onBack(); } };
+  const file = <input type="file" accept={PHOTO_TYPES.join(",")} aria-label={d ? "Change photo" : "Take or choose a photo"} onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (!x) return; const wrong = photoProblem(x); if (wrong) setError(wrong); else { setPhoto(x); setError(null); } }} />, src = shown ?? d?.image_url ?? null;
   return (
-    <div ref={fit} className="ui-sheet-back" onClick={onClose}>
-      <section className="ui-sheet ui-danger ui-dish-sheet" role="dialog" aria-modal="true" aria-label={`Edit ${dish.name}`} onClick={(e) => e.stopPropagation()}>
-        <div className="ui-danger-head">
-          <div><h2>{dish.name}</h2><span className="mono ui-danger-kicker">{kitchenName ? `Edit dish · ${kitchenName}` : "Edit dish"}</span></div>
-          <button type="button" className="ui-btn ghost icon" aria-label="Close" onClick={onClose}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+    <>
+      <Inner title={d?.name ?? "Add a dish"} sub={k.name} onBack={onBack} text={leaving ? null : error} loud foot={[{ icon: "close", word: d ? "Cancel" : "Not now", off: !dirty, onClick: onBack }, { icon: "check", word: d ? "Save" : "Add dish", kind: "main", off: !dirty, busy: busy && !leaving, onClick: () => void save() }]}>
+        {src ? <div className="as-photo dish"><img src={src} alt={d?.name ?? ""} /><label className="change"><Sign name="cam" size={20} />Change photo{file}</label></div> : <label className="as-photo none"><Sign name="cam" size={34} stroke={1.7} /><span>Take or choose a photo</span>{file}</label>}
+        <div className="as-form">
+          <Field label="Dish name" placeholder="Name" maxLength={60} autoComplete="off" autoFocus={!d} value={f.name} onChange={set("name")} />
+          <Two><Field label="Price" placeholder="₹" inputMode="decimal" autoComplete="off" value={f.price && `₹${f.price}`} onChange={(v) => set("price")(v.replace(/[^\d.]/g, ""))} /><Pick label="Part of the menu" value={f.part} empty="Pick one" list={parts.map((p) => [p, p])} onChange={set("part")} /></Two>
+          {more ? <Field label="Short line" note="(optional)" maxLength={60} autoComplete="off" value={f.line} onChange={set("line")} /> : <button type="button" className="as-more" onClick={() => setMore(true)}><Sign name="plus" size={20} stroke={2.2} />Short line about the dish</button>}
         </div>
-        <div className="ui-dish-photo-row">
-          {preview ? <img src={preview} alt="" width={64} height={64} /> : <span className="ui-ph ui-dish-photo-ph" aria-hidden="true" />}
-          <label className="ui-btn ghost ui-file-btn">Change photo<input type="file" accept={PHOTO_TYPES.join(",")} hidden onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></label>
+        <div className="ks-list first">
+          <Switch title="Veg" on={f.veg} onChange={set("veg")} />
+          {d && <Switch title="On the menu" sub="Off is sold out for today. Back tomorrow." on={f.on} onChange={set("on")} />}
         </div>
-        <label className="ui-danger-label" htmlFor="d-name">Dish name</label>
-        <input id="d-name" className="ui-sheet-input" type="text" value={name} onChange={(e) => setName(e.target.value)} />
-        <div className="ui-two">
-          <div><label className="ui-danger-label" htmlFor="d-price">Price (₹)</label><input id="d-price" className="ui-sheet-input mono-input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
-          <div><label className="ui-danger-label" htmlFor="d-cat">Category</label><input id="d-cat" className="ui-sheet-input" type="text" value={category} onChange={(e) => setCategory(e.target.value)} /></div>
-        </div>
-        <div className="ui-row ui-row-static ui-sheet-switch"><span>Veg</span><input className="ui-switch" type="checkbox" role="switch" aria-label="Veg" checked={veg} onChange={(e) => setVeg(e.target.checked)} /></div>
-        <div className="ui-row ui-row-static ui-sheet-switch"><span className="ui-stock"><span>In stock</span></span><input className="ui-switch" type="checkbox" role="switch" aria-label="In stock" checked={inStock} onChange={(e) => setInStock(e.target.checked)} /></div>
-        {error && <p role="alert" className="ui-note error">{error}</p>}
-        <div className="ui-danger-acts"><button type="button" className="ui-btn big" disabled={busy} onClick={() => void save()}>Save</button></div>
-        <button type="button" className="ui-row ui-delete-row" onClick={() => setDeleting(true)}>
-          <span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>Delete this dish</span><span aria-hidden="true">›</span>
-        </button>
-      </section>
-    </div>
-  );
-}
-
-// Story #1700 (the owner's frame "alag screen wala form"): Add a dish is its own screen, the same shape as Add a kitchen. The pair sits in the foot outside the scroll, and the screen follows the keyboard (#1693).
-export function AddDish({ kitchenId, onBack }: { kitchenId: string; onBack: () => void }) {
-  const fit = useSheetFit();
-  const [form, setForm] = useState({ name: "", price: "", category: "", description: "", veg: true });
-  const [photo, setPhoto] = useState<File | null>(null);
-  const inFlight = useRef(false);
-  const [saving, setSaving] = useState(false);   // story 1700: a second tap while the save runs is ignored
-  const errRef = useRef<HTMLParagraphElement>(null);
-  const [error, setError] = useState<string | null>(null);   // inside the screen: the page is fixed over the admin shell
-  useEffect(() => { if (error) revealLine(errRef.current); }, [error]);   // with the keyboard up the line is not left below the fold
-  const submit = async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setSaving(true);
-    try { await send(); } finally { inFlight.current = false; setSaving(false); }
-  };
-  const send = async () => {
-    const paise = rupeesToPaise(form.price);
-    const rule = dishProblem(form);
-    if (rule || paise === null) return setError(rule ?? "Type the price in rupees, for example 220 or 220.50.");
-    const problem = photo ? photoProblem(photo) : null;
-    if (problem) return setError(problem);
-    const failed = await addDish(getClient(), { kitchenId, name: form.name.trim(), paise, veg: form.veg, category: form.category.trim(), description: form.description.trim(), photo });
-    setError(failed);
-    if (!failed) onBack();
-  };
-  return (
-    <div ref={fit} className="ui-fit-page">
-      <header className="ui-head">
-        <button type="button" className="ui-back" aria-label="Back" onClick={onBack}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg></button>
-        <h1>Add a dish</h1>
-      </header>
-      <div className="ui-scroll">
-        <div className="ui-form ui-pad">
-          <div className="ui-field"><label htmlFor="dish-name">Dish name</label><input id="dish-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="dish-price">Price (₹)</label><input id="dish-price" className="mono-input" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="dish-cat">Category</label><input id="dish-cat" type="text" value={form.category} placeholder="Thali, Mains, Breads" onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="dish-line">Short line (optional)</label><input id="dish-line" type="text" value={form.description} placeholder="Slow cooked overnight, butter on top" onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-          <div className="ui-row ui-row-static"><label htmlFor="dish-veg" className="ui-row-label"><span>Veg</span></label><input id="dish-veg" className="ui-switch" type="checkbox" role="switch" checked={form.veg} onChange={(e) => setForm({ ...form, veg: e.target.checked })} /></div>
-          <div className="ui-field"><label htmlFor="dish-photo">Photo</label><input id="dish-photo" type="file" accept={PHOTO_TYPES.join(",")} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></div>
-          {error && <p ref={errRef} role="alert" className="ui-note error">{error}</p>}
-        </div>
-      </div>
-      <div className="ui-bottom"><div className="ui-row-pair"><button type="button" className="ui-btn ghost big" onClick={onBack}>Not now</button><button type="button" className="ui-btn big" disabled={saving} onClick={() => void submit()}>Add dish</button></div></div>
-    </div>
+        {d && <div className="ks-list first"><Row sign="bin" danger title="Delete this dish" onClick={() => { setError(null); setLeaving(true); }} /></div>}
+      </Inner>
+      {leaving && d && <TypeSheet title={`Delete ${d.name}?`} sub="It leaves the menu now, with its photo. Past orders keep its name and price." small={<Next small="Only out for today?" solid>Turn off On the menu. It is back tomorrow by itself.</Next>} word="DELETE" act="Delete" icon="bin" keep="Keep it" value={word} onValue={setWord} busy={busy} error={error} onDo={() => void remove()} onClose={() => { setLeaving(false); setWord(""); setError(null); }} />}
+    </>
   );
 }

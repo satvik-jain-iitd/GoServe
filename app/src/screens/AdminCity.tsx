@@ -1,354 +1,130 @@
-// The City of the admin app on the Ink v3 boards A5 (city), A6 (one kitchen) and A7 (add a kitchen) (story H12, #195; stories A2, A3, A5).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DangerSheet, Sheet, useSheetFit } from "../ui";
-import { useBackCloses } from "../lib/back";
-import { addKitchen, addPerson, kitchenLine, riderProblem, setRiderDetails, cancelInvite, inviteLink, isOwner, parsePins, offInfoOf, removeKitchen, removePerson, turnKitchenOn, locOf, setKitchenLocation, setKitchenDetails, type Invite, type OffInfo, type KitchenRow, type Loc, type Person, type PersonKind, type RiderListRow } from "../lib/admin";
-import { kitchenProblem } from "../lib/validate";
+// CR-0128, 0134, 0150: the kitchens with their state, the riders with what they do now, who still has to sign in, the admins; a sheet for each person; one page to add a person and one to send the link.
+import { useEffect, useState } from "react";
+import { addPerson, cancelInvite, inviteLink, isOwner, removePerson, riderProblem, setRiderDetails, type Invite, type KitchenRow, type Person, type PersonKind, type RiderListRow } from "../lib/admin";
+import { dayWord, kitchenState, readRiderDay, riderDoes, showNumber, type AdminRow, type RiderDay } from "../lib/adminDay";
 import { getClient } from "../lib/supabase";
-import { AddDish, AdminMenu, markLeft, restoreLeft, revealLine } from "./AdminMenu";
-import { KitchenLocation } from "./KitchenLocation";
+import { Waiting } from "../ui";
+import { AskSheet, Bar, By, Dot, Field, Inner, Pick, TabFoot } from "../ui/Admin";
+import { Row, Sign, StaffPage, StaffTop } from "../ui/Staff";
+import { CouldNotLoad, RIDER } from "./AdminOrders";
+import type { City, Go } from "./AdminScreen";
+import { riderSaidLine } from "./Said";
 
-type View = { kind: "list" } | { kind: "kitchen"; id: string } | { kind: "add" } | { kind: "adddish"; id: string } | { kind: "addperson" };
-type Props = { kitchens: KitchenRow[]; people: Person[]; invites: Invite[]; riders: RiderListRow[] | null; onError: (m: string | null) => void; reload: () => Promise<void>; view: View; onView: (v: View) => void };
-const EMPTY = { name: "", address: "", city: "", phone: "", pins: "", opensAt: "", closesAt: "", loc: null as Loc | null };
-const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : null);
-/** Open (serving), Closed (the switch is off today), Off (taken out of the system, active false). */
-const stateOf = (k: KitchenRow): [string, string] => (!k.active ? ["Off", "error"] : k.open ? ["Open", "ready"] : ["Closed", "placed"]);
-const when = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}`;   // story #1280
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const BACK = <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>;
+export const nameOf = (p: { email: string | null; user_id?: string }): string => { const n = (p.email ?? "").split("@")[0]; return n ? n[0].toUpperCase() + n.slice(1) : "No email"; };
+const KIND: Record<PersonKind, string> = { kitchen: "Kitchen staff", rider: "Rider", admin: "Admin" };
+const LINK_WORDS: Record<PersonKind, string> = { kitchen: "Open this link and tap Continue with Google to start in your kitchen on GoServe.", rider: "Open this link and tap Continue with Google to start riding with GoServe.", admin: "Open this link and tap Continue with Google to run GoServe as an admin." };
+/** The phone's own share sheet, else the link is copied. What it says back, or null when the sheet showed. */
+export async function shareLink(kind: PersonKind): Promise<string | null> {
+  const url = inviteLink(kind, window.location.origin);
+  if (typeof navigator.share === "function") { try { await navigator.share({ title: "GoServe", text: LINK_WORDS[kind], url }); return null; } catch (e) { if (e instanceof DOMException && e.name === "AbortError") return null; /* the sheet failed: copy instead */ } }
+  return await copyLink(kind);
+}
+export async function copyLink(kind: PersonKind): Promise<string> { const url = inviteLink(kind, window.location.origin); try { await navigator.clipboard.writeText(url); return "Link copied."; } catch { return `Copy this link: ${url}`; } }
 
-const TRASH = <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>;   // story #990: one delete icon for every person row
+type Open = { s: "rider"; r: RiderListRow; p: Person | null } | { s: "name"; r: RiderListRow; email: string } | { s: "person"; p: Person } | { s: "remove"; p: Person; name: string } | { s: "invite"; i: Invite } | null;
+export function usePeople(onChanged: () => Promise<void>, go: (p: Go) => void) {
+  const [open, setOpen] = useState<Open>(null), [note, setNote] = useState<string | null>(null), close = () => setOpen(null), done = async () => { setOpen(null); await onChanged(); };
+  const sheet = open && (open.s === "rider" ? <RiderSheet r={open.r} p={open.p} onClose={close} onRemove={() => open.p && setOpen({ s: "remove", p: open.p, name: open.r.name ?? nameOf(open.p) })} onSaid={(said) => { close(); go({ k: "said", said }); }} />
+    : open.s === "name" ? <NameSheet r={open.r} email={open.email} onClose={close} onDone={done} />
+      : open.s === "person" ? <AskSheet title={nameOf(open.p)} sub={`${KIND[open.p.kind]}. ${open.p.email ?? ""}`} onClose={close} parts={[{ icon: "bin", word: "Remove", kind: "warn", onClick: () => setOpen({ s: "remove", p: open.p, name: nameOf(open.p) }) }, { icon: "close", word: "Close", onClick: close }]} />
+        : open.s === "remove" ? <RemoveSheet p={open.p} name={open.name} onClose={close} onDone={done} /> : <InviteSheet i={open.i} onClose={close} onDone={done} onSaid={(t) => { close(); setNote(t); }} />);
+  return { setOpen, note, sheet };
+}
 
-const INVITE_WORDS = { kitchen: "Open this link and tap Continue with Google to start in your kitchen on GoServe.", rider: "Open this link and tap Continue with Google to start riding with GoServe.", admin: "Open this link and tap Continue with Google to run GoServe as an admin." };   // story #968: the words the box and the share sheet carry
-
-export function AdminCity({ kitchens, people, invites, riders, onError, reload, view, onView }: Props) {
-  const [form, setForm] = useState(EMPTY);
-  const fit = useSheetFit();   // story #1700: the Add a person screen follows the keyboard
-  const leavePerson = () => { setInvited(null); setShareNote(null); setAddError(null); setWho({ email: "", kind: "kitchen", kitchen: "" }); setRider({ name: "", phone: "" }); onView({ kind: "list" }); };   // story 1700: leaving drops the draft, the error and the invite box
-  useBackCloses(view.kind === "addperson" || view.kind === "adddish", () => (view.kind === "adddish" ? onView({ kind: "kitchen", id: view.id }) : leavePerson()));
-  const inFlight = useRef(false);
-  const [saving, setSaving] = useState(false);   // story 1700: a second tap while the save runs is ignored
-  const errRef = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => { if (view.kind === "list") restoreLeft(); }, [view.kind]);
-  const [who, setWho] = useState<{ email: string; kind: PersonKind; kitchen: string }>({ email: "", kind: "kitchen", kitchen: "" });
-  const [invited, setInvited] = useState<{ email: string; kind: "kitchen" | "rider" | "admin" } | null>(null);   // story 875: the "Invite ready" box
-  const [shareNote, setShareNote] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);   // story 900, board A8: the confirm sheet of Remove this kitchen
-  const [off, setOff] = useState<OffInfo | null>(null);   // story #1280 (board A13): who turned this kitchen off, and when
-  const [turningOn, setTurningOn] = useState(false);
-  const tapped = useRef(false);   // two fast taps are one call
-  const viewId = view.kind === "kitchen" ? view.id : null;
-  const viewActive = viewId ? kitchens.find((x) => x.id === viewId)?.active : undefined;
-  useEffect(() => { setOff(null); if (viewId && viewActive === false) void offInfoOf(getClient(), viewId).then(setOff); }, [viewId, viewActive]);
-  const turnOn = async (id: string) => {
-    if (tapped.current) return;
-    tapped.current = true; setTurningOn(true); onError(null);
-    const failed = await turnKitchenOn(getClient(), id);
-    tapped.current = false; setTurningOn(false);
-    onError(failed);
-    if (!failed) await reload();
-  };
-  const [editing, setEditing] = useState(false);   // story #990, board K-EditKitchen
-  const [rider, setRider] = useState({ name: "", phone: "" });   // story 1654: a rider's name and mobile, asked with the role
-  const [fix, setFix] = useState<{ user: string; name: string; phone: string; error: string | null } | null>(null);   // story 1655: the sheet that gives a marked rider a name and a mobile
-  useBackCloses(fix !== null, () => setFix(null));
-  const [leaving, setLeaving] = useState<Person | null>(null);   // story 1713
-  useBackCloses(leaving !== null, () => setLeaving(null));
-  useEffect(() => {
-    if (!leaving) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setLeaving(null); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [leaving]);
-  const saveFix = async () => {
-    if (!fix) return;
-    const problem = riderProblem(fix.name, fix.phone);
-    if (problem) return setFix({ ...fix, error: problem });
-    const failed = await setRiderDetails(getClient(), fix.user, fix.name, fix.phone);
-    if (failed) return setFix({ ...fix, error: failed });
-    setFix(null);
-    await reload();
-  };
-  const [addError, setAddError] = useState<string | null>(null);   // story 885: the add-person line sits under the form, next to its button
-  useEffect(() => { if (addError) revealLine(errRef.current); }, [addError]);   // story 1700: with the keyboard up the line is not left below the fold
-  const invitesOf = (id: string) => invites.filter((i) => i.kind === "kitchen" && i.kitchen_id === id);
-  const staffOf = (id: string) => people.filter((p) => p.kind === "kitchen" && p.kitchen_id === id);
-  const firstName = (p: Person) => (p.email ?? p.user_id).split("@")[0];
-
-  const submitKitchen = async () => {
-    const problem = kitchenProblem(form);
-    if (problem) return onError(problem);
-    const { pins } = parsePins(form.pins);
-    const failed = await addKitchen(getClient(), { name: form.name.trim(), address: form.address.trim(), city: form.city, phone: form.phone.trim(), pins, opensAt: form.opensAt, closesAt: form.closesAt, loc: form.loc });
-    onError(failed);
-    if (!failed) { setForm(EMPTY); await reload(); onView({ kind: "list" }); }
-  };
-  const submitPerson = async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setSaving(true);
-    try { await sendPerson(); } finally { inFlight.current = false; setSaving(false); }
-  };
-  const sendPerson = async () => {
-    setInvited(null);
-    setShareNote(null);
-    setAddError(null);
-    onError(null);
-    const problem = who.kind === "rider" ? riderProblem(rider.name, rider.phone) : null;   // story 1654: nothing is sent without both
-    if (problem) return setAddError(problem);
-    const { error: failed, invited: wasInvited } = await addPerson(getClient(), who.email, who.kind, who.kitchen || null, who.kind === "rider" ? rider : undefined);
-    setAddError(failed);
-    if (failed) return;
-    setRider({ name: "", phone: "" });
-    if (wasInvited) setInvited({ email: who.email.trim().toLowerCase(), kind: who.kind });   // the form stays open, with the box under it (board A-AddPerson-Invite)
-    else leavePerson();
-    await reload();
-  };
-  const share = async () => {
-    if (!invited) return;
-    const url = inviteLink(invited.kind, window.location.origin);
-    const text = INVITE_WORDS[invited.kind];
-    if (typeof navigator.share === "function") {
-      try { await navigator.share({ title: "GoServe", text, url }); return; } catch (e) { if (e instanceof DOMException && e.name === "AbortError") return; /* the sheet failed: copy instead */ }
-    }
-    try { await navigator.clipboard.writeText(url); setShareNote("Link copied."); } catch { setShareNote(`Copy this link: ${url}`); }   // clipboard blocked: show it instead
-  };
-  const cancel = async (i: Invite) => {
-    const failed = await cancelInvite(getClient(), i.id);
-    onError(failed);
-    if (!failed) await reload();
-  };
-  const inviteRow = (i: Invite) => (   // board A-Kitchen-Invite
-    <div key={i.id} className="ui-row ui-row-static">
-      <span className="ui-row-label"><span className="mono ui-invite-email">{i.email}</span><span className="ui-row-sub mono">{i.kind === "admin" ? "Admin · " : ""}Invited {day(i.created_at)} · not signed in yet</span></span>
-      <span className="ui-row-acts"><span className="ui-tag placed">Invited</span><button type="button" className="ui-btn ghost icon ui-trash" aria-label={`Cancel the invite for ${i.email}`} title="Cancel invite" onClick={() => void cancel(i)}>{TRASH}</button></span>
-    </div>
-  );
-  const remove = async (p: Person) => {
-    if (p.kind === "admin" && isOwner(p)) return;   // story #985: never offered, never sent; the database refuses it too
-    setLeaving(p);   // story 1713: our own sheet asks first (was a browser box); same words
-  };
-  const reallyRemove = async (p: Person) => {
-    setLeaving(null);
-    const failed = await removePerson(getClient(), p);
-    onError(failed);
-    if (!failed) await reload();
-  };
-  const removeButton = (p: Person) => <button type="button" className="ui-btn ghost icon ui-trash" aria-label={`Remove ${p.email ?? p.user_id}`} title="Remove" onClick={() => void remove(p)}>{TRASH}</button>;
-
-  const leavingSheet = (   // #1947: one sheet for every view that has a remove button (the kitchen's Staff rows and the City list)
-    <Sheet open={leaving !== null} title={leaving ? `Remove ${leaving.email ?? leaving.user_id}? They lose access at once.` : ""} onClose={() => setLeaving(null)}>
-      {leaving && <div className="ui-sheet-acts"><div className="ui-row-pair"><button type="button" className="ui-btn big danger-fill" onClick={() => void reallyRemove(leaving)}>Remove</button><button type="button" className="ui-btn ghost big" autoFocus onClick={() => setLeaving(null)}>Keep</button></div></div>}
-    </Sheet>
-  );
-
-  if (view.kind === "add") return (   // A7
+export function AdminCity({ city, down, live, now, go, onAgain }: { city: City | null; down: boolean; live: AdminRow[]; now: number; go: (p: Go) => void; onAgain: () => Promise<void> }) {
+  const { setOpen, note, sheet } = usePeople(onAgain, go);
+  if (!city) return down ? <CouldNotLoad title="City" onAgain={() => void onAgain()} /> : <><StaffTop title="City" sub="Loading…" /><Waiting /></>;
+  const { kitchens, people, invites, riders } = city, states = kitchens.map((k) => ({ k, s: kitchenState(k, live.filter((o) => o.kitchen_id === k.id).length, now) }));
+  const open = states.filter((x) => x.s.state === "open" || x.s.state === "busy").length, online = (riders ?? []).filter((r) => r.online).length;
+  const rows = riders ?? [], lost = people.filter((p) => p.kind === "rider" && riders && !riders.some((r) => r.user_id === p.user_id)), emailOf = (id: string) => people.find((p) => p.kind === "rider" && p.user_id === id) ?? null;
+  const sub = `${open} ${open === 1 ? "kitchen" : "kitchens"} open${riders ? `, ${online} ${online === 1 ? "rider" : "riders"} online` : ""}`;
+  return (
     <>
-      <header className="ui-head">
-        <button type="button" className="ui-back" aria-label="Back to city" onClick={() => onView({ kind: "list" })}>{BACK}</button>
-        <h1>Add a kitchen</h1>
-        <span className="meta">Delhi</span>
-      </header>
-      <div className="ui-scroll">
-        <div className="ui-form ui-pad">
-          <div className="ui-field"><label htmlFor="k-name">Kitchen name</label><input id="k-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="k-city">City</label><input id="k-city" type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="k-addr">Address</label><input id="k-addr" type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="k-phone">Phone</label><input id="k-phone" className="mono-input" type="tel" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="k-pins">Pin codes</label><input id="k-pins" className="mono-input" type="text" inputMode="numeric" value={form.pins} placeholder="123456, 123457" onChange={(e) => setForm({ ...form, pins: e.target.value })} /></div>
-          <KitchenLocation loc={form.loc} name={form.name} pins={parsePins(form.pins).pins} onChange={(loc) => setForm({ ...form, loc })} />
-          <div className="ui-two">
-            <div className="ui-field"><label htmlFor="k-open">Opens at</label><input id="k-open" className="mono-input" type="time" value={form.opensAt} onChange={(e) => setForm({ ...form, opensAt: e.target.value })} /></div>
-            <div className="ui-field"><label htmlFor="k-close">Closes at</label><input id="k-close" className="mono-input" type="time" value={form.closesAt} onChange={(e) => setForm({ ...form, closesAt: e.target.value })} /></div>
-          </div>
-        </div>
-      </div>
-      <div className="ui-bottom"><button type="button" className="ui-btn big" onClick={() => void submitKitchen()}>Save kitchen</button></div>
-    </>
-  );
-  if (view.kind === "addperson") return (   // story #1700: Add a person is its own screen
-    <div ref={fit} className="ui-fit-page">
-      <header className="ui-head">
-        <button type="button" className="ui-back" aria-label="Back" onClick={leavePerson}>{BACK}</button>
-        <h1>Add a person</h1>
-      </header>
-      <div className="ui-scroll">
-        <div className="ui-form ui-pad">
-          <div className="ui-field"><label htmlFor="p-email">Email</label><input id="p-email" type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="p-role">Role</label><select id="p-role" value={who.kind} onChange={(e) => setWho({ ...who, kind: e.target.value as PersonKind })}><option value="kitchen">Kitchen staff</option><option value="rider">Rider</option><option value="admin">Admin</option></select></div>
-          {who.kind === "kitchen" && <div className="ui-field"><label htmlFor="p-kitchen">Kitchen</label><select id="p-kitchen" value={who.kitchen} onChange={(e) => setWho({ ...who, kitchen: e.target.value })}><option value="">Pick a kitchen</option>{kitchens.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
-          {who.kind === "rider" && <>
-          <div className="ui-field"><label htmlFor="p-name">Name</label><input id="p-name" type="text" value={rider.name} onChange={(e) => setRider({ ...rider, name: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="p-phone">Mobile number (10 digits)</label><input id="p-phone" className="mono-input" type="tel" inputMode="numeric" value={rider.phone} onChange={(e) => setRider({ ...rider, phone: e.target.value })} /></div>
-          </>}
-          {addError && <p ref={errRef} role="alert" className="ui-note error">{addError}</p>}
-          {invited && (   // board A-AddPerson-Invite
-            <div role="status" className="ui-invite">
-              <p className="ui-invite-title">Invite ready for {invited.email}</p>
-              <p className="ui-meta">{invited.kind === "admin" ? INVITE_WORDS.admin : <>They open the {invited.kind} link and tap Continue with Google once. Nothing to install. {invited.kind === "kitchen" ? "Their kitchen" : "Their deliveries"} open on that first sign-in.</>}</p>
-              <div className="ui-invite-link"><span className="mono">{inviteLink(invited.kind, window.location.origin).replace(/^https?:\/\//, "")}</span><button type="button" className="ui-btn ghost small" onClick={() => void share()}>Share the link</button></div>
-              {shareNote && <p className="ui-meta" role="status">{shareNote}</p>}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="ui-bottom"><div className="ui-row-pair"><button type="button" className="ui-btn ghost big" onClick={leavePerson}>Not now</button><button type="button" className="ui-btn big" disabled={saving} onClick={() => void submitPerson()}>Add person</button></div></div>
-    </div>
-  );
-  if (view.kind === "adddish") return <AddDish kitchenId={view.id} onBack={() => onView({ kind: "kitchen", id: view.id })} />;
-  const k = view.kind === "kitchen" ? kitchens.find((x) => x.id === view.id) ?? null : null;
-  if (k) return (   // A6
-    <>
-      <header className="ui-head">
-        <button type="button" className="ui-back" aria-label="Back to city" onClick={() => onView({ kind: "list" })}>{BACK}</button>
-        <h1>{k.name}</h1>
-        <span className={`ui-tag ${stateOf(k)[1]}`}>{stateOf(k)[0]}</span>
-      </header>
-      <div className="ui-scroll ui-today">
-        {!k.active && <p role="status" className="ui-off-notice"><b>This kitchen is off.</b> Customers cannot see it or order from it.{off ? ` Turned off by ${(off.by ?? "an admin").split("@")[0]}, ${when(off.at)}.` : ""}</p>}
-        <div className="ui-row ui-row-static"><span>Pin codes</span><span className="mono ui-row-sub">{k.pin_codes.length ? k.pin_codes.join(" · ") : "none"}</span></div>
-        <div className="ui-row ui-row-static"><span>Hours</span><span className="mono ui-row-sub">{hhmm(k.opens_at) && hhmm(k.closes_at) ? `${hhmm(k.opens_at)} to ${hhmm(k.closes_at)}` : "Not set"}</span></div>
-        <div className="ui-row ui-row-static"><span>Phone</span><span className="mono ui-row-sub">{k.phone ?? "Not set"}</span></div>
-        <div className="ui-row ui-row-static"><span>Address</span><span className="ui-row-sub ui-right">{k.address ?? "Not set"}</span></div>
-        <button type="button" className="ui-row" onClick={() => { onError(null); setEditing(true); }}><span>Edit details</span><span className="go" aria-hidden="true">›</span></button>
-        <KitchenLocation loc={locOf(k)} name={k.name} pins={k.pin_codes} onChange={async (loc) => { const failed = await setKitchenLocation(getClient(), k.id, loc); onError(failed); if (!failed) await reload(); }} />
-        <section className="ui-group" aria-label="Staff">
-          <h2>Staff <span className="mono">{staffOf(k.id).length}{invitesOf(k.id).length > 0 && ` · ${invitesOf(k.id).length} invited`}</span></h2>
-          {staffOf(k.id).length === 0 && invitesOf(k.id).length === 0 && <p className="ui-meta">{k.active ? "No staff yet. Add a person from the City tab." : "Staff were taken off when this kitchen was turned off. Add them again after you turn it on."}</p>}
-          {staffOf(k.id).map((p) => <div key={p.user_id} className="ui-row ui-row-static"><span className="ui-row-label"><span>{firstName(p)}</span><span className="ui-row-sub mono">{p.email ?? p.user_id}</span></span>{removeButton(p)}</div>)}
-          {invitesOf(k.id).map(inviteRow)}
+      <StaffTop title="City" sub={sub} />
+      <StaffPage>
+        <section className="ks-card rows" aria-label="Kitchens"><h2 className="ks-group">Kitchens</h2>
+          {states.length === 0 && <Row sign="hat" title="No kitchen yet" sub="Add the first one below" />}
+          {states.map(({ k, s }) => <Row key={k.id} sign="hat" title={k.name} sub={s.line} end={<Dot word={s.word} look={s.state === "busy" ? "busy" : s.state === "open" ? undefined : "off"} />} onClick={() => go({ k: "kitchen", id: k.id })} />)}
         </section>
-        {editing && <KitchenSheet k={k} onClose={() => setEditing(false)} onDone={async () => { setEditing(false); await reload(); }} />}
-        {leavingSheet}
-        <AdminMenu kitchenId={k.id} kitchenName={k.name} onError={onError} onAdd={() => onView({ kind: "adddish", id: k.id })} />
-        {k.active && (
-          <section className="ui-group" aria-label="Leaving GoServe">
-            <h2>Leaving GoServe <span className="mono">Asks twice</span></h2>
-            <button type="button" className="ui-row ui-row-tall" onClick={() => setRemoving(true)}>
-              <span className="ui-row-label"><span className="ui-danger-text">Remove this kitchen</span><span className="ui-row-sub mono">Customers stop seeing it today. It stays in the city list as Off.</span></span>
-              <span className="go" aria-hidden="true">›</span>
-            </button>
-          </section>
-        )}
-      </div>
-      {removing && <RemoveSheet kitchen={k} onClose={() => setRemoving(false)} onRemoved={reload} />}
-      {(k.phone || !k.active) && <div className="ui-bottom">
-        {k.phone && <a className={k.active ? "ui-btn big" : "ui-btn ghost big"} href={`tel:${k.phone}`}>Call {k.name}</a>}
-        {!k.active && <button type="button" className="ui-btn big" disabled={turningOn} onClick={() => void turnOn(k.id)}>Turn kitchen back on</button>}
-      </div>}
+        <h2 className="ks-group">Riders</h2>
+        <div className="ks-list">
+          {!riders && <Row tone="y" sign="user" title="Could not read the riders" sub="Who is online is not known now" right={<button type="button" className="do" onClick={() => void onAgain()}>Try again</button>} />}
+          {riders && !rows.length && !lost.length && <Row mark={RIDER} title="No rider yet" sub="Add the first one below" />}
+          {rows.map((r) => { const p = emailOf(r.user_id), named = !!r.name?.trim() && !!r.phone; return named
+            ? <Row key={r.user_id} mark={RIDER} title={r.name!} sub={riderDoes(r, live)} end={<Dot word={r.online ? "Online" : "Offline"} look={r.online ? undefined : "off"} />} onClick={() => setOpen({ s: "rider", r, p })} />
+            : <Row key={r.user_id} tone="y" sign="user" title={r.name?.trim() ? `${r.name.trim()} has no number` : "A rider without a name"} sub={p?.email ?? "No email"} right={<button type="button" className="do" onClick={() => setOpen({ s: "name", r, email: p?.email ?? "" })}>{r.name?.trim() ? "Add number" : "Add name"}</button>} />; })}
+          {lost.map((p) => <Row key={p.user_id} tone="y" sign="user" title={nameOf(p)} sub="Not set up. Remove him and add him again." onClick={() => setOpen({ s: "person", p })} />)}
+        </div>
+        {invites.length > 0 && <><h2 className="ks-group">Waiting to sign in</h2><div className="ks-list">{invites.map((i) => <InviteRow key={i.id} i={i} onOpen={() => setOpen({ s: "invite", i })} />)}</div></>}
+        <h2 className="ks-group">Admins</h2>
+        <div className="ks-list">{people.filter((p) => p.kind === "admin").map((p) => (isOwner(p) ? <Row key={p.user_id} sign="crown" title={nameOf(p)} sub={p.email ?? ""} right={<small>Owner</small>} /> : <Row key={p.user_id} sign="user" title={nameOf(p)} sub={p.email ?? ""} onClick={() => setOpen({ s: "person", p })} />))}</div>
+      </StaffPage>
+      <TabFoot text={note} parts={[{ icon: "plus", word: "Add a kitchen", onClick: () => go({ k: "details", id: null }) }, { icon: "plus", word: "Add a person", onClick: () => go({ k: "person" }) }]} />
+      {sheet}
     </>
   );
-  const open = kitchens.filter((x) => x.open && x.active).length;
-  const riderPeople = people.filter((p) => p.kind === "rider");
-  const known = riders ?? [];
-  const online = known.filter((r) => r.online).length;
-  const riderRows = [...known.map((r) => ({ key: r.user_id, name: r.name || riderPeople.find((p) => p.user_id === r.user_id)?.email || "Rider", sub: r.phone ?? riderPeople.find((p) => p.user_id === r.user_id)?.email ?? "", online: r.online, person: riderPeople.find((p) => p.user_id === r.user_id) ?? null, missing: !r.name || !r.phone, rawName: r.name ?? "", rawPhone: r.phone ?? "" })),
-    ...riderPeople.filter((p) => !known.some((r) => r.user_id === p.user_id)).map((p) => ({ key: p.user_id, name: p.email ?? "Rider", sub: riders ? "Not set up as a rider yet · add them again" : "", online: false, person: p, missing: false, rawName: "", rawPhone: "" }))];
-  return (   // A5
-    <div className="ui-scroll ui-today">
-      <section className="ui-group" aria-label="Kitchens">
-        <h2>Kitchens <span className="mono">{open} open · {kitchens.length - open} closed</span></h2>
-        {kitchens.map((x) => (
-          <button key={x.id} type="button" className="ui-row" aria-label={`Open kitchen ${x.name}`} onClick={() => onView({ kind: "kitchen", id: x.id })}>
-            <span className="ui-row-label"><span>{x.name}</span><span className="ui-row-sub mono">{kitchenLine(x, staffOf(x.id).map(firstName), invitesOf(x.id).length)}</span></span>
-            <span className={`ui-tag ${stateOf(x)[1]}`}>{stateOf(x)[0]}</span>
-          </button>
-        ))}
-        <div className="ui-pad-y"><button type="button" className="ui-btn ghost" onClick={() => { onError(null); onView({ kind: "add" }); }}>+ Add a kitchen</button></div>
-      </section>
-      <section className="ui-group" aria-label="Riders">
-        <h2>Riders {riders && <span className="mono">{online} online · {riderRows.length - online} off</span>}</h2>
-        {!riders && <div className="ui-row ui-row-static"><span className="ui-row-label"><span>Could not read the riders.</span><span className="ui-row-sub mono">Online or offline is unknown</span></span><button type="button" className="ui-btn ghost small" onClick={() => void reload()}>Try again</button></div>}
-        {riderRows.map((r) => (
-          <div key={r.key} className="ui-row ui-row-static">
-            <span className="ui-row-label"><span>{r.name}</span>{r.missing ? <span className="ui-row-sub ui-missing"><span className="ui-missing-mark" aria-hidden="true">!</span>Name and number missing</span> : <span className="ui-row-sub mono">{r.sub}</span>}</span>
-            <span className="ui-row-acts">{r.missing && <button type="button" className="ui-link ui-missing-add" onClick={() => setFix({ user: r.key, name: r.rawName, phone: r.rawPhone, error: null })}>Add</button>}{r.person && removeButton(r.person)}{riders && <span className={`ui-tag ${r.online ? "ready" : "placed"}`}>{r.online ? "Online" : "Offline"}</span>}</span>
-          </div>
-        ))}
-        {invites.filter((i) => i.kind === "rider" || i.kind === "admin").map(inviteRow)}
-        {people.filter((p) => p.kind === "admin").map((p) => <div key={p.user_id} className="ui-row ui-row-static"><span className="ui-row-label"><span>{firstName(p)}</span><span className="ui-row-sub mono">Admin · {p.email ?? p.user_id}</span></span>{isOwner(p) ? <span className="ui-tag ready">Owner</span> : removeButton(p)}</div>)}
-        <div className="ui-pad-y"><button type="button" className="ui-btn ghost" onClick={() => { onError(null); markLeft(); onView({ kind: "addperson" }); }}>+ Add a person</button></div>
-      </section>
-      {leavingSheet}
-      <Sheet open={fix !== null} title="Rider's name and number" onClose={() => setFix(null)}>
-        {fix && <div className="ui-form ui-form-flush">
-          <div className="ui-field"><label htmlFor="f-name">Name</label><input id="f-name" type="text" value={fix.name} onChange={(e) => setFix({ ...fix, name: e.target.value })} /></div>
-          <div className="ui-field"><label htmlFor="f-phone">Mobile number (10 digits)</label><input id="f-phone" className="mono-input" type="tel" inputMode="numeric" value={fix.phone} onChange={(e) => setFix({ ...fix, phone: e.target.value })} /></div>
-          {fix.error && <p role="alert" className="ui-field-error">{fix.error}</p>}
-          <div className="ui-row-pair"><button type="button" className="ui-btn ghost big" onClick={() => setFix(null)}>Not now</button><button type="button" className="ui-btn big" onClick={() => void saveFix()}>Save</button></div>
-        </div>}
-      </Sheet>
-    </div>
+}
+/** Send again on the right, the sheet with Take back under the rest of the row. */
+export const InviteRow = ({ i, onOpen }: { i: Invite; onOpen: () => void }) => <Row sign="send" title={i.email} sub={`${KIND[i.kind]} · asked on ${dayWord(i.created_at)}`} right={<button type="button" className="do all" aria-label={`Send again to ${i.email}`} onClick={onOpen}>Send again</button>} />;
+
+function RiderSheet({ r, p, onClose, onRemove, onSaid }: { r: RiderListRow; p: Person | null; onClose: () => void; onRemove: () => void; onSaid: (s: NonNullable<RiderDay["said"]>) => void }) {
+  const [d, setD] = useState<RiderDay | null>(null), [down, setDown] = useState(false);
+  useEffect(() => { let on = true; readRiderDay(getClient(), r.user_id).then((x) => { if (on) setD(x); }, () => { if (on) setDown(true); }); return () => { on = false; }; }, [r.user_id]);
+  const said = d?.said ?? null, line = down ? "Could not load" : !d ? "Loading…" : said ? riderSaidLine(said, "") : "No stars yet", open = said && said.orders > 0 ? () => onSaid(said) : undefined;
+  return (
+    <AskSheet label={r.name ?? "Rider"} onClose={onClose} parts={[{ icon: "bin", word: "Remove", kind: "warn", off: !p, onClick: onRemove }, { icon: "call", word: "Call", kind: "main", href: `tel:${r.phone}` }]}>
+      <div className="as-me"><i aria-hidden="true">{(r.name ?? "R")[0].toUpperCase()}</i><div><b>{r.name}</b><span>Rider · {showNumber(r.phone)}</span></div><Dot word={r.online ? "Online" : "Offline"} look={r.online ? undefined : "off"} /></div>
+      <div className="ks-list"><Row sign="box" title={r.online ? "Delivered today" : "Delivered this week"} right={<span className="m">{d ? (r.online ? d.today : d.week) : "–"}</span>} /><Row sign="star" title="What customers said" sub={line} onClick={open} /></div>
+    </AskSheet>
   );
 }
-
-// Story 900, board A8; story #955: the shared danger sheet (board D1-RemoveKitchen). Ask 1 of 2 is this sheet (type REMOVE); ask 2 is the database, which refuses while orders are open and says so here.
-function RemoveSheet({ kitchen, onClose, onRemoved }: { kitchen: KitchenRow; onClose: () => void; onRemoved: () => Promise<void> }) {
-  const [word, setWord] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    const line = await removeKitchen(getClient(), kitchen.id);
-    setBusy(false);
-    if (line) return setError(line);
-    onClose();
-    await onRemoved();   // the city list is read again; the kitchen shows as Off
-  };
-  return (
-    <DangerSheet id="remove-word" title={`Remove ${kitchen.name}?`}
-      sentence="The kitchen leaves GoServe today. Customers stop seeing it at once. Nothing is deleted."
-      facts={[["Stops", "New orders, the menu, and every staff sign-in to this kitchen."], ["Finishes", "Orders already placed, and today's slips and cash."], ["Stays", "Past orders, bills and numbers. The kitchen stays in the city list, marked Off."]]}
-      word="REMOVE" value={word} onValue={setWord} confirmLabel="Remove" leaveLabel="Keep it open" after="Open orders must finish first."
-      busy={busy} error={error} onConfirm={() => void go()} onClose={onClose} />
-  );
+function NameSheet({ r, email, onClose, onDone }: { r: RiderListRow; email: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const [name, setName] = useState(r.name ?? ""), [phone, setPhone] = useState(showNumber(r.phone)), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const save = async () => { const wrong = riderProblem(name, phone); if (wrong) return setError(wrong); setBusy(true); const e = await setRiderDetails(getClient(), r.user_id, name, phone); setBusy(false); if (e) setError(e); else await onDone(); };
+  return <AskSheet over={email} title="Who is this rider?" error={error} onClose={onClose} parts={[{ icon: "close", word: "Not now", onClick: onClose }, { icon: "check", word: "Save", kind: "main", busy, onClick: () => void save() }]}><Field label="Name" value={name} maxLength={40} autoComplete="off" onChange={(v) => { setName(v); setError(null); }} /><Field label="Mobile number" type="tel" inputMode="numeric" autoComplete="off" value={phone} onChange={(v) => { setPhone(v); setError(null); }} /></AskSheet>;
+}
+function RemoveSheet({ p, name, onClose, onDone }: { p: Person; name: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const go = async () => { setBusy(true); const e = await removePerson(getClient(), p); setBusy(false); if (e) setError(e); else await onDone(); };
+  return <AskSheet title={`Remove ${name}?`} sub="They lose access at once. Past orders stay." error={error} onClose={onClose} parts={[{ icon: "bin", word: "Remove", kind: "danger", busy, onClick: () => void go() }, { icon: "check", word: "Keep", onClick: onClose }]} />;
+}
+function InviteSheet({ i, onClose, onDone, onSaid }: { i: Invite; onClose: () => void; onDone: () => Promise<void>; onSaid: (t: string) => void }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const take = async () => { setBusy(true); const e = await cancelInvite(getClient(), i.id); setBusy(false); if (e) setError(e); else await onDone(); };
+  return <AskSheet title={i.email} sub={`${KIND[i.kind]}. Has not signed in yet. Send the link again, or take it back.`} error={error} onClose={onClose} parts={[{ icon: "bin", word: "Take back", kind: "warn", busy, onClick: () => void take() }, { icon: "share", word: "Send link", kind: "main", onClick: () => void shareLink(i.kind).then((t) => (t ? onSaid(t) : onClose())) }]} />;
 }
 
-// Story #990, board K-EditKitchen: the fields and words of Add a kitchen, in a sheet. Location keeps its own map.
-function KitchenSheet({ k, onClose, onDone }: { k: KitchenRow; onClose: () => void; onDone: () => Promise<void> }) {
-  const fit = useSheetFit();
-  const [f, setF] = useState({ name: k.name, pins: k.pin_codes.join(", "), opensAt: hhmm(k.opens_at) ?? "", closesAt: hhmm(k.closes_at) ?? "", phone: k.phone ?? "", address: k.address ?? "", city: k.city ?? "" });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    const problem = kitchenProblem(f);
-    if (problem) return setError(problem);
-    setBusy(true);
-    setError(null);
-    const failed = await setKitchenDetails(getClient(), k.id, { name: f.name.trim(), address: f.address.trim(), city: f.city, phone: f.phone.trim(), pins: parsePins(f.pins).pins, opensAt: f.opensAt, closesAt: f.closesAt });
-    setBusy(false);
-    if (failed) return setError(failed);
-    await onDone();
+export function AddPerson({ kitchens, onBack, onAdded }: { kitchens: KitchenRow[]; onBack: () => void; onAdded: (r: { name: string; email: string; kind: PersonKind } | null) => Promise<void> }) {
+  const on = kitchens.filter((k) => k.active);
+  const [kind, setKind] = useState<PersonKind>("kitchen"), [email, setEmail] = useState(""), [kitchen, setKitchen] = useState(on.length === 1 ? on[0].id : ""), [name, setName] = useState(""), [phone, setPhone] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    const wrong = !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Type the whole email." : kind === "kitchen" && !kitchen ? "Pick a kitchen." : kind === "rider" ? riderProblem(name, phone) : null;
+    if (wrong) return setError(wrong);
+    setBusy(true); setError(null);
+    const { error: e, invited } = await addPerson(getClient(), email, kind, kitchen || null, kind === "rider" ? { name, phone } : undefined);
+    if (e) { setBusy(false); return setError(e); }
+    await onAdded(invited ? { name: kind === "rider" ? name.trim() : nameOf({ email: email.trim() }), email: email.trim().toLowerCase(), kind } : null);
   };
-  const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value });
+  const set = (f: (v: string) => void) => (v: string) => { f(v); setError(null); };
   return (
-    <div ref={fit} className="ui-sheet-back" onClick={onClose}>
-      <section className="ui-sheet ui-danger ui-dish-sheet" role="dialog" aria-modal="true" aria-label={`Edit ${k.name}`} onClick={(e) => e.stopPropagation()}>
-        <div className="ui-danger-head">
-          <div><h2>{k.name}</h2><span className="mono ui-danger-kicker">Edit details</span></div>
-          <button type="button" className="ui-btn ghost icon" aria-label="Close" onClick={onClose}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        </div>
-        <label className="ui-danger-label" htmlFor="ek-name">Kitchen name</label>
-        <input id="ek-name" className="ui-sheet-input" type="text" value={f.name} onChange={set("name")} />
-        <label className="ui-danger-label" htmlFor="ek-pins">Pin codes</label>
-        <input id="ek-pins" className="ui-sheet-input mono-input" type="text" inputMode="numeric" placeholder="123456, 123457" value={f.pins} onChange={set("pins")} />
-        <div className="ui-two">
-          <div><label className="ui-danger-label" htmlFor="ek-open">Opens at</label><input id="ek-open" className="ui-sheet-input mono-input" type="time" value={f.opensAt} onChange={set("opensAt")} /></div>
-          <div><label className="ui-danger-label" htmlFor="ek-close">Closes at</label><input id="ek-close" className="ui-sheet-input mono-input" type="time" value={f.closesAt} onChange={set("closesAt")} /></div>
-        </div>
-        <label className="ui-danger-label" htmlFor="ek-phone">Phone</label>
-        <input id="ek-phone" className="ui-sheet-input mono-input" type="tel" inputMode="numeric" value={f.phone} onChange={set("phone")} />
-        <label className="ui-danger-label" htmlFor="ek-city">City</label>
-        <input id="ek-city" className="ui-sheet-input" type="text" value={f.city} onChange={set("city")} />
-        <label className="ui-danger-label" htmlFor="ek-addr">Address</label>
-        <textarea id="ek-addr" className="ui-sheet-text" rows={2} value={f.address} onChange={set("address")} />
-        {error && <p role="alert" className="ui-note error">{error}</p>}
-        <div className="ui-sheet-acts"><button type="button" className="ui-btn big" disabled={busy} onClick={() => void save()}>Save</button></div>
-      </section>
-    </div>
+    <Inner title="Add a person" sub="They sign in with this email" onBack={onBack} text={error} loud foot={[{ icon: "close", word: "Not now", onClick: onBack }, { icon: "check", word: "Add person", kind: "main", busy, onClick: () => void send() }]}>
+      <div className="as-form top">
+        <div className="af"><span className="lb">Who is it?</span><Bar label="Who is it?" now={kind} parts={[["kitchen", "Kitchen"], ["rider", "Rider"], ["admin", "Admin"]]} onPick={(k) => { setKind(k); setError(null); }} /></div>
+        <Field label="Email" type="email" inputMode="email" autoCapitalize="none" autoComplete="off" value={email} onChange={set(setEmail)} />
+        {kind === "kitchen" && <Pick label="Kitchen" value={kitchen} empty="Pick a kitchen" list={on.map((k) => [k.id, k.name])} onChange={set(setKitchen)} />}
+        {kind === "rider" && <><Field label="Name" value={name} maxLength={40} autoComplete="off" onChange={set(setName)} /><Field label="Mobile number" type="tel" inputMode="numeric" autoComplete="off" value={phone} onChange={set(setPhone)} /></>}
+      </div>
+      <By>{kind === "kitchen" ? "They see the orders of this kitchen only." : kind === "rider" ? "Customers see this name, and can call this number during a delivery." : "They can change everything, except the owner."}</By>
+    </Inner>
+  );
+}
+export function SendLink({ name, email, kind, onBack }: { name: string; email: string; kind: PersonKind; onBack: () => void }) {
+  const [note, setNote] = useState<string | null>(null), word = kind === "kitchen" ? "kitchen" : kind;
+  return (
+    <Inner title="Send the link" sub={`${name}, ${kind === "kitchen" ? "kitchen staff" : kind}`} onBack={onBack} text={note} foot={[{ icon: "copy", word: "Copy link", onClick: () => void copyLink(kind).then(setNote) }, { icon: "share", word: "Share", kind: "main", onClick: () => void shareLink(kind).then(setNote) }]}>
+      <div className="ks-card"><div className="ks-ok"><i aria-hidden="true"><Sign name="check" size={30} stroke={2.6} /></i><div><b>{name} is added</b><span>{kind === "kitchen" ? "Kitchen staff" : kind === "rider" ? "A rider" : "An admin"} from the first sign&#8209;in on.</span></div></div></div>
+      <h2 className="ks-group">What happens next</h2>
+      <div className="ks-list"><Row sign="send" title="Opens the link you send" sub={`The ${word} link of GoServe`} /><Row sign="user" title="Taps Continue with Google" sub={`With ${email}`} />{kind === "rider" ? <Row mark={RIDER} title="Sees the deliveries" sub="Nothing to install" /> : kind === "kitchen" ? <Row sign="hat" title="Sees the kitchen's orders" sub="Nothing to install" /> : <Row sign="crown" title="Sees this app" sub="Nothing to install" />}</div>
+    </Inner>
   );
 }

@@ -1,66 +1,78 @@
-// The founder's app on the Ink v3 boards A1 to A4 and A8 (story H12, #195; story A2): the gate, Orders, City (the kitchen, staff and menu tools until the A5 to A7 layer), Numbers, Simulator (H7, #190).
-import { useCallback, useEffect, useRef, useState } from "react";
-import { cityCount, claimInvites, HAS_PASSWORD, isAdmin, listInvites, listKitchens, listPeople, listRiders, type Invite, type KitchenRow, type Person, type RiderListRow } from "../lib/admin";
+// The founder's app (CR-0124 and after): the door, four tabs, and the pages that lie over them. What needs him is read when an order changes anywhere (the live line), when an alert comes, and every minute as a net under both.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { claimInvites, HAS_PASSWORD, isAdmin, listInvites, listKitchens, listPeople, listRiders, type Invite, type KitchenRow, type Person, type RiderListRow } from "../lib/admin";
+import { isLive, readDay, type Day } from "../lib/adminDay";
+import { reloadPage } from "../lib/back";
+import { rereadEvery } from "../lib/live";
+import { onWorkerWord } from "../lib/phone";
 import { ensureSession, getClient, signOutHere } from "../lib/supabase";
-import { AdminCity } from "./AdminCity";
-import { AdminNumbers } from "./AdminNumbers";
-import { AdminOrders } from "./AdminOrders";
-import { AdminSettings, SettingsInner, settingsTitle, type SettingsView } from "./AdminSettings";
-import { useBackCloses, reloadPage } from "../lib/back";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
-import { SignIn } from "./SignIn";
-import { StaffLanding, Tabs } from "../ui";
+import { Tabs, Waiting } from "../ui";
+import { Step } from "../ui/Admin";
+import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Pair } from "../ui/Pair";
+import { StaffTop } from "../ui/Staff";
+import { AddPerson, AdminCity, SendLink } from "./AdminCity";
+import { KitchenForm, KitchenHub, KitchenPhoto, PlacePage } from "./AdminKitchen";
+import { DishPage, MenuPage } from "./AdminMenu";
+import { AdminNumbers } from "./AdminNumbers";
+import { AdminOrders, OrderPage } from "./AdminOrders";
+import { AdminSettings, SettingsPage, type SettingsView } from "./AdminSettings";
+import { GoogleWelcome } from "./OtpSheet";
+import { RiderSaidPage } from "./Said";
+import type { RiderSaid } from "../lib/riderDay";
 
 type Tab = "orders" | "city" | "numbers" | "settings";
-const BACK = <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>;
-type CityView = { kind: "list" } | { kind: "kitchen"; id: string } | { kind: "add" } | { kind: "adddish"; id: string } | { kind: "addperson" };
+export type Go =
+  | { k: "order"; id: string } | { k: "kitchen"; id: string } | { k: "menu"; id: string } | { k: "dish"; kitchen: string; id: string | null } | { k: "details"; id: string | null } | { k: "place"; id: string } | { k: "photo"; id: string }
+  | { k: "person" } | { k: "link"; name: string; email: string; kind: Person["kind"] } | { k: "said"; said: RiderSaid } | { k: "set"; view: SettingsView };
+export type City = { kitchens: KitchenRow[]; people: Person[]; invites: Invite[]; riders: RiderListRow[] | null };
+export type Me = { email: string | null };
 
 export function AdminScreen() {
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [hasPassword, setHasPassword] = useState(false);   // epic 1953: the claim was refused because the account has a password
-  const [anonymous, setAnonymous] = useState(true);
-  const [tab, setTab] = useState<Tab>("orders");
-  const [cityView, setCityView] = useState<CityView>({ kind: "list" });
-  const [riders, setRiders] = useState<RiderListRow[] | null>([]);   // null: the riders could not be read
-  const [setView, setSetView] = useState<SettingsView | null>(null);
-  useBackCloses(setView !== null, () => setSetView(null));   // the phone's Back returns to the Settings list
-  const [openOrder, setOpenOrder] = useState<string | null>(null);
-  const [count, setCount] = useState({ live: 0, total: 0 });
-  const onCount = useCallback((live: number, total: number) => setCount({ live, total }), []);
-  const [kitchens, setKitchens] = useState<KitchenRow[]>([]);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [me, setMe] = useState<{ first: string; email: string | null } | null>(null);   // story #957: who is signed in, for the You section
+  const [allowed, setAllowed] = useState<boolean | null>(null), [failed, setFailed] = useState(false), [hasPassword, setHasPassword] = useState(false), [anonymous, setAnonymous] = useState(true), [me, setMe] = useState<Me>({ email: null });
+  const [tab, setTab] = useState<Tab>("orders"), [pages, setPages] = useState<Go[]>([]);
+  const [day, setDay] = useState<Day | null>(null), [dayDown, setDayDown] = useState(false), [city, setCity] = useState<City | null>(null), [cityDown, setCityDown] = useState(false), [now, setNow] = useState(() => Date.now());
+  const go = useCallback((p: Go) => setPages((l) => [...l, p]), []), back = useCallback(() => setPages((l) => l.slice(0, -1)), []), swap = useCallback((p: Go) => setPages((l) => [...l.slice(0, -1), p]), []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async () => { try { setDay(await readDay(getClient())); setDayDown(false); } catch { setDayDown(true); } setNow(Date.now()); }, []);
+  const loadCity = useCallback(async () => {
+    const c = getClient();
+    try {
+      const [kitchens, people, invites, riders] = await Promise.all([listKitchens(c), listPeople(c), listInvites(c).catch(() => []), listRiders(c).catch(() => null)]);   // a failed read of the invites or the riders hides only them
+      setCity({ kitchens, people, invites, riders }); setCityDown(false);
+    } catch { setCityDown(true); }
+  }, []);
+  const enter = useCallback(async () => {
+    setFailed(false);
     try {
       await ensureSession();
       const c = getClient();
-      try {
-        const { data } = await c.auth.getUser();
-        setAnonymous(data.user?.is_anonymous !== false);
-        const full = String(data.user?.user_metadata?.full_name ?? data.user?.user_metadata?.name ?? "").trim();
-        const email = data.user?.email ?? null;
-        setMe({ first: (full.split(/\s+/)[0] || (email ?? "").split("@")[0] || "you"), email });
-      } catch { /* unknown: treat as not signed in */ }
-      setHasPassword((await claimInvites(c)) === -1);   // story #968: an admin invite waiting for this email is claimed before the check
+      try { const { data } = await c.auth.getUser(); setAnonymous(data.user?.is_anonymous !== false); setMe({ email: data.user?.email ?? null }); } catch { /* unknown: treat as not signed in */ }
+      setHasPassword((await claimInvites(c)) === -1);   // an admin invite that waits for this email is claimed before the check
       const ok = await isAdmin(c);
       setAllowed(ok);
-      if (!ok) return;
-      setKitchens(await listKitchens(c));
-      setPeople(await listPeople(c));
-      setInvites(await listInvites(c).catch(() => []));   // story 875: a failed read must not hide the city
-      setRiders(await listRiders(c).catch(() => null));   // unreadable stays visible as unreadable, not as "all offline"
-    } catch {
-      setError("Could not load. Check your connection and try again.");
-      setAllowed((a) => a ?? false);
-    }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-  // What needs you rings on this phone too. The phone's question comes with the first tap after the sign in, once.
-  const { state: alerts, turnOn } = useAlerts("admin", allowed === true);
-  const askAlerts = useRef(turnOn);
+      if (ok) await Promise.all([load(), loadCity()]);
+    } catch { setFailed(true); setAllowed((a) => a ?? false); }
+  }, [load, loadCity]);
+  useEffect(() => { void enter(); }, [enter]);
+
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (!allowed) return;
+    const soon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => void load(), 400); };   // ten changes in one second are one read
+    const c = getClient();
+    let stopped = false;
+    const line = c.channel("admin-orders").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, soon).subscribe((s) => { if (!stopped && s !== "CLOSED") soon(); });
+    const net = rereadEvery(async () => { await load(); await loadCity(); }, 60_000);
+    const seen = () => { if (document.visibilityState === "visible") { soon(); void loadCity(); } };
+    document.addEventListener("visibilitychange", seen);
+    const word = onWorkerWord(soon, () => undefined);
+    const tick = setInterval(() => setNow(Date.now()), 20_000);
+    return () => { stopped = true; clearTimeout(timer.current); clearInterval(tick); net(); word(); document.removeEventListener("visibilitychange", seen); void c.removeChannel(line); };
+  }, [allowed, load, loadCity]);
+  // What needs him rings on this phone too. The phone's question comes with the first tap after the sign in, once.
+  const { state: alerts, turnOn } = useAlerts("admin", allowed === true), askAlerts = useRef(turnOn);
   askAlerts.current = turnOn;
   useEffect(() => {
     if (!allowed || alerts !== "ask") return;
@@ -68,47 +80,53 @@ export function AdminScreen() {
     window.addEventListener("click", once, { once: true });
     return () => window.removeEventListener("click", once);
   }, [allowed, alerts]);
-  useAlertLink(allowed ? "admin" : undefined, (l) => { if (l.order) { setTab("orders"); setOpenOrder(l.order); } });
+  useAlertLink(allowed ? "admin" : undefined, (l) => { if (l.order) { setTab("orders"); setPages([{ k: "order", id: l.order }]); } });
+  const live = useMemo(() => (day?.orders ?? []).filter((o) => isLive(o.status)), [day]);
 
-  if (allowed === null) return <><header className="ui-head"><h1>Orders</h1></header><div className="ui-pad"><p className="ui-meta">Loading…</p></div></>;
-  if (!allowed) return (   // A1 when there is no Google sign-in yet, A2 when the account is not on the admin list
-    <StaffLanding kicker="Admin · the city in one hand" app="Admin" right={anonymous ? "Google" : "Signed in"} label={anonymous ? "Sign in" : "Not an admin"} error={error}>
-          {anonymous ? (
-            <>
-              <h2 className="ui-slip-title">Sign in to run the city</h2>
-              <SignIn mode="signin" big filled />
-            </>
-          ) : (
-            <>
-              <h2 className="ui-slip-title">Not an admin account</h2>
-              <p role="status">{hasPassword ? HAS_PASSWORD : <>This Google account is not on the admin list. Sign in with the admin account, or ask an admin to add this one.</>}</p>
-              <button type="button" className="ui-btn big" onClick={async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); }}>Sign out</button>
-            </>
-          )}
-    </StaffLanding>
+  const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
+  if (allowed === null) return <><StaffTop title="Orders" sub="Loading…" /><Waiting /></>;
+  if (!allowed) return anonymous ? <GoogleWelcome title="Admin" sub="The city in one hand." food="roti" error={failed ? "Could not load. Check your internet and try again." : null} /> : (
+    <Ask look="staff" label="Not an admin" title="Not an admin account" sub={hasPassword ? HAS_PASSWORD : "Ask the owner to add this account."} photo={<FoodPhoto food="roti" />}>
+      <Line text={failed ? "Could not load. Check your internet and try again." : null} wrong />
+      <p className="ks-signed">Signed in as <b>{me.email ?? "this account"}</b></p>
+      <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
+    </Ask>
   );
 
-  const head = tab === "orders" ? { h: "Orders", meta: `Today · ${count.total}` } : tab === "city" ? { h: "City", meta: ((n) => (n ? `${n} ${n === 1 ? "city" : "cities"}` : ""))(cityCount(kitchens)) } : tab === "settings" ? { h: "Settings", meta: "" } : { h: "Numbers", meta: `Today · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` };
-  const ordersView = <AdminOrders kitchens={kitchens} onError={setError} open={openOrder} onOpen={setOpenOrder} onCount={onCount} />;
-  if (tab === "orders" && openOrder) return <>{error && <p role="alert" className="ui-note error">{error}</p>}{ordersView}</>;   // A4 sits over the tabs
-  const cityScreen = <AdminCity kitchens={kitchens} people={people} invites={invites} riders={riders} onError={setError} reload={load} view={cityView} onView={setCityView} />;
-  if (tab === "city" && cityView.kind !== "list") return <>{error && <p role="alert" className="ui-note error">{error}</p>}{cityScreen}</>;   // A6 and A7 sit over the tabs
-  if (tab === "settings" && setView) return (   // an inner Settings screen sits over the tabs
-    <>
-      <header className="ui-head"><button type="button" className="ui-back" aria-label="Back to settings" onClick={() => setSetView(null)}>{BACK}</button><h1>{settingsTitle(setView)}</h1></header>
-      {error && <p role="alert" className="ui-note error">{error}</p>}
-      <SettingsInner view={setView} />
-    </>
-  );
+  const kitchens = city?.kitchens ?? [], kitchen = (id: string) => kitchens.find((k) => k.id === id);
+  const tabs = <Tabs current={tab} onPick={setTab} tabs={[{ key: "orders", label: "Orders", icon: "orders", badge: live.length }, { key: "city", label: "City", icon: "city" }, { key: "numbers", label: "Numbers", icon: "numbers" }, { key: "settings", label: "Settings", icon: "settings" }]} />;
+  const page = (p: Go) => {
+    switch (p.k) {
+      case "order": return <OrderPage id={p.id} fresh={day} now={now} onBack={back} onChanged={load} />;
+      case "person": return <AddPerson kitchens={kitchens} onBack={back} onAdded={async (r) => { await loadCity(); if (r) swap({ k: "link", ...r }); else back(); }} />;
+      case "link": return <SendLink {...p} onBack={back} />;
+      case "said": return <RiderSaidPage said={p.said} sub="The rider, last 7 days" onBack={back} />;
+      case "set": return <SettingsPage view={p.view} me={me} onBack={back} onReset={async () => { await load(); await loadCity(); }} />;
+      case "details": return <KitchenForm k={p.id ? kitchen(p.id) ?? null : null} onBack={back} onSaved={async () => { await loadCity(); back(); }} />;
+      default: {
+        const k = kitchen(p.k === "dish" ? p.kitchen : p.id);
+        if (!k) return <><StaffTop title="Kitchen" sub={city ? "It is gone" : "Loading…"} onBack={back} /><Waiting /></>;
+        if (p.k === "kitchen") return <KitchenHub k={k} city={city!} live={live} now={now} go={go} onBack={back} onChanged={async () => { await loadCity(); await load(); }} />;
+        if (p.k === "menu") return <MenuPage k={k} onBack={back} go={go} />;
+        if (p.k === "dish") return <DishPage k={k} id={p.id} onBack={back} />;
+        if (p.k === "photo") return <KitchenPhoto k={k} onBack={back} onAnswered={async () => { await load(); back(); }} />;
+        return <PlacePage k={k} onBack={back} onSaved={async () => { await loadCity(); back(); }} />;
+      }
+    }
+  };
+  const top = pages.at(-1);
   return (
     <>
-      <header className="ui-head"><h1>{head.h}</h1><span className="meta">{head.meta}</span></header>
-      {error && <p role="alert" className="ui-note error">{error}</p>}
-      {tab === "orders" && ordersView}
-      {tab === "numbers" && <div className="ui-scroll"><AdminNumbers live={count.live} kitchens={kitchens} admin /></div>}
-      {tab === "city" && cityScreen}
-      {tab === "settings" && <AdminSettings onOpen={setSetView} me={me} />}
-      <Tabs current={tab} onPick={(t) => { setError(null); setTab(t); }} tabs={[{ key: "orders", label: "Orders", icon: "orders", badge: count.live }, { key: "city", label: "City", icon: "city" }, { key: "numbers", label: "Numbers", icon: "numbers" }, { key: "settings", label: "Settings", icon: "settings" }]} />
+      {pages.map((_, i) => <Step key={i} onBack={() => setPages((l) => l.slice(0, i))} />)}
+      {top ? <Fresh key={`${pages.length}${JSON.stringify(top)}`}>{page(top)}</Fresh> : <>
+        {tab === "orders" && <AdminOrders day={day} down={dayDown} now={now} onAgain={load} go={go} />}
+        {tab === "city" && <AdminCity city={city} down={cityDown} live={live} now={now} go={go} onAgain={loadCity} />}
+        {tab === "numbers" && <AdminNumbers go={go} live={live.length} />}
+        {tab === "settings" && <AdminSettings go={go} me={me} />}
+        {tabs}
+      </>}
     </>
   );
 }
+/** Another page starts with its own state and at its own top. */
+const Fresh = ({ children }: { children: React.ReactNode }) => <>{children}</>;
