@@ -8,7 +8,7 @@ import { setup } from "./helpers";
 import { signinSetup } from "./signin-steps";
 
 const google = (page: Page) => page.getByRole("button", { name: "Continue with Google" });
-const opened = async (page: Page) => { await page.goto("/customer/"); await expect(google(page)).toBeVisible(); await expect(page.locator(".ui-start")).toHaveCount(0); };   // the start screen (CR-0005) has left
+const opened = async (page: Page) => { await page.goto("/customer/"); await expect(google(page)).toBeVisible(); await expect(page.locator(".ui-start")).toHaveCount(0); await expect(page.locator(".ui-open")).toHaveCount(0); };   // the start screen (CR-0005) has left
 const tops = (page: Page) => page.locator("main.ui-welcome button").evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().y)));
 const holdGoogle = async (context: BrowserContext) => {
   const hits: string[] = [];
