@@ -56,6 +56,7 @@ class LauncherActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         OrderNotificationHelper.createNotificationChannel(this)
+        if (STAFF) { StaffAlert.channels(this); showOverLock(); StaffAlert.answered(this, intent?.getStringExtra("gs_tag")); Phone.beat(this) }
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
             if (!token.isNullOrEmpty()) fcm.edit().putString("token", token).apply()
         }
@@ -136,6 +137,7 @@ class LauncherActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (STAFF) { showOverLock(); StaffAlert.answered(this, intent.getStringExtra("gs_tag")) }   // he came for this alert: its bell stops
         val link = intent.data?.toString()
         if (link != null && ShellRules.inside(link, host)) { offline = false; web.loadUrl(link) }
     }
@@ -181,6 +183,7 @@ class LauncherActivity : Activity() {
         }
         override fun googleSignIn(done: Consumer<String>) = signInWithGoogle(done)
         override fun askLocation(done: Consumer<String>) = location.ask(done)
+        override fun more(call: String, done: Consumer<String>): Boolean = staffCall(call, done)
         override fun askAlerts(done: Consumer<String>) {
             if (Build.VERSION.SDK_INT >= 33) return alerts.ask(done)
             // no popup before 13: the app's notification settings are the one way to turn them on
@@ -274,7 +277,8 @@ class LauncherActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        for (a in arrayOf(location, alerts)) if (a.inSettings) { a.inSettings = false; a.end() }   // back from settings: the page hears what is true now
+        for (a in arrayOf(location, alerts)) if (a.inSettings) { a.inSettings = false; a.end() }
+        setupDone?.let { setupDone = null; it.accept("") }   // back from a page of the phone: Set up this phone reads again   // back from settings: the page hears what is true now
     }
 
     private fun startUrl(intent: Intent?): String {
@@ -304,7 +308,88 @@ class LauncherActivity : Activity() {
         }
     }
 
+    // ── The staff apps (26 Dec 2026): Set up this phone (CR-0186), the bell over the lock screen, the cook's voice, the rider's place with the app closed ──────────
+    /** A ringing order shows on a dark, locked phone, as an alarm does. */
+    private fun showOverLock() {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    }
+
+    private val notices get() = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+    private fun canHear() = BuildConfig.APP == "kitchen" && android.speech.SpeechRecognizer.isRecognitionAvailable(this)
+    private fun part(name: String): Boolean? = when (name) {
+        "alerts" -> if (Build.VERSION.SDK_INT >= 24) notices.areNotificationsEnabled() else true
+        "lock" -> if (Build.VERSION.SDK_INT >= 34) notices.canUseFullScreenIntent() else true
+        "battery" -> if (Build.VERSION.SDK_INT >= 23) (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName) else true
+        "silent" -> if (Build.VERSION.SDK_INT >= 23) notices.isNotificationPolicyAccessGranted else true
+        "start" -> if (AUTOSTART.any { Build.MANUFACTURER.equals(it, ignoreCase = true) }) getSharedPreferences("goserve_setup", MODE_PRIVATE).getBoolean("start", false) else null   // only these makers ask for it; nobody can read it, so his visit to the page counts
+        "place" -> location.granted()
+        else -> null   // the bubble over the map is not built: the part is left out, and the page does not show it
+    }
+
+    /** "setup" answers "alerts=1,battery=0,..."; a part this phone does not have is left out. */
+    private fun setupLine(): String = (listOf("place", "alerts", "lock", "battery", "start", "silent").mapNotNull { p -> part(p)?.let { "$p=${if (it) 1 else 0}" } } + (if (canHear()) listOf("hear=1") else emptyList())).joinToString(",")
+
+    private var setupDone: Consumer<String>? = null
+    private fun openPart(name: String, done: Consumer<String>) {
+        val pkg = Uri.fromParts("package", packageName, null)
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        val i: Intent = when (name) {
+            "place" -> { location.ask(done); return }
+            "alerts" -> if (Build.VERSION.SDK_INT >= 33 && !notices.areNotificationsEnabled()) { alerts.ask(done); return } else if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName) else details
+            "lock" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else details
+            "battery" -> if (Build.VERSION.SDK_INT >= 23) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg) else details
+            "silent" -> if (Build.VERSION.SDK_INT >= 23) Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) else details
+            "start" -> { getSharedPreferences("goserve_setup", MODE_PRIVATE).edit().putBoolean("start", true).apply(); details }
+            else -> { done.accept(""); return }
+        }
+        setupDone?.accept("")
+        setupDone = done   // answered when he is back (onResume)
+        try { startActivity(i) } catch (e: RuntimeException) { try { startActivity(details) } catch (e2: RuntimeException) { setupDone = null; done.accept("") } }
+    }
+
+    private var heard: Consumer<String>? = null
+    private fun hear(done: Consumer<String>) {
+        if (!canHear()) { done.accept(""); return }
+        heard?.accept("")
+        heard = done
+        try {
+            startActivityForResult(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-IN").putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1), HEAR)
+        } catch (e: RuntimeException) { heard = null; done.accept("") }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        if (code != HEAR) return
+        val words = if (result == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
+        heard?.accept((words ?: "").replace('|', ' '))   // nothing is kept: the words go to the page and are gone
+        heard = null
+    }
+
+    private fun staffCall(call: String, done: Consumer<String>): Boolean {
+        if (!STAFF) { if (call == "speaks") { done.accept(""); return true }; return false }   // the customer's app keeps its own card
+        when {
+            call == "speaks" -> done.accept("2")   // the new messages (v 2): this app draws and rings them itself
+            call == "setup" -> done.accept(setupLine())
+            call.startsWith("setup:") -> openPart(call.substring(6), done)
+            call == "hear" -> hear(done)
+            call.startsWith("phone:") -> { val p = call.split(":"); if (p.size == 4) Phone.keep(this, p[2], p[3]); done.accept("ok") }
+            call.startsWith("place:start:") && BuildConfig.APP == "rider" -> { if (location.granted()) { RiderPlaceService.start(this, call.substring(12)); done.accept("on") } else done.accept("denied") }
+            call == "place:stop" && BuildConfig.APP == "rider" -> { RiderPlaceService.stop(this); done.accept("off") }
+            else -> return false
+        }
+        return true
+    }
+
     private fun versionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "0" } catch (e: PackageManager.NameNotFoundException) { "0" }
 
-    private companion object { const val OFFLINE = "file:///android_asset/offline.html" }
+    private companion object {
+        const val OFFLINE = "file:///android_asset/offline.html"
+        const val HEAR = 1991
+        val STAFF = BuildConfig.APP != "customer"
+        val AUTOSTART = listOf("xiaomi", "redmi", "poco", "realme", "vivo", "oppo", "oneplus")
+    }
 }

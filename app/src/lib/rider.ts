@@ -1,3 +1,4 @@
+import { askShell, inAppAgent } from "./shellBridge";
 // The rider's own row (story A5): online or offline, and the last shared location. Row level security lets a rider read and change only their own row.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hhmmOf, type Hours } from "./kitchen";
@@ -20,7 +21,17 @@ export async function getRider(c: Client, userId: string): Promise<RiderRow | nu
   return (data?.[0] as RiderRow | undefined) ?? null;
 }
 export async function setOnline(c: Client, userId: string, online: boolean): Promise<boolean> {
-  return !(await c.from("riders").update({ online, updated_at: new Date().toISOString() }).eq("user_id", userId)).error;
+  const ok = !(await c.from("riders").update({ online, updated_at: new Date().toISOString() }).eq("user_id", userId)).error;
+  if (ok) void placeInApp(c, online);
+  return ok;
+}
+/** 26 Dec 2026: in our Android rider app the phone itself goes on sending his place while he is online, also with the app closed (CR-0181). In a browser nothing happens. */
+export async function placeInApp(c: Client, online: boolean): Promise<void> {
+  try {
+    if (typeof navigator === "undefined" || !inAppAgent(navigator.userAgent)) return;
+    const token = online ? (await (c as unknown as { auth?: { getSession: () => Promise<{ data: { session: { access_token: string } | null } }> } }).auth?.getSession())?.data.session?.access_token : null;
+    await askShell(online && token ? `place:start:${token}` : "place:stop");
+  } catch { /* the page still sends his place while it is open */ }
 }
 // Story H14: rider_ping updates the rider's last place and keeps one history row (for the location-gap number).
 export async function sendLocation(c: Client, lat: number, lng: number): Promise<boolean> {

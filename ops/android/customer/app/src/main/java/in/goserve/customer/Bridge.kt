@@ -22,6 +22,8 @@ object Bridge {
         fun askAlerts(done: Consumer<String>)
         /** W6: Android's own Google account sheet; done gets "idToken rawNonce" or a cause word (GoogleAnswer). */
         fun googleSignIn(done: Consumer<String>)
+        /** 26 Dec 2026, the staff apps: setup, setup:<part>, speaks, phone:<app>:<id>:<key>, hear, place:start:<sign-in>, place:stop. False: this app does not know the call. */
+        fun more(call: String, done: Consumer<String>): Boolean = false
     }
 
     @JvmStatic fun origin(host: String): String = "https://$host"
@@ -34,7 +36,8 @@ object Bridge {
         val id = msg.substring(0, bar)
         if (!id.all { Character.isDigit(it) }) return
         val reply = Consumer<String> { value: String? -> send.accept("$id|${value ?: ""}") }
-        when (msg.substring(bar + 1)) {
+        val call = msg.substring(bar + 1)
+        when (call) {
             "fcmToken" -> reply.accept(phone.fcmToken())
             "alertsState" -> reply.accept(phone.alertsState())
             "locationState" -> reply.accept(phone.locationState())
@@ -42,7 +45,7 @@ object Bridge {
             "askLocation" -> phone.askLocation(reply)
             "askAlerts" -> phone.askAlerts(reply)
             "googleSignIn" -> phone.googleSignIn(reply)
-            else -> reply.accept("unknown")
+            else -> if (!phone.more(call, reply)) reply.accept("unknown")
         }
     }
 }

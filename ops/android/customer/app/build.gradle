@@ -154,6 +154,31 @@ android {
         resValue "string", "orientation", twaManifest.orientation
 
         
+        // 26 Dec 2026: what the staff apps need to answer the server themselves (heard, a button's tap, the rider's place). Public values, the same as in the web build.
+        resValue "string", "supabaseUrl", (project.findProperty("gsSupabaseUrl") ?: "").toString()
+        resValue "string", "supabaseAnon", (project.findProperty("gsSupabaseAnon") ?: "").toString()
+        manifestPlaceholders = [appPath: "/customer/"]
+    }
+    buildFeatures { buildConfig true }
+    // 26 Dec 2026 (owner: the kitchen, the rider and the admin get Android apps like the customer's): one shell, four apps. Each has its own id, name, start page and
+    // its own entry in google-services.json (the owner adds the three new apps in Firebase once). Build one: ./gradlew assembleKitchenRelease
+    flavorDimensions "app"
+    productFlavors {
+        customer { dimension "app"; buildConfigField "String", "APP", '"customer"' }
+        [kitchen: "GoServe Kitchen", rider: "GoServe Rider", admin: "GoServe Admin"].each { who, title ->
+            "$who" {
+                dimension "app"
+                applicationId "in.goserve.$who"
+                buildConfigField "String", "APP", "\"$who\""
+                resValue "string", "appName", title
+                resValue "string", "launcherName", title
+                resValue "string", "launchUrl", "https://${twaManifest.hostName}/$who/"
+                resValue "string", "fullScopeUrl", "https://${twaManifest.hostName}/$who/"
+                resValue "string", "webManifestUrl", "https://${twaManifest.hostName}/manifests/${who}.webmanifest"
+                resValue "string", "providerAuthority", "in.goserve.${who}.fileprovider"
+                manifestPlaceholders = [appPath: "/$who/"]
+            }
+        }
     }
     // Story 1846: the upload keystore comes from the environment (the release workflow, from GitHub secrets). Without it the release build stays unsigned.
     signingConfigs {
@@ -180,6 +205,7 @@ android {
     }
     kotlinOptions {
         jvmTarget = '1.8'
+        freeCompilerArgs += '-Xjvm-default=all'   // an interface may grow without breaking the Java tests
     }
     lintOptions {
         checkReleaseBuilds false
