@@ -1,9 +1,10 @@
 // CR-0111: Today, in the order of use: Open, Busy or Closed; what the day asks for (the photo, the riders' cash, what customers said); the dishes with a switch each; this phone last.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listDishes, setDish, type DishRow, type RiderListRow } from "../lib/admin";
+import { countedLine, dayAhead, leftRows, platesLine, potNow, readKitchenAi, type KitchenAi } from "../lib/aiKitchen";
 import { useBackCloses } from "../lib/back";
 import { cashByRider, isCash, type Order } from "../lib/kitchen";
-import { dayState, readSaid, riderCalled, takeCash, type KitchenState, type Said } from "../lib/kitchenDay";
+import { beforeOpening, clock, dayState, readSaid, riderCalled, takeCash, type KitchenState, type Said } from "../lib/kitchenDay";
 import { photoUrl } from "../lib/kitchenPage";
 import { formatRupees } from "../lib/money";
 import { newId } from "../lib/newId";
@@ -13,6 +14,7 @@ import { useSheetFit } from "../ui";
 import { Pair } from "../ui/Pair";
 import { Row, StaffPage, Three } from "../ui/Staff";
 import type { KitchenGateState } from "./KitchenGate";
+import { KitchenLeft, leftWords } from "./KitchenLeft";
 import { KitchenSaid, saidLine } from "./Said";
 
 type Photo = { object: string; state: "waiting" | "used" | "refused" } | null;
@@ -32,6 +34,14 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
     readSaid(c, k).then((s) => { if (on) setSaid(s); }, () => undefined);
     return () => { on = false; };
   }, [k, load]);
+  // CR-0139: one yellow row at the top, by the hour. Read again with each finished order and every quarter of an hour; without an answer nothing of it shows.
+  const [ai, setAi] = useState<KitchenAi | null>(null), [counting, setCounting] = useState(false), quarter = Math.floor(now / 900_000);
+  const readAi = useCallback(async () => { const a = await readKitchenAi(getClient(), k); if (a) setAi(a); }, [k]);
+  useEffect(() => { void readAi().catch(() => undefined); }, [readAi, done.length, quarter, day.state]);
+  const ahead = useMemo(() => (ai ? dayAhead(ai, k, Object.fromEntries((dishes ?? []).map((d) => [d.id, d.name]))) : null), [ai, k, dishes]);
+  const before = day.state === "closed" && gate.outside && beforeOpening(gate.opensAt, now), pots = ai && dishes && day.state === "closed" && !before ? leftRows(ai, dishes) : [];
+  const pot = ahead && day.state !== "closed" ? potNow(ahead, now, new Set((dishes ?? []).filter((d) => d.available === false).map((d) => d.id))) : null;
+  const line = ahead && day.state === "open" && gate.closesAt ? `Till ${clock(gate.closesAt)}. Busiest from ${ahead.busiest}.` : day.line;
   const send = async (f: File | undefined) => {
     if (!f) return;
     setPhotoState("sending");
@@ -59,9 +69,12 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
     <>
       <StaffPage>
         {top}
-        <div className="ks-card"><h2>{day.title}</h2><p role="status">{day.line}</p>
+        <div className="ks-card"><h2>{day.title}</h2><p role="status">{line}</p>
           <Three<KitchenState> now={day.state} label="The kitchen is" busy={gate.changing} parts={[["open", "Open"], ["busy", "Busy"], ["closed", "Closed"]]} onPick={(s) => void gate.setState(s)} /></div>
         <div className="ks-list">
+          {before && ahead && <Row sign="bell" tone="y" title={`About ${ahead.orders} ${ahead.orders === 1 ? "order" : "orders"} today`} sub={`Busiest from ${ahead.busiest}`} />}
+          {pot && <Row sign="flame" tone="y" title={`Start ${pot.dishName} now`} sub={`${pot.portions} ${pot.portions === 1 ? "plate" : "plates"}${pot.forHours ? ` for ${pot.forHours}` : ""}`} />}
+          {pots.length > 0 && (ai!.counts.length > 0 ? <Row sign="bowl" tone="g" title={leftWords(ai!.counts)} sub={countedLine(ai!.counts)} onClick={() => setCounting(true)} /> : <Row sign="bowl" tone="y" title="Count what is left" sub="Not counted yet" onClick={() => setCounting(true)} />)}
           <Row sign="cam" image={photo ? photoUrl(photo.object) : null} title="Photo of today's food" sub={PHOTO_WORDS[photoState !== "none" ? photoState : photo?.state ?? "none"]} onClick={() => { if (photoState !== "sending") file.current?.click(); }} />
           {held.map((c) => <Row key={c.rider} sign="bill" title={`Cash from ${c.name}`} sub={`${formatRupees(c.paise)} to hand over`} onClick={() => setCash(c)} />)}
           {said && <Row sign="star" title="What customers said" sub={saidLine(said)} onClick={() => setReading(true)} />}
@@ -70,7 +83,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
         <h2 className="ks-group">On the menu{dishes && <span>{`${on} of ${dishes.length}`}</span>}</h2>
         {error && <p role="alert" className="ui-field-error">{error}</p>}
         <div className="ks-list">{dishes?.map((d) => (
-          <Row key={d.id} sign="flame" image={d.image_url} out={d.available === false} title={d.name} sub={d.available === false ? (d.ran_out_at ? "Sold out today. Back tomorrow." : "Not on the menu.") : undefined}
+          <Row key={d.id} sign="flame" image={d.image_url} out={d.available === false} title={d.name} sub={d.available === false ? (d.ran_out_at ? "Sold out today. Back tomorrow." : "Not on the menu.") : before && ahead ? platesLine(ahead, d.id) ?? undefined : undefined}
             right={<input className="ui-switch" type="checkbox" role="switch" aria-label={d.name} checked={d.available !== false} onChange={() => void flip(d)} />} />
         ))}</div>
         <h2 className="ks-group">This phone</h2>
@@ -79,6 +92,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
           <Row sign="chat" title="Send feedback" sub="Tell us what does not work" onClick={() => window.dispatchEvent(new Event("gs-feedback"))} />
         </div>
       </StaffPage>
+      {counting && ai && <KitchenLeft kitchen={k} day={ai.day} first={pots} onClose={() => setCounting(false)} onSaved={readAi} />}
       {reading && said && <KitchenSaid said={said} now={now} onBack={() => setReading(false)} />}
       {cash && <CashSheet cash={cash} onClose={() => setCash(null)} onTake={async () => { const failed = await takeCash(getClient(), cash.rider, cash.orders.map((o) => o.id), cash.paise); if (!failed) { onCashTaken(cash.orders.map((o) => o.id)); setCash(null); } return failed; }} />}
       {leaving && <LeaveSheet what="New orders" email={gate.email} onClose={() => setLeaving(false)} onLeave={gate.signOut} />}

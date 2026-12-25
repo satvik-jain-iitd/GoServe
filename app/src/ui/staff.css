@@ -238,3 +238,26 @@ button.ks-tick { cursor: pointer; }
 .ks-setup > .ks-foot p { font-weight: 400; color: #56645a; }
 [data-theme="night"] .ks-setup > .ks-foot p { color: var(--gs-text-muted); }
 .ks-setup > .ks-foot p[role="alert"] { font-weight: 600; color: var(--md-on-background); }
+
+/* CR-0140: What is left? */
+.ks-lead { font-size: 17px; font-weight: 700; line-height: 23px; }
+.ks-lead small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; line-height: 21px; color: var(--gs-text-muted); }
+.ks-count { display: grid; grid-template-columns: 44px 44px 44px; align-self: center; height: 44px; border: 1px solid #45654e; border-radius: 6px; overflow: hidden; }
+.ks-count > * { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--md-on-background); font: inherit; font-size: 17px; font-weight: 700; line-height: 1; }
+.ks-count > button { font-size: 24px; font-weight: 600; color: var(--md-primary); cursor: pointer; touch-action: manipulation; }
+.ks-count > button:first-child { border-right: 1px solid #45654e; }
+.ks-count > button:last-child { border-left: 1px solid #45654e; }
+.ks-count > button:disabled { cursor: default; }
+.ks-count > button:focus-visible { outline: 3px solid var(--gs-warm-yellow); outline-offset: -3px; }
+[data-theme="night"] .ks-count, [data-theme="night"] .ks-count > button { border-color: #7c89a6; }
+.ks-potrow { display: grid; grid-template-columns: 1fr auto; gap: 12px; border-top: 1px solid var(--md-outline-variant); }
+.ks-potrow:first-child { border-top: 0; }
+.ks-potrow > .ks-row { border-top: 0; min-height: 64px; }
+.ks-left { z-index: 20; background: var(--md-background); }
+.ks-left .ui-say-grid { margin: 3px 0 20px; }
+[data-theme="day"] .ks-left .ui-say-grid button[aria-pressed="true"] svg, .ks-left .ui-say-grid button[aria-pressed="true"] svg { color: #45654e; }
+[data-theme="night"] .ks-left .ui-say-grid button[aria-pressed="true"] svg { color: #ffde59; }
+.ks-pot .ks-count { grid-template-columns: 52px 60px 52px; }
+.ks-pot .ks-list { margin-top: 10px; }
+.ks-pot .ks-row { grid-template-columns: 1fr auto; }
+.ks-pot .ui-say-grid { margin-top: 16px; }

@@ -1,7 +1,7 @@
 // The kitchen app (CR-0105 to 0112): New, Cooking and Today. The cook answers on the slip itself; there is no page behind a slip. Its parts and measures are in ui/Staff.tsx and staff.css.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cookingTickets, deliveredToday, justCancelled, newTickets, nextStep, readyTickets, type Order } from "../lib/kitchen";
-import { dayState, firstOut, leftOf, no4, riderCalled, riderWords, waitingMin, type NoCode } from "../lib/kitchenDay";
+import { beforeOpening, clock, dayState, firstOut, leftOf, no4, riderCalled, riderWords, waitingMin, type NoCode } from "../lib/kitchenDay";
 import { listRiders, type RiderListRow } from "../lib/admin";
 import { useBackCloses } from "../lib/back";
 import { codeWords, useCodeSwitch } from "../lib/handoverCode";
@@ -91,7 +91,7 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
   const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
   const sub = !online ? "No internet" : tab === "new" ? (fresh.length ? `${many(fresh.length, "order", "orders")} to answer` : done.length ? `${many(done.length, "order", "orders")} done today` : "No orders done yet")
     : tab === "cooking" ? ([cooking.length && `${cooking.length} to make`, ready.length && `${ready.length} to hand over`].filter(Boolean).join(", ") || "Nothing to make")
-    : gate?.open === null ? gate.name : done.length ? `${many(done.length, "order", "orders")} done` : "No orders done yet";
+    : gate?.open === null ? gate.name : gate?.outside && beforeOpening(gate.opensAt, now) && !done.length ? `The kitchen opens at ${clock(gate.opensAt!)}` : done.length ? `${many(done.length, "order", "orders")} done` : "No orders done yet";
   const news = tab !== "new" && fresh.length > 0 && <button type="button" className="ks-news" onClick={() => setTab("new")}><Sign name="bell" size={24} stroke={2} /><span>{many(fresh.length, "new order", "new orders")}</span><span>{Math.max(...fresh.map((o) => waitingMin(o, now)))} min ›</span></button>;
   const top: ReactNode = !online ? <div className="ks-news" role="status"><Sign name="gone" size={24} stroke={2} /><span>No internet<small>New orders cannot reach this phone. It tries again by itself.</small></span></div>
     : tab === "new" && gate && (alerts === "ask" || alerts === "blocked") ? (

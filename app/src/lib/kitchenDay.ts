@@ -66,6 +66,9 @@ export function dayState(k: DayRow, now: number): { state: KitchenState; title: 
   return { state: "open", title: "The kitchen is open", line: k.closesAt ? `Customers can order till ${clock(k.closesAt)}.` : "Customers can order now." };
 }
 
+/** Before today's first hour: the page speaks of the day that comes, not of what is left. */
+export const beforeOpening = (opensAt: string | null, now: number): boolean => { if (!opensAt) return false; const d = new Date(now), [h, m] = opensAt.split(":").map(Number); return d.getHours() * 60 + d.getMinutes() < h * 60 + m && d.getHours() >= 4; };   // until 4 at night it is still the evening before
+
 export type Said = {
   orders: number; food: number | null; better: { reason: string; n: number; dish: string | null; dish_n: number | null }[]; loved: { reason: string; n: number }[];
   words: { stars: number; words: string; dish: string | null; reason: string | null; at: string }[];
