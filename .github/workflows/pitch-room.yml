@@ -1,0 +1,42 @@
+name: Pitch Room page
+# Lives only on the branch pitch-room, never on main. Publishes the finished page in site/ to Cloudflare Pages.
+on:
+  push:
+    branches: [pitch-room]
+permissions:
+  contents: read
+concurrency:
+  group: pitch-room
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Create the Pages project when it is missing
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create innovate-goserve --production-branch=main
+      - name: Publish
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=innovate-goserve --branch=main
+      - name: Give the page its addresses
+        continue-on-error: true
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $T" -H "Content-Type: application/json" "$@"; }
+          for d in com in; do h="innovate.justgoserve.$d"
+            echo "$h on the page:"; api -X POST "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/innovate-goserve/domains" --data "{\"name\":\"$h\"}" | jq -c '{success, errors, status: .result.status}'
+            z=$(api "https://api.cloudflare.com/client/v4/zones?name=justgoserve.$d" | jq -r '.result[0].id // empty')
+            if [ -z "$z" ]; then echo "  this key can't see the zone, so the name record has to be added by hand"; continue; fi
+            echo "  name record:"; api -X POST "https://api.cloudflare.com/client/v4/zones/$z/dns_records" --data "{\"type\":\"CNAME\",\"name\":\"$h\",\"content\":\"innovate-goserve.pages.dev\",\"proxied\":true}" | jq -c '{success, errors}'
+          done
