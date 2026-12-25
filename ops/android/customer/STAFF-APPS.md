@@ -13,6 +13,6 @@ What the three staff apps have more than the customer's:
 Not done yet, said plainly:
 - Nothing here was compiled or run (owner's word, 26 Dec). The first build will need small fixes.
 - `google-services.json` holds only the customer app. The three new apps must be added in Firebase, and the file replaced, before a staff app builds.
-- The server must send the new messages as data only (title, body, level, tag, send, receipt, buttons as JSON text, url, stop).
+- The alert is read from the field `m` that the server already sends (`supabase/functions/_shared/fcm.ts`, `noticeData`).
 - The bubble over the map (018), the live cards 001/002, the trip card 017 and the line 014 are not built.
 - App links (assetlinks.json) and Play listings for the three new ids.

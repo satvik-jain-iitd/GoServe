@@ -16,7 +16,7 @@ class GoServeFCMService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
         val data = remoteMessage.data
-        if (StaffAlert.isNotice(data)) { StaffAlert.show(this, data); return }   // 26 Dec 2026: an alert of the new kind (CR-0175), for the kitchen, the rider and the admin
+        if (BuildConfig.APP != "customer") { StaffAlert.read(data)?.let { StaffAlert.show(this, it) }; return }   // 26 Dec 2026: an alert of the new kind (CR-0175), for the kitchen, the rider and the admin
         val status = data["status"] ?: "placed"
         val orderId = data["order_id"] ?: ""
         val etaMin = data["eta_min"] ?: ""

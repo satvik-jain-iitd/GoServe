@@ -24,7 +24,20 @@ object StaffAlert {
     private val ACTS = setOf("ok", "ready", "coming", "on_it", "good", "not_good", "tell_open")   // what the server does for one tap; every other button opens the app
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-    @JvmStatic fun isNotice(data: Map<String, String>): Boolean = data["level"] != null && data["receipt"] != null
+    /**
+     * The server sends the whole alert as JSON text in the field "m" (supabase/functions/_shared/fcm.ts, noticeData). This reads it into plain text fields:
+     * title, body, level, tag, send, receipt, url, stop, and buttons (still JSON text). Null when the message is not an alert of the new kind.
+     */
+    @JvmStatic fun read(data: Map<String, String>): Map<String, String>? {
+        val m = data["m"] ?: return null
+        return try {
+            val o = org.json.JSONObject(m)
+            if (!o.has("level") || !o.has("receipt")) return null
+            val out = HashMap<String, String>(data)
+            for (k in o.keys()) if (!o.isNull(k)) out[k] = o.get(k).toString()
+            out
+        } catch (e: Exception) { null }
+    }
 
     @JvmStatic fun channels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
