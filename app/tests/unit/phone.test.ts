@@ -111,4 +111,8 @@ describe("the link of an alert", () => {
     expect(at(`?rate_order=${O}`).link.rate).toBe(O);
     expect(at(`?dish_id=${O}`).link.dish).toBe(O);
   });
+  it("an admin's alert names a page of the app, and only one of the two", () => {
+    for (const see of ["numbers", "working"]) { const { w, link } = at(`?see=${see}`); expect(link.see).toBe(see); expect(w.history.replaceState).toHaveBeenCalled(); }
+    expect(at("?see=people").link.see).toBeUndefined();
+  });
 });

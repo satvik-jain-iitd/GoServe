@@ -52,7 +52,7 @@ export function useAlertLink(app: AlertApp | undefined, go: (link: ReturnType<ty
   useEffect(() => {
     if (!app) return;
     const first = takeLink();
-    if (first.order || first.rate || first.dish) latest.current(first);
+    if (first.order || first.rate || first.dish || first.see) latest.current(first);
     return onWorkerWord(() => undefined, (url) => { try { const l = takeLink({ location: new URL(url, window.location.origin) as unknown as Location, history: { state: null, replaceState: () => undefined } as unknown as History }); if (l.order || l.rate || l.dish) latest.current(l); } catch { /* not an address */ } });
   }, [app]);
 }

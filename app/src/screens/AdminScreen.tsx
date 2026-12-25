@@ -80,7 +80,11 @@ export function AdminScreen() {
     window.addEventListener("click", once, { once: true });
     return () => window.removeEventListener("click", once);
   }, [allowed, alerts]);
-  useAlertLink(allowed ? "admin" : undefined, (l) => { if (l.order) { setTab("orders"); setPages([{ k: "order", id: l.order }]); } });
+  useAlertLink(allowed ? "admin" : undefined, (l) => { if (l.order) { setTab("orders"); setPages([{ k: "order", id: l.order }]); }
+    else if (l.see === "numbers") { setTab("numbers"); setPages([]); }
+    else if (l.see === "working") { setTab("settings"); setPages([{ k: "set", view: "working" }]); } });
+  const top = pages.at(-1), working = !!allowed && top?.k === "set" && top.view === "working";
+  useEffect(() => { if (working) void getClient().rpc("notice_seen_v1", { p_kind: "orders_stopped" }).then(() => undefined, () => undefined); }, [working]);   // he looks at it: "Customers cannot order" does not sound again
   const live = useMemo(() => (day?.orders ?? []).filter((o) => isLive(o.status)), [day]);
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
@@ -114,7 +118,6 @@ export function AdminScreen() {
       }
     }
   };
-  const top = pages.at(-1);
   return (
     <>
       {pages.map((_, i) => <Step key={i} onBack={() => setPages((l) => l.slice(0, i))} />)}

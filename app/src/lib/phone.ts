@@ -96,9 +96,11 @@ export function onWorkerWord(told: () => void, open: (url: string) => void): () 
   return () => sw?.removeEventListener?.("message", hear);
 }
 /** What an alert's link asks for: ?order_id=, ?rate_order= or ?dish_id=. It is taken out of the address, so a reload does not do it again. */
-export function takeLink(w: Pick<Window, "location" | "history"> = window): { order?: string; rate?: string; dish?: string } {
+export function takeLink(w: Pick<Window, "location" | "history"> = window): { order?: string; rate?: string; dish?: string; see?: "numbers" | "working" } {
   const q = new URLSearchParams(w.location.search), id = (k: string) => { const v = q.get(k) ?? ""; q.delete(k); return /^[0-9a-f-]{36}$/i.test(v) ? v : undefined; };
-  const link = { order: id("order_id"), rate: id("rate_order"), dish: id("dish_id") };
-  if (link.order || link.rate || link.dish) w.history.replaceState(w.history.state, "", w.location.pathname + (q.size ? `?${q}` : ""));
+  const at = q.get("see"), see = at === "numbers" || at === "working" ? at as "numbers" | "working" : undefined;   // a page of the admin app
+  q.delete("see");
+  const link = { order: id("order_id"), rate: id("rate_order"), dish: id("dish_id"), ...(see ? { see } : {}) };
+  if (link.order || link.rate || link.dish || see) w.history.replaceState(w.history.state, "", w.location.pathname + (q.size ? `?${q}` : ""));
   return link;
 }
