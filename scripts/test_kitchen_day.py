@@ -25,10 +25,10 @@ class Day(unittest.TestCase):
         both = [run(PREP, who(COOK), state(s), "reset role", PLACE, f"update orders set status = 'accepted' where id = '{O}'", final=f"(select round(extract(epoch from ready_by - now()) / 60) from orders where id = '{O}') as ready, (select round(extract(epoch from promised_at - now()) / 60) from orders where id = '{O}') as promise") for s in ("open", "busy")]
         self.assertEqual((both[0]["ready"], both[1]["ready"], both[1]["promise"] - both[0]["promise"]), (20, 35, 15), both)
 
-    def test_what_ran_out_comes_back_the_next_day_and_what_the_admin_took_off_does_not(self):
+    def test_what_ran_out_comes_back_the_next_day_whoever_turned_it_off(self):
         off = f"update menu_items set available = false where id = '{D}'"
         after = lambda who_, age: run(PREP, who(who_), off, "reset role", "select set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true)", f"update menu_items set ran_out_at = ran_out_at - interval '{age}' where id = '{D}'", "insert into res (r) select to_jsonb(kitchens_morning_v1())", final=f"(select available from menu_items where id = '{D}') as a")
-        self.assertEqual([after(COOK, "26 hours")["a"], after(COOK, "1 minute")["a"], after(ADM, "26 hours")["a"]], [True, False, False])
+        self.assertEqual([after(COOK, "26 hours")["a"], after(COOK, "1 minute")["a"], after(ADM, "26 hours")["a"]], [True, False, True])
 
     def test_decline_a_dish_is_sold_out(self):
         r = run(PLACE, who(COOK), no("sold_out"), no("sold_out", f"array['{D}']::uuid[]"), "reset role", final=f"(select row_to_json(o) from (select status, cancelled_by, cancel_reason, cancel_code from orders where id = '{O}') o) as o, (select available from menu_items where id = '{D}') as a, (select ran_out_at is not null from menu_items where id = '{D}') as t")

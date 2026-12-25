@@ -322,6 +322,8 @@ Deno.test("staff: /staff/mine, POST /staff and DELETE /staff answer as the contr
   assertEquals(mine.status, 200);
   await checkAnswer("/staff/mine", "get", mine);
   await checkAnswer("/staff/mine", "get", await call("GET", "/mine", undefined, false));   // 401
+  await checkAnswer("/staff/ready", "get", await call("GET", "/ready"));
+  await checkAnswer("/staff/ready", "get", await call("GET", "/ready", undefined, false));   // 401
   const added = await call("POST", "", { kitchen_id: KB, user_id: U, role: "staff" });
   assertEquals(added.status, 200);
   await checkAnswer("/staff", "post", added);

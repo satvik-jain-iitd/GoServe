@@ -1050,6 +1050,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /staff/ready:
+    get:
+      operationId: getStaffReady
+      summary: Which outside services are set up on this server
+      description: "Yes or no for each, never a name or a key: a real SMS sender, the fixed code of the test time, paying online. The Admin app's page Is everything working? shows it (CR-0153)."
+      x-handler: ../supabase/functions/staff/index.ts
+      x-contract-handler: ../supabase/functions/staff/fixture.ts
+      responses:
+        "200":
+          description: Yes or no for each service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicesReady"
+        "401":
+          description: There is no login.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /staff:
     post:
       operationId: postStaff
@@ -1806,6 +1832,16 @@ components:
               kitchen_id: { type: string, format: uuid }
               name: { type: string }
               role: { enum: [owner, staff] }
+    ServicesReady:
+      type: object
+      additionalProperties: false
+      required: [ok, sms, code, online]
+      properties:
+        ok:
+          const: true
+        sms: { type: boolean }
+        code: { type: boolean }
+        online: { type: boolean }
     StaffChanged:
       type: object
       additionalProperties: false

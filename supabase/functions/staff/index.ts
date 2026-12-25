@@ -4,9 +4,11 @@ import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
+export type Ready = { sms: boolean; code: boolean; online: boolean };
 type Refusal = { ok: false; error: string; message: string };
 export type Deps = {
   session: (req: Request) => Promise<string | null>;
+  ready: () => Ready;
   mine: (user: string) => Promise<{ ok: true; kitchens: { kitchen_id: string; name: string; role: string }[] } | Refusal>;
   add: (actor: string, kitchen: string, user: string, role: string) => Promise<{ ok: true } | Refusal>;
   remove: (actor: string, kitchen: string, user: string) => Promise<{ ok: true } | Refusal>;
@@ -20,11 +22,12 @@ const bad = () => json(400, { ok: false, error: "invalid_request" });
 export const makeHandler = (deps: Deps) => async (req: Request): Promise<Response> => {
   if (!["GET", "POST", "DELETE"].includes(req.method)) return new Response(null, { status: 405, headers: { allow: "GET, POST, DELETE" } });
   const tail = new URL(req.url).pathname.replace(/\/+$/, "").split("/").pop();
-  const mine = req.method === "GET" && tail === "mine";
-  if (!mine && !(tail === "staff" && req.method !== "GET")) return json(404, { ok: false, error: "not_found" });
+  const mine = req.method === "GET" && tail === "mine", ready = req.method === "GET" && tail === "ready";
+  if (!mine && !ready && !(tail === "staff" && req.method !== "GET")) return json(404, { ok: false, error: "not_found" });
   try {
     const caller = await deps.session(req);
     if (!caller) return json(401, { ok: false, error: "unauthorized", message: "Sign in first." });
+    if (ready) return json(200, { ok: true, ...deps.ready() });   // CR-0153: which outside services have their keys. Yes or no only, never a name or a key.
     if (mine) {
       const r = await deps.mine(caller);
       return r.ok ? json(200, r) : refuse(r);
@@ -44,6 +47,13 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
   }
 };
 
+/** What is set on this server, as yes or no: a real SMS sender, the fixed code of the test time, and the payment company with all its keys. */
+export const readyOf = (env: (name: string) => string | undefined): Ready => ({
+  sms: !!env("OTP_SMS_PROVIDER"),
+  code: /^[0-9]{6}$/.test(env("OTP_FIXED_CODE") ?? ""),
+  online: env("PAYMENTS_PROVIDER") === "razorpay" && ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "PAYMENTS_WEBHOOK_SECRET"].every((n) => !!env(n)),
+});
+
 // The real data sources: the login from the caller's own token; the staff functions with the service key.
 const live: Deps = (() => {
   const url = () => Deno.env.get("SUPABASE_URL")!;
@@ -60,6 +70,7 @@ const live: Deps = (() => {
       const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
       return res.ok ? ((await res.json()).id ?? null) : null;
     },
+    ready: () => readyOf((n) => Deno.env.get(n)),
     mine: (user) => rpc("my_kitchens_v2", { p_user: user }),
     add: (actor, kitchen, user, role) => rpc("staff_add_v2", { p_actor: actor, p_kitchen: kitchen, p_user: user, p_role: role }),
     remove: (actor, kitchen, user) => rpc("staff_remove_v2", { p_actor: actor, p_kitchen: kitchen, p_user: user }),
