@@ -138,8 +138,8 @@ begin
   end if;
   insert into admin_answers (order_id, kind, what, who) values (o.id, 'stars', 'money_back', auth.uid()) on conflict (order_id, kind) do update set what = excluded.what, who = excluded.who, at = now();
   update complaints set state = 'money_back', closed_at = now(), closed_by = auth.uid() where order_id = o.id;
-  perform notice_put(o.session_id, 'customer', 'money_back', 'back:' || o.id, 'back', o.id, o.kitchen_id, jsonb_build_object('title', rupees(o.total_paise) || case when v_hand then ' is back' else ' comes back' end, 'said', 'x',
-    'body', case when v_hand then 'We sent it to your UPI. Sorry about this meal.' else 'In 5 to 7 days, the way you paid. Sorry about this meal.' end, 'url', '/customer/?order_id=' || o.id), ms(now()));
+  perform notice_put(o.session_id, 'customer', 'money_back', 'back:' || o.id, 'back', o.id, o.kitchen_id, jsonb_build_object('title', case when v_hand then 'Your money is back' else 'Your money comes back' end, 'said', 'x',
+    'body', case when v_hand then 'We sent ' || rupees(o.total_paise) || ' to your UPI.' else rupees(o.total_paise) || ' in 5 to 7 days, the way you paid.' end, 'url', '/customer/?order_id=' || o.id), ms(now()));
   return jsonb_build_object('ok', true, 'by_hand', v_hand);
 end $$;
 revoke all on function admin_money_back_v1(uuid) from public, anon; grant execute on function admin_money_back_v1(uuid) to authenticated;

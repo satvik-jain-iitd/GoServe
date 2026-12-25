@@ -325,9 +325,9 @@ begin
     v_kind := 'no';
     v_no := o.cancel_reason like 'The kitchen did not answer%';
     v_t := case when v_no or o.cancelled_by = 'rider' or o.accepted_at is not null then 'We cancelled your order' else 'We could not take your order' end;
-    v_b := case when v_no then 'The kitchen did not answer.' when o.cancel_reason = 'refused_at_door' then 'It could not be handed over.' when o.cancel_reason like 'The payment was not finished%' then 'The payment was not finished.' else sentence(o.cancel_reason) end;
+    v_b := case when v_no then 'The kitchen did not answer.' when o.cancel_reason = 'refused_at_door' then 'It could not be handed over.' when o.cancel_reason like 'The payment was not finished%' then 'The payment was not finished.' else regexp_replace(sentence(o.cancel_reason), ', so we cannot make this( order| one)\.$', '.') end;   -- the title says it already
     -- Paid: the way of the money comes first, and only once it is really written down as owed back.
-    v_b := btrim(case when exists (select 1 from refunds r where r.order_id = o.id) then 'Your ' || rupees(o.total_paise) || ' comes back in 5 to 7 days. ' || v_b when o.paid_at is null then v_b || ' Nothing to pay.' else v_b end);
+    v_b := btrim(case when exists (select 1 from refunds r where r.order_id = o.id) then 'Your ' || rupees(o.total_paise) || ' comes back in 5 to 7 days. ' || regexp_replace(upper(left(regexp_replace(v_b, '^Sorry, ', ''), 1)) || substr(regexp_replace(v_b, '^Sorry, ', ''), 2), '\s+$', '') when o.paid_at is null then v_b || ' Nothing to pay.' else v_b end);
     v_btn := jsonb_build_array(case when v_no then button('tell_open', 'Tell me when it opens') else button('order_else', 'Order something else') end);
     v_ends := now() + interval '8 hours';
   end if;
