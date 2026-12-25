@@ -6,7 +6,7 @@ let WAIT = store.get("pr-status"), KEY = inLink?.[1] || (inWait ? null : store.g
 if (!DEV) { DEV = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); store.set("pr-dev", DEV); }
 const go = (op, b) => api(op, b, { "x-pass": KEY || "", "x-device": DEV });
 const S = { me: null, file: null, limit: null, closed: null, r: null, t0: 0, busy: false }, sleep = (ms) => new Promise((r) => setTimeout(r, calm ? 60 : ms)), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const ROLE = { sale: "bechna aur daam", grow: "asli kaam aur tareekh", hisaab: "ek customer ka hisaab", tech: "technology", innov: "naya kya hai", comp: "competition", paisa: "paisa wapas kab", cust: "customer", rider: "roz ka kaam", dil: "founder aur deal" };
+const TEN = 10;      // the sharks there are; five of them are not on this page until round 2
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"'), nm = (id) => CAST[id].first;
 const WORD = { crowd: "Abhi bheed hai. Das minute baad dobara dabaiye, aapka round bacha hua hai.", net: "Internet ruk gaya. Aapka likha yahin hai, dobara dabaiye.", server: "Humari taraf se gadbad hui. Dobara dabaiye.", busy: "Pichla jawab abhi ja raha hai. Kuch second baad dabaiye.", review_failed: "Review beech mein ruk gaya. Dobara dabaiye.", pitch: "Pitch 120 akshar se 300 shabd ke beech honi chahiye.", company: "Naam likhiye.", answer: "Jawab 700 akshar tak likhiye.", used_up: "Aapke rounds khatam ho gaye.", ai_off: "Sharks abhi jawab nahi de pa rahe. Dikkat humari taraf ki hai, aapki nahi. Ye round ginti mein nahi juda, aur aapka likha bacha hua hai.", liked: "Pehle ek chuniye.", question: "Ek sawaal likhiye.", question_again: "Ye sawaal ho chuka. Kuch naya?", city: "Sheher ka naam likhiye.", too_many_here: "Bahut baar try hua. Ek ghante baad aaiye." };
 const END = { paused: ["Room abhi band hai", "Thodi der mein dobara dekhiye. Aapka link kaam karta rahega."], ended: ["Ye gift khatam ho gaya", "Naye round band ho chuke hain. Khelne ke liye shukriya."], money: ["Saare rounds ho gaye", "Is gift ka AI budget poora lag chuka hai. Khelne ke liye shukriya."], today: ["Aaj ke rounds ho gaye", "Aaj ka AI budget lag chuka hai. Naya budget raat 12 baje aata hai, par ye gift {end} band ho jaata hai."], late: ["Ab naya round shuru nahi hoga", "Rounds {end} band hote hain, isliye naya round {last} tak hi shuru hota tha. Khelne ke liye shukriya."], no_access: ["Is link par kuch nahi mila", "Shayad link adhoora copy hua. Kho gaya ho, to " + PR.by + " ko LinkedIn par likhiye. Form nahi bhara, to pehle access maangiye."], devices: ["Ye link kaafi devices par khul chuka hai", "Apne pehle wale phone ya computer par kholiye, ya " + PR.by + " se naya link maangiye."] };
@@ -27,7 +27,7 @@ async function status() {
 async function open_() {
   if (!KEY) return WAIT ? status() : wall("no_access");
   try {
-    const x = await go("enter"); setDates(null, x.closesAt); Object.assign(S, { me: x.me, file: x.file, limit: x.limit, closed: x.closed, r: x.round }); left(); wipe();
+    const x = await go("enter"); meet(x.more); setDates(null, x.closesAt); Object.assign(S, { me: x.me, file: x.file, limit: x.limit, closed: x.closed, r: x.round }); left(); wipe();
     if (S.r?.status === "asking") return stage(false);
     if (S.r?.status === "review") return review();
     x.closed && S.r?.status !== "done" ? (S.me.past.length ? report() : wall(x.closed)) : x.closed ? report() : setup();
@@ -73,9 +73,9 @@ function setup(msg) {
 const side = (id) => Object.values(PR.sides).find(([, two]) => two.includes(id))[0];
 const FIN = '<svg viewBox="0 0 60 84" aria-hidden="true"><path d="M10 58C16 34 30 22 46 18c-5 13-4 27 4 40z" fill="#0fbeaf"/><path d="M6 64q8 -6 16 0t16 0 16 0" fill="none" stroke="#7fe3da" stroke-width="3" stroke-linecap="round"/></svg>';
 async function cards(cast) {
-  let skip = calm, wake; const nap = (ms) => skip ? null : Promise.race([sleep(ms), new Promise((r) => { wake = r; })]), n = Object.keys(CAST).length;
+  let skip = calm, wake; const nap = (ms) => skip ? null : Promise.race([sleep(ms), new Promise((r) => { wake = r; })]), n = TEN;
   const back = Array.from({ length: n }, () => el("div", { class: "bk", html: FIN })), deal = el("div", { class: "deal", "aria-hidden": "true" }, back);
-  const five = el("ul", { class: "drawn" }, cast.map((id) => el("li", { html: face(id) }, el("div", {}, el("em", {}, side(id)), el("b", {}, nm(id)), el("span", {}, PR.lines[id])))));
+  const five = el("ul", { class: "drawn" }, cast.map((id) => el("li", { html: face(id) }, el("div", {}, el("em", {}, side(id)), el("b", {}, nm(id)), el("span", {}, PR.lines[id]), el("details", {}, el("summary", {}, "Inse miliye"), el("p", {}, PR.intro[id][1]))))));
   const late = S.me.way.open, h = el("h1", {}, late ? "Paanch sharks, das sawaal" : S.me.way.played ? "Chai khatam. Aaj baaki paanch aaye hain." : "Das sharks, paanch families"), p = el("p", { class: "lead" }), b = el("button", { type: "button", class: "btn ghost small", onclick: () => { skip = true; wake?.(); } }, "Seedha dikhaiye"), row = el("div", { class: "row" }, b);
   put("app", el("section", { class: "draw" }, h, deal, five, p, row)); $("app").scrollIntoView({ block: "start" });
   /* the deck: five in a row, two rows. A place is a column and a row; the cards change places, then five go up and out. */
@@ -114,7 +114,7 @@ async function stage(fresh) {
 }
 async function spotlight(e, slow) {
   quiet(); $("seats").classList.add("dim"); const s = seat(e.s); s.classList.add("on");
-  put("who", el("b", {}, nm(e.s)), el("i", {}, ROLE[e.s] + (e.note ? ". " + e.note : ""))); const L = $("line"); tell(`${nm(e.s)}: ${e.q}`);
+  put("who", el("b", {}, nm(e.s)), el("i", {}, PR.role[e.s] + (e.note ? ". " + e.note : ""))); const L = $("line"); tell(`${nm(e.s)}: ${e.q}`);
   if (slow && !calm) { s.classList.add("say"); L.textContent = ""; for (const w of e.q.split(" ")) { L.textContent += (L.textContent ? " " : "") + w; await sleep(55); } s.classList.remove("say"); } else L.textContent = e.q;
   S.t0 = Date.now(); clearInterval(clock); clock = setInterval(() => { const t = $("tm"); if (!t) return clearInterval(clock); const x = Math.floor((Date.now() - S.t0) / 1000); t.textContent = `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`; }, 1000);
 }
@@ -140,13 +140,13 @@ async function review() {
   S.busy = false;
   const spoke = [...new Set(S.r.log.map((e) => e.s))].map(nm).join(", ");
   put("app", el("div", { class: "msg" }, el("h1", { class: "dots" }, "Sharks faisla kar rahe hain"), el("p", {}, `${spoke} aapke jawab dobara padh rahe hain. ${S.r.n > 5 ? "10 jawab hain, isliye thoda zyada waqt lagega." : "Isme aadha minute lag sakta hai."}`)));
-  try { const x = await go("review", { round: S.r.id }); S.r = x.round; if (x.left != null) { Object.assign(S.me, { left: x.left, way: x.way, cast: x.cast }); left(); } if (x.past) S.me.past = x.past; S.me.group = x.group; showReview(); if (S.me.past.length > 1) go("report").catch(() => {}); }
+  try { const x = await go("review", { round: S.r.id }); meet(x.more); S.r = x.round; if (x.left != null) { Object.assign(S.me, { left: x.left, way: x.way, cast: x.cast }); left(); } if (x.past) S.me.past = x.past; S.me.group = x.group; showReview(); if (S.me.past.length > 1) go("report").catch(() => {}); }
   catch (e) { if (END[e.message]) return wall(e.message); put("app", el("div", { class: "msg" }, el("h1", {}, "Review abhi nahi bana"), el("p", {}, WORD[e.message] || WORD.server), el("button", { class: "btn", onclick: review }, "Dobara banaiye"))); }
 }
 const FIVE = ["Sach", "Number", "Seedha", "Chhota", "Shaant"];
 const groups = (log) => log.filter((e) => e.a != null).map((e) => [e]);
 const item = (x, it) => it ? el("article", { class: "item" },
-      el("div", { class: "q", html: face(x[0].s) }, el("div", {}, el("h3", {}, x[0].q), el("p", {}, `${nm(x[0].s)}, ${ROLE[x[0].s]}`)), el("strong", {}, String(it.total), el("small", {}, "/10"))),
+      el("div", { class: "q", html: face(x[0].s) }, el("div", {}, el("h3", {}, x[0].q), el("p", {}, `${nm(x[0].s)}, ${PR.role[x[0].s]}`)), el("strong", {}, String(it.total), el("small", {}, "/10"))),
       el("div", { class: "mine" }, el("p", {}, el("b", {}, "Aapne kaha: "), x[0].a), null),
       el("div", { class: "cols" }, el("div", { class: "better" }, el("span", { class: "k" }, "Aise boliye"), el("p", {}, it.better)), el("div", {}, el("p", { class: "k" }, "Kya achha tha"), el("p", {}, it.good), it.missed.length ? [el("p", { class: "k" }, "Kya reh gaya"), el("ul", {}, it.missed.map((m) => el("li", {}, m)))] : null, el("p", { class: "k" }, "Shark kyun pooch raha tha"), el("p", {}, it.why))),
       el("ul", { class: "five" }, FIVE.map((f, j) => el("li", { "aria-label": `${f}, 2 mein se ${it.scores[j]}` }, f, el("i", { class: it.scores[j] > 0 ? "f" : "" }), el("i", { class: it.scores[j] > 1 ? "f" : "" }))))) : null;
@@ -231,12 +231,12 @@ function way(box) {
 function ask(box, i, { trail, seats, send, next, e, h, btn, by }) {
   const [id, dare, starts, react] = PR.dares[i], ta = el("textarea", { id: "myq", rows: 2, maxlength: 200, "aria-label": "Apna sawaal likhiye", placeholder: "Apna sawaal likhiye" }), told = { short: false }; ta.value = store.get("pr-q") || ""; ta.oninput = () => { store.set("pr-q", ta.value); e.textContent = ""; };
   const fire = () => { const q = ta.value.trim(); if (!q) return ta.focus(); if (q.length < 10 && !told.short && !/\?$/.test(q)) { told.short = true; e.textContent = "Itne mein to shark bhi nahi samjhega. Thoda aur likhenge?"; return ta.focus(); } send({ at: "ask", i, q }, async (x) => { store.set("pr-q", null); put(box, seats(i + 1), el("div", { class: "talker", html: face(id) }, el("p", {}, el("b", {}, nm(id) + ": "), by(react)))); tell(`${nm(id)}: ${by(react)}`); await sleep(1900); next(x); }); };
-  put(box, i ? null : trail(1), seats(i), h(i ? `Sawaal ${i + 1}, paanch mein se` : "Ab kursi aapki hai"), i ? null : [el("p", {}, `Ab tak jawab aapke the, ab sawaal aapke hain. Hot seat par ${PR.by} hain, aur aap shark number ${Object.keys(CAST).length + 1}.`)], el("blockquote", {}, by(PR.ours)), i ? null : el("p", { class: "small" }, `Sakht poochiye, hum bura nahi maanenge. ${PR.by} har sawaal khud padhenge, apni pitch ki taiyari ke liye. Jawab yahan nahi aayenge.`),
+  put(box, i ? null : trail(1), seats(i), h(i ? `Sawaal ${i + 1}, paanch mein se` : "Ab kursi aapki hai"), i ? null : [el("p", {}, `Ab tak jawab aapke the, ab sawaal aapke hain. Hot seat par ${PR.by} hain, aur aap shark number ${TEN + 1}.`)], el("blockquote", {}, by(PR.ours)), i ? null : el("p", { class: "small" }, `Sakht poochiye, hum bura nahi maanenge. ${PR.by} har sawaal khud padhenge, apni pitch ki taiyari ke liye. Jawab yahan nahi aayenge.`),
     el("div", { class: "talker", html: face(id) }, el("p", {}, el("b", {}, nm(id) + ": "), by(dare))), el("div", { class: "row" }, starts.map((t) => el("button", { type: "button", class: "btn ghost small", onclick: () => { ta.value = by(t) + " "; ta.oninput(); ta.focus(); } }, by(t) + "..."))), ta, e,
     el("div", { class: "row" }, btn(i === 4 ? "Aakhri sawaal poochiye" : "Poochiye", "", fire)), el("p", { class: "small" }, i ? "Chhota sawaal bhi chalega. \"Kyun?\" bhi ek sawaal hai." : "Atak gaye? Wahi sawaal poochiye jo aaj aapko sabse zyada chubha."));
 }
 /* whoever asked five questions gets a card of their own */
-const me = () => S.me.way.questions.length === 5 ? el("div", { class: "mecard" }, el("i", { "aria-hidden": "true" }, S.me.name.trim()[0].toUpperCase()), el("b", {}, "Shark " + S.me.name.split(" ")[0]), el("span", {}, `Shark number ${Object.keys(CAST).length + 1}`)) : null;
+const me = () => S.me.way.questions.length === 5 ? el("div", { class: "mecard" }, el("i", { "aria-hidden": "true" }, S.me.name.trim()[0].toUpperCase()), el("b", {}, "Shark " + S.me.name.split(" ")[0]), el("span", {}, `Shark number ${TEN + 1}`)) : null;
 const plain = (avg) => { const R = S.r.review; return `${PR.name}, ${S.r.company}: ${avg}/10\n${R.feel}\n\n` + groups(S.r.log).map((x, i) => x.map((e) => `${nm(e.s)}: ${e.q}\nMera jawab: ${e.a}`).join("\n") + `\nAise boliye: ${R.items[i]?.better}\n${R.items[i]?.missed.length ? "Reh gaya: " + R.items[i].missed.join("; ") + "\n" : ""}Score: ${R.items[i]?.total}/10`).join("\n\n") + `\n\nAadat: ${R.habit}\nPractice: ${R.drill.join("; ")}`; };
 open_();
 }

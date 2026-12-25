@@ -1,11 +1,12 @@
 {
-/* three faces, the others stay shadows until they come into a round */
-const known = ["hisaab", "cust", "comp"], line = ["tech", "hisaab", "sale", "innov", "cust", "rider", "paisa", "comp", "grow", "dil"];
-put("seats", line.map((id, i) => el("div", { class: known.includes(id) ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: CAST[id].svg }, el("div", { class: "plate" }, known.includes(id) ? CAST[id].first : "?"))));
+/* the five of round 1. The other five stay shadows, all of the same shape, until a person gets to round 2 */
+put("seats", ["", "hisaab", "", "tech", "cust", "", "comp", "", "dil", ""].map((id, i) => el("div", { class: id ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: id ? CAST[id].svg : DARK }, el("div", { class: "plate" }, id ? CAST[id].first : "?"))));
 const mine = store.get("pr-status"); if (mine || store.get("pr-key")) $("load").before(el("p", { class: "note back" }, "Aap form bhej chuke hain. ", el("a", { href: PR.site + "/room/" }, "Apna status dekhiye")));
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
+put("five", Object.keys(PR.intro).map((id) => el("li", {}, el("div", { class: "face", html: CAST[id].svg }), el("div", { class: "who" }, el("h3", {}, CAST[id].first), el("p", { class: "eye" }, "Dekhte hain: " + PR.role[id]), el("blockquote", {}, PR.intro[id][0]), el("details", {}, el("summary", {}, "Inki kahani"), el("p", {}, PR.intro[id][1]))))));
+put("shut", Array.from({ length: 5 }, () => el("li", {}, el("div", { class: "face", html: DARK }), el("p", {}, "Round 2 mein milenge"))));
 put("talk",
   say("hisaab", "500 rupaye ki ek online class. Teacher aur payment ki fees ke baad haath mein kya bachta hai?"),
   you("Margin achha hai, aur volume badhne par aur badhega."),
