@@ -1,6 +1,7 @@
 // Story 1496: the rider's order read is by date, so a rider with more rows than the API cap (1,000) still sees every day of the admin's range,
 // his old unhanded cash and his live jobs. The REST answer is mocked like PostgREST: filters, order, offset/limit, and a hard cap of 1,000 rows.
 import { test, expect } from "@playwright/test";
+import { formatRupees } from "../../src/lib/money";
 import { SESSION, order, setup } from "./helpers";
 
 const at = (d: number, h: number, m = 0, mon = 10) => new Date(2026, mon, d, h, m, 0);
@@ -48,6 +49,6 @@ test("PD-1496 a rider with 1,100+ rows: every day in range is full, old cash is 
   for (let i = 0; i < 7; i++) {
     const d = 13 - i;
     await expect(days.nth(i)).toContainText(`${PER_DAY} deliver`);
-    await expect(days.nth(i)).toContainText(`₹${cashOf(d) / 100}`);
+    await expect(days.nth(i)).toContainText(formatRupees(cashOf(d)));
   }
 });
