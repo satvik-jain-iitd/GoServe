@@ -1,0 +1,2 @@
+const f = document.getElementById("f"), o = document.getElementById("o");
+f.onchange = async () => { const x = f.files[0], t = Date.now(); o.textContent = "Sending"; try { const r = await fetch(PR.api, { method: "POST", headers: { "x-upload": location.hash.slice(1), "x-name": encodeURIComponent("business-summary.md"), "content-type": "application/octet-stream" }, body: x }); o.textContent = "Answer " + r.status + " " + await r.text() + " after " + (Date.now() - t) + " ms"; } catch (e) { o.textContent = "Failed " + e.message; } };
