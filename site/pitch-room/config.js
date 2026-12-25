@@ -1,16 +1,34 @@
 if (/\.in$/.test(location.hostname)) location.replace("https://" + location.hostname.replace(/\.in$/, ".com") + location.pathname + location.hash);   // one address only
 /* the name, the person, the server address and every word people get after the form. Change them here only.
-   {name} {city} {email} {by} are filled in, and so are the dates {form} {formDay} {formEnglish} {end} {endDay} {last}. linkedin: the owner's own profile address; while it is empty, no button shows. */
-window.PR = { name: "Pitch Room", by: "Satvik", linkedin: "", goserveSite: "https://justgoserve.com", api: "https://vpuumnslnionplrxmqlf.supabase.co/functions/v1/pitch-room", site: "https://innovate.justgoserve.com/pitch-room", opens: "2026-12-28T17:00:00+05:30", formEnds: "2026-12-29T20:00:00+05:30", ends: "2026-12-30T10:00:00+05:30" };   // the two ends stand here only until the server has said its own. opens: the latest hour at which the form opens for the first time
-PR.after = {
-  founder: ["{by} aapki request khud padhenge. Room khula to aapka link {formDay} ki raat tak {email} par aayega. Spam bhi dekh lijiye. Har room nahi khul paata, par na khule to bhi jawab aayega. Tab tak, ye 5 sawaal zor se bol kar dekhiye."],
-  idea: ["Abhi launch nahi hua, koi baat nahi. {by} aapka idea khud padhenge. Room khula to aapka link {formDay} ki raat tak {email} par aayega. Spam bhi dekh lijiye. Har room nahi khul paata, par na khule to bhi jawab aayega. Tab tak, ye 5 sawaal apne idea par zor se bol kar dekhiye."],
-  investor: ["{by} aapki request khud padhenge. Ek baat wo zaroor jaanna chahenge: founders aapke saamne sabse zyada kahan atakte hain?"],
-  other: ["Achha laga ki aap aaye. Practice room abhi founders aur startup idea walon ke liye hai, isliye uska link nahi aayega. Par ye 5 sawaal aapke liye hain. Kisi bhi idea par aazmaiye, apna ho ya dost ka."],
-  join: "Aur aapse judna achha lagega.",
-};
+   {name} {city} {email} {by} are filled in, and so are the dates {form} {formDay} {formEnglish} {end} {endDay} {last} {gone}. gone: the day by which everything is deleted, said everywhere; the database deletes on its own wipe_at, which has to come before it. linkedin: the owner's own profile address; while it is empty, no button shows. */
+window.PR = { name: "Pitch Room", by: "Satvik", linkedin: "", goserveSite: "https://justgoserve.com", api: "https://vpuumnslnionplrxmqlf.supabase.co/functions/v1/pitch-room", site: "https://innovate.justgoserve.com/pitch-room", opens: "2026-12-28T17:00:00+05:30", formEnds: "2026-12-29T20:00:00+05:30", ends: "2026-12-30T10:00:00+05:30", gone: "2 January 2027" };   // the two ends stand here only until the server has said its own. opens: the latest hour at which the form opens for the first time
+const got = "{by} aapka proposal khud padhenge. Jawab yahin milega, {formDay} ki raat tak. Ye link sirf aapka hai. Kal isi se wapas aaiye.", till = "Tab tak, ye 5 sawaal kisi bhi idea par kaam aate hain. Zor se bol kar dekhiye.";
+PR.after = { founder: [got, till], idea: [got, till], other: [got, till], investor: [got, "Ek baat {by} zaroor jaanna chahenge: founders aapke saamne sabse zyada kahan atakte hain?"], join: "Aur aapse judna achha lagega." };
 PR.investors = "Aapki dilchaspi note ho gayi. Abhi koi investor tay nahi hai, isliye iska intezaar mat kijiye. Kabhi mauka bana bhi, to wo sabke liye nahi hoga. Aapse poochhe bina aapka idea kisi investor ko nahi dikhaya jaayega.";
 PR.goserve = { patna: "GoServe Patna mein order lena shuru karega, to aapko ek email aayega.", else: "GoServe abhi Patna ki taiyari mein hai. Kabhi {city} aaya, to aapko email karenge." };
+/* the five families, two sharks in each, and one line for each shark when the cards turn */
+PR.sides = { money: ["Tijori", ["hisaab", "paisa"], "Rupaya kahan ruka, kahan gaya, dekh lete hain."], customer: ["Grahak ke Jasoos", ["cust", "sale"], "Dost aur asli customer ka farak pakad lete hain."], work: ["Mistri", ["tech", "rider"], "Bana hai ya sirf bola hai, samajh jaate hain."], market: ["Doorbeen", ["comp", "innov"], "Jo competitor aapko nahi dikha, inhe dikhta hai."], team: ["Nabz", ["dil", "grow"], "Kaun kar raha hai, kitna hua, nabz se bata dete hain."] };
+PR.lines = { hisaab: "Ek order ka hisaab, abhi.", tech: "Boss, demo dikhao.", innov: "Achha hai. Achha to sab ka hota hai.", comp: "Number bolo, kahani nahi.", paisa: "Mera ek rupya. Kab, kitna?", cust: "Ghabrao mat beta. Bas ek chhota sa sawaal.", rider: "Main aapki taraf hoon, yaar. Sawaal phir bhi aayega.", dil: "Jaldi. Ek naam. Achha, wo chhodo.", sale: "Arre wah! Ab bataiye, ye bikega kaise?", grow: "Jald hi? Ye kaunsi tareekh hai?" };
+/* after the first review, one shark says who is still outside */
+PR.partner = { hisaab: "Meri saathi mujhse bhi kam bolti hain. Chuppi se ghabraiyega mat.", paisa: "Meri saathi calculator nahi rakhti. Zaroorat nahi padti.", cust: "Mere saathi taali bahut bajate hain, beta. Phir achanak chup ho jaate hain.", sale: "Meri saathi itne pyaar se poochti hain ki pata hi nahi chalta kab phans gaye.", tech: "Mera saathi aapka dost ban jaayega, boss. Phir bhi poochega.", rider: "Mera saathi demo maangega, yaar. Taiyar rehna.", comp: "Mera saathi chillata nahi. Bas aah bharta hai. Wo aur bura lagta hai.", innov: "Mera saathi zor se bolta hai, dost. Sawaal suniye, awaaz nahi.", dil: "Meri saathi se karenge mat boliye. Kiya hai boliye.", grow: "Meri saathi baat badalti hai. Phir usi baat par lautti hai." };
+/* a blank mind: the same shark waits once, the question stays */
+PR.blank = { hisaab: "Koi baat nahi. Paani pijiye, main ruki hoon.", tech: "Aaram se, boss. Server bhi kabhi hang hota hai.", innov: "Hota hai, dost. Ek saans lijiye.", comp: "Theek hai bhai, das second le lo. Main ginunga nahi.", paisa: "Waqt lijiye.", cust: "Arre beta, koi jaldi nahi. Aaram se.", rider: "Koi na yaar, sabke saath hota hai. Main yahin hoon.", dil: "Ruk jaiye. Saans. Ab dobara dekhiye.", sale: "Stage par mera bhi hua hai. Aaram se.", grow: "Koi baat nahi. Ye calendar mein nahi likhungi." };
+/* the game: the visitor is the shark. Only what stands on GoServe's public site; no figures of the company. */
+PR.ours = "Main {by}, GoServe se. Hum ghar jaisi thali banayenge: dal, sabzi, chawal, roti. Order aane par banegi, do kilometre ke andar ki kitchen mein. Ek veg thali 125 rupaye. Shuruaat Patna se. Poochiye.";
+PR.dares = [
+  ["cust", "Beta, customer ban kar poocho.", ["Main ye kyun mangwaun, jab", "Roz khana ho, to"], "Achha beta. Itne pyaar se poocha, ab {by} bachenge kaise?"],
+  ["hisaab", "Ek number maangiye.", ["Ek thali par kitna", "Roz kitni thali"], "Hmm. Likh rahi hoon."],
+  ["comp", "Ab competition se darao.", ["Koi badi company yahi kare, to", "Mohalle ka tiffin wala"], "Ruko ruko. Ye to mera sawaal tha."],
+  ["grow", "Poochiye, aaj tak kiya kya hai.", ["Ab tak sach mein kya", "Sabse mushkil kaam jo"], "Haan. Ab {by} calendar kholenge."],
+  ["rider", "Aakhri wala, yaar. Jo {by} sunna nahi chahte.", ["{by}, sach bataiye", "Jis din barish ho"], "Bas yaar, ab koi {by} ko paani pilao."],
+];
+/* the link from the end of the form. The same words for everybody who waits, so that nobody can find out here who wrote to us. */
+PR.wait = {
+  wait: ["{by} aapka proposal padhne wale hain", "Jawab yahan aur email par, {formDay} ki raat tak. Room isi page par khulega, bas yahin dobara dekh lijiye."],
+  over: ["Ye gift khatam ho gaya", "Naye round band ho chuke hain. Aane ke liye shukriya."],
+};
+/* the owner's WhatsApp channel or group. Its link stands in the settings of the server, never here. */
+PR.group = ["Join our WhatsApp community. We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Follow on WhatsApp"];
 PR.five = [
   ["Ye problem kiski hai?", "Ek asli insaan sochiye, \"sab log\" nahi."],
   ["Wo aaj iska kya karte hain?", "Unka aaj ka jugaad hi aapka pehla competitor hai."],
@@ -21,13 +39,17 @@ PR.five = [
 PR.fiveEnd = "Jis sawaal par aap ruke, shuruaat wahin se kijiye. Aur koi dost hai jo har chai par apna idea sunata hai? Ye page use bhi bhej dijiye, form {form} tak khula hai.";
 const askJoin = "LinkedIn par request bhej dijiye" + (PR.linkedin ? ": " + PR.linkedin : ".");
 PR.reply = {
-  other: ["Shukriya {name}, Pitch Room mein aane ke liye", `Namaste {name},
+  other: ["Pitch Room: do line aur chahiye, {name}", `Namaste {name},
 
 Pitch Room ka form bharne ke liye shukriya.
 
-Practice room abhi founders aur startup idea walon ke liye hai, isliye uska link nahi bhej raha hoon. Par aapse judna mujhe achha lagega. ${askJoin}
+Aapka room abhi nahi khola hai, kyunki ek line se main nahi samajh paya ki aapka proposal kya hai aur kiske liye. Isi mail par do line likh dijiye. Startup hona zaroori nahi: dukaan, class, channel, side kaam, ya bas ek idea bhi chalega.
 
-Agar mann mein koi idea hai, chhota ya adhoora bhi, to isi mail par ek line mein likh dijiye. Aur jis din kuch shuru karein, mujhe zaroor bataiye. Main padhunga.`],
+Main dobara dekhunga. Jawab {form} tak aa jaye, to room isi gift mein khul sakta hai.
+
+Aapse judna bhi mujhe achha lagega. ${askJoin}
+
+In English: I could not tell yet what your proposal is. Please reply with two lines: what is it, and who is it for? A rough idea is fine. Until {formEnglish}.`],
   investor: ["Shukriya {name}, Pitch Room mein aane ke liye", `Namaste {name},
 
 Pitch Room ka form bharne ke liye shukriya. Yahan founders aur startup idea wale log AI sharks ke saamne practice karte hain, asli investor se milne se pehle.
@@ -96,4 +118,4 @@ ${try5}
 
 In English: something broke on my side, so I can't open your room right now. It says nothing about your startup or idea. If it works again by {endDay}, your link comes to this address.`] }],
 };
-PR.usual = { founder: "Do line aur maango", idea: "Do line aur maango", investor: "Investor ka mail", other: "Shukriya, room nahi" };
+PR.usual = { founder: "Do line aur maango", idea: "Do line aur maango", investor: "Investor ka mail", other: "Do line aur maango" };

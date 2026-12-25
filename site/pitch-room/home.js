@@ -1,5 +1,8 @@
 {
-put("seats", Object.keys(CAST).map((id, i) => el("div", { class: "seat", style: `--d:${-i * 1.37}s`, html: CAST[id].svg }, el("div", { class: "plate" }, CAST[id].first))));
+/* three faces, the others stay shadows until they come into a round */
+const known = ["hisaab", "cust", "comp"], line = ["tech", "hisaab", "sale", "innov", "cust", "rider", "paisa", "comp", "grow", "dil"];
+put("seats", line.map((id, i) => el("div", { class: known.includes(id) ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: CAST[id].svg }, el("div", { class: "plate" }, known.includes(id) ? CAST[id].first : "?"))));
+const mine = store.get("pr-status"); if (mine || store.get("pr-key")) $("f").before(el("p", { class: "note back" }, "Aap form bhej chuke hain. ", el("a", { href: PR.site + "/room/" }, "Apna status dekhiye")));
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
@@ -10,6 +13,7 @@ put("talk",
   you("110 rupaye bachte hain. Ads abhi isme nahi jude."),
   el("li", { class: "rev" }, el("strong", {}, "6/10"), el("div", {}, el("b", {}, "Review"), el("p", {}, "Number doosri baar mein aaya. Agli baar 110 rupaye se shuru kijiye, phir boliye ki ads jodna baaki hai."))));
 
+const TRY = /^#try=([0-9a-f]{64})$/.exec(location.hash)?.[1]; if (TRY) history.replaceState(null, "", location.pathname);   // the owner's test link
 api("site").then((s) => {
   must = !!s.fileMust; if (must) $("bizwhy").textContent = "Ek file dijiye, ya yahin likhiye. AI ise padhkar sharks ke liye notes banata hai, phir wo pitch se milakar sawaal poochte hain."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
   if (s.video) {
@@ -17,14 +21,15 @@ api("site").then((s) => {
     const b = el("button", { type: "button", "aria-label": "Demo video chalaiye", style: `cursor:pointer;background:var(--night);color:#fff;font-weight:700;font-size:20px`, onclick: () => put("film", el("iframe", { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.video)}?autoplay=1`, title: "Demo video", allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true })) }, "Demo video chalaiye");
     put("film", b);
   }
+  if (s.form && TRY) { $("f").prepend(el("p", { class: "note" }, "Test form. Ye sirf aapke test link se khula hai, baaki sabke liye form band hai.")); $("form").scrollIntoView(); return; }
   if (late() && s.form === "paused") s.form = "early";
   if (s.form) { $("f").hidden = true; over(s.form !== "paused" ? "Form band ho chuka hai" : "Form abhi band hai", s.form === "ended" ? dates("Pitch Room ke form {form} tak the. Aane ke liye shukriya.") : s.form === "early" ? "Is gift ke saare form aa chuke hain. Aane ke liye shukriya." : Date.now() < new Date(PR.opens) ? "Form 28 December ko khulega. Us din dobara aaiye." : "Pehle aaye hue form ke jawab ja rahe hain. Baad mein dobara dekhiye."); }
 }).catch(() => { $("f").hidden = true; Date.now() > new Date(PR.ends) ? over("Ye gift khatam ho gaya", "Aane ke liye shukriya.") : over("Form abhi nahi khula", "Server tak baat nahi pahunchi. Thodi der mein page dobara kholiye."); });
 const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", {}, h), el("p", {}, p)); };
 
 const kindOf = () => document.querySelector("[name=kind]:checked")?.value || "";
-const KIND = { founder: ["Startup ka naam", "Ek line mein, kya bana rahe hain aur kiske liye?"], idea: ["Idea ka naam (zaroori nahi)", "Ek line mein, idea kya hai aur kiske liye? Raaz mat likhiye."], investor: ["Fund ya firm ka naam", "Ek line mein, kis tarah ke startup dekhte hain?"], other: ["Company ya college (zaroori nahi)", "Ek line mein, aap kya karte hain?"] };
-$("kind").addEventListener("change", (e) => { [$("l-company").textContent, $("l-about").textContent] = KIND[e.target.value]; err("kind", ""); err("company", ""); $("inv").hidden = $("biz").hidden = !["founder", "idea"].includes(e.target.value); $("wel").hidden = e.target.value !== "other"; $("send").textContent = sendWord(); });
+const KIND = { founder: ["Uska naam", "Ek line mein, kya bana rahe hain aur kiske liye?"], idea: ["Idea ka naam (zaroori nahi)", "Ek line mein, idea kya hai aur kiske liye? Raaz mat likhiye."], investor: ["Fund ya firm ka naam", "Ek line mein, kis tarah ke startup dekhte hain?"], other: ["Uska naam (zaroori nahi)", "Ek line mein, aapka proposal kya hai aur kiske liye?"] };
+$("kind").addEventListener("change", (e) => { [$("l-company").textContent, $("l-about").textContent] = KIND[e.target.value]; err("kind", ""); err("company", ""); $("inv").hidden = $("biz").hidden = e.target.value === "investor"; $("wel").hidden = e.target.value !== "other"; $("send").textContent = sendWord(); });
 /* the business: one file, or the same thing typed here. It goes up after the form, so a broken upload never loses the form. */
 const SAMPLE = ["Hum kya karte hain, aur kiske liye:", "Ye log aaj iske liye kya karte hain:", "Paisa kaise aata hai (daam, aur ek order ya ek customer ka kharcha):", "Ab tak asli mein kya hua (kitne log, kitne dobara aaye, kitne chhod gaye, ya kis se poocha aur unhone kya kaha):", "Aage kya karna hai, aur kitna paisa chahiye:", "Hamari sabse kamzor jagah:"].join("\n\n\n") + "\n";
 const FILE = { file_big: "File 10 MB se badi hai. Chhoti file chuniye, ya Yahin likhiye dabaiye.", file_type: "Sirf PDF, Markdown ya text file chalegi. Word file ko PDF bana lijiye.", file_short: "Thoda aur likhiye, kam se kam 200 akshar. Ya ise khaali chhod dijiye.", file_long: "Text bahut lamba hai. Zaroori baatein hi rakhiye.", file: "Apne business ki file dijiye, ya yahin likhiye.", no_room: "Abhi aur files nahi li ja rahi. Access iske bina bhi milta hai, apni baat pitch mein likh dijiye.", no_access: "Is file ka waqt nikal gaya. Access iske bina bhi milta hai, apni baat pitch mein likh dijiye." };
@@ -43,21 +48,16 @@ const fileLine = (f, key) => { const box = el("div", { class: "sent", role: "sta
   put(box, el("p", { class: "dots" }, "Aapki file ja rahi hai. Page band mat kijiye")); 
   for (let i = 0; i < 2; i++) { try { await sendFile(f, key); return put(box, el("p", {}, "Aapki file bhi pahunch gayi. AI ise padh paya, to notes room mein dikhenge.")); } catch (e) { if (FILE[e.message]) return put(box, el("p", {}, "Form pahunch gaya, par file nahi. " + FILE[e.message])); if (i === 0) await new Promise((r) => setTimeout(r, 4000)); } }
   put(box, el("p", {}, "Form pahunch gaya, par file nahi ja paayi."), el("button", { class: "btn", type: "button", onclick: go }, "File dobara bhejiye")); }; go(); return box; };
-const sendWord = () => kindOf() === "other" ? "Bhejiye" : "Access maangiye";
-const cityOf = () => { const r = document.querySelector("[name=city]:checked"); return !$("goserve").checked || !r ? "" : r.value || $("city").value.trim(); };
-$("goserve").addEventListener("change", (e) => { $("where").hidden = !e.target.checked; err("city", ""); });
-$("where").addEventListener("change", (e) => { if (e.target.name === "city") { $("city").hidden = !!e.target.value; if (!e.target.value) $("city").focus(); err("city", ""); } });
-$("city").addEventListener("input", () => err("city", ""));
+const sendWord = () => "Access maangiye";
 /* the page after the form: its words stand in config.js */
-const after = (v, kind, city, extra) => {
-  const f = (t) => dates(t).replace(/\{(name|city|email|by)\}/g, (_, k) => ({ name: v.name.split(" ")[0], city, email: v.email, by: PR.by })[k]), d = $("done"); d.hidden = false;
-  put(d, el("h2", {}, f("Shukriya, {name}!")), extra, PR.after[kind].map((t) => el("p", {}, f(t))),
+const after = (v, kind, extra, link) => {
+  const f = (t) => dates(t).replace(/\{(name|email|by)\}/g, (_, k) => ({ name: v.name.split(" ")[0], email: v.email, by: PR.by })[k]), d = $("done"); d.hidden = false;
+  put(d, el("h2", {}, f("Shukriya, {name}!")), extra, PR.after[kind].map((t) => el("p", {}, f(t))), link ? el("div", { class: "row" }, el("a", { class: "btn", href: link }, "Apna status dekhiye"), el("button", { type: "button", class: "btn ghost", onclick: (e) => navigator.clipboard.writeText(link).then(() => { e.target.textContent = "Link copy ho gaya"; }, () => { e.target.textContent = link; }) }, "Link copy kijiye")) : null,
     !$("inv").hidden && $("investors").checked ? el("p", {}, PR.investors) : null,
-    city ? el("p", {}, f(city.toLowerCase() === "patna" ? PR.goserve.patna : PR.goserve.else)) : null,
     kind !== "investor" ? [el("ol", { class: "five" }, PR.five.map(([a, b]) => el("li", {}, el("div", {}, el("b", {}, a), b)))), el("p", {}, f(PR.fiveEnd))] : null,
     kind !== "investor" && PR.linkedin ? [el("p", {}, PR.after.join), el("a", { class: "btn", href: PR.linkedin, target: "_blank", rel: "noopener noreferrer" }, "LinkedIn par judiye")] : null);
 };
-const MSG = { kind: "Ek chuniye.", city: "Sheher bataiye, ya upar ka tick hata dijiye.", adult: "Ye tick zaroori hai.", name: "Apna naam likhiye.", email: "Sahi email likhiye.", linkedin: "Apni profile ka link daaliye, jaise linkedin.com/in/aapka-naam. Company page nahi chalega.", company: "Naam likhiye.", about: "Kam se kam 10 akshar, zyada se zyada 200." };
+const MSG = { kind: "Ek chuniye.", adult: "Ye tick zaroori hai.", name: "Apna naam likhiye.", email: "Sahi email likhiye.", linkedin: "Apni profile ka link daaliye, jaise linkedin.com/in/aapka-naam. Company page nahi chalega.", company: "Naam likhiye.", about: "Kam se kam 10 akshar, zyada se zyada 200." };
 const ALL = { net: "Internet ruk gaya. Aapka likha yahin hai, dobara bhejiye.", server: "Humari taraf se gadbad hui. Ek minute baad dobara bhejiye.", too_many_here: "Is internet se bahut saare form aa chuke hain. Ek ghante baad bhejiye.", paused: "Form abhi band hai, isliye aapka form nahi pahuncha. Baad mein dobara bhejiye.", early: "Form band ho chuka hai, isliye aapka form nahi pahuncha.", ended: "Form {form} tak tha, isliye aapka form nahi pahuncha." };
 const late = () => Date.now() >= new Date(PR.formEnds) - 18 * 36e5;   // a form closed by hand on the last day does not open again
 const err = (k, t) => { $("e-" + k).textContent = t; const i = $(k); if (i) t ? (i.setAttribute("aria-invalid", "true"), i.setAttribute("aria-describedby", "e-" + k)) : i.removeAttribute("aria-invalid"); };
@@ -67,11 +67,12 @@ F.forEach((k) => $(k).addEventListener("input", () => err(k, "")));
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = Object.fromEntries(F.map((k) => [k, $(k).value.trim()])); err("all", "");
   const bad = F.filter((k) => ({ name: v.name.length < 2, email: !/^\S+@\S+\.\S{2,}$/.test(v.email), linkedin: !/linkedin\.com\/in\/[^\s/?#]{3,}/i.test(v.linkedin), company: !["other", "idea"].includes(kindOf()) && v.company.length < 2, about: v.about.length < 10 })[k]);
-  const city = cityOf(), goserve = $("goserve").checked, kind = kindOf(); const f = business(), fb = f && f.size < 200 ? "file_short" : must && !f && !$("biz").hidden ? "file" : ""; err("file", fb ? FILE[fb] : ""); if (goserve && city.length < 2) bad.push("city"); if (!kind) bad.unshift("kind"); if (!$("adult").checked) bad.push("adult"); ["kind", ...F, "city", "adult"].forEach((k) => err(k, bad.includes(k) ? MSG[k] : "")); if (fb && !bad.length) return $(doc || $("words").hidden ? "pick" : "details").focus(); if (bad.length) return (bad[0] === "kind" ? document.querySelector("[name=kind]") : bad[0] === "city" && $("city").hidden ? document.querySelector("[name=city]") : $(bad[0])).focus();
+  const kind = kindOf(); const f = business(), fb = f && f.size < 200 ? "file_short" : must && !f && !$("biz").hidden ? "file" : ""; err("file", fb ? FILE[fb] : ""); if (!kind) bad.unshift("kind"); if (!$("adult").checked) bad.push("adult"); ["kind", ...F, "adult"].forEach((k) => err(k, bad.includes(k) ? MSG[k] : "")); if (fb && !bad.length) return $(doc || $("words").hidden ? "pick" : "details").focus(); if (bad.length) return (bad[0] === "kind" ? document.querySelector("[name=kind]") : $(bad[0])).focus();
   const b = $("send"); b.disabled = true; b.textContent = "Bhej rahe hain";
   try {
-    const x = await api("request", { ...v, city, goserve, later: $("later").checked, file: !!f, investors: !$("inv").hidden && $("investors").checked, adult: $("adult").checked, kind, website: $("website").value });
-    $("f").hidden = true; after(v, kind, city, f && x.upload ? fileLine(f, x.upload) : null); $("done").focus();
+    const x = await api("request", { ...v, later: $("later").checked, file: !!f, investors: !$("inv").hidden && $("investors").checked, adult: $("adult").checked, kind, website: $("website").value, ...(TRY ? { try: TRY } : {}) });
+    if (x.care) { $("f").hidden = true; over("Ek minute rukiye", x.care); $("done").focus(); return; }
+    if (x.status) store.set("pr-status", x.status); document.querySelector(".back")?.remove(); $("f").hidden = true; after(v, kind, f && x.upload ? fileLine(f, x.upload) : null, x.status ? `${PR.site}/room/#s=${x.status}` : null); $("done").focus();
   } catch (x) { FILE[x.message] ? err("file", FILE[x.message]) : MSG[x.message] ? (err(x.message, MSG[x.message]), $(x.message).focus()) : err("all", dates(ALL[x.message === "paused" && late() ? "early" : x.message] || ALL.server)); }
   b.disabled = false; b.textContent = sendWord();
 });

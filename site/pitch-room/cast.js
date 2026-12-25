@@ -1,4 +1,4 @@
-/* The eight invented sharks, drawn in code. No real person is copied. Skin, hair, clothes and one thing on the desk make each one easy to know. */
+/* The ten invented sharks, drawn in code. No real person is copied. Skin, hair, clothes and one thing on the desk make each one easy to know. */
 const CAST = {};
 {
 const K = "#0b1220";
@@ -64,4 +64,16 @@ add("dil", "Tanya", { skin: "#d69c6c", shade: "#b17a4b", top: "#ffde59", hairc: 
   wear: `<path d="M69 108l11 28 11 -28 3 1 -14 46 -14 -46z" fill="#263528"/><path d="M66 109l-11 12 25 34 25 -34 -11 -12 -14 32z" fill="#f2c92f"/>`,
   hair: `<path d="M52 66c-5 -27 7 -42 29 -42 21 0 32 15 27 42 -3 -9 -5 -13 -8 -16 -16 0 -30 -4 -38 -13 -2 9 -6 16 -10 29z" fill="#6b2f22"/>`,
   prop: `<circle cx="51" cy="139" r="13" fill="#f7f3ef" stroke="#e0665c" stroke-width="3.500"/><path d="M51 126v-6M46 119h10" stroke="#e0665c" stroke-width="4" stroke-linecap="round"/><path d="M51 139v-8M51 139l5 3" stroke="#263528" stroke-width="2.200" stroke-linecap="round"/>` });
+
+add("sale", "Lokesh", { skin: "#8f5a36", shade: "#6f4327", top: "#7b5ea7", hairc: "#1f1512", brow: "one", mouth: "big", lip: "#5a2420",
+  wear: `<path d="M64 109l16 24 16 -24 8 3 -14 22 -10 14 -10 -14 -14 -22z" fill="#f3c9a5"/><path d="M62 110l-8 12 24 46h4l24 -46 -8 -12 -18 36z" fill="#654a8d"/>`,
+  beard: `<path d="M64 85q8 -8 16 -3 8 -5 16 3 -8 1 -16 -1 -8 2 -16 1z" fill="#1f1512"/>`,
+  hair: `<path d="M53 61c-5 -16 2 -30 14 -33 14 -6 34 1 39 12 3 7 3 14 1 21 -2 -8 -5 -12 -9 -14 -12 2 -25 1 -36 -2 -5 3 -7 8 -9 16z" fill="#1f1512"/><g fill="#1f1512"><circle cx="62" cy="38" r="9"/><circle cx="71" cy="28" r="10"/><circle cx="85" cy="23" r="11"/><circle cx="99" cy="26" r="10"/><circle cx="107" cy="35" r="8"/></g>`,
+  prop: `<path d="M34 134l30 -12v28l-30 -10z" fill="#fff4e6"/><path d="M62 120q7 0 7 16t-7 16q-4 -6 -4 -16t4 -16z" fill="#e8765c"/><path d="M38 141l3 12h8l-3 -10z" fill="#e8765c"/>` });
+
+add("grow", "Farida", { skin: "#c08a63", shade: "#9a6845", top: "#6fa8dc", hairc: "#17120f", brow: "hard", mouth: "flat", lip: "#7a3b2e", bare: 1,
+  back: `<path d="M49 92c-5 -40 4 -66 31 -66s36 26 31 66q-6 4 -12 2V56H61v38q-6 2 -12 -2z" fill="#17120f"/>`,
+  wear: `<path d="M44 116q9 -5 20 -7l10 59H36c0 -22 1 -40 8 -52zM116 116q-9 -5 -20 -7l-10 59h38c0 -22 -1 -40 -8 -52z" fill="#e98a3a"/><path d="M46 140l24 -3M114 140l-24 -3" stroke="#fff2b0" stroke-width="5"/><path d="M68 108l12 13 12 -13 5 4 -11 16 -6 -6 -6 6 -11 -16z" fill="#8fbfe8"/>`,
+  hair: `<path d="M51 70c-4 -30 8 -45 29 -45s33 15 29 45c-2 -6 -3 -10 -4 -14 -16 3 -34 3 -50 0 -1 4 -2 8 -4 14z" fill="#17120f"/><path d="M92 29q9 8 9 28l-6 .6q0 -18 -8 -29.500z" fill="#e8ecf5"/>`,
+  prop: `<path d="M32 122h42v30H32z" fill="#f7f3ef"/><path d="M32 122h42v7H32z" fill="#e0665c"/><g stroke="#9aa5bd" stroke-width="1.400"><path d="M42 129v23M53 129v23M64 129v23M32 137h42M32 145h42"/></g><path d="M34 131l6 5M40 131l-6 5M45 131l6 5M51 131l-6 5M56 131l6 5M62 131l-6 5M34 139l6 5M40 139l-6 5" stroke="#e0665c" stroke-width="1.800" stroke-linecap="round"/>` });
 }
