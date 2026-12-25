@@ -2,7 +2,7 @@
 /* three faces, the others stay shadows until they come into a round */
 const known = ["hisaab", "cust", "comp"], line = ["tech", "hisaab", "sale", "innov", "cust", "rider", "paisa", "comp", "grow", "dil"];
 put("seats", line.map((id, i) => el("div", { class: known.includes(id) ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: CAST[id].svg }, el("div", { class: "plate" }, known.includes(id) ? CAST[id].first : "?"))));
-const mine = store.get("pr-status"); if (mine || store.get("pr-key")) $("f").before(el("p", { class: "note back" }, "Aap form bhej chuke hain. ", el("a", { href: PR.site + "/room/" }, "Apna status dekhiye")));
+const mine = store.get("pr-status"); if (mine || store.get("pr-key")) $("load").before(el("p", { class: "note back" }, "Aap form bhej chuke hain. ", el("a", { href: PR.site + "/room/" }, "Apna status dekhiye")));
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
@@ -15,6 +15,7 @@ put("talk",
 
 const TRY = /^#try=([0-9a-f]{64})$/.exec(location.hash)?.[1]; if (TRY) history.replaceState(null, "", location.pathname);   // the owner's test link
 api("site").then((s) => {
+  $("load").hidden = true; $("f").hidden = false;
   must = !!s.fileMust; if (must) $("bizwhy").textContent = "Ek file dijiye, ya yahin likhiye. AI ise padhkar sharks ke liye notes banata hai, phir wo pitch se milakar sawaal poochte hain."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
   if (s.video) {
     $("video").hidden = false;                                  // YouTube loads only after a press
@@ -23,8 +24,8 @@ api("site").then((s) => {
   }
   if (s.form && TRY) { $("f").prepend(el("p", { class: "note" }, "Test form. Ye sirf aapke test link se khula hai, baaki sabke liye form band hai.")); $("form").scrollIntoView(); return; }
   if (late() && s.form === "paused") s.form = "early";
-  if (s.form) { $("f").hidden = true; over(s.form !== "paused" ? "Form band ho chuka hai" : "Form abhi band hai", s.form === "ended" ? dates("Pitch Room ke form {form} tak the. Aane ke liye shukriya.") : s.form === "early" ? "Is gift ke saare form aa chuke hain. Aane ke liye shukriya." : Date.now() < new Date(PR.opens) ? "Form 28 December ko khulega. Us din dobara aaiye." : "Pehle aaye hue form ke jawab ja rahe hain. Baad mein dobara dekhiye."); }
-}).catch(() => { $("f").hidden = true; Date.now() > new Date(PR.ends) ? over("Ye gift khatam ho gaya", "Aane ke liye shukriya.") : over("Form abhi nahi khula", "Server tak baat nahi pahunchi. Thodi der mein page dobara kholiye."); });
+  if (s.form) { $("f").hidden = true; over(s.form !== "paused" ? "Form band ho chuka hai" : "Form abhi band hai", s.form === "ended" ? dates("Pitch Room ke form {form} tak the. Aane ke liye shukriya.") : s.form === "early" ? "Is gift ke saare form aa chuke hain. Aane ke liye shukriya." : Date.now() < new Date("2026-12-28T10:00:00+05:30") ? "Form Monday, 28 December ko subah 10 baje khulega. Tab dobara aaiye." : Date.now() < new Date(PR.opens) ? "Form aaj hi khulega. Thodi der mein dobara dekhiye." : "Pehle aaye hue form ke jawab ja rahe hain. Baad mein dobara dekhiye."); }
+}).catch(() => { $("load").hidden = $("f").hidden = true; if (Date.now() > new Date(PR.ends)) return over("Ye gift khatam ho gaya", "Aane ke liye shukriya."); over("Server tak baat nahi pahunchi", "Internet dekh lijiye, phir dobara try kijiye."); $("done").append(el("button", { type: "button", class: "btn", onclick: () => { if (TRY) location.hash = "try=" + TRY; location.reload(); } }, "Dobara try kijiye")); });
 const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", {}, h), el("p", {}, p)); };
 
 const kindOf = () => document.querySelector("[name=kind]:checked")?.value || "";
