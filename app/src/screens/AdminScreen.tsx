@@ -18,6 +18,10 @@ import { DishPage, MenuPage } from "./AdminMenu";
 import { AdminNumbers } from "./AdminNumbers";
 import { AdminOrders, OrderPage } from "./AdminOrders";
 import { AdminSettings, SettingsPage, type SettingsView } from "./AdminSettings";
+import type { DecisionKind } from "../brain/diary";
+import { readWrongPins, type WrongPin } from "../lib/adminCare";
+import { Nine, PinPage, RidersPage, SeatPage, WhoPage } from "./AdminCare";
+import { AddPlacePage, MissedPage, NextPlacePage } from "./AdminMissed";
 import { GoogleWelcome } from "./OtpSheet";
 import { RiderSaidPage } from "./Said";
 import type { RiderSaid } from "../lib/riderDay";
@@ -25,7 +29,7 @@ import type { RiderSaid } from "../lib/riderDay";
 type Tab = "orders" | "city" | "numbers" | "settings";
 export type Go =
   | { k: "order"; id: string } | { k: "kitchen"; id: string } | { k: "menu"; id: string } | { k: "dish"; kitchen: string; id: string | null } | { k: "details"; id: string | null } | { k: "place"; id: string } | { k: "photo"; id: string }
-  | { k: "person" } | { k: "link"; name: string; email: string; kind: Person["kind"] } | { k: "said"; said: RiderSaid } | { k: "set"; view: SettingsView };
+  | { k: "person" } | { k: "link"; name: string; email: string; kind: Person["kind"] } | { k: "said"; said: RiderSaid } | { k: "set"; view: SettingsView } | { k: "missed" } | { k: "addplace" } | { k: "nextplace"; id: string } | { k: "riders" } | { k: "pin"; p: WrongPin } | { k: "whoin"; id: string } | { k: "seat"; id: string; kind: DecisionKind };
 export type City = { kitchens: KitchenRow[]; people: Person[]; invites: Invite[]; riders: RiderListRow[] | null };
 export type Me = { email: string | null };
 
@@ -33,6 +37,7 @@ export function AdminScreen() {
   const [allowed, setAllowed] = useState<boolean | null>(null), [failed, setFailed] = useState(false), [hasPassword, setHasPassword] = useState(false), [anonymous, setAnonymous] = useState(true), [me, setMe] = useState<Me>({ email: null });
   const [tab, setTab] = useState<Tab>("orders"), [pages, setPages] = useState<Go[]>([]);
   const [day, setDay] = useState<Day | null>(null), [dayDown, setDayDown] = useState(false), [city, setCity] = useState<City | null>(null), [cityDown, setCityDown] = useState(false), [now, setNow] = useState(() => Date.now());
+  const [pins, setPins] = useState<WrongPin[]>([]);
   const go = useCallback((p: Go) => setPages((l) => [...l, p]), []), back = useCallback(() => setPages((l) => l.slice(0, -1)), []), swap = useCallback((p: Go) => setPages((l) => [...l.slice(0, -1), p]), []);
 
   const load = useCallback(async () => { try { setDay(await readDay(getClient())); setDayDown(false); } catch { setDayDown(true); } setNow(Date.now()); }, []);
@@ -52,7 +57,7 @@ export function AdminScreen() {
       setHasPassword((await claimInvites(c)) === -1);   // an admin invite that waits for this email is claimed before the check
       const ok = await isAdmin(c);
       setAllowed(ok);
-      if (ok) await Promise.all([load(), loadCity()]);
+      if (ok) { void readWrongPins(c).catch(() => []).then(setPins); await Promise.all([load(), loadCity()]); }   // the pins are looked at once in a visit: they change with whole deliveries, not with taps
     } catch { setFailed(true); setAllowed((a) => a ?? false); }
   }, [load, loadCity]);
   useEffect(() => { void enter(); }, [enter]);
@@ -105,7 +110,13 @@ export function AdminScreen() {
       case "person": return <AddPerson kitchens={kitchens} onBack={back} onAdded={async (r) => { await loadCity(); if (r) swap({ k: "link", ...r }); else back(); }} />;
       case "link": return <SendLink {...p} onBack={back} />;
       case "said": return <RiderSaidPage said={p.said} sub="The rider, last 7 days" onBack={back} />;
-      case "set": return <SettingsPage view={p.view} me={me} onBack={back} onReset={async () => { await load(); await loadCity(); }} />;
+      case "riders": return <RidersPage kitchens={kitchens} riders={city?.riders ?? []} now={now} onBack={back} />;
+      case "pin": return <PinPage p={p.p} onBack={back} onDone={() => { setPins((l) => l.filter((x) => x.order !== p.p.order)); back(); }} />;
+      case "whoin": case "seat": { const k = kitchen(p.id); return !k ? null : p.k === "seat" ? <SeatPage k={k} kind={p.kind} now={now} onBack={back} /> : <Nine k={k} go={go} onBack={back} />; }
+      case "set": if (p.view === "who") return <WhoPage kitchens={kitchens} go={go} onBack={back} />; return <SettingsPage view={p.view} me={me} onBack={back} onReset={async () => { await load(); await loadCity(); }} />;
+      case "missed": return <MissedPage kitchens={kitchens} go={go} onBack={back} />;
+      case "addplace": return <AddPlacePage kitchens={kitchens} onBack={back} />;
+      case "nextplace": return <NextPlacePage id={p.id} kitchens={kitchens} go={go} onBack={back} />;
       case "details": return <KitchenForm k={p.id ? kitchen(p.id) ?? null : null} onBack={back} onSaved={async () => { await loadCity(); back(); }} />;
       default: {
         const k = kitchen(p.k === "dish" ? p.kitchen : p.id);
@@ -122,9 +133,9 @@ export function AdminScreen() {
     <>
       {pages.map((_, i) => <Step key={i} onBack={() => setPages((l) => l.slice(0, i))} />)}
       {top ? <Fresh key={`${pages.length}${JSON.stringify(top)}`}>{page(top)}</Fresh> : <>
-        {tab === "orders" && <AdminOrders day={day} down={dayDown} now={now} onAgain={load} go={go} />}
+        {tab === "orders" && <AdminOrders pins={pins} day={day} down={dayDown} now={now} onAgain={load} go={go} />}
         {tab === "city" && <AdminCity city={city} down={cityDown} live={live} now={now} go={go} onAgain={loadCity} />}
-        {tab === "numbers" && <AdminNumbers go={go} live={live.length} />}
+        {tab === "numbers" && <AdminNumbers go={go} live={live.length} onCity={() => setTab("city")} />}
         {tab === "settings" && <AdminSettings go={go} me={me} />}
         {tabs}
       </>}

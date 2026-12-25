@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import { addPerson, cancelInvite, inviteLink, isOwner, removePerson, riderProblem, setRiderDetails, type Invite, type KitchenRow, type Person, type PersonKind, type RiderListRow } from "../lib/admin";
 import { dayWord, kitchenState, readRiderDay, riderDoes, showNumber, type AdminRow, type RiderDay } from "../lib/adminDay";
+import { needTitle, onlineWords, shortHour } from "../lib/adminCare";
 import { getClient } from "../lib/supabase";
 import { Waiting } from "../ui";
 import { AskSheet, Bar, By, Dot, Field, Inner, Pick, TabFoot } from "../ui/Admin";
 import { Row, Sign, StaffPage, StaffTop } from "../ui/Staff";
 import { CouldNotLoad, RIDER } from "./AdminOrders";
+import { useRiderHours } from "./AdminCare";
 import type { City, Go } from "./AdminScreen";
 import { riderSaidLine } from "./Said";
 
@@ -32,10 +34,11 @@ export function usePeople(onChanged: () => Promise<void>, go: (p: Go) => void) {
 }
 
 export function AdminCity({ city, down, live, now, go, onAgain }: { city: City | null; down: boolean; live: AdminRow[]; now: number; go: (p: Go) => void; onAgain: () => Promise<void> }) {
-  const { setOpen, note, sheet } = usePeople(onAgain, go);
+  const { setOpen, note, sheet } = usePeople(onAgain, go), ahead = useRiderHours(city?.kitchens ?? [], now);
   if (!city) return down ? <CouldNotLoad title="City" onAgain={() => void onAgain()} /> : <><StaffTop title="City" sub="Loading…" /><Waiting /></>;
   const { kitchens, people, invites, riders } = city, states = kitchens.map((k) => ({ k, s: kitchenState(k, live.filter((o) => o.kitchen_id === k.id).length, now) }));
   const open = states.filter((x) => x.s.state === "open" || x.s.state === "busy").length, online = (riders ?? []).filter((r) => r.online).length;
+  const short = ahead ? shortHour(ahead.hours, online) : null;
   const rows = riders ?? [], lost = people.filter((p) => p.kind === "rider" && riders && !riders.some((r) => r.user_id === p.user_id)), emailOf = (id: string) => people.find((p) => p.kind === "rider" && p.user_id === id) ?? null;
   const sub = `${open} ${open === 1 ? "kitchen" : "kitchens"} open${riders ? `, ${online} ${online === 1 ? "rider" : "riders"} online` : ""}`;
   return (
@@ -48,6 +51,7 @@ export function AdminCity({ city, down, live, now, go, onAgain }: { city: City |
         </section>
         <h2 className="ks-group">Riders</h2>
         <div className="ks-list">
+          {riders && short && <Row tone="y" mark={RIDER} title={needTitle(short)} sub={onlineWords(online, true)} onClick={() => go({ k: "riders" })} />}
           {!riders && <Row tone="y" sign="user" title="Could not read the riders" sub="Who is online is not known now" right={<button type="button" className="do" onClick={() => void onAgain()}>Try again</button>} />}
           {riders && !rows.length && !lost.length && <Row mark={RIDER} title="No rider yet" sub="Add the first one below" />}
           {rows.map((r) => { const p = emailOf(r.user_id), named = !!r.name?.trim() && !!r.phone; return named

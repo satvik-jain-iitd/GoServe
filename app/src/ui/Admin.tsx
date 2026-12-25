@@ -56,9 +56,9 @@ export function TypeSheet({ title, sub, facts, small, word, act, icon, keep, bus
 }
 
 type In = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">;
-export function Field({ label, note, value, onChange, sign, bad, ...rest }: In & { label: string; note?: string; value: string; onChange: (v: string) => void; sign?: StaffSign; bad?: boolean }) {
+export function Field({ label, note, value, onChange, sign, bad, was, unit, ...rest }: In & { label: string; note?: string; value: string; onChange: (v: string) => void; sign?: StaffSign; bad?: boolean; was?: string; unit?: string }) {
   const id = useId();
-  return <div className="af"><label htmlFor={id}>{label}{note && <em> {note}</em>}</label><span className="af-in"><input id={id} value={value} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} {...rest} />{sign && <Sign name={sign} size={20} stroke={2} />}{rest.type === "time" && !value && <span className="af-ph" aria-hidden="true">Time</span>}</span></div>;
+  return <div className="af"><label htmlFor={id}>{label}{note && <em> {note}</em>}</label><span className="af-in"><input id={id} value={value} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} {...rest} />{sign && <Sign name={sign} size={20} stroke={2} />}{rest.type === "time" && !value && <span className="af-ph" aria-hidden="true">Time</span>}{(was || (unit && value)) && <span className="af-was" aria-hidden="true"><i>{value}</i>{was ? <s>{was}</s> : <em>{unit}</em>}</span>}</span></div>;
 }
 export function Pick({ label, value, onChange, list, empty }: { label: string; value: string; onChange: (v: string) => void; list: [string, string][]; empty?: string }) {
   const id = useId();

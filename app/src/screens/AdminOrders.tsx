@@ -13,11 +13,12 @@ import { Rider } from "../ui/icons";
 import type { Part } from "../ui/Pair";
 import { Paper, Quiet, Row, Sign, StaffPage, StaffTop } from "../ui/Staff";
 import type { Go } from "./AdminScreen";
+import { readRisk, type WrongPin } from "../lib/adminCare";
 
 export const RIDER = <Rider width={32} />;
 export const CouldNotLoad = ({ title, onAgain }: { title: string; onAgain: () => void }) => <><StaffTop title={title} sub={longDay(new Date())} /><StaffPage><Quiet sign="retry" title="Could not load">Check your internet and try again.</Quiet></StaffPage><TabFoot parts={[{ icon: "retry", word: "Try again", kind: "main", onClick: onAgain }]} /></>;
 
-export function AdminOrders({ day, down, now, onAgain, go }: { day: Day | null; down: boolean; now: number; onAgain: () => void; go: (p: Go) => void }) {
+export function AdminOrders({ day, pins = [], down, now, onAgain, go }: { day: Day | null; pins?: WrongPin[]; down: boolean; now: number; onAgain: () => void; go: (p: Go) => void }) {
   if (!day) return down ? <CouldNotLoad title="Orders" onAgain={onAgain} /> : <><StaffTop title="Orders" sub="Loading…" /><Waiting /></>;
   const live = day.orders.filter((o) => isLive(o.status)), done = day.orders.filter((o) => !isLive(o.status)), none = !live.length && !done.length;
   const row = (o: AdminRow) => {
@@ -25,7 +26,8 @@ export function AdminOrders({ day, down, now, onAgain, go }: { day: Day | null; 
     return <Row key={o.id} {...(sign === "rider" ? { mark: RIDER } : { sign })} danger={x && "sign"} title={o.name ?? `No. ${no4(o.id)}`} sub={`${o.kitchen} · ${formatRupees(o.total_paise)}`} end={<span className="as-end"><b className={x ? "x" : undefined}>{a}</b><small>{b}</small></span>} onClick={() => go({ k: "order", id: o.id })} />;
   };
   const open = (n: Need) => (n.kind === "stopped" ? go({ k: "set", view: "working" }) : n.kind === "photo" ? go({ k: "photo", id: n.kitchen_id }) : go({ k: "order", id: n.order }));
-  const needs = day.needs.length > 0 && <section className="ks-card rows" aria-label="Needs you"><h2 className="ks-group">Needs you<span>{day.needs.length}</span></h2>{day.needs.map((n, i) => { const w = needWords(n); return <Row key={i} tone="y" sign={w.sign} image={n.kind === "photo" ? photoUrl(n.object) : null} title={w.title} sub={w.sub} onClick={() => open(n)} />; })}</section>;
+  const need = (n: Need, i: number) => { const w = needWords(n); return <Row key={i} tone="y" sign={w.sign} image={n.kind === "photo" ? photoUrl(n.object) : null} title={w.title} sub={w.sub} onClick={() => open(n)} />; };
+  const needs = day.needs.length + pins.length > 0 && <section className="ks-card rows" aria-label="Needs you"><h2 className="ks-group">Needs you<span>{day.needs.length + pins.length}</span></h2>{day.needs.map((n, i) => (n.kind === "photo" ? null : need(n, i)))}{pins.map((p) => <Row key={p.order} tone="y" sign="pinq" title="The pin looks wrong" sub={`${first(p.name)} · ${p.stops} deliveries ended ${p.metres} m away`} onClick={() => go({ k: "pin", p })} />)}{day.needs.map((n, i) => (n.kind === "photo" ? need(n, i) : null))}</section>;
   return (
     <>
       <StaffTop title="Orders" sub={none ? "None yet today" : `${live.length} live, ${day.done} done today`} />
@@ -47,6 +49,8 @@ export function OrderPage({ id, fresh, now, onBack, onChanged }: { id: string; f
   const [o, setO] = useState<AdminOne | null | undefined>(undefined), [down, setDown] = useState(false), [sheet, setSheet] = useState<Sheet>(null), [photo, setPhoto] = useState<string | null>(null);
   const load = useCallback(async () => { try { setO(await readOne(getClient(), id)); setDown(false); } catch { setDown(true); } }, [id]);
   useEffect(() => { void load(); }, [load, fresh]);
+  const [risk, setRisk] = useState<string | null>(null);
+  useEffect(() => { let on = true; void readRisk(getClient(), id).catch(() => null).then((x) => { if (on) setRisk(x); }); return () => { on = false; }; }, [id]);
   const shot = o?.said.food?.photos[0];
   useEffect(() => {   // the photo is private: an address that works for ten minutes
     let on = true;
@@ -56,7 +60,7 @@ export function OrderPage({ id, fresh, now, onBack, onChanged }: { id: string; f
   if (o === undefined) return down ? <Inner title="Order" sub={`No. ${no4(id)}`} onBack={onBack} foot={[{ icon: "retry", word: "Try again", kind: "main", onClick: () => void load() }]}><Quiet sign="retry" title="Could not load">Check your internet and try again.</Quiet></Inner> : <><StaffTop title="Order" sub={`No. ${no4(id)}`} onBack={onBack} /><Waiting /></>;
   if (o === null) return <Inner title="Order" sub={`No. ${no4(id)}`} onBack={onBack}><Quiet sign="slip" title="This order is gone">It was removed from the record.</Quiet></Inner>;
 
-  const who = first(o.name), live = isLive(o.status), refused = o.status === "cancelled" && (!!o.refuse_code || o.cancel_reason === "refused_at_door"), ended = o.status === "cancelled" && !refused, late = o.alarm?.kind === "not_accepted";
+  const who = first(o.name), live = isLive(o.status), refused = o.status === "cancelled" && (!!o.refuse_code || o.cancel_reason === "refused_at_door"), ended = o.status === "cancelled" && !refused, late = o.alarm?.kind === "not_accepted", fresh0 = o.status === "placed";   // just placed: no rider is looked for and nothing has happened yet (ai-a-risk)
   const changed = async () => { await load(); await onChanged(); };
   const bill = moneyLine(o), stamp = refused ? "Not delivered" : stateOf(o.status)[0];
   const quote = (about: "food" | "rider", n: number | null) => {
@@ -92,9 +96,10 @@ export function OrderPage({ id, fresh, now, onBack, onChanged }: { id: string; f
           <div className="as-cut as-total"><span>{bill[0]}</span><b>{formatRupees(bill[1])}</b></div>
         </Paper>
         {ended && <Lead title={endedLines(o)[0]}>{endedLines(o)[1]}</Lead>}
+        {risk && live && <div className="ks-list"><Row sign="brain" title="Worth a look" sub={risk} /></div>}
         <h2 className="ks-group">Call</h2>
-        <div className="ks-list">{late ? <>{kitchen}{customer}</> : <>{customer}{kitchen}{!ended && rider}</>}</div>
-        {!refused && !ended && !late && !(low && !live) && <><h2 className="ks-group">What happened</h2><ol className="as-story">{story(o, now).map((s) => <li key={s.word} className={s.look || undefined} aria-current={s.look === "now" ? "step" : undefined}><i aria-hidden="true">{!s.look && <Sign name="check" size={14} stroke={3} />}</i><span>{s.word}</span><span>{s.at}</span></li>)}</ol></>}
+        <div className="ks-list">{late ? <>{kitchen}{customer}</> : <>{customer}{kitchen}{!ended && !fresh0 && rider}</>}</div>
+        {!refused && !ended && !late && !fresh0 && !(low && !live) && <><h2 className="ks-group">What happened</h2><ol className="as-story">{story(o, now).map((s) => <li key={s.word} className={s.look || undefined} aria-current={s.look === "now" ? "step" : undefined}><i aria-hidden="true">{!s.look && <Sign name="check" size={14} stroke={3} />}</i><span>{s.word}</span><span>{s.at}</span></li>)}</ol></>}
       </Inner>
       {sheet === "cancel" && <CancelIt o={o} onClose={() => setSheet(null)} onDone={async () => { setSheet(null); await changed(); }} />}
       {(sheet === "back" || sheet === "sent") && <BackSheet o={o} onClose={() => setSheet(null)} onDone={async () => { setSheet(null); await changed(); }} />}

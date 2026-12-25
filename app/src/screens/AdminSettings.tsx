@@ -68,7 +68,8 @@ export function SettingsPage({ view, me, onBack, onReset }: { view: SettingsView
   switch (view) {
     case "welcome": case "banner": return <PhotoList key={view} list={view} onBack={onBack} />;
     case "fees": return <Fees onBack={onBack} />; case "offers": return <Offers onBack={onBack} />; case "pay": return <Pay onBack={onBack} />; case "support": return <Support onBack={onBack} />;
-    case "who": return <Who onBack={onBack} />; case "rider": return <RiderSet onBack={onBack} />; case "codes": return <Codes onBack={onBack} />; case "login": return <Login onBack={onBack} />;
+    case "who": return null;   // AdminCare.tsx, with the kitchens
+    case "rider": return <RiderSet onBack={onBack} />; case "codes": return <Codes onBack={onBack} />; case "login": return <Login onBack={onBack} />;
     case "working": return <WorkingPage onBack={onBack} />; case "sim": return <AdminSim onBack={onBack} onReset={onReset} me={me} />;
   }
 }
@@ -168,5 +169,3 @@ function Login({ onBack }: P) {
     </Inner>
   );
 }
-const DECIDES: [StaffSign | "rider", string][] = [["rider", "Which rider gets an order"], ["clock", "The minutes we promise"], ["hot", "When the food is ready"], ["hat", "Which kitchen cooks"], ["bell", "How many orders will come"], ["bowl", "How much to cook"], ["retry", "When to offer a later time"], ["user", "How many riders"], ["none", "Which order looks risky"]];
-const Who = ({ onBack }: P) => <Inner title="Who decides" sub="For every kitchen" onBack={onBack}><Lead title="Fixed rules decide everything">A model may watch beside a rule. It decides only after you say yes.</Lead><div className="ks-list far">{DECIDES.map(([i, t]) => <Row key={t} {...(i === "rider" ? { mark: RIDER } : { sign: i })} title={t} sub="The rule" />)}</div></Inner>;

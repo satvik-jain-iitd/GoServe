@@ -31,6 +31,7 @@ export const older = (order: string, minutes: number) => db(`update orders set c
 export const KITCHEN = "11111111-1111-1111-1111-111111111111", HOME = { latitude: 28.5494, longitude: 77.2001 }, FAR = { latitude: 28.556, longitude: 77.206 };
 export function clean(): void {
   db("delete from notice_wishes"); db("delete from notice_choices");
+  db("truncate lost_demand, stop_reasons, dish_day_counts, candidate_places, area_requests, special_days, dish_cook_cards, kitchen_cook_limits, decision_lines, consent_lines cascade");   // the AI part's own books
   db(`do $$ begin perform set_config('goserve.reset', 'on', true); truncate orders, notices, notice_devices, order_events, run_log, order_trace, otp_asks, otp_codes, admin_log, money_log cascade; delete from riders; delete from kitchen_staff; delete from admins; delete from auth.users; end $$`);
   db(`update kitchens set name = 'Hauz Khas Kitchen', open = true, active = true, opens_at = null, closes_at = null, lat = 28.5494, lng = 77.2001, radius_m = 5000, prep_minutes = 12, pin_codes = '{110016}', phone = '9876500099', synthetic = false, busy_until = null where id = '${KITCHEN}'`);
   db(`update menu_items set available = true, ran_out_at = null, category = coalesce(category, 'Mains'), description = 'Made fresh for you.' where kitchen_id = '${KITCHEN}'`);
@@ -80,15 +81,15 @@ export const told = async (p: Phone): Promise<any[]> => (await edge.seen()).filt
 export const until = async <T>(what: () => T | Promise<T>, ok: (v: T) => boolean, why: string, ms = 20_000): Promise<T> => { let v!: T; await expect.poll(async () => ok((v = await what())), { message: why, timeout: ms }).toBe(true); return v; };
 
 /** A new customer signs in on his phone, turns on alerts and lets it find him; the menu stands. */
-export async function customer(browser: Browser, number = "9876500009"): Promise<Phone> {
-  const c = await phone(browser, "customer", { alerts: false }), p = c.page;
+export async function customer(browser: Browser, number = "9876500009", at = HOME, far = false): Promise<Phone> {
+  const c = await phone(browser, "customer", { alerts: false, at }), p = c.page;
   await p.getByRole("button", { name: "Continue with mobile" }).click();
   await p.getByRole("textbox", { name: "Mobile" }).fill(number);
   await p.getByRole("button", { name: "Send code" }).click();
   await p.getByRole("textbox", { name: "Digit 1" }).pressSequentially("123456");
   await p.getByRole("button", { name: "Turn on alerts" }).click();
   await p.getByRole("button", { name: "Use my current location" }).click();
-  await expect(p.getByRole("heading", { name: /Dal Makhani/ })).toBeVisible();
+  await expect(p.getByRole("heading", { name: far ? "We don't reach here yet" : /Dal Makhani/ })).toBeVisible();
   return c;
 }
 /** On the bill: his place is confirmed on the map and his door is written down. */

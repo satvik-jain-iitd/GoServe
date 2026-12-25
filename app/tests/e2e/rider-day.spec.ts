@@ -61,6 +61,10 @@ test("RD8 the door: call and way with their words, never the digits; at 360 px a
   await expect(page.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:9000000002"); await expect(page.locator("body")).not.toContainText("9000000002"); const nav = page.getByRole("link", { name: "Navigate" }); await expect(nav).toHaveAttribute("href", /destination=28\.5494,77\.2001/); await expect(nav).toHaveAttribute("target", "_blank");
   const b = (await btn(page, /^Arriving/).boundingBox())!; expect(b.y + b.height).toBeLessThanOrEqual(640); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+test("RD8b the spot where the last deliveries ended takes the pin's place for the rider: the way, the distance and the step", async ({ context, page }) => {
+  await open(context, page, [O(A, "out_for_delivery", 5)], { away: 700, change: (n) => { n.state.answers.rider_spots_v1 = { [id(A)]: { lat: PIN.lat + 700 / 111_195, lng: PIN.lng } }; } });
+  await expect(page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=28\.5556\d*,77\.2001/); await expect(btn(page, /^Arriving/)).toBeVisible();
+});
 test("RD9 Arriving tells her once; the page opened again is still at the door; Collect at the end", async ({ context, page }) => {
   const net = await open(context, page, [O(A, "out_for_delivery", 5)]); await btn(page, /^Arriving/).click(); await title(page, "At the door"); await expect(page.getByText("Asha was told at 9:00 am")).toBeVisible(); await expect(page.getByText("Namaste sir, main Rahul, GoServe kitchen team se. Thank you for ordering.")).toBeVisible(); expect(steps(net)).toEqual(["arriving 7c3d"]);
   await expect(page.getByRole("link", { name: "Call support" })).toHaveAttribute("href", "tel:9000000000"); await expect(page.getByRole("link", { name: "Call GoServe" })).toHaveCount(0);

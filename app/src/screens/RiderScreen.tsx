@@ -9,7 +9,9 @@ import { no4, timeOf } from "../lib/kitchenDay";
 import { formatRupees } from "../lib/money";
 import { cashInHand, DOOR_ASK_M, DOOR_NEAR_M, firstName, hoursOf, type KitchenCard, type RiderGateState } from "../lib/rider";
 import { doorLines, mapsTo, paidOnline, spoken, type RefuseCode } from "../lib/riderDay";
+import { readSpots } from "../lib/adminCare";
 import { distanceText, metres } from "../lib/riderMap";
+import { getClient } from "../lib/supabase";
 import { Tabs, Waiting } from "../ui";
 import { Rider } from "../ui/icons";
 import { Pair, type Part } from "../ui/Pair";
@@ -100,7 +102,10 @@ export function RiderScreen({ orders, loading, error, busyId, arrived, coming = 
   const change = async (o: Order, m: DoorMethod) => { setChangeBusy(true); const code = await onChangePaid(o, m); setChangeBusy(false); setChangeId(null); setChangeErr(code === null ? null : CHANGE_NO[code] ?? "Badal nahin paye. Network dekh kar phir try karein."); };
 
   // The door, one step at a time. Far from the pin: the distance and I am at the door. Near, or no pin, or no place from the phone: Arriving. After Arriving: Collect.
-  const pinOf = (o: Order) => (typeof o.drop_lat === "number" && typeof o.drop_lng === "number" ? { lat: o.drop_lat, lng: o.drop_lng } : null);
+  // A3: where the last deliveries to this door really ended, once the admin said so. Without it the customer's own pin.
+  const [spots, setSpots] = useState<Record<string, { lat: number; lng: number }>>({}), mineIds = jobs.map((o) => o.id).join();
+  useEffect(() => { if (!mineIds) return; let on = true; void readSpots(getClient()).catch(() => ({})).then((x) => { if (on) setSpots(x); }); return () => { on = false; }; }, [mineIds]);
+  const pinOf = (o: Order) => spots[o.id] ?? (typeof o.drop_lat === "number" && typeof o.drop_lng === "number" ? { lat: o.drop_lat, lng: o.drop_lng } : null);
   const [here, setHere] = useState<{ lat: number; lng: number } | "none" | null>(null), [doorTap, setDoorTap] = useState<string | null>(null), [doorAsk, setDoorAsk] = useState<{ job: Order; metres: number; text: string } | null>(null);
   const nearSeen = useRef<string | null>(null);   // once near, Arriving stays for that order: a jumpy place never takes it away
   const watchId = job && job.status === "out_for_delivery" && pinOf(job) && !arrived.has(job.id) ? job.id : null;

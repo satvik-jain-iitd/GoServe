@@ -50,6 +50,7 @@
 .as-stats small { display: block; margin: 0; font-size: 15px; font-weight: 500; line-height: 20px; color: var(--gs-text-muted); }
 .as-stats.line { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--md-outline-variant); }
 .as-gap { height: 14px; margin-bottom: -12px; }
+.as-gap + .ks-list { margin-top: 12px; }
 .as-by { margin: 0; font-size: 15px; line-height: 21px; color: var(--gs-text-muted); overflow-wrap: anywhere; }
 /* one order */
 .as-line { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; line-height: 28px; color: #263528; }
@@ -156,6 +157,8 @@ button.as-photo { font: inherit; cursor: pointer; }
 .as-photo .no.td { padding: 0 9px; background: var(--gs-warm-yellow); }
 .as-photo .change { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 9px; border-radius: 6px; background: #fff; color: #263528; font-size: 15px; font-weight: 800; cursor: pointer; }
 .as-photo.dish, .as-photo.day { height: 212px; margin-top: 4px; }
+.as-photo.dish.low { height: 148px; }
+.as-photo.low img { background: #e8ece5; }
 .as-photo.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 172px; margin-top: 4px; border: 1.5px dashed #7b887e; background: var(--md-background); box-shadow: none; color: var(--md-primary); font-size: 15px; font-weight: 700; cursor: pointer; }
 .as-photo.one { width: 248px; height: 310px; margin: 4px auto 0; }
 .as-photo input[type="file"], .as-hide { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
@@ -199,5 +202,56 @@ button.as-photo { font: inherit; cursor: pointer; }
   .ks-foot.ad.in .ui-pair > :is(button, a), .ks-foot.ad.over .ui-pair > :is(button, a) { gap: 7px; padding: 0 6px; font-size: 16px; }
   .as-mini { height: 76px; }
   .ks-row.l :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .as-photo.dish { height: 150px; } .as-photo.day { height: 190px; } .as-photo.none { height: 110px; } .as-photo.one { width: 170px; height: 212px; } .as-photo.wide { height: 92px; } .as-photo.tall { height: 170px; }
+  .as-photo.dish { height: 150px; } .as-photo.dish.low { height: 120px; } .as-photo.day { height: 190px; } .as-photo.none { height: 110px; } .as-photo.one { width: 170px; height: 212px; } .as-photo.wide { height: 92px; } .as-photo.tall { height: 170px; }
 }
+
+/* CR-0143: orders we missed, where to open next */
+.as-card-map { position: relative; flex: none; height: 190px; margin-top: 4px; border-radius: 10px; overflow: hidden; background: #e8ece5; box-shadow: 0 6px 14px rgb(38 53 40 / 0.18); isolation: isolate; }
+.as-card-map.tall { height: 268px; }
+.as-card-map-in { position: absolute; inset: 0; background: #e8ece5; z-index: 0; }
+.as-bub { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 34px; height: 34px; padding: 0 8px; transform: translate(-50%, -50%); border: 2px solid #263528; border-radius: 17px; background: #ffde59; color: #263528; font-size: 16px; font-weight: 800; pointer-events: none; }
+.as-bub.kitchen { padding: 0 5px; border-color: #ffde59; background: #45654e; color: #fff; }
+.as-bub.few { min-width: 16px; width: 16px; height: 16px; padding: 0; }
+.as-card-credit { position: absolute; right: 6px; bottom: 6px; z-index: 2; padding: 1px 5px; border-radius: 4px; background: var(--md-background); font-size: 10px; line-height: 14px; }
+.as-card-credit a { color: var(--gs-text-muted); }
+.ks-card .as-under { margin: 10px 0 0; }
+
+/* CR-0144: advice on the dish, how it is cooked */
+.as-dish { overflow: hidden; }
+.as-try { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 12px -15px -16px; padding: 12px 15px; border-radius: 0 0 10px 10px; background: #ffde59; color: #263528; }
+.as-try b { display: block; font-size: 17px; font-weight: 700; line-height: 23px; color: inherit; }
+.as-try small { display: block; margin: 0; font-size: 15px; line-height: 20px; color: inherit; }
+.as-try button, .as-try a { min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 700; line-height: 44px; text-decoration: underline; cursor: pointer; }
+.as-try.quiet { border-top: 1px solid var(--md-outline-variant); background: none; color: var(--md-on-background); }
+.as-try.quiet small { color: var(--gs-text-muted); }
+.as-try.quiet button { color: var(--md-primary); }
+.af-was { position: absolute; left: 16px; top: 0; bottom: 0; display: flex; align-items: center; gap: 16px; pointer-events: none; font-size: 17px; }
+.af-was i { visibility: hidden; font-style: normal; }
+.af-was s { color: var(--gs-text-muted); }
+.af-was em { margin-left: -12px; font-style: normal; }
+.as-more.cook { margin-top: -2px; }
+.as-cook { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; padding: 14px 15px 16px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--md-background); box-shadow: 0 6px 14px rgb(38 53 40 / 0.12); }
+.as-cook > b { font-size: 17px; line-height: 23px; color: var(--md-on-background); }
+.as-cook .as-bar.slim { height: 44px; margin: 0; }
+
+/* CR-0145, 0146: riders by the hour, two pins, who decides */
+.as-hour { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: center; min-height: 58px; border-top: 1px solid var(--md-outline-variant); }
+.as-hour:first-child { border-top: 0; }
+.as-hour b { font-size: 17px; font-weight: 700; color: var(--md-on-background); }
+.as-hour .r { display: flex; gap: 6px; }
+.as-hour .r i { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 38px; height: 34px; border-radius: 6px; background: #f3f6f0; }
+.as-hour .r i.no { border: 1.5px dashed #7b887e; background: none; }
+.as-hour .r i.no svg { opacity: 0.32; }
+.as-hour small { font-size: 15px; font-weight: 600; color: var(--gs-text-muted); }
+.as-hour.y small { color: var(--md-on-background); font-weight: 700; }
+[data-theme="night"] .as-hour .r i { background: #1c2740; }
+[data-theme="night"] .as-hour .r i.no { border-color: #7c89a6; background: none; }
+.as-pair { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; }
+.as-pair line { stroke: #263528; stroke-width: 2.5; stroke-dasharray: 7 6; }
+.ks-list.nine { margin-top: 20px; }
+.as-pin { color: #263528; position: absolute; z-index: 2; width: 40px; height: 40px; transform: translate(-50%, -100%); }
+.as-pin svg { display: block; fill: #fff; stroke: #263528; }
+.as-pin.y svg { fill: #ffde59; }
+.as-pin circle { fill: #263528; stroke: none; }
+.as-pin-word { position: absolute; z-index: 2; transform: translate(-50%, 6px); padding: 4px 9px; border: 1.5px solid #263528; border-radius: 6px; background: #fff; color: #263528; font-size: 15px; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.as-pin-word.y { background: #ffde59; }

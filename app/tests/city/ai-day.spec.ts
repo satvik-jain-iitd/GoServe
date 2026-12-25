@@ -1,0 +1,77 @@
+// Stage 9: what the four apps learn from each other on one day, on the real local server: the guess of the day, the orders we could not take, why one ended, what was left, and where to open next.
+import { expect, test } from "@playwright/test";
+import { ask, clean, customer, db, edge, fair, guest, KITCHEN, orders, phone, picture, placeByCall, staff, statusOf, told, until } from "./world";
+
+const NOIDA = { latitude: 28.6208, longitude: 77.3639 };
+test("four weeks tell the kitchen its evening; who we could not serve stands on the owner's map, and hears from us the day a kitchen reaches him", async ({ browser }) => {
+  test.setTimeout(300_000); clean(); await edge.set({ reset: true });
+  const cook = await staff("Sunita", "kitchen"), owner = await staff("Satvik", "admin"), old = await guest("Meera");
+  // Four weeks on this weekday: 6 orders between 8 and 9 in the evening.
+  const dish = db<{ id: string }>(`select id from menu_items where kitchen_id = '${KITCHEN}' and name = 'Dal Makhani'`)[0].id;
+  db(`insert into orders (kitchen_id, session_id, client_order_key, items, total_paise, address, pin_code, customer_name, customer_phone, status, created_at) select '${KITCHEN}', '${old.id}', 'past-' || w || '-' || i, '[{"menu_item_id": "${dish}", "name": "Dal Makhani", "qty": 2, "price_paise": 20000}]', 42000, 'Flat 9', '110016', 'Meera', '9876500008', 'delivered', ((now() at time zone 'Asia/Kolkata')::date - 7 * w + interval '20 hours 10 minutes') at time zone 'Asia/Kolkata' from generate_series(1, 4) w, generate_series(1, 6) i`);
+  db(`update kitchens set opens_at = '00:00', closes_at = '23:59' where id = '${KITCHEN}'`);
+  const k = await phone(browser, "kitchen", { who: cook }), a = await phone(browser, "admin", { who: owner });
+  await k.page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(k.page.getByText("Till 11:59 pm. Busiest from 8 to 9 pm.")).toBeVisible();
+
+  // One lives too far: he looks, and asks to be told. Another finds the kitchen closed and asks for its opening.
+  const far = await customer(browser, "9876500011", NOIDA, true);
+  await far.page.getByRole("button", { name: "Turn on alerts" }).click({ timeout: 2000 }).catch(() => undefined);
+  await far.page.getByRole("button", { name: "Tell me when you come here" }).click();
+  await until(() => db<{ pin: string }>("select pin from area_requests"), (r) => r.length === 1, "his wish is kept");
+  const near = await customer(browser);
+  db(`update kitchens set open = false where id = '${KITCHEN}'`); await near.page.reload();
+  await near.page.getByRole("button", { name: /Tell me when it opens/ }).first().click();
+  await until(() => db<{ kind: string; stage: string }>("select kind, stage from lost_demand order by kind, stage"), (r) => r.some((x) => x.kind === "kitchen_closed" && x.stage === "ask") && r.some((x) => x.kind === "not_served" && x.stage === "look"), "both stand in the book");
+  expect(JSON.stringify(db("select * from lost_demand")), "no number and no address in it").not.toMatch(/98765|Flat|28\.62/);
+
+  // The kitchen opens. One order goes out, one is refused because a dish ran out.
+  db(`update kitchens set open = true where id = '${KITCHEN}'`); await near.page.reload();
+  const id = await orders(near, ["Dal Makhani"]);
+  for (const s of ["accepted", "preparing", "ready", "out_for_delivery", "delivered"]) db(`update orders set status = '${s}' where id = '${id}'`);
+  expect((await placeByCall(old, "Aloo Paratha")).status).toBe(201); const two = db<{ id: string }>("select id from orders order by created_at desc limit 1")[0].id;
+  db(`update orders set status = 'cancelled', cancelled_by = 'kitchen', cancel_code = 'sold_out', cancel_reason = 'A dish was sold out' where id = '${two}'`);
+  expect(statusOf(two)).toBe("cancelled");
+
+  // The evening is over: the kitchen counts, and corrects itself.
+  await k.page.reload(); await k.page.getByRole("button", { name: "Today", exact: true }).click();
+  await k.page.getByRole("button", { name: "Closed", exact: true }).click();
+  await k.page.getByRole("button", { name: /Count what is left/ }).click();
+  const page = k.page.getByRole("dialog", { name: "What is left?" });
+  await page.getByRole("button", { name: "More, left of Dal Makhani" }).click(); await page.getByRole("button", { name: "More, left of Dal Makhani" }).click();
+  await page.getByRole("button", { name: "Save" }).click(); await expect(page.getByRole("alert")).toHaveText("Say where the plates go.");
+  await page.getByRole("button", { name: "Staff eat it" }).click(); await page.getByRole("button", { name: "Save" }).click();
+  await expect(k.page.getByRole("button", { name: /2 plates left/ })).toContainText("staff eat them");
+  expect(db("select cooked, left_over, went from dish_day_counts")).toEqual([{ cooked: 3, left_over: 2, went: "staff_meal" }]);
+
+  // The owner reads it all in one place.
+  await a.page.getByRole("button", { name: "Numbers" }).click();
+  await expect(a.page.getByRole("button", { name: /2 orders we could not take/ })).toContainText("1 too far · 1 sold out");   // the order the kitchen refused counts too; who waited for the opening ordered soon after: not lost
+  await expect(a.page.getByText("Food left over")).toBeVisible();
+  await a.page.getByRole("button", { name: /could not take/ }).click();
+  await expect(a.page.getByText("Too far from a kitchen")).toBeVisible();
+  await picture("One day of learning", [far, near, k, a]);
+
+  // A shop he could rent, near the one who waits.
+  await a.page.getByRole("button", { name: "Add a place" }).click();
+  await a.page.getByLabel("Name").fill("Shop in Sector 62"); await a.page.getByLabel("Rent for a month").fill("28000"); await a.page.getByRole("button", { name: "Save" }).click();
+  await until(() => db<{ rent_paise: number }>("select rent_paise from candidate_places"), (r) => r.length === 1 && r[0].rent_paise === 2_800_000, "the place is kept");
+  db(`update candidate_places set lat = ${NOIDA.latitude}, lng = ${NOIDA.longitude}`);   // a map is hard to move by hand in a test
+  await a.page.reload(); await a.page.getByRole("button", { name: "Numbers" }).click(); await a.page.getByRole("button", { name: /could not take/ }).click(); await a.page.getByRole("button", { name: /^Shop in Sector 62/ }).click();
+  await expect(a.page.getByText("1 person tapped Tell me")).toBeVisible(); await expect(a.page.getByRole("button", { name: /We deliver there now/ })).toHaveCount(0);
+
+  // The day a kitchen reaches him, one button tells him, and nobody else.
+  const pin = db<{ pin: string }>("select pin from area_requests")[0].pin;
+  db(`update kitchens set pin_codes = pin_codes || '${pin}'::text, open = true where id = '${KITCHEN}'`);
+  await a.page.reload(); await a.page.getByRole("button", { name: "Numbers" }).click(); await a.page.getByRole("button", { name: /could not take/ }).click(); await a.page.getByRole("button", { name: /^Shop in Sector 62/ }).click();
+  await a.page.getByRole("button", { name: /We deliver there now/ }).click();
+  const sheet = a.page.getByRole("dialog"); await sheet.getByLabel("The place, as people call it").fill("Sector 62"); await expect(sheet.getByRole("heading", { name: "We deliver in Sector 62 now" })).toBeVisible(); await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(sheet).toHaveCount(0);
+  db("select notices_area(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata' + interval '12 hours')");
+  await until(() => db("select 1 as x from notices where kind = 'area'"), (r) => r.length === 1, "he is told");
+  expect((await told(near)).filter((m) => m.kind === "area")).toEqual([]);
+
+  // Nobody but the owner reads any of it.
+  for (const who of [cook, old]) for (const name of ["admin_missed_v1", "admin_next_v1"]) expect((await ask(who, name, name === "admin_missed_v1" ? { p_from: "2026-01-01", p_to: "2026-01-02" } : {})).lines).toBeUndefined();
+  await fair();
+});
