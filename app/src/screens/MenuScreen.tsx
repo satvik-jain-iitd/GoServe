@@ -23,6 +23,7 @@ type Props = {
   open?: string; onOpened?: () => void;   // an alert's dish that is back: its sheet opens when the menu is there
   capsule?: ReactNode;   // story 1895: the live-order capsule, just above the tabs and the cart bar
   address: string; label: string; photo: string | null; onProfile: () => void;   // story #975: the top area and the circle
+  wishes?: string[]; wishError?: { id: string; line: string } | null; onWish?: (id: string, on: boolean) => void;   // CR-0174: Tell me when a sold-out dish is back
   todayPhoto?: string | null; banner?: Slide[] | null;   // CR-0074: today's real photo from the kitchen that serves the customer, then the common set from Admin, Menu banner photos
   top?: string | null;   // the dish most people ordered here (CR-0053), or null while there are too few orders to say so
   food?: KitchenFood | null; onAboutFood?: () => void;   // CR-0187: who cooks it and under which licence
@@ -30,6 +31,7 @@ type Props = {
 // The common banner set until the admin has made one: the four photos that ship with the app.
 const BANNER: Slide[] = (["tadka", "roti", "dal", "tray"] as const).map((f) => ({ src: foodUrl(f), line: "", under: "" }));
 
+const Bell = () => <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0" /></svg>;
 const FunnelIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>;
 
 // Story #1134: the menu appears in one go. The loading state stays until the data and the photos of the first screenful are decoded (or 1.2 s have passed: then the plate fills
@@ -159,6 +161,10 @@ export function MenuScreen(p: Props) {
                     <h3>{d.veg !== undefined && <VegMark veg={d.veg} />}{d.name}</h3>
                     {d.description && <p className="ui-meta">{d.description}</p>}
                     <p className="ui-price">{formatRupees(d.price_paise)}</p>
+                    {d.available === false && p.onWish && (p.wishes?.includes(d.id)
+                      ? <p className="ui-wish told" role="status"><span>We will tell you.</span><button type="button" aria-label={`Remove: do not tell me about ${d.name}`} onClick={() => p.onWish!(d.id, false)}>Remove</button></p>
+                      : <p className="ui-wish"><Bell /><button type="button" aria-label={`Tell me when ${d.name} is back`} onClick={() => p.onWish!(d.id, true)}>Tell me when it is back</button></p>)}
+                    {p.wishError?.id === d.id && <p role="alert" className="ui-field-error">{p.wishError.line}</p>}
                   </div>
                   {control(d)}
                 </article>

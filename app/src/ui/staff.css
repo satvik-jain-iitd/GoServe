@@ -225,3 +225,16 @@ button.ks-tick { cursor: pointer; }
   .ks-qr { width: 150px; height: 150px; margin-top: 8px; }
   .ks-who h2, .ks-who h3 { font-size: 20px; } .ks-who.lg h2 { font-size: 22px; line-height: 27px; } .ks-who.lg p { font-size: 18px; line-height: 24px; } .ks-who.lg small { margin-top: 0; font-size: 15px; line-height: 20px; }
 }
+
+/* CR-0186: Set up this phone */
+.ks-setup .ks-card { font-size: 17px; line-height: 24px; }
+.ks-setup .ks-card small { display: block; margin-top: 3px; font-size: 16px; font-weight: 400; line-height: 22px; color: #56645a; }
+[data-theme="night"] .ks-setup .ks-card small { color: var(--gs-text-muted); }
+.ks-setup .ks-row { grid-template-columns: 44px 1fr auto; }
+.ks-ok { display: flex; align-self: center; color: #45654e; }
+[data-theme="night"] .ks-ok { color: #ffde59; }
+.ks-set { position: relative; align-self: center; padding: 6px 12px; border: 0; border-radius: 4px; background: #ffde59; color: #263528; font: inherit; font-size: 16px; font-weight: 600; line-height: 17px; cursor: pointer; }
+.ks-set::after { content: ""; position: absolute; inset: -10px -6px; }
+.ks-setup > .ks-foot p { font-weight: 400; color: #56645a; }
+[data-theme="night"] .ks-setup > .ks-foot p { color: var(--gs-text-muted); }
+.ks-setup > .ks-foot p[role="alert"] { font-weight: 600; color: var(--md-on-background); }

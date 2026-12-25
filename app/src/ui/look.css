@@ -608,3 +608,11 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-sheet:has(#fb-text) > .ui-sheet-head { margin-bottom: 6px; }
 .ui-sheet:has(#fb-text) .ui-form { gap: 0; }
 .ui-order .ui-declined { border-radius: 6px; }
+
+/* CR-0174: a sold-out dish: Tell me when it is back · We will tell you. Remove */
+.ui-list .ui-tile .ui-wish { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 16px; font-weight: 600; line-height: 22px; color: var(--md-primary); }
+.ui-wish svg { flex: none; }
+.ui-wish button { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-wish button::after { content: ""; position: absolute; inset: -11px -8px; }
+.ui-list .ui-tile .ui-wish.told { font-weight: 500; color: var(--gs-text); }
+.ui-wish.told button { font-weight: 600; color: var(--md-primary); }

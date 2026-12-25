@@ -84,7 +84,8 @@ import { readRider, watchRider, type Tracked } from "./lib/riderTrack";
 import { readEta, type Eta } from "./lib/eta";
 import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
 import { OrderCapsule } from "./ui/OrderCapsule";
-import { readArriving, readStepTimes, riderArrivingAt, riderAtDoor, watchArriving, type StepTimes } from "./lib/arriving";
+import { askMeHow, readChoices, wishDish, type AlertChoices } from "./lib/alertChoices";
+import { readArriving, readStepTimes, riderArrivingAt, riderComingAt, riderAtDoor, watchArriving, type StepTimes } from "./lib/arriving";
 import type { Point } from "./lib/riderMap";
 import { customerReads, sayNo, type NoCode } from "./lib/kitchenDay";
 import { KitchenScreen } from "./screens/KitchenScreen";
@@ -430,6 +431,24 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (allowed && !error && ans?.ok) return setTellMe("done");
     setTellMe("idle");
     setTellMeError(ans?.message ?? (allowed ? "Could not set that up. Try again." : "Allow alerts first."));
+  }
+  // CR-0174: the question after a meal has its own switch, and a dish that is sold out today can be waited for. Read when it can be seen: on You, and on a menu with a sold-out dish.
+  const [choices, setChoices] = useState<AlertChoices | null>(null), [wishError, setWishError] = useState<{ id: string; line: string } | null>(null);
+  const soldOut = !!menu?.dishes.some((d) => d.available === false), needChoices = lock === "customer" && !demo && (step === "account" || (step === "menu" && soldOut));
+  useEffect(() => { if (needChoices) void readChoices(getClient()).then((c) => { if (c) setChoices(c); }, () => undefined); }, [needChoices]);
+  async function setAskHow(on: boolean) {
+    const was = choices;
+    setAlertsError(null); setChoices((c) => c && { ...c, how: on });
+    const no = await askMeHow(getClient(), on).catch(() => "Could not save. Try again.");
+    if (no) { setChoices(was); setAlertsError(no); }
+  }
+  async function setWish(id: string, on: boolean) {
+    const put = (yes: boolean) => setChoices((c) => ({ how: c?.how ?? true, dishes: [...(c?.dishes ?? []).filter((x) => x !== id), ...(yes ? [id] : [])] }));
+    setWishError(null);
+    if (on && reminder !== "on" && !(await allowReminder())) return setWishError({ id, line: "Allow alerts first." });
+    put(on);
+    const no = await wishDish(getClient(), id, on).catch(() => "Could not save. Try again.");
+    if (no) { put(!on); setWishError({ id, line: no }); }
   }
   // Story #609: the switch on You always works. Off: the server row and the browser subscription go and "off" is remembered. On again: subscribe with no prompt (the permission is still granted).
   async function toggleAlerts() {
@@ -1273,6 +1292,16 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     void riderArrivingAt(getClient(), outJobId).then((at) => { if (alive && at) setArrived((cur) => new Map(cur).set(outJobId, cur.get(outJobId) ?? at)); });
     return () => { alive = false; };
   }, [outJobId]);   // read once per job in hand
+  // CR-0162: at the door the rider reads "Asha is coming. Wait here." once she tapped I am coming on her alert; asked every 5 seconds until then.
+  const [coming, setComing] = useState<string | null>(null), doorId = outJobId && arrived.has(outJobId) ? outJobId : null;
+  useEffect(() => {
+    if (!doorId || coming === doorId) return;
+    let alive = true;
+    const read = () => void riderComingAt(getClient(), doorId).then((at) => { if (alive && at) setComing(doorId); }, () => undefined);
+    read();
+    const t = setInterval(read, 5_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [doorId, coming]);
   // Story 1262 (board R7): the ways to collect at the door that are on. null until the read answers; [] when it failed. The rider screen names no method until it has the answer.
   const [riderMethods, setRiderMethods] = useState<DoorMethod[] | null>(demo ? ["cash", "upi_door"] : null);
   const [riderQr, setRiderQr] = useState<string | null | undefined>(undefined);   // undefined: the read has not answered yet
@@ -1282,7 +1311,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     void Promise.all([readRiderQr(getClient()), fetchDoorMethods(getClient())]).then(([q, m]) => { setRiderQr(q.ok ? q.url : null); setRiderMethods(q.ok ? m : []); });   // both answers land together; a failed QR read is the failed state, never "no QR"
   };
   const riderScreen = (gate: RiderGateState | null) => (
-    <RiderScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId} arrived={arrived}
+    <RiderScreen orders={orders} loading={live.loading} error={live.error} busyId={busyId} arrived={arrived} coming={coming}
       onAct={(o, a, method) => act(o, a, "rider", method)} methods={riderMethods} qrUrl={riderQr} onLoadMethods={loadRiderMethods} gate={gate} kitchen={jobKitchen} onAtDoor={(o, m) => { if (!demo) void riderAtDoor(getClient(), o.id, m); }}
       incentive={incentive} pastDays={demo ? 0 : pastDays} onRetryPastDays={loadPastDays} supportPhone={demo ? null : supportPhone}
       onRefuse={async (o, code, note) => {   // CR-0120: why he could not deliver; the customer reads what he read before
@@ -1374,6 +1403,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
             todayPhoto={kitchenPage.today} banner={kitchenPage.banner} top={kitchenPage.top} food={kitchenPage.food} onAboutFood={() => setAboutFood(true)}
             closed={shown?.kind === "closed" ? closedCopy(shown.opens_at, shown.paused === true) : null} closedNote={closedNote === BILL_CLEARED_LINE ? null : closedNote} greetNote={closedNote === BILL_CLEARED_LINE ? closedNote : moved && !moved.seen ? KITCHEN_CHANGED_MENU : null}
             tellMe={tellMe} tellMeError={tellMeError} onTellMe={tellMeWhenOpen}
+            wishes={choices?.dishes} wishError={wishError} onWish={demo ? undefined : (id, on) => void setWish(id, on)}
             onAdd={(id) => { setAnswers(({ [id]: _old, ...rest }) => rest); setCart((c) => addDish(c, id)); }} onChange={(id, d) => setCart((c) => changeQty(c, id, d))} onOpenCart={() => { setError(null); setStep("bill"); }}
             capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? (stillHere ? hereNear : where?.near ?? "") : address} label={isHere(where) ? (stillHere ? HERE : "Serving at") : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
@@ -1381,7 +1411,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
         {step === "account" && (
           <AccountScreen far={far} photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone}
-            alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} onForget={forgetMe} onDeleteAccount={deleteAccount}
+            alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} askHow={choices?.how ?? null} onAskHow={(on) => void setAskHow(on)} onForget={forgetMe} onDeleteAccount={deleteAccount}
             onMenu={() => setStep("menu")} onAddresses={() => setStep("deliver")} onOrders={() => setStep("orders")} />
         )}
         {menu && step === "bill" && (

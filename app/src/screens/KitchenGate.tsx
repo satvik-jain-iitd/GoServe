@@ -1,4 +1,7 @@
 // The kitchen app's door on the Ink v3 boards K1 and K2 (story H11, #194; story H3): only a kitchen's staff see its tickets. The gate also holds the open switch.
+import { askSet, leftOver, ringTest, saidLater, sayLater, type PhoneSet } from "../lib/setUpPhone";
+import { saveThisPhone } from "../lib/useAlerts";
+import { SetUpPhone } from "./SetUpPhone";
 import { reloadPage } from "../lib/back";
 import { useEffect, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
@@ -54,6 +57,9 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
     document.addEventListener("visibilitychange", read);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", read); };
   }, [kitchenId]);
+  // CR-0186: once, in our installed app: what this phone must allow so that it rings. Later: not again today.
+  const [phoneSet, setPhoneSet] = useState<PhoneSet | null>(null);
+  useEffect(() => { if (kitchenId && !saidLater()) void askSet("kitchen").then((s) => { if (s && leftOver(s) > 0) setPhoneSet(s); }); }, [kitchenId]);
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (kitchenId === undefined) return <><StaffTop title="New" sub="Loading…" /><Waiting /></>;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
@@ -70,13 +76,17 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
     const { data, error: failed } = await getClient().rpc("kitchen_state_set_v1", { p_kitchen: kitchenId, p_state: to });
     const a = data as { ok?: boolean; open?: boolean; busy_until?: string | null } | null;
     setChanging(false);
-    if (failed || !a?.ok) setError("Could not change the kitchen. Try again."); else setRow({ ...row, open: a.open === true, busy_until: a.busy_until ?? null });
+    if (failed || !a?.ok) setError("Could not change the kitchen. Try again."); else {
+      if (to === "open" && row.open === false) void ringTest(getClient()).catch(() => null);   // NOTN-011: Open rings once, the whole way over our server, so the cook knows that it works
+      setRow({ ...row, open: a.open === true, busy_until: a.busy_until ?? null });
+    }
   };
   const opensAt = hhmmOf(row.opens_at), closesAt = hhmmOf(row.closes_at);
   return (
     <>
       {error && <p role="alert" className="ui-note error">{error}</p>}
       {children({ kitchenId, name: row.name, open: row.open, busyUntil: row.busy_until, opensAt, closesAt, outside: outsideHours(opensAt, closesAt, hhmm(new Date().toISOString())), lat: row.lat, lng: row.lng, email, setState, changing, retry: () => setTries((n) => n + 1), signOut })}
+      {phoneSet && <SetUpPhone app="kitchen" first={phoneSet} onLater={() => { sayLater(); setPhoneSet(null); }} onRing={async () => { await saveThisPhone("kitchen", false).catch(() => "failed"); return ringTest(getClient()); }} />}
     </>
   );
 }

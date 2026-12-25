@@ -12,6 +12,8 @@ import { agreePlace, placeAgreed } from "../lib/riderDay";
 import { GoogleWelcome } from "./OtpSheet";
 import { RiderPlace } from "./RiderPlace";
 import { useAlerts } from "../lib/useAlerts";
+import { askSet, leftOver, saidLater, sayLater, type PhoneSet } from "../lib/setUpPhone";
+import { SetUpPhone } from "./SetUpPhone";
 
 export function RiderGate({ children }: { children: (gate: RiderGateState) => ReactNode }) {
   const [rider, setRider] = useState<RiderRow | null | undefined>(undefined);   // undefined: still loading
@@ -23,7 +25,7 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
   const lastSent = useRef<number | null>(null);
   const [agreed, setAgreed] = useState<boolean | null>(null);   // CR-0185: his yes to the place; null while it is read. Without it the phone is never asked
   const [asking, setAsking] = useState(false), [flipping, setFlipping] = useState(false), [email, setEmail] = useState<string | null>(null);
-  const alerts = useAlerts("rider", !!rider);
+  const alerts = useAlerts("rider", !!rider), [phoneSet, setPhoneSet] = useState<PhoneSet | null>(null);
 
   useEffect(() => {
     ensureSession().then(async (id) => {
@@ -83,9 +85,17 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     else setError(`Could not save. Tap ${next ? "Go online" : "Go offline"} again.`);
     setFlipping(false);
   };
+  // CR-0186: in our installed app, before he goes online: what this phone must allow so that no delivery is missed. Later: not again today.
+  const mustSetUp = async () => {
+    const s = saidLater() ? null : await askSet("rider");
+    if (!s || leftOver(s) === 0) return false;
+    setPhoneSet(s);
+    return true;
+  };
   const flip = async () => {
     const next = !rider.online;
     if (next && !agreed) { setAsking(true); return; }
+    if (next && (await mustSetUp())) return;
     if (next && alerts.state === "ask") void alerts.turnOn();   // a rider who works must hear of a delivery: the phone asks at the tap that starts his work
     await turn(next);
   };
@@ -93,12 +103,13 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     if (!(await agreePlace(getClient()).catch(() => false))) return false;
     setAgreed(true); setAsking(false);
     if (alerts.state === "ask") void alerts.turnOn();
-    if (!rider.online) await turn(true);
+    if (!rider.online && !(await mustSetUp())) await turn(true);
     return true;
   };
   return (
     <>
       {children({ name: rider.name, phone: rider.phone ?? null, online, noPlace: noLocation, flipping, error, flip, signOut })}
+      {phoneSet && <SetUpPhone app="rider" first={phoneSet} onLater={() => { sayLater(); setPhoneSet(null); }} onGo={() => { setPhoneSet(null); if (alerts.state === "ask") void alerts.turnOn(); void turn(true); }} />}
       {asking && <RiderPlace onAgree={agree} onNo={() => { setAsking(false); if (rider.online) void turn(false); }} />}
     </>
   );

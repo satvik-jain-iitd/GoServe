@@ -36,6 +36,11 @@ export async function riderArrivingAt(c: Rpc, orderId: string): Promise<string |
   const { data, error } = await c.rpc("rider_arriving_at", { p_order: orderId });
   return !error && typeof data === "string" ? data : null;
 }
+/** When the customer tapped "I am coming" on the alert, or null. */
+export async function riderComingAt(c: Rpc, orderId: string): Promise<string | null> {
+  const { data, error } = await c.rpc("rider_coming_at_v1", { p_order: orderId });
+  return !error && typeof data === "string" ? data : null;
+}
 /** The rider tapped "I am at the door" while the phone said they were far (metres) or had no place (null). A failure is ignored: the step still moves. */
 export async function riderAtDoor(c: Rpc, orderId: string, metres: number | null): Promise<void> {
   try { await c.rpc("rider_at_door", { p_order: orderId, p_metres: metres }); } catch { /* the rider goes on either way */ }

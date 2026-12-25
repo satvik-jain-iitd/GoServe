@@ -20,7 +20,7 @@ import { RiderMe, RiderToday } from "./RiderToday";
 
 type Tab = "job" | "today" | "me";
 type Props = {
-  orders: Order[]; loading: boolean; error: string | null; busyId: string | null; arrived: Map<string, string>;   // order id to when Arriving was sent
+  orders: Order[]; loading: boolean; error: string | null; busyId: string | null; arrived: Map<string, string>; coming?: string | null;   // coming: the order whose customer said "I am coming"; order id to when Arriving was sent
   onAct: (order: Order, action: RiderAction, method?: DoorMethod) => Promise<{ code: string; message: string } | null>;
   onRefuse: (order: Order, code: RefuseCode, note: string) => Promise<string | null>;
   methods: DoorMethod[] | null;   // the ways to collect that are on; null while the read is on its way, [] when it failed
@@ -42,7 +42,7 @@ const CHANGE_NO: Record<string, string> = { handed_over: "Cash kitchen me jama h
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const sign = (name: "nav" | "qr" | "door" | "off") => <Sign name={name} size={21} stroke={2} />;
 
-export function RiderScreen({ orders, loading, error, busyId, arrived, onAct, onRefuse, methods: methodsRead, qrUrl, onLoadMethods, gate, kitchen, onAtDoor, onChangePaid, onMoneyDue, onCodeDelivered, incentive = null, pastDays = null, onRetryPastDays, supportPhone = null }: Props) {
+export function RiderScreen({ orders, loading, error, busyId, arrived, coming = null, onAct, onRefuse, methods: methodsRead, qrUrl, onLoadMethods, gate, kitchen, onAtDoor, onChangePaid, onMoneyDue, onCodeDelivered, incentive = null, pastDays = null, onRetryPastDays, supportPhone = null }: Props) {
   const methods = qrUrl === undefined ? null : methodsRead;   // the screen names nothing until both answers are in
   const [tab, setTab] = useState<Tab>("job"), [failed, setFailed] = useState<{ id: string; line: string } | null>(null);
   const [doneId, setDoneId] = useState<string | null>(null), [fromToday, setFromToday] = useState(false);   // the slip just delivered stays until Next delivery; a row of Today opens the same slip and goes back there
@@ -243,7 +243,7 @@ export function RiderScreen({ orders, loading, error, busyId, arrived, onAct, on
         : [...(supportPhone ? [{ icon: "call" as const, word: "Call support", href: `tel:${supportPhone}` }] : []), { icon: free ? "check" : "cash", word: last, kind: "main", busy, onClick: () => { if (free) void act(job, deliver, "Delivered"); else { setFailed(null); setCollectId(job.id); onLoadMethods(); } } }];
       return (
         <>
-          <StaffTop title={d.step === 3 ? "At the door" : "On the way"} sub={d.step === 3 && told ? `${job.customer_name ? her : "The customer"} was told at ${timeOf(new Date(told))}` : bag > 0 ? `${bag} more ${bag === 1 ? "packet" : "packets"} in the bag` : "1 packet in the bag"} />
+          <StaffTop title={d.step === 3 ? "At the door" : "On the way"} sub={d.step === 3 && coming === job.id ? `${job.customer_name ? her : "The customer"} is coming. Wait here.` : d.step === 3 && told ? `${job.customer_name ? her : "The customer"} was told at ${timeOf(new Date(told))}` : bag > 0 ? `${bag} more ${bag === 1 ? "packet" : "packets"} in the bag` : "1 packet in the bag"} />
           <StaffPage>
             {noPlace}{loose}
             <Paper label={`Order ${no4(job.id)}`}>

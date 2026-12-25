@@ -60,6 +60,12 @@ const D = {
   bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5" />,
   back: <><path d="M7.500 5.500L4 9l3.500 3.500" /><path d="M4 9h10a5.500 5.500 0 0 1 0 11H8" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  ring: <path d="M6 16.500h12l-1.500-2.500v-3.500a4.500 4.500 0 0 0-9 0V14zM10 19.500h4M12 4v2" />,
+  locked: <><rect x="6" y="11" width="12" height="9" rx="1.500" /><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3" /></>,
+  batt: <><rect x="3" y="8" width="16" height="9" rx="1.500" /><path d="M21 11v3M6 11v3M9 11v3" /></>,
+  play: <path d="M8 5.500v13l10-6.500z" />,
+  loud: <path d="M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />,
+  bubble: <><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="3" /></>,
 };
 export type StaffSign = keyof typeof D;
 export const Sign = ({ name, size = 24, stroke = 1.9 }: { name: StaffSign; size?: number; stroke?: number }) => <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">{D[name]}</svg>;

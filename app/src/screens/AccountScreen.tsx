@@ -14,6 +14,7 @@ type Props = {
   name: string; phone: string; address: string; far: boolean; pin: string | null; photo: string | null; email: string | null;
   onName: (v: string) => void; onPhone: (v: string) => void;
   alerts: "ask" | "on" | "off" | "none"; onAlerts: () => void; alertsError?: string | null;
+  askHow?: boolean | null; onAskHow?: (on: boolean) => void;   // CR-0174: the question after a meal; null while it is not known
   onGivenName: (name: string) => void;   // story 527: the Google first name fills an empty name
   onForget: () => void;
   onDeleteAccount: () => Promise<string | null>;   // story #771: deletes the account on the server; the answer is a message when it was refused, null when it worked
@@ -22,7 +23,7 @@ type Props = {
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 
-export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
+export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, askHow = null, onAskHow, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
   const sheetRef = useSheetFit();   // story #975: the profile sheet follows the visual viewport too
   const [photoBad, setPhotoBad] = useState(false);
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
@@ -79,6 +80,12 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
             <label htmlFor="alerts" className="ui-row-label"><span>Order alerts</span>{alerts === "none" && <span className="ui-row-sub">{alertsLine(alerts)}</span>}</label>
             <input id="alerts" className="ui-switch" type="checkbox" role="switch" checked={alerts === "on"} disabled={alerts === "none"} onChange={onAlerts} />
           </div>
+          {alerts === "on" && askHow !== null && (
+            <div className="ui-row ui-row-static">
+              <label htmlFor="ask-how" className="ui-row-label"><span>Ask me how it was</span></label>
+              <input id="ask-how" className="ui-switch" type="checkbox" role="switch" checked={askHow} onChange={() => onAskHow?.(!askHow)} />
+            </div>
+          )}
           {alertsError && <p role="alert" className="ui-field-error">{alertsError}</p>}
           <section aria-label="Look" className="ui-look">
             <h2 className="mono">Look</h2>
