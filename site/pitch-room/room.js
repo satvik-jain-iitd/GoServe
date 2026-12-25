@@ -42,7 +42,7 @@ function brief() {
 }
 
 /* ---------- before the round ---------- */
-function setup(msg) {
+function setup(msg, fine) {
   const d = (() => { try { return JSON.parse(store.get("pr-draft")) || {}; } catch { return {}; } })(), L = S.limit, words = (t) => t.trim() ? t.trim().split(/\s+/).length : 0;
   const co = el("input", { type: "text", id: "co", maxlength: 80, value: d.co || S.me.company || "" }), ta = el("textarea", { id: "pitch", maxlength: L.pitchMax, placeholder: "Jaise aap investor ke saamne bolenge." }); ta.value = d.pitch || S.r?.pitch || "";
   const n = el("span"), e = el("p", { class: "err", role: "alert" }), b = el("button", { class: "btn", type: "submit" }, "Sharks ke saamne jaiye");
@@ -62,11 +62,11 @@ function setup(msg) {
     el("div", { class: "f" }, el("label", { for: "pitch" }, "Aapki pitch"), ta, el("div", { class: "count" }, el("span", {}, "Yahan paste kijiye ya likhiye."), n)),
     el("p", { class: "lead" }, (S.me.way.open ? "Paanch sharks, das sawaal. Har shark do baar poochega, aur koi sawaal dobara nahi. " : `Das sharks, paanch families. ${S.me.way.played ? "Is baar baaki paanch aayenge. Pitch sudhaar lijiye, koi sawaal dobara nahi aayega. " : "Pehle round mein har family se ek aata hai. "}Har shark ek hi sawaal poochega. `) + "Sharks banaye hue hain, aur kuch jaan boojhkar rude hain. Kabhi jaan boojhkar galat baat bhi kahenge, use sahi kijiye."), e, el("div", { class: "row" }, b));
   const none = S.me.left < 1;
-  put("app", el("section", { class: "set" }, el("h1", {}, none ? "Aapke rounds khatam ho gaye" : `${S.me.name.split(" ")[0]}, apni pitch daaliye`), none ? el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "Teesra round bhi hai, das sawaal wala." : "Khelne ke liye shukriya. Mock interview yahin tak tha.") : el("div", { class: "steps" }, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
+  put("app", el("section", { class: "set" }, el("h1", {}, none ? "Aapke rounds khatam ho gaye" : `${S.me.name.split(" ")[0]}, apni pitch daaliye`), none ? el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "Teesra round bhi hai, das sawaal wala." : "Khelne ke liye shukriya. Mock interview yahin tak tha.") : el("div", { class: "steps" }, fine ? el("p", { class: "note", role: "status" }, msg) : null, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
     el("aside", {}, el("h3", {}, "Achhi pitch mein ye chaar baatein"), el("ul", { class: "tips" }, [["Kya", "Ek line, jo aapki dadi bhi samjhein."], ["Kiske liye", "Ek asli customer, aur uski dikkat."], ["Ab tak", "Kitne customer, kitna paisa. Sirf idea hai to: kis se baat ki, unhone kya kaha."], ["Kya chahiye", "Kitna paisa, kitna hissa, kis kaam ke liye."]].map(([a, c]) => el("li", {}, el("b", {}, a), c))),
-      S.me.past.length ? el("div", { class: "past" }, el("h3", {}, "Pichle rounds"), el("ul", {}, S.me.past.map((p) => el("li", {}, day(p.at) + (p.mode === "ten" ? ", 10 sawaal" : ", 5 sawaal"), el("b", {}, p.score + "/10"))))) : null,
+      S.me.past.length ? el("div", { class: "past" }, el("h3", {}, "Pichle rounds"), el("ul", {}, S.me.past.map((p) => el("li", {}, day(p.at) + `, ${p.n || (p.mode === "ten" ? 10 : 5)} sawaal`, el("b", {}, p.score + "/10"))))) : null,
       S.r?.status === "done" && S.r.review ? el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost small", type: "button", onclick: showReview }, "Pichla review dekhiye")) : null, S.me.past.length ? el("p", {}, el("button", { class: "btn ghost small", type: "button", id: "all", onclick: report }, "Poori report, saare rounds")) : null)));
-  keep(); if (msg && !none) { e.textContent = msg; e.scrollIntoView({ block: "center" }); }
+  keep(); if (msg && !none && !fine) { e.textContent = msg; e.scrollIntoView({ block: "center" }); }
 }
 
 /* ten cards face down are mixed, five are drawn, one for each side of a business, and turn over one by one. The other five stay face down. Runs while Claude reads the pitch, so nobody waits for it. */
@@ -102,11 +102,11 @@ const pips = () => { const r = S.r, i = r.log.length; return [...Array.from({ le
 function build() {
   const ta = el("textarea", { id: "ans", maxlength: S.limit.answer, "aria-label": "Aapka jawab", placeholder: "Jaise bolenge, waise likhiye." });
   put("app", el("section", { class: "stage" }, el("p", { class: "scene" }, S.r.scene), el("div", { class: "seats five", id: "seats" }, here().map((id, i) => el("div", { class: "seat", id: "s-" + id, style: `--d:${-i * 1.37}s`, html: CAST[id].svg }, el("div", { class: "plate" }, nm(id))))),
-    el("div", { class: "ask" }, el("div", { class: "pips", id: "pips" }), el("div", { class: "who", id: "who" }), el("p", { class: "line", id: "line" }), ta, el("p", { class: "err", id: "oops", role: "alert" }),
+    el("div", { class: "ask" }, el("div", { class: "tops" }, el("div", { class: "pips", id: "pips" }), el("button", { type: "button", class: "btn ghost small", id: "end", onclick: leave }, "Interview khatam kijiye")), el("div", { class: "leave", id: "leave", role: "group", "aria-label": "Interview khatam karna", hidden: true }), el("div", { class: "who", id: "who" }), el("p", { class: "line", id: "line" }), ta, el("p", { class: "err", id: "oops", role: "alert" }),
       el("div", { class: "row" }, el("button", { class: "btn", id: "ok", onclick: () => answer(false) }, "Jawab dijiye"), el("button", { class: "btn ghost", id: "blank", onclick: () => answer(true) }, "Dimaag blank ho gaya")))));
   ta.oninput = () => { store.set("pr-ans", ta.value); $("ok").disabled = !ta.value.trim() || S.busy; };
 }
-const lock = (on) => { S.busy = on; $("ans").disabled = on; $("blank").disabled = on; $("ok").disabled = on || !$("ans").value.trim(); };
+const lock = (on) => { S.busy = on; $("ans").disabled = on; $("blank").disabled = on; $("end").disabled = on; $("ok").disabled = on || !$("ans").value.trim(); };
 async function stage(fresh) {
   build(); lock(true); const e = S.r.log.at(-1); clearInterval(clock); put("pips", pips());
   if (fresh) { $("app").scrollIntoView({ block: "start" }); await sleep(500); seat(e.s).classList.add("up"); await sleep(1100); }
@@ -132,6 +132,19 @@ async function answer(froze) {
     seat(nx.s).classList.add("up"); await sleep(1000);
     put("pips", pips()); await spotlight(nx, true); lock(false); $("ans").focus({ preventScroll: true });
   } catch (e) { b.textContent = label; if (END[e.message]) return wall(e.message); $("oops").textContent = WORD[e.message] || WORD.server; lock(false); }
+}
+/* out in the middle: one question back, then the review of what was answered, or the round comes back */
+function leave() {
+  const box = $("leave"), k = S.r.log.length - 1, any = S.r.log.some((e) => e.a != null && !e.froze), shut = () => { box.hidden = true; $("end").hidden = false; }; if (S.busy) return;
+  const stay = el("button", { type: "button", class: "btn ghost small", onclick: () => { shut(); $("ans").focus({ preventScroll: true }); } }, "Nahi, jaari rakhiye"), out = el("button", { type: "button", class: "btn small", id: "out", onclick: async () => {
+    if (S.busy) return; lock(true); out.disabled = stay.disabled = true; $("oops").textContent = "";
+    try {
+      const x = await go("end", { round: S.r.id, turn: k }); clearInterval(clock); store.set("pr-ans", null); S.busy = false; S.r = x.round;
+      if (S.r?.status === "review") return review(); if (x.left == null) return open_();
+      Object.assign(S.me, { left: x.left, way: x.way, cast: x.cast }); left(); setup(x.back ? "Interview khatam. Aapne jawab nahi diya tha, isliye ye round wapas mil gaya." : "Interview khatam.", true); scrollTo(0, 0);
+    } catch (e) { shut(); lock(false); if (END[e.message]) return wall(e.message); $("oops").textContent = WORD[e.message] || WORD.server; }
+  } }, "Haan, khatam kijiye");
+  $("end").hidden = true; box.hidden = false; put("leave", el("p", {}, el("b", {}, "Interview yahin khatam karein? "), any ? `Aapke ${k} ${k > 1 ? "jawabon" : "jawab"} ka review banega. Ye round poora gina jayega.` : "Abhi koi jawab nahi diya, isliye ye round wapas mil jayega."), el("div", { class: "row" }, out, stay)); stay.focus({ preventScroll: true });
 }
 const care = (t) => { S.busy = false; clearInterval(clock); put("app", el("div", { class: "msg" }, el("h1", {}, "Abhi koi shark nahi hai"), el("p", {}, t), el("a", { class: "btn", href: "tel:14416" }, "14416 par call kijiye"))); tell(t); };
 
