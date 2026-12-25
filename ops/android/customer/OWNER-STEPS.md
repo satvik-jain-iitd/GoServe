@@ -12,7 +12,7 @@ Do step 1 first. Antigravity needs it for the three staff apps.
 6. In **Your apps**, click any of the Android apps and click **google-services.json** to download it. This one file now holds all four apps.
 7. Put this file in place of the old one in the repo, on branch `build/locked-design`:
    `ops/android/customer/app/google-services.json`
-   (On GitHub: open that file, click the pencil's arrow, **Upload files** is not needed; simplest is: open the folder `ops/android/customer/app`, click **Add file**, **Upload files**, drop the new `google-services.json`, choose **Commit directly to the build/locked-design branch**.)
+   On GitHub: open the folder `ops/android/customer/app` on that branch, click **Add file**, then **Upload files**, drop the new `google-services.json`, choose **Commit directly to the build/locked-design branch**, and commit. It takes the place of the old file.
 
 Check: open the file on GitHub and search for `in.goserve.kitchen`. It must be there.
 
