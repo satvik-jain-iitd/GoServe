@@ -31,4 +31,4 @@ Hostels are empty in May and June. In June we had 9 orders in the whole month [r
 8 lakh rupees for two machines and a second helper [plan].
 `;
 document.getElementById("b").onclick = () => send(TEXT, location.hash.slice(1));
-document.getElementById("big").onclick = () => send(new Uint8Array(10485760), "0".repeat(64));
+document.getElementById("big").onclick = () => { const a = new Uint8Array(10400000); a.set(new TextEncoder().encode("%PDF-1.4 empty test")); send(a, location.hash.slice(1)); };
