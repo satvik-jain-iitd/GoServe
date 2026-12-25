@@ -50,3 +50,9 @@ test("mm-013j-d: grey shapes while the menu loads", async ({ context, page }) =>
   await page.goto("/customer/"); await expect(page.locator(".ui-shapes")).toBeVisible({ timeout: 10_000 }); await expect(page.locator(".ui-open")).toHaveCount(0); await page.waitForTimeout(500); await page.screenshot({ path: "/tmp/lk/mm-013j-d.png" });
   await expect(page.getByRole("searchbox", { name: "Search dishes" })).toBeEnabled(); go(); await here(page); await expect(page.locator(".ui-shapes")).toHaveCount(0);
 });
+for (const name of ["nt-032-dish-d", "nt-032-dish-n", "nt-032-told-d", "nt-032-told-n"]) test(`${name}: a sold-out dish can be waited for`, async ({ context, page }) => {
+  const told = name.includes("told");
+  await open(context, page, name, (n) => { n.state.menu = MENU12.map((d) => (d.id === "d1" ? { ...d, available: false } : { ...d })); n.state.answers.notice_choices_v1 = { how: true, dishes: told ? ["d1"] : [], open: [] }; }); await here(page);
+  await expect(page.getByText(told ? "We will tell you." : "Tell me when it is back")).toBeVisible();
+  await page.locator(".ui-tile.sold").evaluate((t) => { document.querySelector(".ui-scroll")!.scrollTop += t.getBoundingClientRect().top - 330; }); await page.waitForTimeout(500); await locked(page, name, { known: [...PICS, /See below|0,814 412×36|icon missing: 161,824|28,795 41×22|354,838 38×|363,847 20×3|corner: 0,0 412×152|box (missing|extra): (20,1(32|52) 372|32,165 \d+)×|button extra: “(Tell me when|Remove: |Add Kadhi)/] });   // it is scrolled here: See below stands only before the first scroll (CR-0024); the two answers are buttons
+});

@@ -6,6 +6,9 @@ import { order, setup } from "../helpers";
 import { NINE } from "../screensSteps";
 import { locked, ref, type Options } from "./locked";
 import { phoneOf } from "./moment";
+import { inOurApp } from "../shell";
+
+const PHONE = /“7:40”|box missing: 150,902|icon missing: \d+,1\d |box extra: 0,(0|108) 412×|edge: 206,828|button extra: “(Later|Go online|Ring once|Set: )/;   // Set up this phone: the drawing has the phone's own bars and its buttons are painted
 
 type Net = Awaited<ReturnType<typeof setup>>;
 const at = (min: number) => new Date(NINE.getTime() + min * 60_000).toISOString(), id = (n: string) => `${n}-1111-4222-8333-444444444444`;
@@ -94,3 +97,4 @@ for (const v of ["d", "n"]) test(`ph-k-veg-${v}: the green or brown mark before 
   const boxes = await page.locator(".ks-dish .ui-mark").evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width]; })), want = ref(`ph-k-veg-${v}`)!.boxes.filter((b) => b.bd).map((b) => b.b);
   expect(want).toHaveLength(3); boxes.forEach((b, i) => { expect(Math.abs(b[0] - want[i][0]), "x").toBeLessThanOrEqual(4); expect(Math.abs(b[1] - want[i][1]), "y").toBeLessThanOrEqual(4); expect(Math.abs(b[2] - 18), "size").toBeLessThanOrEqual(2); });
 });
+for (const v of ["d", "n"]) test(`ph-k-set-${v}: Set up this phone`, async ({ context, page }) => { await inOurApp(context, { alerts: 1, lock: 1, battery: 0, start: 0, silent: 1 }); await open(context, page, `ph-k-set-${v}`, []); await expect(page.getByRole("dialog", { name: "Set up this phone" })).toBeVisible(); await still(page); await locked(page, `ph-k-set-${v}`, { known: [TOP, PAINTED, PHONE] }); });

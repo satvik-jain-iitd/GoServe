@@ -53,6 +53,7 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   // One tap on the alert, his app closed: the same call the phone's own worker makes, with nothing but the receipt from the message.
   expect(await tap(door, "coming")).toEqual({ ok: true });
   expect(db(`select 1 as x from order_events where order_id = '${id}' and event = 'order.coming'`)).toHaveLength(1);
+  await expect(r.page.getByText(/ is coming\. Wait here\.$/)).toBeVisible({ timeout: 10_000 });   // CR-0162: on the rider's page within 10 seconds
   await picture("At the door", all);
   await r.page.getByRole("button", { name: "Collect" }).click();
   await r.page.getByRole("button", { name: "Took cash" }).click();

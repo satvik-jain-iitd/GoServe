@@ -5,6 +5,9 @@ import { resolve } from "node:path";
 import { order, SESSION, setup } from "../helpers";
 import { locked, type Options } from "./locked";
 import { phoneOf } from "./moment";
+import { inOurApp } from "../shell";
+
+const PHONE = /“7:40”|box missing: 150,902|icon missing: \d+,1\d |box extra: 0,(0|108) 412×|edge: 206,828|button extra: “(Later|Go online|Ring once|Set: )/;   // Set up this phone: the drawing has the phone's own bars and its buttons are painted
 
 type Net = Awaited<ReturnType<typeof setup>>;
 const NOW = new Date(2026, 9, 27, 9, 0, 0);
@@ -83,3 +86,4 @@ for (const v of V) test(`rd-051b-${v}: one past day`, async ({ context, page }) 
 for (const v of ["d", "n"]) test(`mm-051c-${v}: the past days did not load`, async ({ context, page }) => { await open(context, page, `mm-051c-${v}`, [], { change: (n) => { n.state.pastDaysFail = true; } }); await tab(page, "Today"); await page.getByRole("button", { name: /Pichhle din/ }).click(); await see(page, "Could not load"); await check(page, `mm-051c-${v}`); });
 for (const v of V) test(`rd-052-${v}: Me`, async ({ context, page }) => { await open(context, page, `rd-052-${v}`, []); await tab(page, "Me"); await see(page, "Kitchen ka raasta"); await check(page, `rd-052-${v}`); });
 for (const v of ["d", "n"]) test(`ph-r-loc-${v}: before the phone asks for the place`, async ({ context, page }) => { await open(context, page, `ph-r-loc-${v}`, [], { change: (n) => { n.state.placeYes = false; n.state.rider!.online = false; } }); await page.getByRole("button", { name: "Go online" }).click(); await see(page, "Your location"); await check(page, `ph-r-loc-${v}`, { known: [...KNOWN, /“7:40”|box missing: 150,902|icon missing: \d+,1\d |box extra: 0,(0|108) 412×|edge: 206,828|button extra: “(Not now|I agree)/] }); });   // the phone's own bars are drawn
+test("ph-r-set-d: Set up this phone", async ({ context, page }) => { await inOurApp(context, { place: 1, alerts: 1, battery: 0, bubble: 0 }); await open(context, page, "ph-r-set-d", [], { change: (n) => { n.state.rider!.online = false; } }); await page.getByRole("button", { name: "Go online" }).click(); await expect(page.getByRole("dialog", { name: "Set up this phone" })).toBeVisible(); await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(600); await locked(page, "ph-r-set-d", { known: [TOP, PAINTED, PHONE] }); });

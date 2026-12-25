@@ -39,3 +39,8 @@ test("zp-030-d: You, the details are open", async ({ context, page }) => { await
 test("zp-031-d: Sign out of this phone?", async ({ context, page }) => { await open(context, page, "zp-031-d"); await you(page); await page.getByRole("button", { name: "Sign out of this phone" }).click(); await onSheet(page, "zp-031-d"); });
 test("zp-032-d: Delete your account?", async ({ context, page }) => { await open(context, page, "zp-032-d"); await you(page); await page.getByRole("button", { name: "Delete my account" }).click(); await onSheet(page, "zp-032-d"); });
 test("zp-033-d: Help us improve", async ({ context, page }) => { await open(context, page, "zp-033-d"); await you(page); await page.getByRole("button", { name: /Help us improve/ }).click(); await onSheet(page, "zp-033-d"); });
+for (const v of ["d", "n"]) test(`nt-032-you-${v}: You, with alerts on: Ask me how it was`, async ({ context, page }) => {
+  await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "granted" }); });
+  const net = await open(context, page, `nt-032-you-${v}`); net.state.answers.notice_choices_v1 = { how: true, dishes: [], open: [] };
+  await you(page); await expect(page.getByRole("switch", { name: "Ask me how it was" })).toBeChecked(); await locked(page, `nt-032-you-${v}`, { above: 612, known: [TOP] });   // the drawing is older than the row Your data; what stands under it is held by ai-c-you
+});
