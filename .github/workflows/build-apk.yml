@@ -1,7 +1,7 @@
 name: Build the signed APK
 
 # Story #251 (epic E22). A published release builds the customer APK with gradle (story 1846), signs it, and attaches it to the release
-# as goserve-<version>.apk, with a QR picture of the download link. The page app/public/get/ shows the latest one.
+# as goserve-<version>.apk, with a QR picture of the download link. Since 25 Dec 2026 the page /get/ (app/src/legal/pages.ts) leads to Google Play, not to this file (CR-0152).
 # Story #254: the signed bundle (.aab) is attached too and sent to the Play INTERNAL testing track, never to production.
 # Add the secret once, after the owner makes the Play Console app and a service account: PLAY_SERVICE_ACCOUNT_JSON (the whole JSON key).
 # Without it the build still works and the Play step is skipped. The first bundle of a new app is uploaded by hand in the Play Console.

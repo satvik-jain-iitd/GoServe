@@ -34,7 +34,7 @@ import { readSupportPhone } from "./lib/supportPhone";
 import { fetchKitchen, fetchOnlyKitchen, LOCATION_EVERY_MS, riderChangePaid, type KitchenCard, type RiderGateState } from "./lib/rider";
 import { KitchenGate, type KitchenGateState } from "./screens/KitchenGate";
 import { takeReturn } from "./lib/auth";
-import { alertsState, readOff, turnAlertsOff, writeOff, type Alerts } from "./lib/alerts";
+import { alertsState, readOff, turnAlertsOff, writeOff, type Alerts, needsHomeScreen } from "./lib/alerts";
 import { isPhone, loadProfile, markPlace, placeMark, saveProfile } from "./lib/profile";
 import { capture } from "./lib/analytics";
 import { actDeps, addEvent, changeStatus, declineOrder, PlaceError, sendFeedback, type PlacedOrder } from "./lib/orders";
@@ -456,6 +456,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   }
   // Story #609: the switch on You always works. Off: the server row and the browser subscription go and "off" is remembered. On again: subscribe with no prompt (the permission is still granted).
   async function toggleAlerts() {
+    if (!inApp && needsHomeScreen(window)) return window.location.assign("/get/");   // CR-0152: an iPhone in Safari adds GoServe to the Home Screen first
     if (reminder === "ask" || reminder === "none") return allowReminder();
     setAlertsError(null);
     if (reminder === "on") {

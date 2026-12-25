@@ -1,1 +1,1 @@
-# Story #503: the bare address is the scroll story with four doors (story.html). It no longer redirects to /customer/. The demo console moved to /console/.
+# CR-0151 (24 Dec 2026): the bare address opens the customer app at once. index.html does it itself (src/legal/pages.ts, rootPage), so the query and the # part come along on every host.

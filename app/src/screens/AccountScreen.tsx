@@ -9,6 +9,7 @@ import { Icon } from "../ui/icons";
 import { Pair } from "../ui/Pair";
 import { PlaceRow } from "./BillScreen";
 import { YourData } from "./YourData";
+import { ContactPage } from "./ContactPage";
 
 type Props = {
   name: string; phone: string; address: string; far: boolean; pin: string | null; photo: string | null; email: string | null;
@@ -43,6 +44,7 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
     return () => document.removeEventListener("keydown", k);
   }, [signingOut]);
   const [data, setData] = useState(false);   // CR-0143: Your data, a page over this one
+  const [contact, setContact] = useState(false);   // CR-0189: Contact and complaints
   const pick = (t: Theme) => { pinTheme(store(), document, t === DEFAULT_THEME ? null : t); setLook(t); };   // Day is the default, not a pin (#225)
   const arrow = <span className="go" aria-hidden="true">›</span>;
   return (
@@ -98,6 +100,7 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
         <div className="ui-you-card">
           <button type="button" className="ui-row" onClick={() => window.dispatchEvent(new Event("gs-feedback"))}><span className="ui-row-label"><span>Help us improve</span><span className="ui-row-sub">Tell us what to fix or add. We read every note.</span></span>{arrow}</button>
           {phone && <button type="button" className="ui-row" onClick={() => setData(true)}><span className="ui-row-label"><span>Your data</span><span className="ui-row-sub">What we keep, and your choices.</span></span>{arrow}</button>}
+          <button type="button" className="ui-row" onClick={() => setContact(true)}><span className="ui-row-label"><span>Contact and complaints</span><span className="ui-row-sub">A person answers.</span></span>{arrow}</button>   {/* CR-0189 */}
         </div>
         <div className="ui-you-card risky">
           <button type="button" className="ui-row" onClick={() => setSigningOut(true)}><span>Sign out of this phone</span></button>
@@ -112,6 +115,7 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
       )}
     </section>
       {data && <YourData onBack={() => setData(false)} />}
+      {contact && <ContactPage onBack={() => setContact(false)} />}
       {signingOut && (
         <div ref={fit} className="ui-sheet-back" onClick={() => setSigningOut(false)}>
           <div role="dialog" aria-modal="true" aria-label="Sign out of this phone?" className="ui-sheet ui-ask-sheet page" onClick={(e) => e.stopPropagation()}>

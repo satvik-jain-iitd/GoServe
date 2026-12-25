@@ -401,6 +401,17 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-about li b { display: block; font-size: 17px; font-weight: 600; line-height: 23px; color: var(--md-on-background); }
 .ui-about { --gs-nonveg: #7a3b20; --gs-veg: #1e7b34; }   /* the two marks as the law draws them, on white, Day and Night */
 .ui-about li .ui-veg, .ui-about li i > svg[viewBox="0 0 12 12"] { border-radius: 2px; background: #fff; }
+/* CR-0189: Contact and complaints, the same page in the same look (ph-c-help) */
+.ui-contact { z-index: 45; }
+.ui-contact h2 { margin: 24px 0 2px; font-size: 19px; line-height: 25px; font-weight: 700; color: var(--md-on-background); }
+.ui-contact li a { font-size: 16px; line-height: 22px; color: var(--gs-text-muted); text-decoration: none; }
+.ui-contact li span, .ui-contact li a, .ui-contact .ui-about-card span { color: #56645a; }
+.ui-contact li b, .ui-contact .ui-about-card b { color: var(--md-on-background); }
+[data-theme="night"] .ui-contact li span, [data-theme="night"] .ui-contact li a, [data-theme="night"] .ui-contact .ui-about-card span { color: #a9b3c9; }
+[data-theme="night"] .ui-contact .ui-about-card { border-color: #7c89a6; }
+[data-theme="night"] .ui-contact li { border-top-color: #3a4766; }
+[data-theme="night"] .ui-contact li i { color: #ffde59; }
+.ui-contact .ui-fill { display: inline-block; padding: 0 7px; border-radius: 4px; background: var(--gs-warm-yellow); color: #263528; font-weight: 600; }
 [data-theme="night"] .ui-saved-empty-icon { background: #5e6b88; }
 
 /* The bill (CR-0055, 0072, 0076, 0088, 0101, 0102, 0104) */

@@ -44,7 +44,7 @@ describe("story #1044: the removed texts stay removed", () => {
   });
 
   it("the tagline is the one sentence, on the welcome only (CR-0079: every other step says what it asks), and nothing promises a number of minutes before an order runs (CR-0188)", () => {
-    expect(hits("Hot meals, brought to your door").sort()).toEqual(["src/screens/OtpSheet.tsx"]);
+    expect(hits("Hot meals, brought to your door").sort()).toEqual(["src/legal/pages.ts", "src/screens/OtpSheet.tsx"]);   // and on the web page Get GoServe, in place of the drawn line with 20 mins (CR-0188)
     expect(hits(/\b20 min/).filter((f) => !/Admin|Ops/.test(f))).toEqual([]);
   });
 });

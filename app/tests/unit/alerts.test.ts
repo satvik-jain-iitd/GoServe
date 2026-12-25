@@ -1,6 +1,6 @@
 // Story #609: the Order alerts switch always works. Off unsubscribes this phone and remembers it; on subscribes again without a browser prompt.
 import { describe, expect, it, vi } from "vitest";
-import { alertsLine, alertsState, readOff, turnAlertsOff, writeOff } from "../../src/lib/alerts";
+import { alertsLine, alertsState, needsHomeScreen, readOff, turnAlertsOff, writeOff } from "../../src/lib/alerts";
 
 describe("alertsState", () => {
   it("is ask before the phone has answered, none when the phone said no, on or off once it said yes", () => {
@@ -75,5 +75,22 @@ describe("the blocked line is true (story 1995)", () => {
   });
   it("the other states keep their lines", () => {
     expect([alertsLine("on"), alertsLine("off"), alertsLine("ask")]).toEqual(["On for this phone", "Off for this phone", ""]);
+  });
+});
+
+describe("an iPhone gets alerts only from the Home Screen (CR-0152)", () => {
+  const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+  it("Safari on an iPhone, not on the Home Screen: the three taps come first", () => {
+    expect(needsHomeScreen({ navigator: { userAgent: SAFARI } })).toBe(true);
+    expect(needsHomeScreen({ navigator: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.5 Safari/605.1.15", maxTouchPoints: 5 } })).toBe(true);   // an iPad says it is a Mac
+  });
+  it("from the Home Screen, or where the phone can ask, nothing comes first", () => {
+    expect(needsHomeScreen({ navigator: { userAgent: SAFARI, standalone: true } })).toBe(false);
+    expect(needsHomeScreen({ navigator: { userAgent: SAFARI }, Notification: {} })).toBe(false);
+    expect(needsHomeScreen({ navigator: { userAgent: SAFARI }, matchMedia: () => ({ matches: true }) })).toBe(false);
+  });
+  it("an Android phone and a laptop are never sent there", () => {
+    expect(needsHomeScreen({ navigator: { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/126.0 Mobile Safari/537.36" } })).toBe(false);
+    expect(needsHomeScreen({ navigator: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15", maxTouchPoints: 0 } })).toBe(false);
   });
 });

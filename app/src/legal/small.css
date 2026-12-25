@@ -1,0 +1,92 @@
+/* The small pages that open without the app: Privacy, Terms, their full texts, Refunds, Delivery, Contact, Get GoServe (CR-0152, CR-0155, CR-0156, CR-0189).
+   Ported from the approved drawings (boards 071, 076, 077, ph-c-help, ph-l-full), rule for rule. Day unless the app's Look says Night (the same key as the app: gs-theme). */
+.sp { --page: #fff; --top: #45654E; --tx: #263528; --mu: #56645A; --li: #E1E6DD; --go: #45654E; --gi: #fff; --lk: #45654E; --ed: #45654E; --cd: #fff; --ice: #F3F6F0; --bt: #45654E; --cb: #E1E6DD; --cs: 0 6px 14px rgba(38,53,40,.12); --wb: #fff }
+[data-theme="night"] .sp { --page: #0B1220; --top: #1C2740; --tx: #E3E8F2; --mu: #A9B3C9; --li: #3A4766; --go: #FFDE59; --gi: #263528; --lk: #FFDE59; --ed: #7C89A6; --cd: #1C2740; --ice: #1C2740; --bt: #E3E8F2; --cb: #7C89A6; --cs: none; --wb: #FFDE59 }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; overflow: hidden }
+body.sp { background: var(--page); color: var(--tx); font-family: "Anek Latin", sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100% }
+.sp a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent }
+.sp a:focus-visible { outline: 3px solid #FFDE59; outline-offset: 2px }
+.sp-f { height: 100vh; height: 100dvh; max-width: 32rem; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--page) }
+.sp-h { flex: none; background: var(--top); color: #fff; padding: calc(40px + env(safe-area-inset-top, 0px)) 20px 14px; display: flex; gap: 12px }
+.sp-h h1 { margin: 0; font: 800 26px/32px "Bricolage Grotesque", sans-serif }
+.sp-h p { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: rgba(255,255,255,.92) }
+.sp-h .sp-bk { color: #FFDE59; margin: 4px 0 0 -4px; line-height: 0; height: 24px; position: relative }
+.sp-h .sp-bk::after { content: ""; position: absolute; inset: -12px }
+.sp-s { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 28px; position: relative; scrollbar-width: none }
+.sp-s::-webkit-scrollbar { display: none }
+.sp-u { position: absolute; left: 0; right: 0; top: -1px; height: 74px; background: var(--top); border-radius: 0 0 20px 20px }
+.sp-s > *:not(.sp-u) { position: relative }
+.sp-c { background: var(--cd); border: 1px solid var(--cb); border-radius: 10px; padding: 14px 15px; margin-top: 4px; box-shadow: var(--cs); font-size: 17px; line-height: 24px; font-weight: 600 }
+.sp-c small { display: block; margin-top: 4px; font-size: 15px; line-height: 21px; font-weight: 400; color: var(--mu) }
+.sp h2 { margin: 26px 0 2px; font-size: 19px; line-height: 25px; font-weight: 700; font-family: "Anek Latin", sans-serif; scroll-margin-top: 12px }
+.sp-r { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--li) }
+.sp h2 + .sp-r { border-top: 0 }
+.sp-r i { width: 44px; height: 44px; border-radius: 6px; background: var(--ice); color: var(--lk); display: flex; align-items: center; justify-content: center }
+.sp-r b { display: block; font-size: 17px; line-height: 23px; font-weight: 600 }
+.sp-r span { display: block; font-size: 16px; line-height: 22px; color: var(--mu) }
+.sp-r em { display: block; font-style: normal; font-size: 15px; line-height: 21px; font-weight: 600; color: var(--tx); margin-top: 2px }
+.sp .sp-y { display: inline-block; background: #FFDE59; color: #263528; font-weight: 600; border-radius: 4px; padding: 0 7px }
+.sp-r a, .sp-c a, .sp-tx a { color: var(--lk); font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+.sp-sb { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: var(--page); border-top: 1px solid var(--li); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--lk); box-shadow: 0 -8px 12px -6px rgba(0,0,0,.18); pointer-events: none; z-index: 2 }
+.sp-sb[hidden] { display: none }
+
+/* the pages drawn with the phone boards (Contact and complaints, the full texts): the green runs behind the head and the top of the card */
+.sp-ph .sp-pp { position: absolute; left: 0; right: 0; top: 0; height: calc(132px + env(safe-area-inset-top, 0px)); background: var(--top); border-radius: 0 0 20px 20px }
+.sp-ph .sp-h { background: transparent; position: relative; z-index: 1 }
+.sp-ph .sp-s { z-index: 1; padding-bottom: 20px }
+.sp-ph .sp-c { margin-top: 0 }
+.sp-ph .sp-c small { margin-top: 3px; font-size: 16px; line-height: 22px }
+.sp-ph h2 { margin-top: 24px }
+.sp-ph .sp-c + .sp-r { border-top: 0 }
+.sp-tx { font-size: 16px; line-height: 24px }
+.sp-tx h3 { margin: 20px 0 4px; font-size: 18px; line-height: 24px; font-weight: 700; scroll-margin-top: 12px }
+.sp-tx p { margin: 0 0 8px }
+.sp-tx > :first-child:not(h3) { margin-top: 14px }
+.sp-tx ul, .sp-tx ol { margin: 0 0 8px; padding-left: 22px }
+.sp-tx li { margin: 0 0 6px }
+.sp-tx table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 15px; line-height: 21px; table-layout: fixed }
+.sp-tx th, .sp-tx td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--li); overflow-wrap: break-word }
+.sp-tx th { border-top: 0; font-weight: 700 }
+.sp-tx b { font-weight: 700 }
+
+/* Get GoServe: an Android phone, an iPhone, a wide screen. The script in the head says which one this is. */
+.sp-get { display: none; flex: 1; min-height: 0; flex-direction: column; position: relative }
+[data-kind="android"] .sp-get.android, [data-kind="ios"] .sp-get.ios, [data-kind="store"] .sp-get.store { display: flex }
+[data-kind="wide"] .sp-get.wide { display: grid }
+.sp-g .sp-pp { position: absolute; left: 0; right: 0; top: 0; height: calc(128px + env(safe-area-inset-top, 0px)); background: var(--top); border-radius: 0 0 20px 20px }
+.sp-g .sp-h { background: transparent; position: relative }
+.sp-g .sp-h h1 { font-size: 24px; line-height: 28px }
+.sp-g .sp-h p { font-size: 14px; line-height: 19px; margin-top: 4px }
+.sp-p { flex: 1; min-height: 0; margin: 0 20px; border-radius: 10px; overflow: hidden; position: relative; box-shadow: 0 10px 28px rgba(38,53,40,.2); z-index: 1; background: #1b1a17 }
+.sp-p img { width: 100%; height: 100%; object-fit: cover; display: block }
+.sp-b { flex: none; padding: 14px 20px max(20px, env(safe-area-inset-bottom, 0px)) }
+.sp-j { display: flex; height: 56px; border: 1px solid var(--ed); border-radius: 6px; overflow: hidden }
+.sp-j a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 600; color: var(--bt) }
+.sp-j a.sp-m { background: var(--go); color: var(--gi) }
+.sp-q { margin: 0 0 12px; text-align: center; font-size: 15px; line-height: 21px; color: var(--mu) }
+.sp-st { flex: none; padding: 0 20px; position: relative; display: flex; flex-direction: column; gap: 12px }
+.sp-stp { display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: center; background: var(--cd); border: 1px solid var(--cb); border-radius: 10px; padding: 16px 15px; box-shadow: var(--cs) }
+.sp-stp i { width: 56px; height: 56px; border-radius: 50%; background: #FFDE59; color: #263528; display: flex; align-items: center; justify-content: center }
+.sp-stp b { display: block; font-size: 19px; line-height: 25px; font-weight: 700 }
+.sp-stp span { font-size: 16px; line-height: 22px; color: var(--mu) }
+.sp-get.ios .sp-p { margin-top: 16px }
+.sp-fill { flex: 1 }
+@media (max-width: 380px) { .sp-j a { font-size: 16px } }
+@media (max-height: 700px) { .sp-get.ios .sp-p { display: none } .sp-get.ios .sp-fill { display: block } }
+@media (min-height: 701px) { .sp-get.ios .sp-fill { display: none } }
+[data-kind="wide"] .sp-f { max-width: none }
+.sp-get.wide { grid-template-columns: 1fr 1fr }
+.sp-w1 { background: var(--top); color: #fff; padding: 0 72px; display: flex; flex-direction: column; justify-content: center }
+.sp-w1 h1 { margin: 0; font: 800 52px/58px "Bricolage Grotesque", sans-serif }
+.sp-w1 > p { margin: 12px 0 36px; font-size: 21px; line-height: 30px }
+.sp-w2 { display: flex; gap: 28px; align-items: center }
+.sp-qr { flex: none; width: 200px; height: 200px; background: #fff; border-radius: 10px; display: block }
+.sp-w2 div { max-width: 250px }
+.sp-w2 b { font-size: 22px; line-height: 29px; display: block; font-weight: 700 }
+.sp-w2 span { font-size: 17px; line-height: 25px; display: block; margin-top: 6px; color: rgba(255,255,255,.92) }
+.sp-w3 { margin-top: 36px }
+.sp-w3 a { display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px; border-radius: 6px; font-size: 17px; font-weight: 600; background: var(--wb); color: #263528 }
+.sp-w4 { overflow: hidden }
+.sp-w4 img { width: 100%; height: 100%; object-fit: cover; display: block }
+@media (max-width: 760px) { .sp-get.wide { grid-template-columns: 1fr } .sp-w4 { display: none } .sp-w1 { padding: 0 28px } .sp-w1 h1 { font-size: 40px; line-height: 46px } .sp-w2 { flex-direction: column; align-items: flex-start } }

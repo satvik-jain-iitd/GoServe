@@ -62,17 +62,13 @@ test("S5 the kitchen, rider and admin apps never show the row", async ({ page, c
   await expect(page.getByText("Delete my account")).toHaveCount(0);
 });
 
-test("S6 the privacy page has a Delete your account section at #delete, and no draft or test-version words", async ({ page, request }) => {
+test("S6 the privacy page says how to delete the account, at an address a shop page can name (#choices), with no draft or test-version words", async ({ page, request }) => {
   const html = await (await request.get("/privacy/")).text();
-  expect(html).toContain('id="delete"');
-  expect(html).toContain("Delete your account");
-  expect(html).toContain("Delete my account");
-  expect(html).toContain("avinturetech@gmail.com");
-  for (const w of ["draft", "lawyer-checked", "Test version, 25 October"]) expect(html.toLowerCase()).not.toContain(w.toLowerCase());   // the Play reviewer reads "draft" as an unfinished policy
-  expect(html).toContain("Last updated: 29 October 2026");
-  expect(html).toContain("test version of the app only");   // the PostHog line stays: a true fact, nothing softened
-  await page.goto("/privacy/#delete");
-  await expect(page.getByRole("heading", { name: "Delete your account" })).toBeInViewport();
+  expect(html).toContain('<h2 id="choices">Your choices</h2>');
+  for (const w of ["Delete your account", "In the app: You, then Delete my account.", "No app any more?", "support@justgoserve.com"]) expect(html).toContain(w);
+  for (const w of ["draft", "lawyer-checked", "Test version", "avinturetech@gmail.com"]) expect(html.toLowerCase()).not.toContain(w.toLowerCase());   // the Play reviewer reads "draft" as an unfinished policy
+  await page.goto("/privacy/#delete");   // the address the Play Console has had since story #771 still lands on the row
+  await expect(page.getByText("In the app: You, then Delete my account.")).toBeInViewport();
 });
 
 // Story 1705 (owner, 20 Nov 2026, epic 1690): the two answers are an equal half and half pair, 56 px tall, red "Delete" left, "Keep it" right. Both are asleep while it deletes and keep their size.

@@ -1,30 +1,31 @@
 """Story #302: the privacy page names every personal item the database keeps, and lists nothing the database does not keep.
+Since 25 Dec 2026 (CR-0155, CR-0189) the page is written by the build from app/src/legal: the short page (pages.ts) and the full text (texts.ts). This test reads their words.
 Run: python3 scripts/test_privacy_page.py"""
 import re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = (ROOT / "app/public/privacy/index.html").read_text().lower()
+PAGE = ((ROOT / "app/src/legal/pages.ts").read_text() + (ROOT / "app/src/legal/texts.ts").read_text()).lower().replace("’", "'")
 SQL = "\n".join(p.read_text() for p in sorted((ROOT / "app/supabase/migrations").glob("*.sql")))
 SQL_LOWER = re.sub(r"--[^\n]*", "", SQL.lower())   # comments out
 
 # (table, column) -> the words the page must contain for it. A new personal column must be added here, or the test below fails.
 KEPT = {
-    ("orders", "address"): "delivery address",
-    ("orders", "customer_name"): "name and phone",
-    ("orders", "customer_phone"): "name and phone",
-    ("orders", "pin_code"): "pin code",
-    ("customers", "name"): "name and phone",
-    ("customers", "phone"): "name and phone",
-    ("customers", "address"): "saved address",
-    ("customers", "pin_code"): "pin code",
-    ("riders", "name"): "riders",
-    ("riders", "phone"): "riders",
-    ("riders", "lat"): "place while",
-    ("riders", "lng"): "place while",
+    ("orders", "address"): "your addresses",
+    ("orders", "customer_name"): "your number and name",
+    ("orders", "customer_phone"): "your number and name",
+    ("orders", "pin_code"): "your addresses",
+    ("customers", "name"): "your number and name",
+    ("customers", "phone"): "your number and name",
+    ("customers", "address"): "your addresses",
+    ("customers", "pin_code"): "your addresses",
+    ("riders", "name"): "if you ride with us",
+    ("riders", "phone"): "if you ride with us",
+    ("riders", "lat"): "where you are",
+    ("riders", "lng"): "where you are",
     ("rider_pings", "lat"): "30 days",
     ("rider_pings", "lng"): "30 days",
-    ("push_subscriptions", "endpoint"): "notification",
+    ("push_subscriptions", "endpoint"): "your phone's address for alerts",
 }
 PERSONAL_NAMES = {"name", "phone", "address", "email", "lat", "lng", "pin_code", "customer_name", "customer_phone", "endpoint"}
 NOT_PERSONAL = {"kitchens", "menu_items", "pin_points", "dish_photos", "zone_state", "params"}   # kitchen and map data, no person
@@ -56,24 +57,20 @@ class Privacy(unittest.TestCase):
         for item, words in KEPT.items():
             self.assertIn(words, PAGE, f"the page does not say '{words}' (for {item})")
 
-    def test_the_page_says_where_the_location_goes(self):   # story #673: Use my location sends the place once to OpenStreetMap's address lookup
-        for words in ("use my location", "openstreetmap", "we do not keep the place"):
+    def test_the_page_says_where_the_location_goes(self):   # story #673: Use my location is used once, to find the address
+        for words in ("only when you tap use my location", "not kept", "openstreetmap"):
             self.assertIn(words, PAGE)
 
-    def test_the_page_says_which_steps_the_test_app_counts(self):   # story #207: PostHog on the dev build, six steps, no name, phone, address or screen recording
-        for words in ("test version of the app only", "no name, phone number or address", "do not record your screen"):
+    def test_the_page_says_how_to_delete_in_the_app_and_without_it(self):   # story #771: Google Play wants a web link and an in-app path
+        self.assertIn('id="choices"', PAGE)
+        for words in ("in the app: you, then delete my account.", "no app any more?", "we do it within 7 days", "bills: 8 financial years", "eight financial years"):
             self.assertIn(words, PAGE)
-
-    def test_the_page_has_a_delete_section_with_the_in_app_path_and_the_drive_caveat(self):   # story #771: Google Play wants a web link and an in-app path
-        self.assertIn('id="delete"', PAGE)
-        for words in ("delete my account", "cannot be undone", "private google drive folder and team chat"):
-            self.assertIn(words, PAGE)
-        for old in ("draft", "lawyer-checked"):
+        for old in ("draft", "lawyer-checked", "avinturetech@gmail.com"):
             self.assertNotIn(old, PAGE)
 
-    def test_the_page_says_how_to_delete_and_who_to_write_to(self):
-        self.assertIn("delete", PAGE)
-        self.assertIn("avinturetech@gmail.com", PAGE)
+    def test_the_page_says_who_to_write_to_and_where_to_complain(self):
+        for words in ("support@justgoserve.com", "our grievance officer", "data protection board of india"):
+            self.assertIn(words, PAGE)
 
     def test_the_page_is_linked_from_the_app(self):
         self.assertIn('href="/privacy/"', (ROOT / "app/src/screens/AccountScreen.tsx").read_text())

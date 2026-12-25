@@ -7,6 +7,8 @@ import { VitePWA } from "vite-plugin-pwa";
 import { manifest, roleManifest } from "./src/pwa-manifest.ts";
 import { ROLE_APPS, roleTitle } from "./src/lib/roles.ts";
 import { pushWorkerSource } from "./src/pwa-push.ts";
+import { rootPage, smallPagesOf } from "./src/legal/pages.ts";
+import { holes } from "./src/legal/facts.ts";
 
 const INTERNAL_PAGES = process.env.VITE_STYLEGUIDE === "1";   // our own pages: only in the builds of the tests
 const noNotes = (html: string): string => html.replace(/[ \t]*<!--[\s\S]*?-->\n?/g, "");   // our notes to ourselves stay in the repo, not in the page
@@ -28,13 +30,21 @@ const rolePages = (): Plugin => ({
       if (page === html) throw new Error(`role-pages: could not change the manifest link for ${role}`);
       this.emitFile({ type: "asset", fileName: `${role}/index.html`, source: page });
     }
-    // Story #503: the bare address is the static story page (story.html), not the app. The demo console that lived there moves to /console/, in test builds only (VITE_STYLEGUIDE=1; #944). The style guide too, since 24 Dec 2026.
+    // The demo console and the style guide: in test builds only (VITE_STYLEGUIDE=1; #944).
     for (const page of INTERNAL_PAGES ? ["console", "styleguide"] : []) this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: html });   // the pages that are the app with no role, once served by the fallback of "/"
-    const story = bundle["story.html"];
-    if (!story || story.type !== "asset") throw new Error("role-pages: story.html is not in the bundle");
-    index.source = noNotes(String(story.source))
-      .replace(/<link rel="manifest"[^>]*>/, "");                  // the story is not an installable app
-    delete bundle["story.html"];
+    // CR-0151 (24 Dec 2026): the bare address opens the customer app at once. The story page of #503 is gone.
+    index.source = rootPage();
+  },
+});
+
+// The small pages (CR-0152, CR-0155, CR-0156, CR-0189): Privacy, Terms, their full texts, Refunds, Delivery, Contact and Get GoServe. Plain HTML written here from src/legal, so they open
+// without the app and their one script gets its mark in the page rules below. What only the owner knows and has not given yet is printed, so nobody goes live with a hole unseen.
+const smallPages = (): Plugin => ({
+  name: "small-pages",
+  generateBundle() {
+    const read = (f: string) => readFileSync(resolve(__dirname, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, " ").trim();
+    for (const page of smallPagesOf(read("src/legal/small.css"), read("src/styles/fonts.css"))) this.emitFile({ type: "asset", fileName: page.path, source: page.html });
+    if (holes().length) this.warn(`small pages: still to fill in src/legal/facts.ts before the first live day: ${holes().join("; ")}`);
   },
 });
 
@@ -79,12 +89,12 @@ const headers = (): Plugin => ({
 
 export default defineConfig({
   define: { __INTERNAL_PAGES__: JSON.stringify(INTERNAL_PAGES) },
-  build: { target: ["chrome87", "safari14.1"], cssTarget: ["chrome87", "safari14.1"], rollupOptions: { input: { main: resolve(__dirname, "index.html"), story: resolve(__dirname, "story.html") } } },
-  plugins: [react(), rolePages(), pushWorker(), headers(), VitePWA({ registerType: "autoUpdate", injectRegister: false, manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
+  build: { target: ["chrome87", "safari14.1"], cssTarget: ["chrome87", "safari14.1"], rollupOptions: { input: { main: resolve(__dirname, "index.html") } } },   // the name "main" stays: the app's code is main-<mark>.js, as tests and the speed checks know it
+  plugins: [react(), rolePages(), smallPages(), pushWorker(), headers(), VitePWA({ registerType: "autoUpdate", injectRegister: false, manifest, includeAssets: ["icons/*", "fonts/*", "brand/*", "food/*"], workbox: {
     importScripts: ["push-sw.js"],
     // Story 1842: the Android app opens /customer/?fcm_token=... Ignore the query when matching the precache, so it finds customer/index.html (offline too).
     ignoreURLParametersMatching: [/.*/],
-    // Second guard: a role address never falls back to the story page (index.html).
+    // Second guard: a role address never falls back to the page of the bare address (index.html).
     navigateFallbackDenylist: [/^\/(customer|kitchen|rider|admin)(\/|$)/],
   } })],
 });

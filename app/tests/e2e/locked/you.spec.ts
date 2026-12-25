@@ -20,6 +20,13 @@ async function open(context: BrowserContext, page: Page, name: string, o: { orde
 }
 const still = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(600); };
 const you = async (page: Page) => { await page.getByRole("button", { name: /^You/ }).click(); await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); await still(page); };
+// CR-0189 came after the drawings of You: "You gets one row, Contact and complaints". The row must stand there, under Your data; without it the page must be the drawing, to the pixel.
+const oneRowMore = async (page: Page) => {
+  const row = page.getByRole("button", { name: /^Contact and complaints/ });
+  await expect(row).toBeVisible();
+  expect(await row.evaluate((e) => e.parentElement!.lastElementChild === e)).toBe(true);
+  await row.evaluate((e) => { (e as HTMLElement).style.display = "none"; }); await page.waitForTimeout(150);
+};
 const onSheet = async (page: Page, name: string, o: Options = {}) => { await still(page); const below = Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; await locked(page, name, { below, ...o }); };
 
 for (const v of ["d", "n"]) test(`zp-028-${v}: the past orders, their stars, and the way to give them`, async ({ context, page }) => {
@@ -27,8 +34,14 @@ for (const v of ["d", "n"]) test(`zp-028-${v}: the past orders, their stars, and
   await page.getByRole("button", { name: "History" }).click(); await expect(page.getByText("Rate this order")).toBeVisible(); await still(page); await locked(page, `zp-028-${v}`);
 });
 for (const v of ["d", "n"]) test(`mm-028b-${v}: no orders yet`, async ({ context, page }) => { await open(context, page, `mm-028b-${v}`); await page.getByRole("button", { name: "History" }).click(); await still(page); await locked(page, `mm-028b-${v}`); });
-for (const v of ["d", "n", "s"]) test(`ai-c-you-${v}: You`, async ({ context, page }) => { await open(context, page, `ai-c-you-${v}`); await you(page); await locked(page, `ai-c-you-${v}`, { known: [TOP] }); });
-for (const v of ["d", "n"]) test(`mm-029a-${v}: You, nothing saved yet`, async ({ context, page }) => { await open(context, page, `mm-029a-${v}`, { known: false }); await you(page); await locked(page, `mm-029a-${v}`, { known: [TOP] }); });
+for (const v of ["d", "n", "s"]) test(`ai-c-you-${v}: You`, async ({ context, page }) => { await open(context, page, `ai-c-you-${v}`); await you(page); await oneRowMore(page); await locked(page, `ai-c-you-${v}`, { known: [TOP] }); });
+// CR-0189: Contact and complaints, from You. The drawing has the phone's own bar at the top; its arrow is painted, the app's goes back.
+for (const v of ["d", "n"]) test(`ph-c-help-${v}: Contact and complaints`, async ({ context, page }) => {
+  await open(context, page, `ph-c-help-${v}`); await you(page);
+  await page.getByRole("button", { name: /Contact and complaints/ }).click(); await expect(page.getByRole("heading", { name: "Contact and complaints" })).toBeVisible(); await still(page);
+  await locked(page, `ph-c-help-${v}`, { known: [/7:40/, /button extra: “(Back|Write to us|National Consumer Helpline)/, /icon missing: 3\d\d,1\d (16×16|27×13)/, /box missing: 150,902 112×4/, /box extra: 0,0 412×130/] });   // the phone's bars; the coloured top under the head (a pseudo element in the drawing); painted rows that are links in the app
+});
+for (const v of ["d", "n"]) test(`mm-029a-${v}: You, nothing saved yet`, async ({ context, page }) => { await open(context, page, `mm-029a-${v}`, { known: false }); await you(page); await oneRowMore(page); await locked(page, `mm-029a-${v}`, { known: [TOP] }); });
 for (const v of ["d", "n", "s"]) test(`ai-c-data-${v}: Your data`, async ({ context, page }) => { await open(context, page, `ai-c-data-${v}`); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await expect(page.getByRole("switch", { name: /Learn from/ })).toBeChecked(); await still(page); await locked(page, `ai-c-data-${v}`, { known: [TOP] }); });
 test("ai-c-dataoff-d: Learn from my orders is off", async ({ context, page }) => {
   const net = await open(context, page, "ai-c-dataoff-d"); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await page.getByRole("switch", { name: /Learn from/ }).click(); await expect(page.getByText("Off. Your orders are left out from today.")).toBeVisible();

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Story 1842: the Android app opens /customer/?fcm_token=... The service worker fell back to the story page for any address with a query.
-// Role pages carry their own manifest link; the story page has none. That tells the two apart.
+// Story 1842: the Android app opens /customer/?fcm_token=... The service worker fell back to the page of the bare address for any address with a query.
+// Role pages carry their own manifest link. That tells them apart.
 const manifestOf = (page: Page) => page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute("href") ?? null);
 
 async function withWorker(page: Page) {
@@ -39,8 +39,9 @@ test("24 Dec: the one worker of before goes at the next visit, when nobody hears
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname))).toEqual(["/customer/"]);
 });
 
-test("story 1842 the story page at / still shows", async ({ page }) => {
+test("CR-0151: with the worker ready, the bare address still opens the customer app", async ({ page }) => {
   await withWorker(page);
   await page.goto("/");
-  expect(await manifestOf(page)).toBeNull();
+  await expect(page).toHaveURL(/\/customer\/$/);
+  expect(await manifestOf(page)).toBe("/manifests/customer.webmanifest");
 });
