@@ -11,14 +11,14 @@ put("talk",
   el("li", { class: "rev" }, el("strong", {}, "6/10"), el("div", {}, el("b", {}, "Review"), el("p", {}, "Number doosri baar mein aaya. Agli baar 110 rupaye se shuru kijiye, phir boliye ki ads jodna baaki hai."))));
 
 api("site").then((s) => {
-  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Ek file dijiye, ya yahin likhiye. AI ise padhkar sharks ke liye notes banata hai, phir wo pitch se milakar sawaal poochte hain."; $("until").textContent = lastDay(s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
+  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Ek file dijiye, ya yahin likhiye. AI ise padhkar sharks ke liye notes banata hai, phir wo pitch se milakar sawaal poochte hain."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
   if (s.video) {
     $("video").hidden = false;                                  // YouTube loads only after a press
     const b = el("button", { type: "button", "aria-label": "Demo video chalaiye", style: `cursor:pointer;background:var(--night);color:#fff;font-weight:700;font-size:20px`, onclick: () => put("film", el("iframe", { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.video)}?autoplay=1`, title: "Demo video", allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true })) }, "Demo video chalaiye");
     put("film", b);
   }
   if (late() && s.form === "paused") s.form = "early";
-  if (s.form) { $("f").hidden = true; over(s.form !== "paused" ? "Form band ho chuka hai" : "Form abhi band hai", s.form === "ended" ? "Pitch Room ke form 30 December, shaam 6 baje tak the. Aane ke liye shukriya." : s.form === "early" ? "Is gift ke saare form aa chuke hain. Aane ke liye shukriya." : Date.now() < new Date(PR.opens) ? "Form 28 December ko khulega. Us din dobara aaiye." : "Pehle aaye hue form ke jawab ja rahe hain. Baad mein dobara dekhiye."); }
+  if (s.form) { $("f").hidden = true; over(s.form !== "paused" ? "Form band ho chuka hai" : "Form abhi band hai", s.form === "ended" ? dates("Pitch Room ke form {form} tak the. Aane ke liye shukriya.") : s.form === "early" ? "Is gift ke saare form aa chuke hain. Aane ke liye shukriya." : Date.now() < new Date(PR.opens) ? "Form 28 December ko khulega. Us din dobara aaiye." : "Pehle aaye hue form ke jawab ja rahe hain. Baad mein dobara dekhiye."); }
 }).catch(() => { $("f").hidden = true; Date.now() > new Date(PR.ends) ? over("Ye gift khatam ho gaya", "Aane ke liye shukriya.") : over("Form abhi nahi khula", "Server tak baat nahi pahunchi. Thodi der mein page dobara kholiye."); });
 const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", {}, h), el("p", {}, p)); };
 
@@ -50,15 +50,15 @@ $("where").addEventListener("change", (e) => { if (e.target.name === "city") { $
 $("city").addEventListener("input", () => err("city", ""));
 /* the page after the form: its words stand in config.js */
 const after = (v, kind, city, extra) => {
-  const f = (t) => t.replace(/\{(name|city|email|by)\}/g, (_, k) => ({ name: v.name.split(" ")[0], city, email: v.email, by: PR.by })[k]), d = $("done"); d.hidden = false;
+  const f = (t) => dates(t).replace(/\{(name|city|email|by)\}/g, (_, k) => ({ name: v.name.split(" ")[0], city, email: v.email, by: PR.by })[k]), d = $("done"); d.hidden = false;
   put(d, el("h2", {}, f("Shukriya, {name}!")), extra, PR.after[kind].map((t) => el("p", {}, f(t))),
     !$("inv").hidden && $("investors").checked ? el("p", {}, PR.investors) : null,
     city ? el("p", {}, f(city.toLowerCase() === "patna" ? PR.goserve.patna : PR.goserve.else)) : null,
-    kind !== "investor" ? [el("ol", { class: "five" }, PR.five.map(([a, b]) => el("li", {}, el("div", {}, el("b", {}, a), b)))), el("p", {}, PR.fiveEnd)] : null,
+    kind !== "investor" ? [el("ol", { class: "five" }, PR.five.map(([a, b]) => el("li", {}, el("div", {}, el("b", {}, a), b)))), el("p", {}, f(PR.fiveEnd))] : null,
     kind !== "investor" && PR.linkedin ? [el("p", {}, PR.after.join), el("a", { class: "btn", href: PR.linkedin, target: "_blank", rel: "noopener noreferrer" }, "LinkedIn par judiye")] : null);
 };
 const MSG = { kind: "Ek chuniye.", city: "Sheher bataiye, ya upar ka tick hata dijiye.", adult: "Ye tick zaroori hai.", name: "Apna naam likhiye.", email: "Sahi email likhiye.", linkedin: "Apni profile ka link daaliye, jaise linkedin.com/in/aapka-naam. Company page nahi chalega.", company: "Naam likhiye.", about: "Kam se kam 10 akshar, zyada se zyada 200." };
-const ALL = { net: "Internet ruk gaya. Aapka likha yahin hai, dobara bhejiye.", server: "Humari taraf se gadbad hui. Ek minute baad dobara bhejiye.", too_many_here: "Is internet se bahut saare form aa chuke hain. Ek ghante baad bhejiye.", paused: "Form abhi band hai, isliye aapka form nahi pahuncha. Baad mein dobara bhejiye.", early: "Form band ho chuka hai, isliye aapka form nahi pahuncha.", ended: "Form 30 December, shaam 6 baje tak tha, isliye aapka form nahi pahuncha." };
+const ALL = { net: "Internet ruk gaya. Aapka likha yahin hai, dobara bhejiye.", server: "Humari taraf se gadbad hui. Ek minute baad dobara bhejiye.", too_many_here: "Is internet se bahut saare form aa chuke hain. Ek ghante baad bhejiye.", paused: "Form abhi band hai, isliye aapka form nahi pahuncha. Baad mein dobara bhejiye.", early: "Form band ho chuka hai, isliye aapka form nahi pahuncha.", ended: "Form {form} tak tha, isliye aapka form nahi pahuncha." };
 const late = () => Date.now() >= new Date(PR.formEnds) - 18 * 36e5;   // a form closed by hand on the last day does not open again
 const err = (k, t) => { $("e-" + k).textContent = t; const i = $(k); if (i) t ? (i.setAttribute("aria-invalid", "true"), i.setAttribute("aria-describedby", "e-" + k)) : i.removeAttribute("aria-invalid"); };
 const F = ["name", "email", "linkedin", "company", "about"];
@@ -72,7 +72,7 @@ $("f").addEventListener("submit", async (e) => {
   try {
     const x = await api("request", { ...v, city, goserve, later: $("later").checked, file: !!f, investors: !$("inv").hidden && $("investors").checked, adult: $("adult").checked, kind, website: $("website").value });
     $("f").hidden = true; after(v, kind, city, f && x.upload ? fileLine(f, x.upload) : null); $("done").focus();
-  } catch (x) { FILE[x.message] ? err("file", FILE[x.message]) : MSG[x.message] ? (err(x.message, MSG[x.message]), $(x.message).focus()) : err("all", ALL[x.message === "paused" && late() ? "early" : x.message] || ALL.server); }
+  } catch (x) { FILE[x.message] ? err("file", FILE[x.message]) : MSG[x.message] ? (err(x.message, MSG[x.message]), $(x.message).focus()) : err("all", dates(ALL[x.message === "paused" && late() ? "early" : x.message] || ALL.server)); }
   b.disabled = false; b.textContent = sendWord();
 });
 }

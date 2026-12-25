@@ -8,6 +8,11 @@ async function api(op, body, headers) {
   try { r = await fetch(PR.api, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ op, ...body }), signal: AbortSignal.timeout(ms) }); } catch { throw new Error("net"); }
   const j = await r.json().catch(() => ({ error: "server" })); if (!r.ok || j.error) throw new Error(j.error || "server"); return j;
 }
-const day = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long" });
+const day = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 const lastDay = (iso) => day(new Date(new Date(iso) - 60000));
-document.querySelectorAll("[data-name]").forEach((n) => { n.textContent = PR.name; }); document.querySelectorAll("[data-by]").forEach((n) => { n.textContent = PR.by; });
+/* "30 December, shaam 6 baje". Every date in a text is one of these words in brackets, and comes from the server's settings. */
+const at = (iso) => { const d = new Date(new Date(iso) - 60000), z = { timeZone: "Asia/Kolkata" }, t = new Date(iso), h = Number(t.toLocaleString("en-GB", { ...z, hour: "2-digit", hour12: false })) % 24, m = t.toLocaleString("en-GB", { ...z, minute: "2-digit" }).padStart(2, "0"); return `${d.toLocaleDateString("en-IN", { ...z, day: "numeric", month: "long" })}, ${h < 4 || h > 19 ? "raat" : h < 12 ? "subah" : h < 16 ? "dopahar" : "shaam"} ${h % 12 || 12}${m === "00" ? "" : ":" + m} baje`; };
+const inEnglish = (iso) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).replace(" at ", ", ").replace(":00", "").replace(/am|pm/, (x) => x.toUpperCase());
+const dates = (t) => t.replace(/\{(form|formDay|formEnglish|end|endDay)\}/g, (_, k) => ({ form: at(PR.formEnds), formDay: lastDay(PR.formEnds), formEnglish: inEnglish(PR.formEnds), end: at(PR.ends), endDay: lastDay(PR.ends) })[k]);
+const setDates = (form, end) => { if (form) PR.formEnds = form; if (end) PR.ends = end; document.querySelectorAll("[data-date]").forEach((n) => { n.textContent = dates(`{${n.dataset.date}}`); }); };
+setDates(); document.querySelectorAll("[data-name]").forEach((n) => { n.textContent = PR.name; }); document.querySelectorAll("[data-by]").forEach((n) => { n.textContent = PR.by; });
