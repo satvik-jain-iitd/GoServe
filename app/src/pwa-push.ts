@@ -20,7 +20,7 @@ function gsShow(m, quiet) {
   var ring = m.level === 'ring' && !m.stop;
   quiet = quiet || m.level === 'silent' || !!m.stop;
   return self.registration.showNotification(m.title, {
-    body: m.body || '', tag: m.tag, icon: '/icons/' + GS_APP + '-192.png', badge: '/icons/badge-96.png', image: m.photo && { open: 1, area: 1, dish: 1, how: 1 }[m.kind] ? m.photo : undefined, timestamp: m.at || Date.now(),
+    body: m.body || '', tag: m.tag, icon: '/icons/' + GS_APP + '-192.png', badge: '/icons/badge-' + GS_APP + '-96.png', image: m.photo && { open: 1, area: 1, dish: 1, how: 1 }[m.kind] ? m.photo : undefined, timestamp: m.at || Date.now(),
     silent: quiet, renotify: !quiet, requireInteraction: ring || (GS_APP !== 'customer' && !m.stop && m.level !== 'silent'), vibrate: quiet ? undefined : ring ? [400, 150, 400, 150, 800] : [200, 100, 200],
     actions: m.stop ? [] : (m.buttons || []).slice(0, 2).map(function (b) { return { action: b.do, title: b.words }; }), data: m
   });
