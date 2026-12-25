@@ -1,6 +1,6 @@
 {
 /* the personal key comes once in the link after #, then stays in this browser. It is never part of an address that a server sees. */
-const inLink = /[#&]k=([0-9a-f]{64})/.exec(location.hash); if (inLink) { store.set("pr-key", inLink[1]); history.replaceState(null, "", location.pathname); }
+const inLink = /[#&]k=([0-9a-f]{64})/.exec(location.hash); if (inLink) { if (store.get("pr-key") !== inLink[1]) ["pr-draft", "pr-ans", "pr-q"].forEach((k) => store.set(k, null)); store.set("pr-key", inLink[1]); history.replaceState(null, "", location.pathname); }
 const inWait = /[#&]s=([0-9a-f]{64})/.exec(location.hash); if (inWait) { store.set("pr-status", inWait[1]); history.replaceState(null, "", location.pathname); }
 let WAIT = store.get("pr-status"), KEY = inLink?.[1] || (inWait ? null : store.get("pr-key")), DEV = store.get("pr-dev");
 if (!DEV) { DEV = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); store.set("pr-dev", DEV); }
