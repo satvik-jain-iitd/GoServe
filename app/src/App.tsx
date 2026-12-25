@@ -84,6 +84,7 @@ import { readRider, watchRider, type Tracked } from "./lib/riderTrack";
 import { readEta, type Eta } from "./lib/eta";
 import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
 import { OrderCapsule } from "./ui/OrderCapsule";
+import { noteLost } from "./lib/lostDemand";
 import { askMeHow, readChoices, wishDish, type AlertChoices } from "./lib/alertChoices";
 import { readArriving, readStepTimes, riderArrivingAt, riderComingAt, riderAtDoor, watchArriving, type StepTimes } from "./lib/arriving";
 import type { Point } from "./lib/riderMap";
@@ -421,6 +422,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const [tellMe, setTellMe] = useState<"idle" | "busy" | "done">("idle");
   const [tellMeError, setTellMeError] = useState<string | null>(null);
   async function tellMeWhenOpen() {
+    if (shown?.kind === "closed") noteLost(getClient(), { code: "kitchen_closed", stage: "ask", kitchen: shown.id, pin });
     const kitchenId = shown?.kind === "closed" ? shown.id : (menu?.dishes.length === 0 && areaKitchenId) || null;   // closed kitchen (#718), or an open one with no dishes yet (#891, board M7)
     if (!kitchenId) return;
     setTellMe("busy");
@@ -1103,6 +1105,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const loadedFee = useLoadedFee(lock === "customer");   // story 1775: the fee is read once at start; the first quote waits for that read so it carries its as_of and is asked once
   const offers = useOffers(lock === "customer" && loadedFee.settled && (step === "bill" || (step === "menu" && orderItems.length > 0)), area?.kind === "ok" ? area.kitchen.id : area?.kind === "closed" ? area.id : null, pin, orderItems, !OFFERS_ON, step === "bill" ? 0 : 300, loadedFee.fee?.as_of ?? null, lines.filter((l) => l.dish.available === false).map((l) => l.dish.id).join());   // story #588; story #995: the quote is always asked on the Bill so the total is the server's; with the offers off it asks for no coupon; story 1771: also asked on the menu once a dish is in the cart (300 ms after the last change, at once on the Bill)
   const total = offers.quote ? offers.quote.to_pay_paise : cartTotal(lines);
+  // A1: the other moments when we could not take an order: no kitchen reaches him, the kitchen is closed, the bill has a dish that is sold out, or the server gives no bill.
+  const lostDishes = step === "bill" ? (offers.quote?.sold_out ?? []).filter((x) => !x.back).map((x) => x.menu_item_id).sort().join() : "";
+  useEffect(() => { if (lock === "customer" && !demo && pin && area?.kind === "none") noteLost(getClient(), { code: "not_served", stage: "look", pin }); }, [pin, area?.kind]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (farPick) noteLost(getClient(), { code: "not_served", stage: "look", pin: farPick.pin }); }, [farPick]);
+  useEffect(() => { if (lock === "customer" && !demo && step === "menu" && shown?.kind === "closed") noteLost(getClient(), { code: "kitchen_closed", stage: "look", kitchen: shown.id, pin }); }, [step, shown?.kind]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lostDishes && !demo) noteLost(getClient(), { code: "sold_out", stage: "bill", kitchen: kitchenId, pin, bag: lostDishes.split(",").map((id) => ({ id, qty: orderItems.find((i) => i.menu_item_id === id)?.qty ?? 1 })) }); }, [lostDishes]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (step === "bill" && offers.refused && !demo) noteLost(getClient(), { code: offers.refused, stage: "bill", kitchen: kitchenId, pin, bag: orderItems.map((i) => ({ id: i.menu_item_id, qty: i.qty })) }); }, [step, offers.refused]);   // eslint-disable-line react-hooks/exhaustive-deps
   const count = lines.reduce((n, l) => n + ((l.dish.available === false && answers[l.dish.id] !== "swap") || answers[l.dish.id] === "out" ? 0 : l.qty), 0);   // the dishes the kitchen will cook
   // Story 1540: the ONE point where a cart meets another kitchen. Every change of place (a saved address, a recent, a search, the map, "Deliver here", an edit, a delete) ends in
   // a kitchen and its menu; when that menu is of another kitchen than the one the cart was read against, the cart moves to the new kitchen's own dishes and the customer is told:
@@ -1231,6 +1240,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       orderAnswered();
     } catch (e) {
       if (e instanceof SessionEnded) return void sessionEnded();   // story 1586: the wall shows; no error line, the bag and the draft stay
+      if (e instanceof PlaceError) noteLost(getClient(), { code: e.code, stage: "place", kitchen: kitchenId, pin, bag: orderItems.map((i) => ({ id: i.menu_item_id, qty: i.qty })) });
       if (e instanceof PlaceError && e.code === "sold_out") {   // CR-0101: the bill asks about it, so no second line says it. Only when the bill has nothing to ask does the line stand there: a tap is never without an answer
         setLiveTick((n) => n + 1); offers.ask((q) => { if (!q?.sold_out?.some((x) => x.answer === null)) setError(e.message); }); return;
       }

@@ -13,6 +13,7 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
   const quote = useMemo(() => (!got || got.bag !== bag ? null : got.cart === cart ? got.quote : answered(got.quote, items)), [got, bag, cart]);   // eslint-disable-line react-hooks/exhaustive-deps   // an answer shows at once; the server's price for it comes right behind
   const [failed, setFailed] = useState<string | null>(null);   // story 1775: the cart whose last quote call got no price
   const [kind, setKind] = useState<"offline" | "server" | null>(null);   // story 1766: why there is no price: the call did not reach us (offline) or the server gave none (server)
+  const [refused, setRefused] = useState<string | null>(null);   // A1: the server's own code when it gives no bill
   const [codeError, setCodeError] = useState<string | null>(null);
   const asOf = useRef(feeAsOf); asOf.current = feeAsOf;   // story 1775: read when the call goes out; a re-read of the fee after a 409 does not ask again, the next call carries it
   const again = useRef<((then?: (q: Quote | null) => void) => void) | null>(null);
@@ -25,6 +26,7 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
       void fetchQuote({ kitchenId, pin, items, code, none, feeAsOf: asOf.current }).then((r) => {
         if (!live) return;
         setFailed(r.ok ? null : cart);
+        setRefused(r.ok ? null : r.error);
         setKind(r.ok ? null : r.error === "network" ? "offline" : r.error === "unavailable" ? "server" : null);
         if (r.ok) setGot({ cart, bag, quote: r.quote });
         else if (r.error === "coupon_invalid" && code) { setCodeError(r.message); setPick({ key, code: null, none: false }); }   // the bill stays; the quote is asked again without the code
@@ -47,7 +49,7 @@ export function useOffers(on: boolean, kitchenId: string | null, pin: string | n
   }, [failure]);
   const loading = on && !!kitchenId && !!pin && items.length > 0 && !quote && failed !== cart;   // story 1775: a call is waiting or in flight for this cart; the Bill draws grey bars, not a sum it cannot know
   return {
-    quote, loading, failure, retry: () => again.current?.(), ask: (then: (q: Quote | null) => void) => again.current?.(then), codeError, code, none,
+    quote, loading, failure, refused, retry: () => again.current?.(), ask: (then: (q: Quote | null) => void) => again.current?.(then), codeError, code, none,
     replace: (q: Quote) => setGot({ cart, bag, quote: { ...q, sold_out: quote?.sold_out, was_to_pay_paise: quote?.was_to_pay_paise } }),   // story #590: the order came back with a new price; the struck dishes stay on the bill
     apply: (c: string) => { setCodeError(null); setPick({ key, code: c.trim().toUpperCase(), none: false }); },
     remove: () => { setCodeError(null); setPick({ key, code: null, none: true }); },
