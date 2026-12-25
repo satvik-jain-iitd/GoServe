@@ -16,3 +16,6 @@ do $$ declare c record; begin
 
 -- 3. Only the status of an order is closed to the server's own key; a new column is open like the others.
 grant update (deliver_from) on orders to service_role;
+
+-- 4. The morning line to the owner is sent by this app's own notices (NOTN-022, 8 in the morning). The copied file F5/001 also queues a row each morning for a sender that does not exist: that job is taken away, so one thing tells him, not two. Its table and function stay.
+select cron.unschedule(jobid) from cron.job where jobname = 'goserve-morning-brief';

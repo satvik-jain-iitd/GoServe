@@ -10,7 +10,8 @@ SLOT = lambda ahead=45: f"to_timestamp(ceil(extract(epoch from now() + interval 
 ALWAYS = "update kitchens set open = true, active = true, opens_at = null, closes_at = null, busy_until = null"
 later = lambda o=O, ahead=45: [f"select set_config('goserve.deliver_from', ({SLOT(ahead)})::text, true)", order(o), "select set_config('goserve.deliver_from', '', true)"]
 MIN = lambda col: f"round(extract(epoch from {col} - now()) / 60)"
-ROW = f"(select row_to_json(x) from (select deliver_from = {SLOT()} as kept, {MIN('deliver_from')} as ahead, {MIN('promised_at - deliver_from + now()')} as promise, ready_by <= deliver_from as before, arrive_by = deliver_from as there from orders where id = '{O}') x) as o"
+sql_job = lambda: "select 1"
+ROW = f"(select row_to_json(x) from (select deliver_from = {SLOT()} as kept, {MIN('deliver_from')} as ahead, {MIN('promised_at - deliver_from + now()')} as promise, ready_by <= deliver_from as before, arrive_by + interval '10 minutes' = promised_at as there from orders where id = '{O}') x) as o"
 
 
 def place(ahead=45, key="k1", at=None, **more):
@@ -37,9 +38,15 @@ class Held(unittest.TestCase):
         self.assertEqual(run(ALWAYS, later(), final=f"(select eta_late from order_tracking where order_id = '{O}') as n")["n"], False)
 
     def test_a_yes_that_comes_too_late_moves_the_times(self):
-        r = run(ALWAYS, later(), f"update orders set ready_by = now() + interval '2 minutes', arrive_by = now() + interval '9 minutes' where id = '{O}'", go("accepted"),
+        r = run(ALWAYS, later(), f"update orders set deliver_from = now() + interval '9 minutes', ready_by = now() + interval '2 minutes' where id = '{O}'", go("accepted"),
                 final=f"(select row_to_json(x) from (select {MIN('ready_by')} as ready, {MIN('arrive_by - ready_by + now()')} as ride from orders where id = '{O}') x) as o")["o"]
         self.assertEqual((r["ready"] >= 10, r["ride"]), (True, 7), r)   # the kitchen needs its cooking time from the yes on
+
+    def test_late_is_what_comes_after_his_half_hour_in_every_count(self):
+        done = lambda after: [ALWAYS, later(), go("accepted", "preparing", "ready", "out_for_delivery"), f"update orders set status = 'delivered' where id = '{O}'", f"update orders set delivered_at = deliver_from + interval '{after} minutes' where id = '{O}'"]
+        n = f"(select count(*) from orders where id = '{O}' and delivered_at <= arrive_by + interval '10 minutes') as n"
+        self.assertEqual((run(done(29), final=n)["n"], run(done(31), final=n)["n"]), (1, 0))
+        self.assertEqual(run(ALWAYS, sql_job(), final="(select count(*) from cron.job where jobname = 'goserve-morning-brief') as n")["n"], 0)
 
     def test_who_reads_what(self):
         r = run(ALWAYS, later(), order(O2), ask(CUST, f"my_later_v1('{O}')"), ask(OTHER, f"my_later_v1('{O}')"), ask(CUST, f"my_later_v1('{O2}')"), ask(COOK, f"kitchen_later_v1('{K}')"), ask(CUST, f"later_offer_v1('{K}')"))["rs"]

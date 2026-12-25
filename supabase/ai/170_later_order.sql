@@ -46,7 +46,8 @@ begin
   new.promised_at := new.deliver_from + make_interval(mins => ai_nudge_rule('slotMinutes', 30));
   select * into k from kitchens where id = new.kitchen_id; select * into d from pin_points where pin = new.pin_code; r := eta_rules();
   if k.lat is not null and coalesce(new.drop_lat, d.lat) is not null then v_ride := distance_m(k.lat, k.lng, coalesce(new.drop_lat, d.lat), coalesce(new.drop_lng, d.lng)) * (r ->> 'detour')::numeric / (r ->> 'speed_m_min')::numeric; end if;
-  new.arrive_by := new.deliver_from; new.ready_by := new.deliver_from - make_interval(mins => ceil(v_ride)::integer);
+  -- Late is what comes after the half hour he chose. Every count of late orders (the owner's alarm, Numbers, the morning line) allows 10 minutes after arrive_by: so arrive_by stands 10 minutes before the end.
+  new.arrive_by := new.promised_at - interval '10 minutes'; new.ready_by := new.deliver_from - make_interval(mins => ceil(v_ride)::integer);
   return new;
 end $$;
 revoke all on function orders_later_set() from public, anon, authenticated;
@@ -59,7 +60,7 @@ begin
   if new.deliver_from is null or new.status <> 'accepted' or old.status = 'accepted' or new.ready_by is null then return new; end if;
   select * into k from kitchens where id = new.kitchen_id;
   if new.ready_by < now() + make_interval(mins => coalesce(prep_now(k), 20)) then
-    v_ride := coalesce(new.arrive_by - new.ready_by, interval '0');
+    v_ride := greatest(coalesce(new.deliver_from - new.ready_by, interval '0'), interval '0');
     new.ready_by := now() + make_interval(mins => coalesce(prep_now(k), 20)); new.arrive_by := new.ready_by + v_ride;
   end if;
   return new;
