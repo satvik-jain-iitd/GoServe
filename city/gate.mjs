@@ -59,6 +59,7 @@ async function edge(req, res, path) {
   if (path === "/edge/outside/api.olamaps.io/places/v1/reverse-geocode") {
     note("map", { asked: "place" });
     if (await bad(res, "map")) return;
+    if (Number(/latlng=[\d.]+(?:,|%2C)([\d.]+)/i.exec(req.url)?.[1]) > 77.3) return say(res, 200, { results: [{ address_components: [{ types: ["sublocality"], long_name: "Sector 62" }, { types: ["locality"], long_name: "Noida" }, { types: ["administrative_area_level_1"], long_name: "Uttar Pradesh" }, { types: ["postal_code"], long_name: "201309" }] }] });   // across the river, where no kitchen of ours reaches
     return say(res, 200, { results: [{ address_components: [{ types: ["sublocality"], long_name: "Green Park" }, { types: ["locality"], long_name: "New Delhi" }, { types: ["administrative_area_level_1"], long_name: "Delhi" }, { types: ["postal_code"], long_name: "110016" }] }] });
   }
   if (path.startsWith("/edge/outside/api.telegram.org/")) { note("telegram", JSON.parse(body.toString())); if (await bad(res, "telegram")) return; return say(res, 200, { ok: true }); }

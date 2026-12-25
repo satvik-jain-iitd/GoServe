@@ -25,6 +25,7 @@ if [ "${1:-}" != keep ]; then
     psql "$PG" -Xq1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>"$RUN/err.txt" || { echo "FAILED $n: $(grep -m1 ERROR "$RUN/err.txt")"; bad=1; }
   done
   [ $bad = 0 ] || exit 1
+  sh "$REPO/scripts/ai_sql.sh" "$PG" || exit 1   # the AI part, as it will stand on the test server
 fi
 HOST="$(docker inspect "$DB" --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}')"   # this machine, as the database sees it
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 >/dev/null <<SQL
