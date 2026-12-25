@@ -154,8 +154,11 @@ const live = async (): Promise<Deps> => ({
       return res.ok ? ((await res.json()) as { name: string }[]).map((x) => x.name) : [];
     },
     drop: async (names) => {
-      const gone = await fetch(`${url()}/storage/v1/object/order-photos`, { method: "DELETE", headers: keyHeaders(service()), body: JSON.stringify({ prefixes: names }) });
-      if (!gone.ok) throw new Error("photos not removed");
+      for (const [bucket, mine] of [["order-photos", names.filter((n) => !n.startsWith("pack/"))], ["pack", names.filter((n) => n.startsWith("pack/"))]] as [string, string[]][]) {   // the kitchen's photos of packed food lie in their own place
+        if (!mine.length) continue;
+        const gone = await fetch(`${url()}/storage/v1/object/${bucket}`, { method: "DELETE", headers: keyHeaders(service()), body: JSON.stringify({ prefixes: mine }) });
+        if (!gone.ok) throw new Error("photos not removed");
+      }
       await fetch(`${url()}/rest/v1/photo_leavings?name=in.(${names.map((n) => `"${n}"`).join(",")})`, { method: "DELETE", headers: keyHeaders(service()) });
     },
   },

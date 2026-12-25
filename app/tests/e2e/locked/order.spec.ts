@@ -112,3 +112,9 @@ for (const v of ["d", "n", "s"]) test(`ai-c-photo-${v}: a photo of the food`, as
   await done(context, page, `ai-c-photo-${v}`); await context.route("**/storage/v1/object/order-photos/**", (r) => r.fulfill({ status: 200, headers: CORS, body: "{}" }));
   await share(page, 2, 5); await tap(page, "Wrong or missing", "Rajma chawal"); await page.getByLabel("Photo of the food").setInputFiles("public/food/tray.webp"); await expect(page.getByText("1 photo")).toBeVisible(); await onSheet(page, `ai-c-photo-${v}`, { known: TOUCH });
 });
+
+for (const v of ["d", "n"]) test(`ai-c-bag-${v}: the packed food, from the kitchen`, async ({ context, page }) => {   // asleep today (CR-0147), woken here
+  await page.route("https://test.supabase.co/storage/v1/object/sign/**", (r) => { const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, m = r.request().method(); return m === "OPTIONS" ? r.fulfill({ status: 204, headers }) : m === "POST" ? r.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ signedURL: "/object/sign/pack/x.jpg?token=t" }) }) : r.fulfill({ status: 200, headers, contentType: "image/webp", path: "public/food/tray.webp" }); });
+  await open(context, page, `ai-c-bag-${v}`, rich("ready"), (n) => { n.state.tracking = eta(12); n.state.riderCard = RAHUL; n.state.answers.my_pack_photo_v1 = { path: "pack/k/2026-10-27/o-1.jpg", at: iso(-120_000) }; });
+  await expect(page.getByText("Your food, packed")).toBeVisible(); await locked(page, `ai-c-bag-${v}`, { known: [/box extra: 21,782 370×44/] });   // the first step under it, half behind See below
+});

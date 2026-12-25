@@ -75,3 +75,21 @@ test("four weeks tell the kitchen its evening; who we could not serve stands on 
   for (const who of [cook, old]) for (const name of ["admin_missed_v1", "admin_next_v1"]) expect((await ask(who, name, name === "admin_missed_v1" ? { p_from: "2026-01-01", p_to: "2026-01-02" } : {})).lines).toBeUndefined();
   await fair();
 });
+
+test("the photo of the packed food goes from the kitchen's camera to the customer's own order, to nobody else, and its file goes when its month is over", async ({ browser }) => {
+  test.setTimeout(240_000); clean(); await edge.set({ reset: true });
+  const cook = await staff("Sunita", "kitchen"), owner = await staff("Satvik", "admin"), stranger = await guest("Meera"); db(`delete from params where key like 'pack_photo_mode:%'`); db("truncate order_photos, photo_leavings");
+  expect((await ask(owner, "set_pack_photo_mode_v1", { p_kitchen: KITCHEN, p_mode: "ask", p_yes_note: null })).ok).toBe(true);
+  const k = await phone(browser, "kitchen", { who: cook }), c = await customer(browser), id = await orders(c, ["Dal Makhani"]);
+  await k.page.getByRole("button", { name: /^Accept/ }).click(); await k.page.getByRole("button", { name: "Cooking", exact: true }).click(); await k.page.getByRole("button", { name: /^Start/ }).click(); await k.page.getByRole("button", { name: /^Ready/ }).click();
+  const sheet = k.page.getByRole("dialog", { name: "Photo of the packed food" }); await expect(sheet).toBeVisible(); expect(statusOf(id), "Ready does not wait for the photo").toBe("ready");
+  await sheet.locator("input[type=file]").setInputFiles("public/food/tray.webp"); await expect(sheet).toHaveCount(0);
+  const { path } = db<{ path: string }>("select path from order_photos where path is not null")[0];
+  await c.page.reload(); await expect(c.page.getByText("Your food, packed")).toBeVisible(); await expect.poll(() => c.page.locator(".ui-packed img").evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+  await picture("The packed food", [k, c]);
+  expect(await ask(stranger, "my_pack_photo_v1", { p_order: id })).toBeNull();
+  expect((await fetch(`http://localhost:54321/storage/v1/object/authenticated/pack/${path}`, { headers: { apikey: "x", authorization: `Bearer ${(stranger.session as { access_token: string }).access_token}` } })).ok, "a stranger opens no photo").toBe(false);
+  db("update order_photos set taken_at = now() - interval '31 days'"); db("select ai_pack_prune()"); db("select money_tend_v1()");
+  await until(() => db(`select 1 as x from storage.objects where bucket_id = 'pack' and name = '${path}'`), (r) => r.length === 0, "the file is gone too"); expect(db("select 1 as x from photo_leavings")).toEqual([]);
+  db(`delete from params where key like 'pack_photo_mode:%'`); await fair();
+});

@@ -616,3 +616,10 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-wish button::after { content: ""; position: absolute; inset: -11px -8px; }
 .ui-list .ui-tile .ui-wish.told { font-weight: 500; color: var(--gs-text); }
 .ui-wish.told button { font-weight: 600; color: var(--md-primary); }
+
+/* CR-0147: the photo of the packed food, on the customer's order */
+.ui-packed { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--gs-raised); }
+.ui-packed img { width: 96px; height: 72px; border-radius: 6px; object-fit: cover; }
+.ui-packed b { display: block; font-size: 17px; font-weight: 700; line-height: 23px; color: var(--gs-text); }
+.ui-packed small { font-size: 15px; line-height: 20px; color: var(--gs-text-muted); }
+[data-theme="night"] .ui-packed { border-color: var(--gs-edge); }

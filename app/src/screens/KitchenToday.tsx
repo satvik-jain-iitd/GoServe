@@ -15,6 +15,9 @@ import { Pair } from "../ui/Pair";
 import { Row, StaffPage, Three } from "../ui/Staff";
 import type { KitchenGateState } from "./KitchenGate";
 import { KitchenLeft, leftWords } from "./KitchenLeft";
+import { readBuy, shoppingOf, type Shopping } from "../lib/shopping";
+import { canHear } from "../lib/voice";
+import { ShoppingPage, VoiceSheet } from "./KitchenAsleep";
 import { KitchenSaid, saidLine } from "./Said";
 
 type Photo = { object: string; state: "waiting" | "used" | "refused" } | null;
@@ -41,6 +44,10 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
   const ahead = useMemo(() => (ai ? dayAhead(ai, k, Object.fromEntries((dishes ?? []).map((d) => [d.id, d.name]))) : null), [ai, k, dishes]);
   const before = day.state === "closed" && gate.outside && beforeOpening(gate.opensAt, now), pots = ai && dishes && day.state === "closed" && !before ? leftRows(ai, dishes) : [];
   const pot = ahead && day.state !== "closed" ? potNow(ahead, now, new Set((dishes ?? []).filter((d) => d.available === false).map((d) => d.id))) : null;
+  // CR-0147, asleep: the shopping list comes with shops, items and a count; asking by voice comes with our installed app.
+  const [shop, setShop] = useState<Shopping | null>(null), [shopping, setShopping] = useState(false), [hears, setHears] = useState(false), [asking, setAsking] = useState(false);
+  useEffect(() => { let on = true; void readBuy(getClient(), k).then((b) => { if (on) setShop(b && shoppingOf(b, k)); }, () => undefined); return () => { on = false; }; }, [k, quarter]);
+  useEffect(() => { let on = true; void canHear().then((x) => { if (on) setHears(x); }, () => undefined); return () => { on = false; }; }, []);
   const line = ahead && day.state === "open" && gate.closesAt ? `Till ${clock(gate.closesAt)}. Busiest from ${ahead.busiest}.` : day.line;
   const send = async (f: File | undefined) => {
     if (!f) return;
@@ -75,6 +82,8 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
           {before && ahead && <Row sign="bell" tone="y" title={`About ${ahead.orders} ${ahead.orders === 1 ? "order" : "orders"} today`} sub={`Busiest from ${ahead.busiest}`} />}
           {pot && <Row sign="flame" tone="y" title={`Start ${pot.dishName} now`} sub={`${pot.portions} ${pot.portions === 1 ? "plate" : "plates"}${pot.forHours ? ` for ${pot.forHours}` : ""}`} />}
           {pots.length > 0 && (ai!.counts.length > 0 ? <Row sign="bowl" tone="g" title={leftWords(ai!.counts)} sub={countedLine(ai!.counts)} onClick={() => setCounting(true)} /> : <Row sign="bowl" tone="y" title="Count what is left" sub="Not counted yet" onClick={() => setCounting(true)} />)}
+          {shop && <Row sign="bag" title="Tomorrow's shopping" sub={shop.shops.length ? `${shop.shops.reduce((n, x) => n + x.lines.length, 0)} things to buy` : "Count the store first"} onClick={() => setShopping(true)} />}
+          {hears && ahead && <Row sign="mic" title="Ask by voice" sub="Agla batch? Kitna baaki?" onClick={() => setAsking(true)} />}
           <Row sign="cam" image={photo ? photoUrl(photo.object) : null} title="Photo of today's food" sub={PHOTO_WORDS[photoState !== "none" ? photoState : photo?.state ?? "none"]} onClick={() => { if (photoState !== "sending") file.current?.click(); }} />
           {held.map((c) => <Row key={c.rider} sign="bill" title={`Cash from ${c.name}`} sub={`${formatRupees(c.paise)} to hand over`} onClick={() => setCash(c)} />)}
           {said && <Row sign="star" title="What customers said" sub={saidLine(said)} onClick={() => setReading(true)} />}
@@ -92,6 +101,8 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
           <Row sign="chat" title="Send feedback" sub="Tell us what does not work" onClick={() => window.dispatchEvent(new Event("gs-feedback"))} />
         </div>
       </StaffPage>
+      {shopping && shop && <ShoppingPage s={shop} onClose={() => setShopping(false)} />}
+      {asking && ahead && <VoiceSheet kitchen={k} menu={(dishes ?? []).map((d) => ({ dishId: d.id, name: d.name }))} pots={ahead.pots} cooked={ai?.sold ?? {}} onClose={() => setAsking(false)} />}
       {counting && ai && <KitchenLeft kitchen={k} day={ai.day} first={pots} onClose={() => setCounting(false)} onSaved={readAi} />}
       {reading && said && <KitchenSaid said={said} now={now} onBack={() => setReading(false)} />}
       {cash && <CashSheet cash={cash} onClose={() => setCash(null)} onTake={async () => { const failed = await takeCash(getClient(), cash.rider, cash.orders.map((o) => o.id), cash.paise); if (!failed) { onCashTaken(cash.orders.map((o) => o.id)); setCash(null); } return failed; }} />}

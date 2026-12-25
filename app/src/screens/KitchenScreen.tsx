@@ -17,6 +17,8 @@ import { DeclineSheet } from "./DeclineSheet";
 import type { KitchenGateState } from "./KitchenGate";
 import { KitchenToday } from "./KitchenToday";
 import { PickupCodeSheet } from "./PickupCodeSheet";
+import { packOn } from "../lib/packPhoto";
+import { PackSheet } from "./KitchenAsleep";
 
 type Tab = "new" | "cooking" | "kitchen";
 type Props = {
@@ -59,11 +61,15 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
   const waiting = fresh.length > 0;
   useEffect(() => (staff && waiting ? startRing(ringOnce) : undefined), [staff, waiting]);
 
+  // CR-0147, asleep: the photo of the packed food is asked for only where customers often say Wrong or missing. Ready is saved first.
+  const [packs, setPacks] = useState(false), [packing, setPacking] = useState<Order | null>(null), hour = Math.floor(now / 3_600_000), kid = gate?.kitchenId;
+  useEffect(() => { if (!kid) return; let on = true; void packOn(getClient(), kid).catch(() => false).then((x) => { if (on) setPacks(x); }); return () => { on = false; }; }, [kid, hour]);
   const step = async (o: Order) => {
     const next = nextStep(o.status);
     if (!next) return;
     setFailed(null);
     const no = await onStep(o, next.to);
+    if (!no && next.to === "ready" && packs) setPacking(o);
     if (no) setFailed({ id: o.id, line: TRY_AGAIN.has(no.code) ? `Could not save. Tap ${next.label} again.` : no.message });
   };
   const slip = (o: Order & { ready_by?: string | null; accepted_at?: string | null }) => {
@@ -119,6 +125,7 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
       {cannot && <div className="ks-foot"><Pair parts={[{ icon: "retry", word: "Try again", kind: "main", onClick: () => gate!.retry() }]} /></div>}
       <Tabs current={tab} tabs={[{ key: "new", label: "New", icon: "new", badge: fresh.length }, { key: "cooking", label: "Cooking", icon: "cooking" }, { key: "kitchen", label: "Today", icon: "kitchen" }]} onPick={setTab} />
       {saying && <DeclineSheet order={saying} onDecline={(code, dishes, words) => onDecline(saying, code, dishes, words)} onClose={() => setSaying(null)} />}
+      {packing && kid && <PackSheet key={packing.id} kitchen={kid} order={packing.id} no={no4(packing.id)} ticket={packing.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(", ")} onClose={() => setPacking(null)} />}
       {coding && <PickupCodeSheet orderId={coding.id} no={no4(coding.id)} ticket={coding.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} rider={riderCalled(riders, coding.rider_id)} phone={riders.find((x) => x.user_id === coding.rider_id)?.phone ?? null} onHandedOver={() => onCodeHandedOver?.(coding)} onClose={closeCoding} />}
     </>
   );

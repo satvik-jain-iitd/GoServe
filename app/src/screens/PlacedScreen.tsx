@@ -19,6 +19,8 @@ import { BackChevron } from "./BillScreen";
 import { CancelSheet } from "./CancelSheet";
 import { riderShortName } from "../lib/riderName";
 import { useDeliveryCode } from "../lib/deliveryCode";
+import { getClient } from "../lib/supabase";
+import { myPack, type Packed } from "../lib/packPhoto";
 import { agoText, lastSeenText, riderLink, type Point } from "../lib/riderMap";
 import { useNowOnline } from "../lib/useNowOnline";
 import type { LatLng } from "../lib/riderTrack";
@@ -81,6 +83,9 @@ const STAMP: Record<string, string> = { placed: "placed", accepted: "accepted", 
 
 export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedAt, lines, kitchenName, headWait, kitchenPhone, address, error, onMenu, onBack, backLabel, cancelledAt, supportPhone, onCancel, cancelling, rider, onCall, pay, track, atDoor, times, declined, eta, hadRider, dishes, fssai, onAgain }: Props) {
   const dropCode = useDeliveryCode(order.id, status);   // story 1668: null unless the server answers a code
+  // CR-0147, asleep: the kitchen's photo of the packed food. It is taken just after Ready, so it is looked for again a minute and a half later.
+  const [packed, setPacked] = useState<Packed | null>(null), onWay = status === "ready" || status === "out_for_delivery";
+  useEffect(() => { setPacked(null); if (!onWay) return; let on = true; const look = () => void myPack(getClient(), order.id).then((x) => { if (on && x) setPacked(x); }, () => undefined), again = setTimeout(look, 90_000); look(); return () => { on = false; clearTimeout(again); }; }, [order.id, onWay]);
   const riderPhone = (status === "out_for_delivery" ? track?.phone ?? rider?.phone : status === "ready" ? rider?.phone : null) || null;   // the track exists only on the way; the rider card is there from ready
   const [askCancel, setAskCancel] = useState(false), [choosing, setChoosing] = useState(false);   // story #1227: the cancel sheet. CR-0075: the sheet with the ways to pay
   const wasCancelling = useRef(false);
@@ -154,6 +159,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
               <span className="mono ui-dropcode-digits">{dropCode}</span>
             </section>
           )}
+          {packed && (status === "ready" || status === "out_for_delivery") && <section className="ui-packed" aria-label="Your food, packed"><img src={packed.url} alt="" onError={() => setPacked(null)} /><span><b>Your food, packed</b><small>Photo from the kitchen, {agoText(packed.at, now)}</small></span></section>}
           {riderName && (status === "ready" || status === "out_for_delivery") && <RiderCardRow name={riderShortName(riderName)} track={onMap} />}
           {!cancelled && !delivered && <Timeline rows={3} steps={steps.map((x) => (atDoor && x.status === "out_for_delivery" ? "Rider at your door" : STEP_WORDS[x.status] ?? x.label))} current={steps.findIndex((x) => x.state === "current")} label="Order progress"
             right={steps.map((x) => (x.state === "current" ? "Now" : x.state !== "todo" && times?.[x.status] ? clock12(new Date(times[x.status])) : null))} />}   {/* story 1324 (PL6, PL4): three rows; story 1675: none on a delivered order, the stamp says it */}

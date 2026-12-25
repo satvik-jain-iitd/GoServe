@@ -251,5 +251,57 @@ class Seats(unittest.TestCase):
             run(ask(COOK, f"admin_seats_v1('{K}')"))
 
 
+@unittest.skipUnless(ON, "the AI part is not on this database")
+class Asleep(unittest.TestCase):
+    """CR-0147: the photo of the packed food and tomorrow's shopping."""
+    ON_ = lambda self, who=COOK: ask(who, f"kitchen_pack_on_v1('{K}')")
+    PATH = f"pack/{K}/2026-12-25/{O}-a1.jpg"
+    SAY = lambda self, path, who=COOK, o=O: ask(who, f"pack_say_v1('{o}', {repr(path) if path else 'null'}, 1600, 200000)")
+    MINE = lambda self, who=CUST: ask(who, f"my_pack_photo_v1('{O}')")
+
+    def crowd(self, n, bad):
+        return [f"insert into orders (id, kitchen_id, session_id, client_order_key, items, total_paise, address, pin_code, status) select ('00000000-0000-0000-0000-0000000d' || lpad(i::text, 4, '0'))::uuid, '{K}', 'x', 'm' || i, '[]', 100, 'x', '119999', 'delivered' from generate_series(1, {n}) i",
+                f"insert into order_words (order_id, about, reasons) select ('00000000-0000-0000-0000-0000000d' || lpad(i::text, 4, '0'))::uuid, 'food', array['missing'] from generate_series(1, {bad}) i"]
+
+    def test_the_photo_step_sleeps_until_things_are_often_missing_and_the_admin_comes_first(self):
+        mode = lambda m: ask(ADM, f"set_pack_photo_mode_v1('{K}', '{m}', null)")
+        self.assertEqual([run(x, self.ON_())["rs"][-1] for x in ([], self.crowd(20, 4), self.crowd(20, 5), self.crowd(120, 5))], [False, False, True, False])
+        self.assertEqual((run(self.crowd(20, 5), mode("off"), self.ON_())["rs"][-1], run(mode("ask"), self.ON_())["rs"][-1], run(mode("ask"), self.ON_(CUST))["rs"][-1]), (False, True, False))
+
+    def test_only_its_own_customer_sees_it_and_only_on_the_way(self):
+        made = [order(), go("accepted", "preparing", "ready")]
+        r = run(made, self.SAY(self.PATH), self.MINE(), self.MINE(OTHER))["rs"]
+        self.assertEqual((r[0], r[1]["path"], r[2] if len(r) > 2 else None), ({"ok": True}, self.PATH, None))
+        r = run(made, self.SAY(self.PATH), go("out_for_delivery", "delivered"), self.MINE())["rs"]
+        self.assertEqual(r[1:], [None])
+
+    def test_a_skip_is_a_line_without_a_photo_and_never_takes_one_away(self):
+        n = "(select jsonb_agg(jsonb_build_array(skipped, path is null)) from order_photos) as n"
+        made = [order(), go("accepted", "preparing")]
+        self.assertEqual(run(made, self.SAY(None), final=n)["n"], [[True, True]])
+        self.assertEqual(run(made, self.SAY(None), self.SAY(self.PATH), self.SAY(None), final=n)["n"], [[False, False]])
+
+    def test_a_stranger_a_wrong_path_and_a_finished_order_are_refused(self):
+        made = [order(), go("accepted", "preparing", "ready")]
+        r = run(made, self.SAY(self.PATH, CUST), self.SAY("pack/x/y.jpg"), self.SAY(self.PATH.replace(O, O2)), go("out_for_delivery"), self.SAY(self.PATH))["rs"]
+        self.assertEqual([x["error"] for x in r], ["not_allowed", "bad_path", "bad_path", "too_late"])
+
+    def test_the_file_is_given_up_when_its_line_goes(self):
+        gone = "(select jsonb_agg(name) from photo_leavings) as n"
+        made = ["delete from photo_leavings", order(), go("accepted", "preparing", "ready"), self.SAY(self.PATH)]
+        self.assertEqual(run(made, "update order_photos set taken_at = now() - interval '31 days'", "select ai_pack_prune()", final=gone)["n"], [self.PATH])
+        self.assertIsNone(run(made, "select ai_pack_prune()", final=gone)["n"])
+
+    def test_the_shopping_sleeps_without_shops_and_a_count_and_is_the_kitchens_own(self):
+        buy = lambda who=COOK: ask(who, f"kitchen_buy_v1('{K}')")
+        shop = [f"insert into kitchen_vendors (id, kitchen_id, name, typed_by) values ('{O}', '{K}', 'Sharma Kirana', '{COOK}')", f"insert into kitchen_items (kitchen_id, item, unit, pack_amount, usual_vendor_id, typed_by) values ('{K}', 'Rice', 'kg', 1, '{O}', '{COOK}')"]
+        count = f"insert into kitchen_stock_counts (kitchen_id, item, amount, unit, counted_at, typed_by) values ('{K}', 'Rice', 2, 'kg', now(), '{COOK}')"
+        self.assertEqual([run(x, buy())["rs"][-1] for x in ([], shop, count)], [None, None, None])
+        r = run(shop, count, f"insert into kitchen_purchases (kitchen_id, vendor_id, item, amount, unit, paid_paise, bought_at, typed_by) values ('{K}', '{O}', 'Rice', 5, 'kg', 30000, now() - interval '1 day', '{COOK}')", order(), AT(6, 13, O), buy())["rs"][0]
+        self.assertEqual((r["items"], len(r["counts"]), r["buys"][0]["vendor"], list(r["orders"].values())), ([{"item": "Rice", "unit": "kg", "pack": 1, "vendor": "Sharma Kirana"}], 1, "Sharma Kirana", [1]))
+        with self.assertRaisesRegex(Exception, "not_staff"):
+            run(shop, count, buy(CUST))
+
+
 if __name__ == "__main__":
     unittest.main()

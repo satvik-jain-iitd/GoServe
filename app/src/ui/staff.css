@@ -261,3 +261,12 @@ button.ks-tick { cursor: pointer; }
 .ks-pot .ks-list { margin-top: 10px; }
 .ks-pot .ks-row { grid-template-columns: 1fr auto; }
 .ks-pot .ui-say-grid { margin-top: 16px; }
+
+/* CR-0147: packed food, shopping, voice */
+.ks-shot { display: block; width: 100%; height: 190px; margin: 12px 0 2px; border-radius: 10px; object-fit: cover; }
+.ks-shop { display: contents; }
+.ks-mic { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; margin: 6px auto 14px; border-radius: 50%; background: #ffde59; color: #263528; }
+.ks-heard { margin: 0 0 6px; text-align: center; }
+.ks-heard small { display: block; font-size: 15px; line-height: 20px; color: var(--gs-text-muted); }
+.ks-heard b { display: block; font-size: 22px; font-weight: 800; line-height: 29px; }
+.ks-shop .ks-row { grid-template-columns: 1fr auto; }

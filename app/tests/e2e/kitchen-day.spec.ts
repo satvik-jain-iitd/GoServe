@@ -160,3 +160,15 @@ for (const theme of ["day", "night"] as const) test(`KD28 every part can be read
   await scan(); await page.getByRole("button", { name: "Decline 7c41" }).click(); await page.getByRole("button", { name: "A dish is sold out" }).click(); await page.getByRole("button", { name: "Veg thali" }).click(); await scan(); await page.keyboard.press("Escape");
   await tab(page, "Cooking"); await scan(); await page.getByRole("button", { name: "Enter his code 7c3d" }).click(); await scan(); await page.keyboard.press("Escape"); await tab(page, "Today"); await scan(); await page.getByRole("button", { name: /What customers said/ }).click(); await scan();
 });
+
+// CR-0147, the photo of the packed food: asleep unless the server says so, and never before Ready.
+const PACK = O("7c3e02cc", "preparing", 11, [it("Veg thali")]), readyReply = { status: 200, body: { ok: true, order: { ...PACK, status: "ready", updated_at: at(1) } } }, packSheet = (page: Page) => page.getByRole("dialog", { name: "Photo of the packed food" });
+const pack = async (context: BrowserContext, page: Page, on: boolean) => { const net = await open(context, page, [PACK], (n) => { n.state.answers.kitchen_pack_on_v1 = on; n.state.answers.pack_say_v1 = { ok: true }; n.state.reply = readyReply; }); await tab(page, "Cooking"); await page.getByRole("button", { name: "Ready 7c3e" }).click(); await expect.poll(() => net.calls.status.length).toBe(1); return net; };
+test("KD-P1 asleep: Ready asks for no photo", async ({ context, page }) => { const net = await pack(context, page, false); await page.waitForTimeout(500); await expect(packSheet(page)).toHaveCount(0); expect(sent(net, "pack_say_v1")).toEqual([]); });
+test("KD-P2 awake: Ready is saved first; a photo that does not go says so and Skip still works; the one that goes is kept under its order", async ({ context, page }) => {
+  const net = await pack(context, page, true); await expect(packSheet(page)).toBeVisible();
+  net.state.answers.pack_say_v1 = "down"; const take = () => page.getByLabel("Photo of the packed food", { exact: true }).last().setInputFiles("public/food/tray.webp");
+  await take(); await expect(packSheet(page).getByRole("alert")).toHaveText("The photo did not go. Take it again, or skip."); net.state.answers.pack_say_v1 = { ok: true };
+  await take(); await expect(packSheet(page)).toHaveCount(0); expect(net.calls.uploads.filter((u: string) => /\/object\/pack\/pack\/k-1\/2026-\d\d-\d\d\/7c3e02cc-/.test(u)).length).toBe(2); expect(sent(net, "pack_say_v1").at(-1)).toMatchObject({ p_order: PACK.id, p_path: expect.stringMatching(/^pack\/k-1\//) });
+});
+test("KD-P3 Skip leaves a line without a photo", async ({ context, page }) => { const net = await pack(context, page, true); await packSheet(page).getByRole("button", { name: "Skip" }).click(); await expect(packSheet(page)).toHaveCount(0); await expect.poll(() => sent(net, "pack_say_v1")).toEqual([{ p_order: PACK.id, p_path: null, p_width: null, p_bytes: null }]); });
