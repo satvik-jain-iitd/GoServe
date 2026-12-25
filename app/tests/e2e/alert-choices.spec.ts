@@ -17,7 +17,7 @@ async function alerts(context: BrowserContext, perm: "default" | "granted", says
   }, [perm, says] as const);
 }
 const soldOut = (net: Net) => { const m = net.state.menu as { id: string; name: string; available?: boolean }[]; m[0].available = false; return m[0]; };
-const back = (page: Page) => page.getByRole("button", { name: /^Tell me when .* is back$/ });
+const back = (page: Page) => page.getByRole("button", { name: /^Tell me when it is back: / });
 
 test("customer: one tap on a sold-out dish allows alerts, asks the server for this dish, and can be taken back", async ({ context, page }) => {
   await alerts(context, "default"); const net = await setup(context, page), dish = soldOut(net);

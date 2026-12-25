@@ -8,6 +8,7 @@ const dir = resolve(import.meta.dirname, "../e2e/locked");
 const BUILT = /^(an-|v3-|mm-0(0|1|2)|so-02|zp-01|zp-02|zp-03[0-3]|ph-c-(002|food|foot)|ai-c-(why|cancel|feedback|love|photo|you|data)|kd-|mm-04|mm-05[01]|ai-k-said|ph-k-veg|rd-|ph-r-loc|ad-|mm-054|mm-055|mm-056|mm-068|so-058l|so-074|ai-a-(settings|orders|said|photo|back|call|numbers)|nt-|ph-(k|r)-set)/;   // stages 2 to 8: from the opening to what is asked after the meal, the kitchen, the rider, the admin, the alerts
 const REASON: [RegExp, string][] = [
   [/^an-/, "stills of the opening film; tests/unit/start.test.ts holds its numbers"],
+  [/^zp-013f/, "sold out without Tell me when it is back; the later drawings nt-032-dish and nt-032-told take its place (CR-0174)"],
   [/^nt-icons/, "the four small signs: tests/unit/badges.test.ts holds them against the app icons"],
   [/^nt-(001|002|011|014|017|018)/, "drawn by the phone itself: the Android parts of the apps, and their own tests, come with the shells"],
   [/^nt-(003|004)|-ios/, "drawn by the iPhone: the native app"],

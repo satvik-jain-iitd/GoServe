@@ -37,7 +37,7 @@ export function SetUpPhone({ app, first, onLater, onRing, onGo }: { app: StaffAp
         <div className="ks-list">
           {PARTS[app].filter((p) => p in set).map((p) => {
             const [sign, title, sub] = ROWS[app][p]!;
-            return <Row key={p} sign={sign} title={title} sub={sub} right={set[p] ? <span className="ks-ok" role="img" aria-label="Set already"><Sign name="check" size={20} stroke={2.6} /></span>
+            return <Row key={p} sign={sign} title={title} sub={sub} right={set[p] ? <span className="ks-done" role="img" aria-label="Set already"><Sign name="check" size={20} stroke={2.6} /></span>
               : <button type="button" className="ks-set" aria-label={`Set: ${title}`} onClick={() => void openPart(p).then(read)}>Set</button>} />;
           })}
         </div>

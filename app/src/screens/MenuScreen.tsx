@@ -163,7 +163,7 @@ export function MenuScreen(p: Props) {
                     <p className="ui-price">{formatRupees(d.price_paise)}</p>
                     {d.available === false && p.onWish && (p.wishes?.includes(d.id)
                       ? <p className="ui-wish told" role="status"><span>We will tell you.</span><button type="button" aria-label={`Remove: do not tell me about ${d.name}`} onClick={() => p.onWish!(d.id, false)}>Remove</button></p>
-                      : <p className="ui-wish"><Bell /><button type="button" aria-label={`Tell me when ${d.name} is back`} onClick={() => p.onWish!(d.id, true)}>Tell me when it is back</button></p>)}
+                      : <p className="ui-wish"><Bell /><button type="button" aria-label={`Tell me when it is back: ${d.name}`} onClick={() => p.onWish!(d.id, true)}>Tell me when it is back</button></p>)}
                     {p.wishError?.id === d.id && <p role="alert" className="ui-field-error">{p.wishError.line}</p>}
                   </div>
                   {control(d)}

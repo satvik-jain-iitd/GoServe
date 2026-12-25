@@ -22,7 +22,6 @@ for (const name of ["v3-m-two-d", "v3-m-two-n"]) test(`${name}: two added, scrol
   await page.locator(".ui-scroll").evaluate((e) => { e.scrollTop = 430; }); await page.waitForTimeout(500); await locked(page, name, { known: [...PICS, /0,752 412×98/, /354,737 38×/, /icon missing: 28,143/] });
 });
 for (const [name, words] of [["zp-013d-d", "chawal"], ["zp-013e-d", "pizza"]]) test(`${name}: search for ${words}`, async ({ context, page }) => { await open(context, page, name); await here(page); await page.getByRole("searchbox", { name: "Search dishes" }).fill(words); await page.waitForTimeout(400); await locked(page, name, { blur: true, known: PICS }); });
-test("zp-013f-d: sold out", async ({ context, page }) => { await open(context, page, "zp-013f-d", (n) => { n.state.menu = MENU12.map((d) => (d.id === "d1" ? { ...d, available: false } : { ...d })); }); await here(page); await locked(page, "zp-013f-d", { known: PICS }); });
 for (const name of ["zp-013g-d", "zp-013g-n"]) test(`${name}: the kitchen is closed`, async ({ context, page }) => { await open(context, page, name, (n) => { n.state.kitchens = (n.state.kitchens as object[]).map((k) => ({ ...k, open: false })); }); await here(page); await locked(page, name, { known: [...PICS, /“(Delivery|History|Kadhi chawal details)”/, /0,850 412×65/, /icon extra: \d+,857 24×24/, /box extra: 252,/], below: 700 });
   expect(Math.abs((await page.getByRole("heading", { name: "Mains" }).boundingBox())!.y - 286)).toBeLessThanOrEqual(4);   // read from the picture: this drawing's measurements hold only its lower part
 });

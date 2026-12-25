@@ -9,7 +9,7 @@ test("sold out, asked for, back again: told once and only who asked; the cook he
   db(`update menu_items set available = false where kitchen_id = '${KITCHEN}' and name = 'Aloo Paratha'`);
   const c = await customer(browser), other = await customer(browser, "9876500008");
 
-  await c.page.getByRole("button", { name: "Tell me when Aloo Paratha is back" }).click();
+  await c.page.getByRole("button", { name: "Tell me when it is back: Aloo Paratha" }).click();
   await expect(c.page.getByText("We will tell you.")).toBeVisible();
   await until(() => db("select 1 as x from notice_wishes"), (r) => r.length === 1, "the wish is kept");
   db("update notice_wishes set created_at = created_at - interval '1 hour'");   // a dish that went off for a moment tells nobody: the wish must be ten minutes old
