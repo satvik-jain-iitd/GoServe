@@ -6,6 +6,7 @@ import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { shortId, statusLabel, trackerSteps } from "../lib/kitchen";
 import { etaView, holdView, type Eta } from "../lib/eta";
+import { myLater } from "../lib/later";
 import type { OrderBill, PlacedOrder } from "../lib/orders";
 import type { RiderCard } from "../lib/supabase";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -94,7 +95,9 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const { now, online } = useNowOnline();
   const lastShown = useRef<{ id: string; min?: number }>({ id: order.id });   // item 33b: the last minute shown for this order
   if (lastShown.current.id !== order.id) lastShown.current = { id: order.id };
-  const view = holdView(etaView(eta, now, status), lastShown.current.min, status);
+  const [asked, setAsked] = useState(false);   // CR-0147, part 7: he asked for a later time; until the food is ready the line under the minutes says so
+  useEffect(() => { let on = true; void myLater(getClient(), order.id).then((x) => { if (on) setAsked(!!x); }, () => undefined); return () => { on = false; }; }, [order.id]);
+  const timed = holdView(etaView(eta, now, status), lastShown.current.min, status), view = asked && timed.kind === "time" && timed.line === "On time" && ["placed", "accepted", "preparing"].includes(status) ? { ...timed, line: "As you asked" } : timed, fine = view.kind === "time" && (view.line === "On time" || view.line === "As you asked");
   if (view.kind === "time") lastShown.current.min = view.min;
   const placed = new Date(placedAt);
   const delivered = status === "delivered";
@@ -137,7 +140,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
             <div className="ui-slip-head"><span>{headWait ? "" : kitchenName}</span><span>{`No. ${shortId(order.id)}`}</span></div>
             <div className="ui-slip-stamp"><span className={`ui-stamp ${STAMP[status] ?? "placed"}`}>{declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
             {unpaid && <p className="ui-clock ui-eta-by" role="status">{unpaid.state === "failed" ? "Not paid yet" : "Waiting for payment"}</p>}
-            {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={view.line === "On time" ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{view.line !== "On time" && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
+            {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={fine ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{!fine && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
             {!unpaid && !cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
             {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b> · {dayMonth}</p>}
             {delivered && confirmedAt && <p className="ui-clock">At your door <b>{clock12(new Date(confirmedAt))}</b> · {dayMonth}</p>}

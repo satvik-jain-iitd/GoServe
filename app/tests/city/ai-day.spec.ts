@@ -1,6 +1,6 @@
 // Stage 9: what the four apps learn from each other on one day, on the real local server: the guess of the day, the orders we could not take, why one ended, what was left, and where to open next.
 import { expect, test } from "@playwright/test";
-import { ask, clean, customer, db, edge, fair, guest, KITCHEN, orders, phone, picture, placeByCall, staff, statusOf, told, until } from "./world";
+import { ask, atHisDoor, clean, customer, db, edge, fair, guest, KITCHEN, orders, phone, picture, placeByCall, staff, statusOf, told, until } from "./world";
 
 const NOIDA = { latitude: 28.6208, longitude: 77.3639 };
 test("four weeks tell the kitchen its evening; who we could not serve stands on the owner's map, and hears from us the day a kitchen reaches him", async ({ browser }) => {
@@ -113,4 +113,37 @@ test("the kitchen writes down what it buys, counts its store, buys, and the list
   expect(JSON.stringify(await ask(stranger, "kitchen_buy_v1", { p_kitchen: KITCHEN }))).not.toContain("Rice");
   expect((await ask(stranger, "kitchen_item_save_v1", { p_kitchen: KITCHEN, p_item: "x", p_unit: "kg", p_pack: 1, p_shop: "x" })).ok).toBe(false);
   db("truncate kitchen_purchases, kitchen_stock_counts, kitchen_items, kitchen_vendors"); await fair();
+});
+
+test("a busy kitchen offers a later half hour: the order is held for that time, the cook reads when to start, the customer reads the minutes he asked for", async ({ browser }) => {
+  const india = (Date.now() / 60_000 + 330) % 1440;
+  test.skip(india > 22 * 60 + 25 || india < 5, "no later half hour is left before midnight in India");
+  test.setTimeout(240_000); clean(); await edge.set({ reset: true });
+  const cook = await staff("Sunita", "kitchen"), stranger = await guest("Meera"); db(`update kitchens set open = true, opens_at = null, closes_at = null, busy_until = null where id = '${KITCHEN}'`);
+  const k = await phone(browser, "kitchen", { who: cook }), c = await customer(browser);
+  // A calm kitchen: the bill offers nothing.
+  await c.page.getByRole("button", { name: "Add Dal Makhani" }).click(); await c.page.getByRole("button", { name: /View bill/ }).click(); await expect(c.page.getByRole("heading", { name: "Your bill" })).toBeVisible();
+  await c.page.waitForTimeout(1500); await expect(c.page.getByText("The kitchen is busy right now")).toHaveCount(0);
+  // The cook taps Busy. The bill, opened again, offers now with 15 minutes more, or a later half hour.
+  await k.page.getByRole("button", { name: "Today", exact: true }).click(); await k.page.getByRole("button", { name: "Busy", exact: true }).click();
+  await until(() => db<{ b: boolean }>(`select busy_until > now() as b from kitchens where id = '${KITCHEN}'`), (r) => r[0]?.b === true, "the kitchen is busy");
+  await c.page.getByRole("button", { name: "Back" }).first().click(); await c.page.getByRole("button", { name: /View bill/ }).click();
+  await expect(c.page.getByRole("button", { name: "Now, 60 min" })).toHaveAttribute("aria-pressed", "true");
+  await atHisDoor(c); await c.page.getByRole("button", { name: /^In about / }).click(); await c.page.getByRole("button", { name: /Place order/ }).click(); await expect(c.page.getByRole("heading", { name: "Order placed" })).toBeVisible();
+  const o = db<{ id: string; ahead: number; promise: number; ready: boolean }>("select id, round(extract(epoch from deliver_from - now()) / 60) as ahead, round(extract(epoch from promised_at - deliver_from) / 60) as promise, ready_by <= deliver_from as ready from orders order by created_at desc limit 1")[0];
+  expect([o.ahead >= 30 && o.ahead <= 90, o.promise, o.ready]).toEqual([true, 30, true]);
+  expect(db("select chose ->> 'shown' as shown, outcome ->> 'answer' as answer from decision_lines where kind = 'nudge'")).toEqual([{ shown: "true", answer: "took_later" }]);
+  // The cook hears of it at once, reads for when it is, and when to start.
+  await k.page.locator(".ui-tabs").getByRole("button", { name: /^New/ }).click(); const slip = k.page.getByRole("region", { name: /^Order / });
+  await expect(slip.getByText(/^For \d+:\d\d (am|pm)$/)).toBeVisible(); await expect(slip.getByText(/^Start at \d+:\d\d (am|pm)\. The rider comes then\.$/)).toBeVisible();
+  await k.page.getByRole("button", { name: /^Accept/ }).click(); await until(() => [statusOf(o.id)], (r) => r[0] === "accepted", "accepted");
+  // The customer reads the minutes to his time, not the minutes of an order for now.
+  await expect(c.page.getByText("As you asked")).toBeVisible();
+  const eta = db<{ eta_lo_min: number; eta_late: boolean }>(`select eta_lo_min, eta_late from order_tracking where order_id = '${o.id}'`)[0];
+  expect([eta.eta_lo_min >= 28, eta.eta_late]).toEqual([true, false]);
+  await picture("An order for later", [c, k]);
+  // No rider is looked for before the food is ready; then, as for every order.
+  expect(db(`select rider_id from orders where id = '${o.id}'`)).toEqual([{ rider_id: null }]);
+  expect(await ask(stranger, "my_later_v1", { p_order: o.id })).toBeNull();
+  db(`update kitchens set busy_until = null, opens_at = '00:00', closes_at = '23:59' where id = '${KITCHEN}'`); await fair();
 });

@@ -103,3 +103,11 @@ for (const [n, dishes, gone, answers] of [["a", { "Veg thali": 1, "Rajma chawal"
     await locked(page, name, { alias: { ...pin.alias, "Place order": "Place order ›" }, known: v === "s" ? [...PHOTO, /box (missing|extra): (20,116 320|39,371 103)×/] : PHOTO });   // on a short phone the drawing laid the question over the receipt; here the receipt ends above it and scrolls
   });
 }
+
+// CR-0147, part 7: a busy kitchen offers a later half hour. Asleep until the server answers; woken here. The drawing shows it after the tap on the later one.
+const BUSY = { now: NINE.toISOString(), state: "slow", waiting: 5, riders: 2, hours: { open: true, active: true, opensAt: null, closesAt: null }, booked: {}, nowMin: 45 };
+for (const v of ["d", "n"]) test(`ai-c-later-${v}: now, or in about an hour`, async ({ context, page }) => {
+  await bill(context, page, `ai-c-later-${v}`, { dishes: { "Rajma chawal": 1 }, known: true, change: (n) => { n.state.answers.later_offer_v1 = { ...BUSY, now: new Date(NINE.getTime() + 5 * 60_000).toISOString() }; } });
+  await page.getByRole("button", { name: /^In about 1 hour/ }).click(); await still(page);
+  await locked(page, `ai-c-later-${v}`, { ...pin, known: [...ROW, /button extra: “(Now, 45 min|In about 1 hour)”/] });   // the drawing painted the two answers
+});

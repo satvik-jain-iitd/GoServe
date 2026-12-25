@@ -57,6 +57,7 @@ import { MenuScreen } from "./screens/MenuScreen";
 import { BillScreen, CONFIRM_PLACE_LINE } from "./screens/BillScreen";
 import { OFFERS_ON } from "./lib/quote";
 import { watchMenu } from "./lib/liveMenu";
+import { keepAnswer, keepOffer, laterOf, readOffer, type Later } from "./lib/later";
 import { placeDeps, placeOrderV2, PriceChanged, renewSession } from "./lib/ordersV2";
 import { useOffers } from "./lib/useOffers";
 import { useLoadedFee } from "./lib/feeLoaded";
@@ -156,6 +157,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     screenStep(step, stepped, was === "bill" && step === "placed");   // a placed order: Back from the tracker shows the menu, never the bill again
   }, [step]);
   const [cart, setCart] = useState<Cart>(draft0?.cart ?? {});
+  const [later, setLater] = useState<Later | null>(null), [forLater, setForLater] = useState(false);   // CR-0147, part 7: a busy kitchen offers a later half hour on the bill; the customer chooses
   const [note, setNote] = useState("");   // story #935: the note for the kitchen is for this order only, never kept
   const [name, setName] = useState(draft0?.name ?? "");
   const [phone, setPhone] = useState(draft0?.phone ?? "");
@@ -506,6 +508,20 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // so a saved kitchen (D15, #242) shows its menu before the kitchens read answers.
   useEffect(() => { if (menu?.fromCache) capture("error_shown", { line_key: menu.slow ? "menu_slow" : "menu_offline" }); }, [menu?.fromCache, menu?.slow]);   // story #930: how often the banner shows
   const areaKitchenId = area?.kind === "ok" ? area.kitchen.id : area?.kind === "closed" ? area.id : null;
+  // CR-0147, part 7: asked when the bill opens and every 5 minutes while it stands (a half hour does not wait). A choice for a time that is gone falls back to now.
+  const offered = useRef<string | null>(null), [offerTick, setOfferTick] = useState(0);
+  useEffect(() => {
+    if (lock !== "customer" || step !== "bill" || area?.kind !== "ok" || !areaKitchenId) { setLater(null); setForLater(false); return; }
+    let on = true;
+    const read = () => void readOffer(getClient(), areaKitchenId).then((a) => {
+      if (!on) return;
+      const l = a && laterOf(a, areaKitchenId);
+      setLater((was) => { if (was?.from !== l?.from) setForLater(false); return l && was?.from === l.from ? { ...l, line: was.line } : l ?? null; });
+      if (l?.line && offered.current !== `${areaKitchenId}:${l.from}`) { offered.current = `${areaKitchenId}:${l.from}`; keepOffer(getClient(), l.line); }
+    }, () => undefined);
+    read(); const t = window.setInterval(read, 300_000);
+    return () => { on = false; window.clearInterval(t); };
+  }, [lock, step, area?.kind, areaKitchenId, offerTick]);
   useEffect(() => {
     if (lock !== "customer" || !areaKitchenId) return;
     let alive = true;
@@ -1218,11 +1234,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       }
       const kitchenId = areaKitchenId ?? (lock ? null : await demoKitchenId());   // the demo console has no area step: it orders from the first open kitchen
       if (!kitchenId) throw new Error("Choose where the food goes first.");   // story #940: the order is placed for a kitchen by POST /orders, as the signed-in user
-      const { order } = await placeOrderV2({ kitchenId, pin: pin ?? where?.pin ?? "", items, address: address.trim(), key, expectedPaise: total, feeAsOf: loadedFee.fee?.as_of ?? null, code: offers.code, none: offers.none, drop, instructions: note, method: way && isOnline(way) ? "online" : "cod", landmark: where?.landmark ?? "" }, placeDeps(async () => {   // story 1580: after a 401 the sign-in is renewed once. A new guest has no profile row: save the phone and name again under the new id before the retry
+      const { order } = await placeOrderV2({ kitchenId, pin: pin ?? where?.pin ?? "", items, address: address.trim(), key, expectedPaise: total, feeAsOf: loadedFee.fee?.as_of ?? null, code: offers.code, none: offers.none, drop, instructions: note, method: way && isOnline(way) ? "online" : "cod", landmark: where?.landmark ?? "", deliverFrom: later && forLater ? later.from : null }, placeDeps(async () => {   // story 1580: after a 401 the sign-in is renewed once. A new guest has no profile row: save the phone and name again under the new id before the retry
         const r = await renewSession(lock === "customer");
         return r === "same" || (r === "guest" && lock === "customer" && await saveProfile(getClient(), await ensureCustomerSession(), { name: name.trim() || signInName, phone, address, pin }));
       }, lock === "customer"));
       if (lock === "customer") setSavedPhone(phone);   // story 1417: the next bill shows this phone on one line; not before the order stands, so nothing on this bill moves while it is sent
+      if (later?.line) keepAnswer(getClient(), later.line, order.id, forLater);
+      setLater(null); setForLater(false);
       setPlaced(order);
       capture("order_placed", { items_count: lines.length, phone_to_address_m: farM === null ? null : Math.round(farM) });   // story #1056, rule 10: how often the phone is far from the chosen address at an order
       setPlacedLines(offers.quote?.lines?.length ? offers.quote.lines.map((l) => ({ name: l.name, qty: l.qty, paise: l.line_paise })) : lines.map((l) => ({ name: l.dish.name, qty: l.qty, paise: l.line_paise })));
@@ -1244,6 +1262,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (e instanceof PlaceError && e.code === "sold_out") {   // CR-0101: the bill asks about it, so no second line says it. Only when the bill has nothing to ask does the line stand there: a tap is never without an answer
         setLiveTick((n) => n + 1); offers.ask((q) => { if (!q?.sold_out?.some((x) => x.answer === null)) setError(e.message); }); return;
       }
+      if (e instanceof PlaceError && e.code === "slot_not_open") { setForLater(false); setOfferTick((n) => n + 1); }   // the half hour filled up or went by: the bill asks again
       if (e instanceof PlaceError && e.code === "way_closed") { setWayPick(null); readWays(); }   // CR-0076: the line says so, and the sheet shows what is left
       if (e instanceof PriceChanged) { offers.replace(e.quote); loadedFee.reload(); }   // story 1775: the fee the app loaded is too old (12 hours) or changed: read it again, the next call carries the new time
          // the Bill shows the new To pay; nothing is ordered until the customer taps again
@@ -1427,7 +1446,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
         {menu && step === "bill" && (
           <BillScreen bill={bill} total={total} quote={offers.quote} failure={offers.failure} onRetry={offers.retry} menu={menu.dishes} onAnswer={answer} onPickAnother={(id) => { answer(id, "out"); setStep("menu"); }}
             loading={offers.loading || (lock === "customer" && !loadedFee.settled && orderItems.length > 0 && area?.kind === "ok" && !!pin)} kitchenName={kitchenName} pin={pin}
-            under={moved ? kitchenChangedBill(bill.rows.some((l) => l.was !== undefined)) : null} note={note} onNote={setNote} offers={OFFERS_ON && offers.quote && (offers.quote.offers.length > 0 || offers.quote.coupon || offers.codeError) ? { codeError: offers.codeError, onApply: offers.apply, onRemove: offers.remove } : undefined}
+            under={moved ? kitchenChangedBill(bill.rows.some((l) => l.was !== undefined)) : null} later={later ? { now: later.now, later: later.later, picked: forLater, onPick: setForLater } : undefined} note={note} onNote={setNote} offers={OFFERS_ON && offers.quote && (offers.quote.offers.length > 0 || offers.quote.coupon || offers.codeError) ? { codeError: offers.codeError, onApply: offers.apply, onRemove: offers.remove } : undefined}
             address={isHere(where) ? billPlace : address} far={far} confirmed={!!pointOf(where)} onChangePlace={() => setStep("deliver")} onConfirmPlace={confirmOnMap} details={lock === "customer" ? { phone, onPhone: setPhone, saved: savedPhone } : undefined}
             pay={lock === "customer" ? { ways, value: way, last: wayLast, onPick: pickWay } : undefined} sending={sending} error={error} closed={shown?.kind === "closed" ? customerLine("place", "kitchen_closed", "", shown.opens_at) : null} onSignIn={() => { setError(null); setSignedIn(false); }}
             onBack={() => setStep("menu")} onPlace={place} />

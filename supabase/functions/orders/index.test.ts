@@ -277,3 +277,19 @@ Deno.test("24 Dec: how it is paid, the landmark and the app go to the database; 
   assertEquals(placed.map((a) => a[10]), [{ method: "online", landmark: "Blue gate", platform: "android", version: "a1b2c3d" }, { method: "cod", landmark: null, platform: null, version: null }, { method: "cod", landmark: null, platform: null, version: null }]);
   assertEquals((await post(h, body({ method: "gold" }))).status, 400);
 });
+
+// CR-0147, part 7 (25 Dec): an order for later.
+Deno.test("the start of a later half hour goes to the database as one clear time; an order for now carries none", async () => {
+  placed.length = 0;
+  assertEquals((await post(makeHandler(deps()), body({ deliver_from: "2026-10-27T14:00:00+05:30" }))).status, 201);
+  assertEquals((placed[0][10] as { deliver_from?: string }).deliver_from, "2026-10-27T08:30:00.000Z");
+  await post(makeHandler(deps()), body());
+  assertEquals("deliver_from" in (placed[1][10] as object), false);
+});
+Deno.test("a time that is not a time is 400 and nothing is placed; a time that is gone is 422 slot_not_open", async () => {
+  placed.length = 0;
+  for (const t of ["soon", "2026-10-27", 1798000000, "2026-13-45T25:00:00Z", { at: "x" }]) assertEquals((await post(makeHandler(deps()), body({ deliver_from: t }))).status, 400);
+  assertEquals(placed.length, 0);
+  const res = await post(makeHandler(deps({ place: async () => ({ ok: false, error: "slot_not_open", message: "That time is gone. Look at the bill again." }) })), body({ deliver_from: "2026-10-27T14:00:00+05:30" }));
+  assertEquals([res.status, (await res.json()).error], [422, "slot_not_open"]);
+});

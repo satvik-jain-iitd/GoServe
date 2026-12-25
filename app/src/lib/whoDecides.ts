@@ -22,7 +22,7 @@ export const DECIDES: { kind: DecisionKind; sign: StaffSign | "rider"; title: st
   { kind: "kitchen_pick", sign: "hat", title: "Which kitchen cooks", page: "Which kitchen", rule: "It takes the nearest open kitchen that reaches the customer." },
   { kind: "forecast", sign: "bell", title: "How many orders will come", page: "How many orders", rule: "It takes the middle of the last four same weekdays." },
   { kind: "cook_plan", sign: "bowl", title: "How much to cook", page: "How much to cook", rule: "It fills the pots for the orders that will come." },
-  { kind: "nudge", sign: "retry", title: "When to offer a later time", page: "A later time", rule: "It offers none until an order can wait for later." },
+  { kind: "nudge", sign: "retry", title: "When to offer a later time", page: "A later time", rule: "It offers the first later half hour with room when the kitchen is busy." },
   { kind: "roster", sign: "user", title: "How many riders", page: "How many riders", rule: "It takes the orders that will come and how long a trip takes." },
   { kind: "risk", sign: "none", title: "Which order looks risky", page: "Which order", rule: "It names a large first order, or a refusal before. It stops none." },
 ];

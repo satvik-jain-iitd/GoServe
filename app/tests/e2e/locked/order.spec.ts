@@ -118,3 +118,9 @@ for (const v of ["d", "n"]) test(`ai-c-bag-${v}: the packed food, from the kitch
   await open(context, page, `ai-c-bag-${v}`, rich("ready"), (n) => { n.state.tracking = eta(12); n.state.riderCard = RAHUL; n.state.answers.my_pack_photo_v1 = { path: "pack/k/2026-10-27/o-1.jpg", at: iso(-120_000) }; });
   await expect(page.getByText("Your food, packed")).toBeVisible(); await locked(page, `ai-c-bag-${v}`, { known: [/box extra: 21,782 370×44/] });   // the first step under it, half behind See below
 });
+
+// CR-0147, part 7: he asked for a later time. Asleep until the server answers; woken here.
+for (const v of ["d", "n"]) test(`ai-c-latero-${v}: an order for later, accepted`, async ({ context, page }) => {
+  await open(context, page, `ai-c-latero-${v}`, rich("accepted", { items: [{ menu_item_id: "d", name: "Rajma chawal", qty: 1, price_paise: 11000 }], total_paise: 11000 }), (n) => { n.state.tracking = eta(60); n.state.answers.my_later_v1 = iso(60 * 60_000); });
+  await expect(page.getByText("As you asked")).toBeVisible(); await locked(page, `ai-c-latero-${v}`, { known: [/words (missing|extra): “(1|× Rajma chawal|1 × Rajma chawal)” at (39|56),353 /] });   // the same letters in the same place; the drawing had them in one piece
+});

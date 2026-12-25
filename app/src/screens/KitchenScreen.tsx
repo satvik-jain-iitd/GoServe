@@ -12,11 +12,12 @@ import { useNowOnline } from "../lib/useNowOnline";
 import { Tabs, Waiting } from "../ui";
 import { Rider } from "../ui/icons";
 import { Pair, type Part } from "../ui/Pair";
-import { Quiet, Sign, Slip, StaffPage, StaffTop } from "../ui/Staff";
+import { Note, Quiet, Sign, Slip, StaffPage, StaffTop } from "../ui/Staff";
 import { DeclineSheet } from "./DeclineSheet";
 import type { KitchenGateState } from "./KitchenGate";
 import { KitchenToday } from "./KitchenToday";
 import { PickupCodeSheet } from "./PickupCodeSheet";
+import { kitchenLater, type KitchenLater } from "../lib/later";
 import { packOn } from "../lib/packPhoto";
 import { PackSheet } from "./KitchenAsleep";
 
@@ -64,6 +65,9 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
   // CR-0147, asleep: the photo of the packed food is asked for only where customers often say Wrong or missing. Ready is saved first.
   const [packs, setPacks] = useState(false), [packing, setPacking] = useState<Order | null>(null), hour = Math.floor(now / 3_600_000), kid = gate?.kitchenId;
   useEffect(() => { if (!kid) return; let on = true; void packOn(getClient(), kid).catch(() => false).then((x) => { if (on) setPacks(x); }); return () => { on = false; }; }, [kid, hour]);
+  // CR-0147, part 7: an order with a time says for when, and when to start. Read again whenever the list of orders changes; without an answer an order looks like every other.
+  const [later, setLater] = useState<KitchenLater>({}), laterKey = orders.filter((o) => ["placed", "accepted", "preparing"].includes(o.status)).map((o) => o.id).join();
+  useEffect(() => { if (!kid) return; let on = true; void kitchenLater(getClient(), kid).then((x) => { if (on) setLater(x); }, () => undefined); return () => { on = false; }; }, [kid, laterKey]);
   const step = async (o: Order) => {
     const next = nextStep(o.status);
     if (!next) return;
@@ -75,13 +79,13 @@ export function KitchenScreen({ orders, loading, error, busyId, onStep, onDeclin
   const slip = (o: Order & { ready_by?: string | null; accepted_at?: string | null }) => {
     const no = no4(o.id), busy = busyId === o.id, note = o.instructions?.trim(), next = nextStep(o.status), common = { id: `slip-${o.id}`, no, items: o.items, veg, note, label: `Order ${no}`, error: failed?.id === o.id ? failed.line : null };
     if (o.status === "placed") return (
-      <Slip key={o.id} {...common} time={`${waitingMin(o, now)} min`} small="waiting">
+      <Slip key={o.id} {...common} time={later[o.id]?.time ?? `${waitingMin(o, now)} min`} small={later[o.id] ? undefined : "waiting"} rider={later[o.id] && <Note>{later[o.id].note}</Note>}>
         <Pair parts={[{ icon: "close", word: "Decline", say: `Decline ${no}`, kind: "warn", off: !online, onClick: () => setSaying(o) }, { icon: "check", word: "Accept", say: `Accept ${no}`, kind: "main", busy, off: !online, onClick: () => void step(o) }]} />
       </Slip>
     );
     if (next) {
       const left = leftOf(o, now), cookingNow = o.status === "preparing";
-      return <Slip key={o.id} {...common} time={left?.words} late={left?.late} part={cookingNow && left ? left.part : null}>
+      return <Slip key={o.id} {...common} time={left?.words} late={left?.late} part={cookingNow && left ? left.part : null} rider={!cookingNow && later[o.id] && <Note>{later[o.id].note}</Note>}>
         <Pair parts={[{ icon: cookingNow ? "check" : undefined, mark: cookingNow ? undefined : <Sign name="flame" size={21} stroke={2} />, word: next.label, say: `${next.label} ${no}`, kind: cookingNow ? "main" : undefined, busy, off: !online, onClick: () => void step(o) }]} />
       </Slip>;
     }

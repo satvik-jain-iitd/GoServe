@@ -623,3 +623,12 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-packed b { display: block; font-size: 17px; font-weight: 700; line-height: 23px; color: var(--gs-text); }
 .ui-packed small { font-size: 15px; line-height: 20px; color: var(--gs-text-muted); }
 [data-theme="night"] .ui-packed { border-color: var(--gs-edge); }
+/* CR-0147, part 7: now, or the first later half hour with room */
+.ui-later { margin: 6px 0 10px; padding: 14px 15px 15px; border: 1px solid var(--md-outline-variant); border-radius: 10px; background: var(--gs-raised); }
+.ui-later b { display: block; font-size: 17px; font-weight: 700; line-height: 23px; color: var(--gs-text); }
+.ui-later div { display: grid; grid-template-columns: 1fr 1fr; height: 52px; margin-top: 12px; border: 1px solid var(--md-primary); border-radius: 6px; overflow: hidden; }
+.ui-later button { padding: 0; border: 0; background: transparent; color: var(--gs-text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.ui-later button[aria-pressed="true"] { background: #cfd998; color: #263528; }
+.ui-later button:focus-visible { outline: 3px solid var(--gs-warm-yellow); outline-offset: -3px; }
+[data-theme="night"] .ui-later, [data-theme="night"] .ui-later div { border-color: var(--gs-edge); }
+[data-theme="night"] .ui-later button[aria-pressed="true"] { background: #0b1220; color: #ffde59; box-shadow: inset 0 0 0 2px #ffde59; }

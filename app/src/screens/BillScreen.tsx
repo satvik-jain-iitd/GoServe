@@ -26,6 +26,7 @@ type Props = {
   offers?: { codeError: string | null; onApply: (code: string) => void; onRemove: () => void };   // story #588: only in a build with offers
   pay?: { ways: Ways | null; value: Way | null; last: Way | null; onPick: (w: Way) => void };
   sending: boolean; error: string | null; closed?: string | null; onSignIn?: () => void;   // closed: the kitchen closed under the bill; the bill is kept and Place order sleeps
+  later?: { now: string; later: string; picked: boolean; onPick: (later: boolean) => void };   // CR-0147, part 7: the kitchen is busy; the first later half hour with room is offered beside now
   under?: string | null;   // story 1540: one short line under the title (the kitchen changed)
   onBack: () => void; onPlace: () => void;
 };
@@ -78,7 +79,7 @@ function AskPanel({ a, dish, onAnswer, onPickAnother }: { a: Asking; dish?: Dish
   );
 }
 
-export function BillScreen({ bill, total, quote, loading = false, failure = null, onRetry, kitchenName, pin, menu, onAnswer, onPickAnother, address, far = false, confirmed, onChangePlace, onConfirmPlace, note, onNote, details, offers, pay, sending, error, closed, onSignIn, under, onBack, onPlace }: Props) {
+export function BillScreen({ later, bill, total, quote, loading = false, failure = null, onRetry, kitchenName, pin, menu, onAnswer, onPickAnother, address, far = false, confirmed, onChangePlace, onConfirmPlace, note, onNote, details, offers, pay, sending, error, closed, onSignIn, under, onBack, onPlace }: Props) {
   const [paying, setPaying] = useState(false), [changing, setChanging] = useState(false);   // changing: Change turns the saved phone into the field, in place
   const phoneRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (changing) phoneRef.current?.focus(); }, [changing]);
@@ -151,6 +152,7 @@ export function BillScreen({ bill, total, quote, loading = false, failure = null
               ? <div className="ui-phone-row"><span><small className="mono">The rider calls you on</small><span className="mono">{details.phone}</span></span><button type="button" className="ui-pinmap-change" onClick={() => setChanging(true)}>Change</button></div>
               : <div className="ui-field"><label htmlFor="phone">Phone number · the rider calls you on it</label><input ref={phoneRef} id="phone" className="mono-input ui-eg" type="tel" placeholder="10 digit number" value={details.phone} inputMode="numeric" maxLength={10} autoComplete="tel-national" onChange={(e) => details.onPhone(e.target.value.replace(/\D/g, ""))} /></div>)}
             <PlaceRow words={address} onChange={onChangePlace} far={far} />
+            {later && <section className="ui-later" aria-label="The kitchen is busy right now"><b>The kitchen is busy right now</b><div role="group" aria-label="When do you want it?">{([[false, later.now], [true, later.later]] as const).map(([l, w]) => <button key={w} type="button" aria-pressed={later.picked === l} onClick={() => later.onPick(l)}>{w}</button>)}</div></section>}
             <Fold words="Add a note for the kitchen" filled={note !== ""}>
               <div className="ui-field"><label htmlFor="note">Note for the kitchen (optional)</label><textarea id="note" className="ui-eg" rows={2} value={note} maxLength={NOTE_MAX} placeholder="e.g. less spicy, no onion" onChange={(e) => onNote(e.target.value)} /><p className="mono ui-note-count"><span>{note.length} / {NOTE_MAX}</span></p></div>
             </Fold>

@@ -15,12 +15,16 @@ export type Deps = QuoteDeps & {
   needsPoint: () => Promise<boolean>;   // story 1528: the settings switch order_needs_point. Read only for an order with no point.
 };
 // 24 Dec: how it will be paid (an order that is still being paid must not ring in the kitchen), the landmark apart from the address, and the app that sent it.
-export type More = { method: "cod" | "online"; landmark: string | null; platform: "ios" | "android" | "other" | null; version: string | null };
+// 25 Dec (CR-0147, part 7): an order for later carries the start of its half hour. The database judges the time; here only its shape.
+export type More = { method: "cod" | "online"; landmark: string | null; platform: "ios" | "android" | "other" | null; version: string | null; deliver_from?: string };
+const LATER = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 const short = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const moreOf = (b: any): More | null => {
   const method = b?.method ?? "cod", platform = b?.app?.platform ?? null;
   if (method !== "cod" && method !== "online") return null;
-  return { method, landmark: short(b?.address?.landmark, 120), platform: ["ios", "android", "other"].includes(platform) ? platform : null, version: short(b?.app?.version, 40) };
+  const later = b?.deliver_from ?? null;
+  if (later !== null && (typeof later !== "string" || !LATER.test(later) || Number.isNaN(Date.parse(later)))) return null;
+  return { ...(later ? { deliver_from: new Date(later).toISOString() } : {}), method, landmark: short(b?.address?.landmark, 120), platform: ["ios", "android", "other"].includes(platform) ? platform : null, version: short(b?.app?.version, 40) };
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const bad = () => json(400, { ok: false, error: "invalid_request" });
@@ -110,7 +114,7 @@ const live: Deps = {
   },
   place: async (session, key, kitchen, lines, address, itemTotal, bill, drop, instructions, pin, more) => {
     const service = serverKey();
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/place_order_v3`, {
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${more.deliver_from ? "place_order_later_v1" : "place_order_v3"}`, {   // the door for an order with a time stands only where the AI part is laid; no app offers a time without it
       method: "POST", headers: keyHeaders(service),
       body: JSON.stringify({ p: { session, key, kitchen, lines, address, item_total: itemTotal, bill, drop_lat: drop?.lat ?? null, drop_lng: drop?.lng ?? null, instructions, pin, ...more } }),
     });

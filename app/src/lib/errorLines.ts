@@ -32,6 +32,7 @@ export function customerLine(action: CustomerAction, code: string, message: stri
   if (code === "kill_switch") return "Orders are paused. Please try again soon.";
   if (code === "kitchen_closed") return opensAt ? `The kitchen closed just now. It opens at ${openingHour(opensAt)}.` : "The kitchen closed just now. Check back later.";
   if (code === "zone_closed") return "We are very busy right now. Please try again in a few minutes.";
+  if (code === "slot_not_open") return "That time is gone. Look at the bill again.";   // CR-0147, part 7
   if (code === "instructions_too_long") return "Keep the note to 200 characters.";   // story #935
   if (code === "session_order_cap") return "That is the most orders one phone can place today.";
   if (action === "place") return PLACE_LINES[code] ?? (status === 401 ? SIGN_IN_LINE : status !== undefined && status >= 500 ? TRY_LATER : message === "The order is not valid." || message === "The order is missing something." ? BILL : NOT_PLACED);
