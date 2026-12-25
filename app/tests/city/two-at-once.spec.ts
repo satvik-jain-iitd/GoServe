@@ -120,7 +120,7 @@ test("the live line is cut and alerts are off: the cook's open page and the owne
   await expect(k.page.locator("body")).toContainText(/Hauz Khas Kitchen|No orders|New/);
   const id = (await placeByCall(await guest("Asha"), "Dal Makhani")).body.order.id as string;
   await expect(k.page.getByRole("button", { name: `Accept ${id.slice(0, 4)}` })).toBeVisible({ timeout: 35_000 });
-  await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 35_000 });
+  await expect(a.page.getByText(/^1 live, /)).toBeVisible({ timeout: 35_000 });
   await fair();
 });
 
@@ -133,7 +133,7 @@ test("the owner cancels an order that is being cooked: all four screens and the 
   await until(() => told(r), (m) => m.some((x) => x.kind === "delivery_over" && x.body === "Do not pick it up."), "the rider is stopped");
   await until(() => told(k), (m) => m.some((x) => x.title === "Cancelled. Stop cooking"), "the cook is stopped");
   await until(() => told(c), (m) => m.some((x) => /cancelled your order/.test(x.title)), "the customer is told");
-  await sees(c, /cancel/i); await expect(a.page.getByText("Done 1")).toBeVisible({ timeout: 35_000 });
+  await sees(c, /cancel/i); await expect(a.page.getByText(/, 1 done today$/)).toBeVisible({ timeout: 35_000 });
   await expect(r.page.getByRole("button", { name: new RegExp(`^Pick up ${id.slice(0, 4)}`) })).toBeHidden({ timeout: 35_000 });
   await fair();
 });

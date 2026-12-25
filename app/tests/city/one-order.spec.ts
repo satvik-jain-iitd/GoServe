@@ -13,7 +13,7 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   // Placed: the kitchen's page and its alert, the owner's list, the customer's own word.
   await expect(k.page.getByRole("button", { name: `Accept ${four}` })).toBeVisible();
   await expect(k.page.getByText("Less spicy")).toBeVisible();
-  await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 45_000 });   // the owner's page asks every 30 seconds until stage 7 gives it the live line
+  await expect(a.page.getByText(/^1 live, /)).toBeVisible({ timeout: 15_000 });   // by the live line
   const ring = (await until(() => told(k), (m) => m.length > 0, "the kitchen is rung"))[0];
   expect(ring).toMatchObject({ kind: "kitchen_ring", level: "ring", title: "New order", body: "1 Aloo Paratha, 1 Dal Makhani.\nNote: Less spicy" });
   expect(JSON.stringify(ring)).not.toMatch(/9876500009|Flat 4|Blue gate/);   // nothing about the person on a locked phone
@@ -59,7 +59,7 @@ test("one order, four apps open, everybody sees the same and is told once", asyn
   await until(() => statusOf(id), (s) => s === "delivered", "delivered on the server");
   await expect(c.page.getByText(/Delivered/).first()).toBeVisible();
   await until(() => told(c), (m) => m.some((x) => x.title === "Delivered" && x.level === "silent"), "the card ends without a sound");
-  await expect(a.page.getByText("Done 1")).toBeVisible({ timeout: 35_000 });   // his list reads itself every 30 seconds
+  await expect(a.page.getByText(/, 1 done today$/)).toBeVisible({ timeout: 15_000 });
 
   await picture("Delivered", all);
 

@@ -22,7 +22,7 @@ test("a cheap phone on a slow line: each app shows itself in time, and the secon
   const c = await customer(browser); await c.page.waitForTimeout(1500); said["Customer, opened again"] = await open(c, "/customer/", /Dal Makhani/);
   const k = await phone(browser, "kitchen", { who: await staff("Sunita", "kitchen"), open: false }); said["Kitchen, first opening"] = await open(k, "/kitchen/", /Hauz Khas Kitchen|No orders|New/);
   const r = await phone(browser, "rider", { who: await staff("Rahul", "rider"), open: false }); said["Rider, first opening"] = await open(r, "/rider/", /Go online|offline/i);
-  const a = await phone(browser, "admin", { who: await staff("Satvik", "admin"), open: false }); said["Admin, first opening"] = await open(a, "/admin/", /Live/);
+  const a = await phone(browser, "admin", { who: await staff("Satvik", "admin"), open: false }); said["Admin, first opening"] = await open(a, "/admin/", /No orders yet/);
   console.log(JSON.stringify(said, null, 1));
   expect((said["Customer, first opening ever"] as { seen: number }).seen, "never a white page while the code is on its way").toBeLessThan(2500);
   for (const [what, m] of Object.entries(said) as [string, { ready: number }][]) expect(m.ready, `${what}: ${JSON.stringify(m)}`).toBeLessThan(what.includes("again") ? 5_000 : 10_000);

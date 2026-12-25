@@ -29,7 +29,7 @@ test("the cook runs out of a dish while it stands on a bill: the customer is ask
   const o = latest(); expect([o.total_paise, dishes(o.id)], "the money and the food are what the button said").toEqual([says, [{ name: "Aloo Paratha", qty: 1 }]]);
   await button(k.page, /^New/).click(); await expect(button(k.page, `Accept ${o.id.slice(0, 4)}`)).toBeVisible();
   await expect(k.page.getByText("Aloo Paratha").first()).toBeVisible(); await expect(k.page.getByText("Dal Makhani")).toHaveCount(0);
-  await expect(a.page.getByText("Live 1")).toBeVisible({ timeout: 45_000 });   // the owner's page asks every 30 seconds until stage 7 gives it the live line
+  await expect(a.page.getByText(/^1 live, /)).toBeVisible({ timeout: 15_000 });   // by the live line
   expect((await until(() => told(k), (m) => m.length > 0, "the kitchen is rung"))[0].body).toBe("1 Aloo Paratha.");
   expect(await told(r), "nothing for the rider yet").toEqual([]); await fair();
 });

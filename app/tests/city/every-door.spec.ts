@@ -64,6 +64,7 @@ test("every address in the contract answers a person with a real answer", async 
   // The team: the owner brings a cook in and takes him out again.
   const newCook = await guest("Meena");
   ok(await door(cook, "GET", "staff/mine"), "where do I work");
+  ok(await door(owner, "GET", "staff/ready"), "which services are set up"); expect((await door(null, "GET", "staff/ready")).status).toBe(401);
   expect((await door(owner, "POST", "staff", { kitchen_id: KITCHEN, user_id: newCook.id, role: "staff" })).body.error).toBe("staff_needs_google");   // a password is not enough for the team
   db(`update auth.users set encrypted_password = null, raw_app_meta_data = '{"provider": "google", "providers": ["google"]}' where id = '${newCook.id}'; delete from auth.identities where user_id = '${newCook.id}'; insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at) values ('g-${newCook.id}', '${newCook.id}', '{"sub": "g", "email": "${newCook.email}", "email_verified": true}', 'google', now(), now())`);
   expect((await door(cook, "POST", "staff", { kitchen_id: KITCHEN, user_id: newCook.id, role: "staff" })).status).toBe(403);

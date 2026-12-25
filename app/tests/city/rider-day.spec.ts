@@ -34,7 +34,7 @@ test("the customer's code at the door: a wrong one hands nothing over, the right
   await tap(r, "Collect"); await tap(r, "Took cash"); const box = r.page.getByRole("dialog", { name: "Customer's code" }); await expect(box).toBeVisible(); await picture("The customer's code", [c, k, r, a]);
   await r.page.keyboard.type(wrong); await expect(box.getByRole("alert")).toHaveText("That is not the code for this order. Ask the customer to read it again."); expect(statusOf(id)).toBe("out_for_delivery");
   await r.page.keyboard.type(code); await title("Delivered"); await expect(r.page.getByText("Cash aapke paas ₹240")).toBeVisible(); expect(statusOf(id)).toBe("delivered");
-  await expect(c.page.getByText(/Delivered/).first()).toBeVisible(); await expect(a.page.getByText("Done 1")).toBeVisible({ timeout: 35_000 }); await fair();
+  await expect(c.page.getByText(/Delivered/).first()).toBeVisible(); await expect(a.page.getByText(/, 1 done today$/)).toBeVisible({ timeout: 35_000 }); await fair();
 });
 
 test("he could not deliver: the reason is kept for the owner, the customer hears it kindly, nobody owes anything, and the next door is his", async ({ browser }) => {
