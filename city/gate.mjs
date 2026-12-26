@@ -96,4 +96,8 @@ server.on("upgrade", (req, sock, head) => {   // the live lines
   });
   to.on("error", () => sock.destroy()); sock.on("error", () => to.destroy());
 });
+// 26 Dec 2026: Node closes a quiet connection after 5 seconds. A test that took the same connection up again in that very moment got "ECONNRESET"
+// (2 and 3 of 50 stories on the owner's Mac, another one each time). The door now keeps a quiet connection for a minute, longer than any pause in a story.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 70_000;
 server.listen(PORT, "0.0.0.0", () => console.log(`the door is open on ${PORT}`));

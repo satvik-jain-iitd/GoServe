@@ -5,6 +5,18 @@ import { createECDH, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+// 26 Dec 2026: a call from a test that dies on a connection the door had just closed is made once more. Only that one fault, at most twice; every other fault stands.
+const plainFetch = globalThis.fetch;
+globalThis.fetch = (async (...a: Parameters<typeof fetch>) => {
+  for (let n = 0; ; n++) {
+    try { return await plainFetch(...a); } catch (e) {
+      const code = (e as { cause?: { code?: string } }).cause?.code;
+      if (n >= 2 || (code !== "ECONNRESET" && code !== "EPIPE" && code !== "UND_ERR_SOCKET")) throw e;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+}) as typeof fetch;
+
 export const KEYS = JSON.parse(readFileSync(`${process.env.CITY_RUN ?? "/tmp/goserve-city"}/keys.json`, "utf8")) as { anon: string; service: string };
 export const DOOR = "http://localhost:54321";
 const PG = "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres";
