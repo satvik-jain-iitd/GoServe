@@ -56,10 +56,10 @@ docker run -d --name gs_pictures --network "$NET" -p 127.0.0.1:54334:5000 -e ANO
   -e ENABLE_IMAGE_TRANSFORMATION=false public.ecr.aws/supabase/storage-api:v1.98.8 >/dev/null
 
 # Our functions, all in one process, with the edge of the city (city/gate.mjs) in the place of Google, the browsers' push services and Razorpay.
-( cd "$REPO/supabase/functions"; env SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY="$(key anon)" SUPABASE_SERVICE_ROLE_KEY="$(key service)" PUSH_NOTIFY_SECRET=city-push-secret MONEY_SECRET=city-money-secret \
+( cd "$REPO/supabase/functions"; own env SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY="$(key anon)" SUPABASE_SERVICE_ROLE_KEY="$(key service)" PUSH_NOTIFY_SECRET=city-push-secret MONEY_SECRET=city-money-secret \
   OTP_FIXED_CODE=123456 PAYMENTS_WEBHOOK_SECRET=city-hook-secret PUSH_PROVIDER=real FCM_SERVICE_ACCOUNT="$(key google)" VAPID_PUBLIC_KEY="$(key vapid_public)" VAPID_PRIVATE_KEY="$(key vapid_private)" VAPID_SUBJECT=mailto:city@goserve.test \
   PAYMENTS_PROVIDER=razorpay RAZORPAY_KEY_ID=rzp_test_city RAZORPAY_KEY_SECRET=city-razorpay TELEGRAM_BOT_TOKEN=city OLA_MAPS_CLIENT_ID=city OLA_MAPS_CLIENT_SECRET=city \
-  own nohup "$DENO" run --allow-all --no-check "$HERE/functions.ts" > "$RUN/functions.log" 2>&1 & echo $! > "$RUN/functions.pid" )
+  nohup "$DENO" run --allow-all --no-check "$HERE/functions.ts" > "$RUN/functions.log" 2>&1 & echo $! > "$RUN/functions.pid" )
 own nohup node "$HERE/gate.mjs" > "$RUN/gate.log" 2>&1 & echo $! > "$RUN/gate.pid"
 
 for i in $(seq 1 60); do
