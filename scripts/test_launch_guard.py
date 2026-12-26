@@ -68,9 +68,12 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("SERVICE_ROLE", t)
         self.assertNotIn("pull_request", t)
 
-    def test_the_privacy_page_says_the_app_is_in_testing_while_the_code_is_set(self):
-        t = open(os.path.join(self.W, "..", "..", "app", "public", "privacy", "index.html")).read()
-        self.assertIn("GoServe is in testing.", t)
+    def test_the_privacy_page_no_longer_says_in_testing_so_the_guard_alone_holds_the_fixed_code_back(self):
+        # Until 25 Dec 2026 the old Privacy page said "GoServe is in testing." while the fixed sign-in code was set. The approved text (CR-0155) has no such line,
+        # and a shop's reviewer reads "testing" as an unfinished app. What keeps a fixed code from a live customer is the guard above, not a sentence.
+        t = open(os.path.join(self.W, "..", "..", "app", "src", "legal", "pages.ts")).read() + open(os.path.join(self.W, "..", "..", "app", "src", "legal", "texts.ts")).read()
+        self.assertNotIn("in testing", t)
+        self.assertFalse(os.path.exists(os.path.join(self.W, "..", "..", "app", "public", "privacy", "index.html")))
 
     def test_the_nightly_run_stays_dev_only(self):
         self.assertNotIn("launch_guard", open(os.path.join(self.W, "nightly.yml")).read())

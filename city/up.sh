@@ -31,6 +31,9 @@ if [ "${1:-}" != keep ]; then
   sh "$REPO/scripts/ai_sql.sh" "$PG" || exit 1   # the AI part, as it will stand on the test server
 fi
 HOST="$(docker inspect "$DB" --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}')"   # this machine, as the database sees it
+# 26 Dec 2026: on a Mac, Docker runs inside its own small machine, and that address is the small machine, not the Mac. Docker gives the Mac this name instead.
+# Without it the database could not reach our functions, so no alert left and every story that waits for a bell failed (25 of 50 on the owner's Mac).
+[ "$(uname -s)" = "Darwin" ] && HOST="host.docker.internal"
 psql "$ADMIN" -Xq -v ON_ERROR_STOP=1 >/dev/null <<SQL
 -- The database's own clock stays still: a test moves time itself (tick_run), so nothing happens behind its back.
 update cron.job set active = false;
