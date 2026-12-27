@@ -29,7 +29,10 @@ PR.wait = {
   over: ["This gift is over", "New rounds are closed. Thank you for coming."],
 };
 /* the owner's WhatsApp channel or group. Its link stands in the settings of the server, never here. */
-PR.group = ["Join our WhatsApp community. We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Follow on WhatsApp"];
+PR.group = ["We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Join our WhatsApp community"];
+PR.groupUrl = "";   // the owner pastes the invite link here; empty = no button. This file is public.
+PR.round3 = false;  // Part One: the third round is switched off, its code stays
+PR.goserveSiteIn = "https://justgoserve.in";
 PR.five = [
   ["Ye problem kiski hai?", "Ek asli insaan sochiye, \"sab log\" nahi."],
   ["Wo aaj iska kya karte hain?", "Unka aaj ka jugaad hi aapka pehla competitor hai."],

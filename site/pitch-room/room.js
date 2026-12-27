@@ -30,6 +30,7 @@ async function open_() {
     const x = await go("enter"); meet(x.more); setDates(null, x.closesAt); Object.assign(S, { me: x.me, file: x.file, limit: x.limit, closed: x.closed, r: x.round }); left(); wipe();
     if (S.r?.status === "asking") return stage(false);
     if (S.r?.status === "review") return review();
+    if (x.closed && finished() && S.me.past.length) return setup();   // the room has closed: a finished user still gets the thank you
     x.closed && S.r?.status !== "done" ? (S.me.past.length ? report() : wall(x.closed)) : x.closed ? report() : setup();
   } catch (e) { if (e.message === "no_access") { store.set("pr-key", null); KEY = null; if (WAIT) return status(); } wall(e.message); }
 }
@@ -62,10 +63,10 @@ function setup(msg, fine) {
     el("div", { class: "f" }, el("label", { for: "pitch" }, "Your pitch"), ta, el("div", { class: "count" }, el("span", {}, "Paste here or write here."), n)),
     el("p", { class: "lead" }, (S.me.way.open ? "Five sharks, ten questions. Each shark asks twice, and no question comes again. " : `Ten sharks, five families. ${S.me.way.played ? "This time the other five will come. Improve your pitch; no question will come again. " : "In round one, one comes from each family. "}Each shark will ask one question. `) + "The sharks are invented, and some are rude on purpose. Sometimes they will say something wrong on purpose; correct it."), e, el("div", { class: "row" }, b));
   const none = S.me.left < 1;
-  put("app", el("section", { class: "set" }, el("h1", {}, none ? "Your rounds are over" : `${S.me.name.split(" ")[0]}, enter your pitch`), none ? el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "There is a third round too, with ten questions." : "Thank you for playing. The mock interview was up to here.") : el("div", { class: "steps" }, fine ? el("p", { class: "note", role: "status" }, msg) : null, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
+  put("app", el("section", { class: "set" }, el("h1", {}, none ? (finished() ? "Your rounds are done" : "Your rounds are over") : `${S.me.name.split(" ")[0]}, enter your pitch`), none ? (finished() ? null : el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "There is a third round too, with ten questions." : "Thank you for playing. The mock interview was up to here.")) : el("div", { class: "steps" }, fine ? el("p", { class: "note", role: "status" }, msg) : null, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
     el("aside", {}, el("h3", {}, "Four things in a good pitch"), el("ul", { class: "tips" }, [["What", "One line that even your grandmother understands."], ["Who for", "A real customer, and their problem."], ["So far", "How many customers, how much money. If it is only an idea: who you talked to, and what they said."], ["What you need", "How much money, how much share, for what work."]].map(([a, c]) => el("li", {}, el("b", {}, a), c))),
       S.me.past.length ? el("div", { class: "past" }, el("h3", {}, "Earlier rounds"), el("ul", {}, S.me.past.map((p) => el("li", {}, day(p.at) + `, ${p.n || (p.mode === "ten" ? 10 : 5)} questions`, el("b", {}, p.score + "/10"))))) : null,
-      S.r?.status === "done" && S.r.review ? el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost small", type: "button", onclick: showReview }, "See the last review")) : null, S.me.past.length ? el("p", {}, el("button", { class: "btn ghost small", type: "button", id: "all", onclick: report }, "Full report, all rounds")) : null)));
+      S.r?.status === "done" && S.r.review ? el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost small", type: "button", onclick: showReview }, "See the last review")) : null, S.me.past.length ? el("p", {}, el("button", { class: "btn ghost small", type: "button", id: "all", onclick: () => report() }, "Full report, all rounds")) : null)));
   keep(); if (msg && !none && !fine) { e.textContent = msg; e.scrollIntoView({ block: "center" }); }
 }
 
@@ -167,26 +168,33 @@ const item = (x, it) => it ? el("article", { class: "item" },
 /* the report over all rounds. On top the first page, when Claude has written it; below it every question, their exact words, and the better way. Never in it: marks, in or out, an email, the link. */
 const setup0 = () => setup(), hide = (t) => t.replace(/[^\s@]+@[^\s@]+\.\w+/g, "[email]").replace(/(?:\+?\d[ -]?){10,13}/g, (x) => x.replace(/\D/g, "").length > 9 ? "[phone]" : x), said = (t) => `"${hide(t)}"`;
 const holes = (t) => t.split(/(\[[^\]]*\])/).map((x) => x[0] === "[" ? el("mark", {}, x) : x);
-const saveReport = (company) => { const t = document.title; document.title = (company.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 50) || "my") + "-pitch-report-" + new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replaceAll(" ", "-"); document.querySelectorAll(".rep details").forEach((x) => { x.open = true; }); addEventListener("afterprint", () => { document.title = t; }, { once: true }); print(); };
+const saveReport = (company, label) => { const t = document.title; document.title = (company.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 50) || "my") + "-pitch-report-" + label + "-" + new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replaceAll(" ", "-"); document.querySelectorAll(".rep details").forEach((x) => { x.open = true; }); addEventListener("afterprint", () => { document.title = t; }, { once: true }); print(); };
 async function report() {
-  put("app", el("div", { class: "msg" }, el("h1", { class: "dots" }, "Your full report is being made"), el("p", {}, "Questions and answers from all rounds are coming into one place.")));
+  put("app", el("div", { class: "msg" }, el("h1", { class: "dots" }, "Your report is being made"), el("p", {}, "Your questions and answers are coming into one place.")));
   let x; try { x = await go("report"); for (let i = 0; x.busy && i < 20; i++) { await new Promise((r) => setTimeout(r, 3500)); x = await go("report"); } } catch (e) { return wall(e.message); }
   if (!x.rounds.length) return setup();
-  const m = x.sum, last = x.rounds.at(-1), n = x.rounds.length, count = x.rounds.reduce((a, r) => a + r.review.items.length, 0), met = new Set(x.rounds.flatMap((r) => r.log.map((e) => e.s))).size, place = (at) => at[0] === "P" ? "In the pitch" : `In round ${at[0]}`;
+  paintReport(x, x.rounds.length > 1 ? "all" : 0);
+}
+/* view is a round number from 0, or "all" for the combined summary */
+function paintReport(x, view) {
+  const n = x.rounds.length, all = view === "all", shown = all ? x.rounds : [x.rounds[view]], last = shown.at(-1), m = all || n === 1 ? x.sum : null, count = shown.reduce((a, r) => a + r.review.items.length, 0), met = new Set(shown.flatMap((r) => r.log.map((e) => e.s))).size, place = (at) => at[0] === "P" ? "In the pitch" : `In round ${at[0]}`;
   const part = (h, ...c) => el("section", {}, el("h2", {}, h), c), bul = (a, f = (t) => holes(t)) => el("ul", {}, a.map((t) => el("li", {}, f(t))));
-  put("app", el("article", { class: "rep" },
-    el("header", {}, el("h1", {}, n === 1 ? "Your report" : n === 2 ? "Report for both rounds" : "Your full report"), el("p", { class: "lead" }, `${last.company}. ${n} ${n > 1 ? "rounds" : "round"}, ${count} questions, ${met} sharks. ${day(last.at)}`), el("p", { class: "small" }, "Practice with AI sharks. This is not any investor's opinion."), n === 1 ? el("p", {}, "Meeting the other five sharks is still to come.") : null),
-    m ? [m.best.quote ? el("figure", { class: "best" }, el("figcaption", {}, "Your best line"), el("blockquote", {}, said(m.best.quote))) : el("p", {}, "The questions were hard. A better answer for each one is below."),
+  const habit = (r) => el("div", { class: "pair" }, part("One habit of yours", el("p", {}, hide(r.review.habit))), part("Best moment", el("p", {}, hide(r.review.best))));
+  const title = all ? (n === 2 ? "Both rounds: combined summary" : "Combined summary") : n === 1 ? "Your report" : `Round ${view + 1} report`;
+  const tabs = n > 1 ? el("div", { class: "row noprint", role: "group", "aria-label": "Choose a report" }, [...x.rounds.map((_, i) => [i, `Round ${i + 1}`]), ["all", n === 2 ? "Both rounds" : "All rounds"]].map(([k, t]) => el("button", { type: "button", class: "btn small " + (k === view ? "teal" : "ghost"), "aria-pressed": String(k === view), onclick: () => paintReport(x, k) }, t))) : null;
+  put("app", el("article", { class: "rep" }, tabs,
+    el("header", {}, el("h1", {}, title), el("p", { class: "lead" }, `${last.company}. ${shown.length} ${shown.length > 1 ? "rounds" : "round"}, ${count} questions, ${met} sharks. ${day(last.at)}`), el("p", { class: "small" }, "Practice with AI sharks. This is not any investor's opinion."), n === 1 ? el("p", {}, "Meeting the other five sharks is still to come.") : null),
+    m ? [m.best.quote ? el("figure", { class: "best" }, el("figcaption", {}, "Your best line"), el("blockquote", {}, said(m.best.quote))) : el("p", {}, "The questions were hard. A better answer for each one is in the round report."),
       m.pitch ? part("Your pitch, in 30 seconds", el("p", { class: "talk30" }, holes(m.pitch))) : null, el("div", { class: "pair" }, m.care.length ? part("What to keep in mind", bul(m.care)) : null, m.say.length ? part("What to say", bul(m.say)) : null),
       m.dont.length ? part("What not to say", bul(m.dont, (d) => [el("span", {}, "You said: ", said(d.quote)), el("b", {}, "Instead: ", holes(d.instead))])) : null,
       m.clash.length || m.gaps.length ? part("Clear these up before the pitch", m.clash.map((c) => el("p", {}, `${place(c.a.at)}: ${said(c.a.quote)}. ${place(c.b.at)}: ${said(c.b.quote)}. The two are different. Say the one that is right every time.`)), m.gaps.length ? bul(m.gaps) : null) : null]
-      : el("div", { class: "pair" }, part("One habit of yours", el("p", {}, hide(last.review.habit))), part("Best moment", el("p", {}, hide(last.review.best)))),
-    el("section", { class: "allq" }, el("h2", {}, "All your questions and answers"), el("p", { class: "small" }, "Your words are kept exactly as you wrote them."),
-      x.rounds.map((r, i) => [el("h3", {}, `Round ${i + 1}, ${r.review.items.length} questions`), groups(r.log).map(([e], k) => { const it = r.review.items[k]; return el("details", {}, el("summary", {}, el("b", {}, nm(e.s) + ": "), hide(e.q)), e.froze ? el("p", {}, "No answer was given here.") : el("p", {}, el("b", {}, "You said: "), said(e.a)), el("p", { class: "better" }, el("b", {}, "Say it like this: "), holes(hide(it.better))), it.missed.length ? el("p", {}, el("b", {}, "What was missing: "), hide(it.missed.join(" "))) : null); })])),
+      : all ? [el("p", {}, "The combined summary is not ready. Here is what each round said."), ...shown.map((r, i) => [el("h2", {}, `Round ${i + 1}`), habit(r)])] : habit(last),
+    all ? null : el("section", { class: "allq" }, el("h2", {}, "Your questions and answers"), el("p", { class: "small" }, "Your words are kept exactly as you wrote them."),
+      groups(last.log).map(([e], k) => { const it = last.review.items[k]; return el("details", {}, el("summary", {}, el("b", {}, nm(e.s) + ": "), hide(e.q)), e.froze ? el("p", {}, "No answer was given here.") : el("p", {}, el("b", {}, "You said: "), said(e.a)), el("p", { class: "better" }, el("b", {}, "Say it like this: "), holes(hide(it.better))), it.missed.length ? el("p", {}, el("b", {}, "What was missing: "), hide(it.missed.join(" "))) : null); })),
     part("These three questions next time", el("ol", {}, last.review.drill.map((d) => el("li", {}, d)))),
     el("p", { class: "small" }, `${PR.name}. For practice. The sharks are AI and invented, not any real investor. The advice above and "Say it like this" are written by AI and can be wrong. Not investment or legal advice.`),
-    el("div", { class: "noprint steps" }, el("div", { class: "row" }, el("button", { type: "button", class: "btn", id: "print", onclick: () => saveReport(last.company) }, "Save the report"), S.closed ? null : el("button", { type: "button", class: "btn ghost", onclick: setup0 }, "Go to the first page")), el("p", { class: "small" }, `Print will open; choose Save as PDF there. Read it once before you show anyone; it has your numbers. This report will stay open here until ${dates("{gone}")}.`), join())));
-  scrollTo(0, 0); tell("Your report is ready.");
+    el("div", { class: "noprint steps" }, el("div", { class: "row" }, el("button", { type: "button", class: "btn", id: "print", onclick: () => saveReport(last.company, all ? "combined" : "round-" + (view + 1)) }, "Save this report"), S.closed && !finished() ? null : el("button", { type: "button", class: "btn ghost", onclick: setup0 }, "Go to the first page")), el("p", { class: "small" }, `Print will open; choose Save as PDF there. Read it once before you show anyone; it has your numbers. This report will stay open here until ${dates("{gone}")}.`), join())));
+  scrollTo(0, 0); tell(title + " is ready.");
 }
 function showReview() {
   const R = S.r.review, g = groups(S.r.log), avg = Math.round(R.items.reduce((a, x) => a + x.total, 0) / R.items.length * 10) / 10;
@@ -194,15 +202,20 @@ function showReview() {
     el("div", { class: "top" }, el("strong", {}, String(avg), el("small", {}, "/10")), el("div", {}, el("h1", { style: "font-size:clamp(26px,3.4vw,38px)" }, "Your review"), el("p", { style: "margin-top:8px" }, R.feel))),
     el("div", { class: "vs" }, R.verdicts.map((v) => el("div", {}, el("b", {}, nm(v.s)), el("em", { class: v.v }, v.v === "in" ? "In" : "Out"), el("p", {}, v.line)))),
     g.map((x, i) => item(x, R.items[i])),
-    el("div", { class: "last" }, el("div", {}, el("h3", {}, "One habit of yours"), el("p", {}, R.habit)), el("div", {}, el("h3", {}, "Best moment"), el("p", {}, R.best)), el("div", {}, el("h3", {}, "These three before the next round"), el("ol", {}, R.drill.map((d) => el("li", {}, d))))),
+    el("div", { class: "last" }, el("div", {}, el("h3", {}, "One habit of yours"), el("p", {}, R.habit)), el("div", {}, el("h3", {}, "Best moment"), el("p", {}, R.best)), el("div", {}, el("h3", {}, finished() ? "Three things to practise" : "These three before the next round"), el("ol", {}, R.drill.map((d) => el("li", {}, d))))),
     S.me.past.length === 1 && S.me.left ? (() => { const c = here(), id = c[S.r.id.charCodeAt(0) % c.length]; return el("div", { class: "talker hint", html: face(id) }, el("p", {}, el("b", {}, nm(id) + ": "), PR.partner[id], el("small", {}, "The other five will come in the next round."))); })() : null,
     wayBox(), friend(),
-    el("div", { class: "row" }, el("button", { class: "btn", id: "again", onclick: open_ }, S.me.left > 0 ? S.me.way.open ? "Start the next round" : "Second round, with the other five" : "Go to the first page"), el("button", { class: "btn ghost", id: "all", onclick: report }, S.me.past.length > 1 ? "Full report, all rounds" : "Save the report"), el("button", { class: "btn ghost", onclick: (e) => navigator.clipboard.writeText(plain(avg)).then(() => { e.target.textContent = "Copied"; }, () => { e.target.textContent = "Could not copy"; }) }, "Copy the review")),
-    el("p", { class: "small quiet", id: "gs", hidden: S.me.way.offer }, `${PR.by} is also building GoServe, a home-style food service. `, el("a", { href: PR.goserveSite, target: "_blank", rel: "noopener", onclick: () => { api("togoserve").catch(() => {}); } }, "See GoServe"))));
+    el("div", { class: "row" }, el("button", { class: "btn", id: "again", onclick: open_ }, S.me.left > 0 ? S.me.way.open ? "Start the next round" : "Second round, with the other five" : finished() ? "Finish" : "Go to the first page"), el("button", { class: "btn ghost", id: "all", onclick: () => report() }, S.me.past.length > 1 ? "Full report, all rounds" : "Save the report"), el("button", { class: "btn ghost", onclick: (e) => navigator.clipboard.writeText(plain(avg)).then(() => { e.target.textContent = "Copied"; }, () => { e.target.textContent = "Could not copy"; }) }, "Copy the review")),
+    el("p", { class: "small quiet", id: "gs", hidden: hideGs() }, `${PR.by} is also building GoServe, a home-style food service. `, el("a", { href: PR.goserveSite, target: "_blank", rel: "noopener", onclick: () => { api("togoserve").catch(() => {}); } }, "See GoServe"))));
   scrollTo(0, 0); tell(`The review is ready. ${avg} out of 10.`);
 }
 /* when everything is played: the group, if the owner has put a link in */
-const join = () => S.me.group ? el("div", { class: "join" }, el("p", { lang: "en" }, PR.group[0]), el("a", { class: "btn", id: "wa", href: S.me.group, target: "_blank", rel: "noopener noreferrer" }, PR.group[1]), /chat\./.test(S.me.group) ? el("small", {}, "It is your choice. Other people in the group can see your number.") : null) : null;
+const join = () => { const url = S.me.group || (finished() ? PR.groupUrl : ""); return url ? el("div", { class: "join" }, el("p", { lang: "en" }, PR.group[0]), el("a", { class: "btn", id: "wa", href: url, target: "_blank", rel: "noopener noreferrer" }, PR.group[1]), /chat\./.test(url) ? el("small", {}, "It is your choice. Other people in the group can see your number.") : null) : null; };
+/* Part One ends here: no rounds left and the third round was never unlocked */
+const finished = () => !PR.round3 && !S.me.way.open && !S.me.left;
+const hideGs = () => PR.round3 || S.me.way.open ? S.me.way.offer : finished();
+const site = (url) => el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace("https://", ""));
+const thanks = () => [el("h2", { tabindex: "-1" }, "Thank you for participating"), el("p", {}, dates("Your reports stay here until {gone}.")), join(), el("p", { class: "small" }, `${PR.by} is also building GoServe, a home-style food service: `, site(PR.goserveSite), " or ", site(PR.goserveSiteIn))];
 /* something to send to a friend: no score, no idea and no pitch in it */
 const friend = () => {
   const c = here(), box = el("div", { class: "row" }), names = c.map(nm), list = names.slice(0, -1).join(", ") + " and " + names.at(-1);
@@ -215,15 +228,16 @@ const lastCall = () => Date.now() < new Date(PR.ends) - 18e5;
 const wayBox = () => { const x = el("section", { class: "way" }); way(x); return x; };
 function way(box) {
   const w = S.me.way, n = w.questions.length, more = w.offer && lastCall(), e = el("p", { class: "err", role: "alert" }), by = (t) => t.replaceAll("{by}", PR.by), h = (t) => el("h2", { tabindex: "-1" }, t);
-  const next = (x) => { S.me.way = x.way; way(box); box.scrollIntoView({ block: "nearest" }); box.querySelector("h2")?.focus({ preventScroll: true }); $("gs")?.toggleAttribute("hidden", S.me.way.offer); };
+  const next = (x) => { S.me.way = x.way; way(box); box.scrollIntoView({ block: "nearest" }); box.querySelector("h2")?.focus({ preventScroll: true }); $("gs")?.toggleAttribute("hidden", hideGs()); };
   const send = async (body, then) => { if (S.busy) return; S.busy = true; const bs = [...box.querySelectorAll("button")]; bs.forEach((x) => { x.disabled = true; }); e.textContent = ""; try { const x = await go("step", body); S.busy = false; if (x.care) return care(x.care); (then || next)(x); } catch (x) { S.busy = false; bs.forEach((y) => { y.disabled = false; }); e.textContent = WORD[x.message] || WORD.server; } };
   const btn = (t, cls, f) => el("button", { type: "button", class: "btn " + cls, onclick: f }, t), chips = (name, a) => el("fieldset", { class: "seg" }, el("legend", { class: "hp" }, name), a.map(([v, t]) => el("label", {}, el("input", { type: "radio", name, value: v, onchange: () => pick(name, v) }), t))), got = (k) => box.querySelector(`[name=${k}]:checked`)?.value;
   let pick = () => {};
   if (!w.felt) {
     const ta = el("textarea", { id: "words", rows: 2, maxlength: 300 }), l = el("label", { for: "words" }), what = el("div", { class: "f" }, el("b", {}, "Which part stayed with you?"), chips("stuck", ["A question", "A shark's taunt", "The review advice", "Something else"].map((x) => [x, x]))), rest = el("div", { class: "steps", hidden: true }, what, el("div", { class: "f" }, l, ta), e, el("div", { class: "row" }, btn("Send", "", () => send({ at: "felt", liked: got("liked"), stuck: got("stuck") || "", words: ta.value })), el("span", { class: "small" }, `${PR.by} will read it. It will not be shown anywhere without asking you.`)));
     pick = (k, v) => { if (k === "liked") { rest.hidden = false; what.hidden = v === "no"; l.textContent = v === "no" ? "What felt missing? One line is enough." : "What felt different in this app? One line is enough."; } };
-    return put(box, h("How did it feel?"), chips("liked", [["yes", "Loved it"], ["ok", "It was okay"], ["no", "Did not like it"]]), rest);
+    return put(box, finished() ? thanks() : null, h("How did it feel?"), chips("liked", [["yes", "Loved it"], ["ok", "It was okay"], ["no", "Did not like it"]]), rest);
   }
+  if (finished()) return put(box, thanks());
   if (w.open) return S.me.left ? put(box, me(), h(w.played > 2 ? "One more round is yours" : "It is open. The third round."), el("p", {}, `${w.played > 2 ? "" : "You have seen it as a shark; now back to the hot seat. "}Five sharks, ten questions, no question comes again. ${dates("A new round can start only until {lastEn}.")}`)) : put(box, me(), h("All three of your rounds are done"), el("p", {}, "Thank you for playing. The mock interview was up to here; your full report is here."), join());
   if (S.me.left) return put(box, h(w.liked === "no" ? "Thank you for saying it plainly." : "Thank you."), el("p", {}, "Improve your pitch, then come back. No question will come again."));
   if (!more) return put(box, h(w.offer ? "New rounds are closed now" : "Your rounds are done"), el("p", {}, n ? `Your questions reached ${PR.by}. Thank you for playing.` : "Thank you for playing."));

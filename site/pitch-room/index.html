@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pitch Room: test your pitch or idea here first</title><meta name="description" content="Building something of your own, or want to? AI sharks, hard questions, and a review on every answer. Completely free. The form closes on December 29, 8 PM."><meta property="og:title" content="Pitch Room: test your pitch or idea here first"><meta property="og:description" content="Building something of your own, or want to? AI sharks, hard questions, and a review on every answer. Completely free. The form closes on December 29, 8 PM."><meta property="og:type" content="website"><meta property="og:image" content="https://innovate.justgoserve.com/pitch-room/card.png"><meta property="og:url" content="https://innovate.justgoserve.com/pitch-room/"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/pitch-room/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/pitch-room/base.css?v=c60c4f5275"><link rel="stylesheet" href="/pitch-room/home.css?v=ea6ea0ec94"></head>
+<link rel="icon" href="/pitch-room/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/pitch-room/base.css?v=c60c4f5275"><link rel="stylesheet" href="/pitch-room/home.css?v=163d6f9458"></head>
 <body>
 <header class="night hero"><div class="wrap">
   <a class="brand" href="/pitch-room/" data-name>Pitch Room</a>
   <div class="head"><div><p class="gift">A late Christmas gift, or an early New Year gift</p><h1>Before an investor, show your pitch to these sharks.</h1></div>
   <div><p class="lead">This is for builders: people building something of their own, or wanting to. An app, shop, class, channel, startup, or just an idea for now.</p>
   <p class="lead" style="margin-top:12px">Ten AI sharks, five families. In round one, five come: one from each family. They read your pitch, ask one hard question each, and review every answer. In round two, the other five.</p>
-  <p class="lead" style="margin-top:12px">Every honest proposal gets 2 rounds. You can open a third yourself. It is free, until <span data-date="endDay">30 December</span>.</p>
+  <p class="lead" style="margin-top:12px">Every honest proposal gets 2 rounds. It is free, until <span data-date="endDay">30 December</span>.</p>
   <p class="row" style="margin-top:22px"><a class="btn" href="#form">Ask for access</a></p></div></div>
   <div class="seats" id="seats" aria-hidden="true"></div></div></header>
 <main>
@@ -18,11 +18,12 @@
 <section class="band how"><div class="wrap"><h2>How a round works</h2><p class="lead" style="margin-top:10px">This is a sample. In your round, the questions come from your own pitch.</p>
   <ol class="talk" id="talk"></ol></div></section>
 <section class="band ask" id="form"><div class="wrap two"><div><h2>Ask for access</h2><p class="lead" style="margin-top:12px"><span data-by>Satvik</span> reads every request himself. As soon as you send the form you get your own link; the room opens on it.</p>
+   <p class="note" id="lost" style="margin-top:12px">Already sent it and lost your link? Message <span data-by>Satvik</span> on LinkedIn.</p>
   <p class="lead" lang="en" id="until" style="margin-top:12px"><b>Form will close on <span data-date="formEnglish">December 29, 8 PM</span></b></p>
   <p class="note" lang="en" style="margin-top:12px">You can write your pitch in English. Shark questions and reviews are in Hinglish (Romanized Hindi); everything else on this site is in English.</p>
   <p class="lead" lang="en" style="margin-top:14px">"I was a builder before I became a founder." <span data-by>Satvik</span></p>
   <ul class="facts"><li><b id="rounds">2 rounds</b> after you get access</li><li><b>5 sharks</b> in each round, out of 10</li><li><b>Claude Sonnet</b> the AI behind the sharks</li></ul></div>
-  <div id="load" class="done"><p class="dots" role="status">Form is coming</p></div><form id="f" novalidate hidden>
+  <div id="col"><div id="load" class="done"><p class="dots" role="status">Form is coming</p></div><form id="f" novalidate hidden>
     <fieldset class="seg" id="kind"><legend style="margin-bottom:8px">Who are you?</legend><label><input type="radio" name="kind" value="founder">Something of my own is running: startup, shop, class, channel</label><label><input type="radio" name="kind" value="idea">I want to build something; it is an idea for now</label><label><input type="radio" name="kind" value="investor">Investor or VC</label><label><input type="radio" name="kind" value="other">Something else</label></fieldset><p class="err" id="e-kind"></p><p class="note" id="wel" hidden>Sharks need only one thing: one proposal of your own. It does not have to be a startup. A shop, class, channel, side project, or that idea you tell your friends about.</p>
     <div class="pair"><div class="f"><label for="name">Name</label><input type="text" id="name" autocomplete="name" maxlength="60"><p class="err" id="e-name"></p></div>
     <div class="f"><label for="email">Email</label><input type="email" id="email" autocomplete="email" maxlength="120" inputmode="email"><p class="err" id="e-email"></p></div></div>
@@ -41,7 +42,8 @@
     <div class="f"><label class="tick"><input type="checkbox" id="adult"><span>I am 18 years or older.</span></label><p class="err" id="e-adult"></p></div>
     <p class="fine">Sending the form saves your details and idea, and <span data-by>Satvik</span> reads them. After you get access, your pitch and answers are saved too. <a href="#data">What happens to your data</a></p>
     <div class="row"><button class="btn" id="send" type="submit">Ask for access</button></div><p class="err" id="e-all" role="alert"></p>
-  </form><div id="done" class="done" hidden tabindex="-1"></div></div></section>
+  </form><div id="done" class="done" hidden tabindex="-1"></div></div></div></section>
+<section class="band" id="about-us"><div class="wrap"><h2>About Us</h2><p class="lead" style="margin-top:10px">Pitch Room is made by Satvik, a builder who became a founder. He is also building GoServe, a home-style food service now being prepared in Patna.</p><p class="row" style="margin-top:16px"><a class="btn ghost" href="https://justgoserve.com" target="_blank" rel="noopener">justgoserve.com</a><a class="btn ghost" href="https://justgoserve.in" target="_blank" rel="noopener">justgoserve.in</a></p></div></section>
 </main>
 <footer><div class="wrap" id="data"><h3 style="color:var(--ink);margin-bottom:8px">What happens to your data</h3>
 <p>The form, your file and the AI notes stay in one folder in <span data-by>Satvik</span>'s Google Drive. The full form, short notes, pitch, answers and review also stay in a private database. So do the internet address and device code, so the link or form is not misused. Among people, only <span data-by>Satvik</span> sees all this, so he can give access and understand what people are building. By <span data-date="gone">2 January 2027</span>, the Drive folder and the full form, pitch, answers, review and notes in the database are all deleted. If you ticked the box for investors or emails later, or said yes to GoServe in the room, your name, email, LinkedIn link, startup name, city and one line stay in the list after that, until you ask to remove them. The idea stays yours. It is not shown to anyone else without asking you separately. Ticking the investors box does not send your name, idea or pitch to any investor.</p>
@@ -49,4 +51,4 @@
 <p>To make questions, notes and the review, your file, pitch and answers go to Anthropic's Claude. Anthropic generally does not train its AI on them, and deletes them in 30 days. Do not write secrets in the pitch, like a formula before a patent or customer data.</p>
 <p>The practice room has a "Delete my data" button that removes everything you wrote from the database and puts the Drive folder in the bin. Google empties the bin in 30 days. Only a code, date and count stay, to know this email has come before. If you did not get a room, or want it removed after <span data-date="gone">2 January 2027</span>, message <span data-by>Satvik</span> on LinkedIn or send a connection request, and write in the note: remove data.</p>
 <p>The sharks are made up, not based on any real investor or TV judge. The review is for practice, not investment or legal advice.</p></div></footer>
-<script src="/pitch-room/config.js?v=41bf7e4b96"></script><script src="/pitch-room/base.js?v=597d466bad"></script><script src="/pitch-room/cast.js?v=84cf530171"></script><script src="/pitch-room/home.js?v=a5190226aa"></script></body></html>
+<script src="/pitch-room/config.js?v=f72f2367ad"></script><script src="/pitch-room/base.js?v=597d466bad"></script><script src="/pitch-room/cast.js?v=84cf530171"></script><script src="/pitch-room/home.js?v=a97874ebfa"></script></body></html>

@@ -1,7 +1,6 @@
 {
 /* the five of round 1. The other five stay shadows, all of the same shape, until a person gets to round 2 */
 put("seats", ["", "hisaab", "", "tech", "cust", "", "comp", "", "dil", ""].map((id, i) => el("div", { class: id ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: id ? CAST[id].svg : DARK }, el("div", { class: "plate" }, id ? CAST[id].first : "?"))));
-const mine = store.get("pr-status"); if (mine || store.get("pr-key")) $("load").before(el("p", { class: "note back" }, "You have already sent the form. ", el("a", { href: PR.site + "/room/" }, "See your status")));
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
@@ -15,6 +14,17 @@ put("talk",
   el("li", { class: "rev" }, el("strong", {}, "6/10"), el("div", {}, el("b", {}, "Review"), el("p", {}, "Number doosri baar mein aaya. Agli baar 110 rupaye se shuru kijiye, phir boliye ki ads jodna baaki hai."))));
 
 const TRY = /^#try=([0-9a-f]{64})$/.exec(location.hash)?.[1]; if (TRY) history.replaceState(null, "", location.pathname);   // the owner's test link
+/* a lost link: the community, once the owner has put its address in config.js; until then the line in the page stands */
+if (PR.groupUrl) put("lost", "Already sent it and lost your link? ", el("a", { href: PR.groupUrl, target: "_blank", rel: "noopener noreferrer" }, "Join our WhatsApp community"), " and leave a message.");
+/* this browser has sent the form before: say so first, keep the form one press away */
+const mine = store.get("pr-status") || store.get("pr-key");
+if (mine && !TRY) {
+  const col = $("col"), card = el("div", { class: "done back" }, el("h2", {}, "Welcome back"), el("p", {}, "This browser has already sent the form."),
+    el("p", {}, el("a", { class: "btn", href: PR.site + "/room/" }, store.get("pr-key") ? "Open your room" : "See your status")),
+    el("div", { class: "other" }, el("p", {}, el("button", { type: "button", class: "plain", onclick: () => { col.classList.remove("known"); card.remove(); } }, "Filling it for someone else? Show the form")),
+      el("p", { class: "small" }, "A second person's room replaces yours in this browser, so keep your own link first.")));
+  col.prepend(card); col.classList.add("known");
+}
 api("site").then((s) => {
   $("load").hidden = true; $("f").hidden = false;
   must = !!s.fileMust; if (must) $("bizwhy").textContent = "Give one file, or write here. AI reads it and makes notes for the sharks; they then ask questions against your pitch."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
@@ -25,7 +35,7 @@ api("site").then((s) => {
   }
   if (s.form && TRY) { $("f").prepend(el("p", { class: "note" }, "Test form. This form is open only from your test link. It is closed for everyone else.")); $("form").scrollIntoView(); return; }
   if (late() && s.form === "paused") s.form = "early";
-  if (s.form) { $("f").hidden = true; $("until").hidden = true; over(s.form !== "paused" ? "The form is closed" : "We are not taking new forms right now", s.form === "ended" ? dates("The Pitch Room form was open until {formEn}. Thank you for coming.") : s.form === "early" ? "All the forms for this gift have come in. Thank you for coming." : "We are still going through the forms that came in earlier. Please look again later."); }
+  if (s.form) { document.querySelector(".back .other")?.remove(); $("f").hidden = true; $("until").hidden = true; over(s.form !== "paused" ? "The form is closed" : "We are not taking new forms right now", s.form === "ended" ? dates("The Pitch Room form was open until {formEn}. Thank you for coming.") : s.form === "early" ? "All the forms for this gift have come in. Thank you for coming." : "We are still going through the forms that came in earlier. Please look again later."); }
 }).catch(() => { $("load").hidden = $("f").hidden = true; if (Date.now() > new Date(PR.ends)) return over("This gift is over", "Thank you for coming."); over("Could not reach the server", "Check your internet, then try again."); $("done").append(el("button", { type: "button", class: "btn", onclick: () => { if (TRY) location.hash = "try=" + TRY; location.reload(); } }, "Try again")); });
 const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", {}, h), el("p", {}, p)); };
 

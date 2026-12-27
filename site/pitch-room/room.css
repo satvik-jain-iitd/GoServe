@@ -38,3 +38,4 @@ body.night{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width
 .join{display:grid;gap:10px;justify-items:start}.join small{color:var(--mute)}
 .drawn summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold);font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px}.drawn details p{font-size:15px;line-height:1.5;color:#eef7f7;white-space:pre-line;max-height:45vh;overflow-y:auto}
 .leave .btn:not(.ghost){color:#1c0a05}.tops{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.leave{background:var(--night2);border:1.5px solid var(--gold);border-radius:14px;padding:16px 20px;display:grid;gap:14px}.note{font-weight:600}.leave[hidden],.tops [hidden],.note:empty{display:none}
+.set>.way{align-self:start}
