@@ -1,20 +1,32 @@
 {
 /* the five of round 1. The other five stay shadows, all of the same shape, until a person gets to round 2 */
-put("seats", ["", "hisaab", "", "tech", "cust", "", "comp", "", "dil", ""].map((id, i) => el("div", { class: id ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: id ? CAST[id].svg : DARK }, el("div", { class: "plate" }, id ? CAST[id].first : "?"))));
+const seats = (more = []) => { const rest = [...more]; put("seats", ["", "hisaab", "", "tech", "cust", "", "comp", "", "dil", ""].map((x) => x || rest.shift() || "").map((id, i) => el("div", { class: id ? "seat" : "seat dark", style: `--d:${-i * 1.37}s`, html: id ? CAST[id].svg : DARK }, el("div", { class: "plate" }, id ? CAST[id].first : "?")))); };
+seats();
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
 /* one story at a time, as in the room: a card opens it in the reading panel, another card swaps it, the same card shuts it */
 const story = el("li", { class: "story", hidden: true });
+const paras = (t) => t.includes("\n") ? t : t.replace(/((?:[^.?!]+[.?!]+\s+){3})/g, "$1\n\n");
 const meetThem = (id, li) => {
   const shut = li.classList.contains("open");
-  $("five").querySelectorAll(".open").forEach((x) => { x.classList.remove("open"); x.querySelector("button").setAttribute("aria-expanded", "false"); });
+  [$("five"), $("shut")].flatMap((l) => [...l.querySelectorAll(".open")]).forEach((x) => { x.classList.remove("open"); x.querySelector("button").setAttribute("aria-expanded", "false"); });
   story.hidden = shut; if (shut) return;
   li.classList.add("open"); li.querySelector("button").setAttribute("aria-expanded", "true");
-  put(story, el("h3", {}, CAST[id].first, el("em", {}, "Looks at: " + PR.role[id])), el("p", {}, PR.intro[id][1])); li.after(story); story.scrollIntoView({ block: "nearest" });
+  put(story, el("h3", {}, CAST[id].first, el("em", {}, "Looks at: " + PR.role[id])), el("p", {}, paras(PR.intro[id][1]))); li.after(story); story.scrollIntoView({ block: "nearest" });
 };
-put("five", Object.keys(PR.intro).map((id) => el("li", {}, el("button", { type: "button", "aria-expanded": "false", onclick: (e) => meetThem(id, e.currentTarget.parentNode) }, el("span", { class: "face", html: CAST[id].svg }), el("span", { class: "who" }, el("b", {}, CAST[id].first), el("span", { class: "eye" }, "Looks at: " + PR.role[id]), el("span", { class: "quote" }, PR.intro[id][0]), el("u", {}, CAST[id].first + "'s story"))))));
+const card = (id) => el("li", {}, el("button", { type: "button", "aria-expanded": "false", onclick: (e) => meetThem(id, e.currentTarget.parentNode) }, el("span", { class: "face", html: CAST[id].svg }), el("span", { class: "who" }, el("b", {}, CAST[id].first), el("span", { class: "eye" }, "Looks at: " + PR.role[id]), el("span", { class: "quote" }, PR.intro[id][0]), el("u", {}, CAST[id].first + "'s story"))));
+put("five", Object.keys(PR.intro).map(card));
 put("shut", Array.from({ length: 5 }, () => el("li", {}, el("div", { class: "face", html: DARK }), el("p", {}, "Shark for round 2"))));
+/* both rounds played in this browser: the other five come out of the shadows, each under the shark of the same family. Only the server holds them, and it gives them only for a personal key. */
+const unlock = (m) => {
+  const partner = Object.keys(PR.intro).map((id) => m.sides[Object.keys(PR.sides).find((k) => PR.sides[k][1].includes(id))]);
+  meet(m); seats(partner);
+  $("shut").classList.remove("shut"); $("shut").classList.add("met"); put("shut", partner.map(card));
+  put("panel-note", "You have played both rounds, so all ten sharks are here. The second row came in round 2.");
+};
+const key = store.get("pr-key"), dev = store.get("pr-dev");
+if (key && dev) api("enter", {}, { "x-pass": key, "x-device": dev }).then((x) => { if (x.me.past.length >= 2 && x.more) unlock(x.more); }).catch(() => {});   // on any trouble the shadows stay
 put("talk",
   say("hisaab", "500 rupaye ki ek online class. Teacher aur payment ki fees ke baad haath mein kya bachta hai?"),
   you("Margin achha hai, aur volume badhne par aur badhega."),
