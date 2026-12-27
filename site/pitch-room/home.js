@@ -36,7 +36,7 @@ if (mine && !TRY) {
 }
 api("site").then((s) => {
   $("load").hidden = true; $("f").hidden = false;
-  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Required. The sharks read it before they ask you questions."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
+  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Required. Write in the template and upload it. The sharks read it before they ask you questions."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
   if (s.video) {
     $("video").hidden = false;                                  // YouTube loads only after a press
     const b = el("button", { type: "button", "aria-label": "Play the demo video", style: `cursor:pointer;background:var(--night);color:#fff;font-weight:700;font-size:20px`, onclick: () => put("film", el("iframe", { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.video)}?autoplay=1`, title: "Demo video", allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true })) }, "Play the demo video");
@@ -51,11 +51,11 @@ const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", 
 const kindOf = () => document.querySelector("[name=kind]:checked")?.value || "";
 const KIND = { founder: ["Its name", "In one line, what are you building and who is it for?"], idea: ["Idea name (optional)", "In one line, what is the idea and who is it for? Do not write secrets."], investor: ["Fund or firm name", "In one line, what kind of startups do you look at?"], other: ["Its name (optional)", "In one line, what is your proposal and who is it for?"] };
 $("kind").addEventListener("change", (e) => { [$("l-company").textContent, $("l-about").textContent] = KIND[e.target.value]; err("kind", ""); err("company", ""); $("biz").hidden = e.target.value === "investor"; $("wel").hidden = e.target.value !== "other"; $("send").textContent = sendWord(); });
-/* the business: one PDF made from the template. It goes up after the form, so a broken upload never loses the form. */
-const FILE = { file_big: "The file is bigger than 5 MB. Choose a smaller PDF.", file_type: "Only a PDF works. Save your file as a PDF first.", file_short: "This PDF looks empty. Fill the template and save it again.", file_long: "The file has too much text. Keep only the important points.", file: "Upload the PDF about your business.", no_room: "We are not taking more files right now. Access works without it too; write your point in the pitch.", no_access: "The time for this file is over. Access works without it too; write your point in the pitch." };
+/* the business: one Markdown file made from the template. It goes up after the form, so a broken upload never loses the form. */
+const FILE = { file_big: "The file is bigger than 2 MB. Keep only the important points.", file_type: "Only a .md file works. Write in the template and upload it.", file_short: "This file looks empty. Write in the template and save it again.", file_long: "The file has too much text. Keep only the important points.", file: "Upload the .md file about your business.", no_room: "We are not taking more files right now. Access works without it too; write your point in the pitch.", no_access: "The time for this file is over. Access works without it too; write your point in the pitch." };
 let doc = null, must = false;
 const chosen = (f) => { doc = f; $("picked").hidden = !f; err("file", ""); if (f) put("picked", f.name + ", " + (f.size < 1e6 ? Math.max(1, Math.round(f.size / 1024)) + " KB. " : (f.size / 1048576).toFixed(1) + " MB. "), el("button", { type: "button", class: "plain", onclick: () => chosen(null) }, "Remove")); $("file").value = ""; };
-$("file").onchange = () => { const f = $("file").files[0]; if (!f) return; const bad = f.size > 5242880 ? "file_big" : !/\.pdf$/i.test(f.name) ? "file_type" : ""; if (bad) return chosen(null), err("file", FILE[bad]); chosen(f); };
+$("file").onchange = () => { const f = $("file").files[0]; if (!f) return; const bad = f.size > 2097152 ? "file_big" : !/\.(md|markdown)$/i.test(f.name) ? "file_type" : ""; if (bad) return chosen(null), err("file", FILE[bad]); chosen(f); };
 $("pick").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
 const business = () => ($("biz").hidden ? null : doc);
 async function sendFile(f, key) {
