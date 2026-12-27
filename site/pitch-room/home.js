@@ -36,7 +36,7 @@ if (mine && !TRY) {
 }
 api("site").then((s) => {
   $("load").hidden = true; $("f").hidden = false;
-  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Give one file, or write here. AI reads it and makes notes for the sharks; they then ask questions against your pitch."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
+  must = !!s.fileMust; if (must) $("bizwhy").textContent = "Required. The sharks read it before they ask you questions."; setDates(s.formClosesAt, s.closesAt); $("rounds").textContent = `${s.rounds} rounds`;
   if (s.video) {
     $("video").hidden = false;                                  // YouTube loads only after a press
     const b = el("button", { type: "button", "aria-label": "Play the demo video", style: `cursor:pointer;background:var(--night);color:#fff;font-weight:700;font-size:20px`, onclick: () => put("film", el("iframe", { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.video)}?autoplay=1`, title: "Demo video", allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true })) }, "Play the demo video");
@@ -50,17 +50,14 @@ const over = (h, p) => { const d = $("done"); d.hidden = false; put(d, el("h2", 
 
 const kindOf = () => document.querySelector("[name=kind]:checked")?.value || "";
 const KIND = { founder: ["Its name", "In one line, what are you building and who is it for?"], idea: ["Idea name (optional)", "In one line, what is the idea and who is it for? Do not write secrets."], investor: ["Fund or firm name", "In one line, what kind of startups do you look at?"], other: ["Its name (optional)", "In one line, what is your proposal and who is it for?"] };
-$("kind").addEventListener("change", (e) => { [$("l-company").textContent, $("l-about").textContent] = KIND[e.target.value]; err("kind", ""); err("company", ""); $("inv").hidden = $("biz").hidden = e.target.value === "investor"; $("wel").hidden = e.target.value !== "other"; $("send").textContent = sendWord(); });
-/* the business: one file, or the same thing typed here. It goes up after the form, so a broken upload never loses the form. */
-const SAMPLE = ["What we do, and who it is for:", "How people handle this today:", "How money comes in (price, and the cost of one order or one customer):", "What has really happened so far (how many people, how many came back, how many left, or who you asked and what they said):", "What next, and how much money is needed:", "Our weakest spot:"].join("\n\n\n") + "\n";
-const FILE = { file_big: "The file is bigger than 10 MB. Choose a smaller file, or press Write here.", file_type: "Only PDF, Markdown or text files work. Make a Word file a PDF first.", file_short: "Write a little more, at least 200 characters. Or leave it empty.", file_long: "The text is too long. Keep only the important points.", file: "Give a file about your business, or write here.", no_room: "We are not taking more files right now. Access works without it too; write your point in the pitch.", no_access: "The time for this file is over. Access works without it too; write your point in the pitch." };
+$("kind").addEventListener("change", (e) => { [$("l-company").textContent, $("l-about").textContent] = KIND[e.target.value]; err("kind", ""); err("company", ""); $("biz").hidden = e.target.value === "investor"; $("wel").hidden = e.target.value !== "other"; $("send").textContent = sendWord(); });
+/* the business: one PDF made from the template. It goes up after the form, so a broken upload never loses the form. */
+const FILE = { file_big: "The file is bigger than 5 MB. Choose a smaller PDF.", file_type: "Only a PDF works. Save your file as a PDF first.", file_short: "This PDF looks empty. Fill the template and save it again.", file_long: "The file has too much text. Keep only the important points.", file: "Upload the PDF about your business.", no_room: "We are not taking more files right now. Access works without it too; write your point in the pitch.", no_access: "The time for this file is over. Access works without it too; write your point in the pitch." };
 let doc = null, must = false;
 const chosen = (f) => { doc = f; $("picked").hidden = !f; err("file", ""); if (f) put("picked", f.name + ", " + (f.size < 1e6 ? Math.max(1, Math.round(f.size / 1024)) + " KB. " : (f.size / 1048576).toFixed(1) + " MB. "), el("button", { type: "button", class: "plain", onclick: () => chosen(null) }, "Remove")); $("file").value = ""; };
-$("file").onchange = () => { const f = $("file").files[0]; if (!f) return; const bad = f.size > 10485760 ? "file_big" : !/\.(pdf|md|markdown|txt)$/i.test(f.name) ? "file_type" : ""; if (bad) return chosen(null), err("file", FILE[bad]); $("words").hidden = true; chosen(f); };
+$("file").onchange = () => { const f = $("file").files[0]; if (!f) return; const bad = f.size > 5242880 ? "file_big" : !/\.pdf$/i.test(f.name) ? "file_type" : ""; if (bad) return chosen(null), err("file", FILE[bad]); chosen(f); };
 $("pick").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
-$("type").onclick = () => { chosen(null); $("words").hidden = false; if (!$("details").value) $("details").value = SAMPLE; $("details").focus(); $("details").setSelectionRange(SAMPLE.indexOf("\n") + 1, SAMPLE.indexOf("\n") + 1); $("details").scrollTop = 0; };
-$("details").addEventListener("input", () => err("file", ""));
-const business = () => { if ($("biz").hidden) return null; if (doc) return doc; const t = $("details").value.trim(); return $("words").hidden || !t || t === SAMPLE.trim() ? null : new File([t], "business.md", { type: "text/markdown" }); };
+const business = () => ($("biz").hidden ? null : doc);
 async function sendFile(f, key) {
   let r; try { r = await fetch(PR.api, { method: "POST", headers: { "x-upload": key, "x-name": encodeURIComponent(f.name), "content-type": "application/octet-stream" }, body: f, signal: AbortSignal.timeout(140000) }); } catch { throw new Error("net"); }
   const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "server");
@@ -73,8 +70,8 @@ const sendWord = () => "Ask for access";
 /* the page after the form: its words stand in config.js */
 const after = (v, kind, extra, link) => {
   const f = (t) => dates(t).replace(/\{(name|email|by)\}/g, (_, k) => ({ name: v.name.split(" ")[0], email: v.email, by: PR.by })[k]), d = $("done"); d.hidden = false;
-  put(d, el("h2", {}, f("Thank you, {name}!")), extra, PR.after[kind].map((t) => el("p", {}, f(t))), link ? el("div", { class: "row" }, el("a", { class: "btn", href: link }, "See your status"), el("button", { type: "button", class: "btn ghost", onclick: (e) => navigator.clipboard.writeText(link).then(() => { e.target.textContent = "Link copied"; }, () => { e.target.textContent = link; }) }, "Copy the link")) : null,
-    !$("inv").hidden && $("investors").checked ? el("p", {}, PR.investors) : null,
+  put(d, el("h2", {}, f("Thank you, {name}!")), extra, el("ul", { class: "next" }, PR.after[kind].map((t) => el("li", {}, f(t)))), link ? el("div", { class: "row" }, el("a", { class: "btn", href: link }, "See your status"), el("button", { type: "button", class: "btn ghost", onclick: (e) => navigator.clipboard.writeText(link).then(() => { e.target.textContent = "Link copied"; }, () => { e.target.textContent = link; }) }, "Copy the link")) : null,
+    el("p", { class: "safe" }, f(PR.safe)),
     kind !== "investor" ? [el("ol", { class: "five" }, PR.five.map(([a, b]) => el("li", {}, el("div", {}, el("b", {}, a), b)))), el("p", {}, f(PR.fiveEnd))] : null,
     kind !== "investor" && PR.linkedin ? [el("p", {}, PR.after.join), el("a", { class: "btn", href: PR.linkedin, target: "_blank", rel: "noopener noreferrer" }, "Connect on LinkedIn")] : null);
 };
@@ -88,10 +85,10 @@ F.forEach((k) => $(k).addEventListener("input", () => err(k, "")));
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = Object.fromEntries(F.map((k) => [k, $(k).value.trim()])); err("all", "");
   const bad = F.filter((k) => ({ name: v.name.length < 2, email: !/^\S+@\S+\.\S{2,}$/.test(v.email), linkedin: !/linkedin\.com\/in\/[^\s/?#]{3,}/i.test(v.linkedin), company: !["other", "idea"].includes(kindOf()) && v.company.length < 2, about: v.about.length < 10 })[k]);
-  const kind = kindOf(); const f = business(), fb = f && f.size < 200 ? "file_short" : must && !f && !$("biz").hidden ? "file" : ""; err("file", fb ? FILE[fb] : ""); if (!kind) bad.unshift("kind"); if (!$("adult").checked) bad.push("adult"); ["kind", ...F, "adult"].forEach((k) => err(k, bad.includes(k) ? MSG[k] : "")); if (fb && !bad.length) return $(doc || $("words").hidden ? "pick" : "details").focus(); if (bad.length) return (bad[0] === "kind" ? document.querySelector("[name=kind]") : $(bad[0])).focus();
+  const kind = kindOf(); const f = business(), fb = f && f.size < 200 ? "file_short" : must && !f && !$("biz").hidden ? "file" : ""; err("file", fb ? FILE[fb] : ""); if (!kind) bad.unshift("kind"); if (!$("adult").checked) bad.push("adult"); ["kind", ...F, "adult"].forEach((k) => err(k, bad.includes(k) ? MSG[k] : "")); if (fb && !bad.length) return $("pick").focus(); if (bad.length) return (bad[0] === "kind" ? document.querySelector("[name=kind]") : $(bad[0])).focus();
   const b = $("send"); b.disabled = true; b.textContent = "Sending";
   try {
-    const x = await api("request", { ...v, later: $("later").checked, file: !!f, investors: !$("inv").hidden && $("investors").checked, adult: $("adult").checked, kind, website: $("website").value, ...(TRY ? { try: TRY } : {}) });
+    const x = await api("request", { ...v, later: $("later").checked, file: !!f, investors: false, adult: $("adult").checked, kind, website: $("website").value, ...(TRY ? { try: TRY } : {}) });
     if (x.care) { $("f").hidden = true; over("Wait a minute", x.care); $("done").focus(); return; }
     if (x.status) store.set("pr-status", x.status); document.querySelector(".back")?.remove(); $("f").hidden = true; after(v, kind, f && x.upload ? fileLine(f, x.upload) : null, x.status ? `${PR.site}/room/#s=${x.status}` : null); $("done").focus();
   } catch (x) { FILE[x.message] ? err("file", FILE[x.message]) : MSG[x.message] ? (err(x.message, MSG[x.message]), $(x.message).focus()) : err("all", dates(ALL[x.message === "paused" && late() ? "early" : x.message] || ALL.server)); }

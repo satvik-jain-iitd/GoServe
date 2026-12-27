@@ -45,7 +45,7 @@ function brief() {
 /* ---------- before the round ---------- */
 function setup(msg, fine) {
   const d = (() => { try { return JSON.parse(store.get("pr-draft")) || {}; } catch { return {}; } })(), L = S.limit, words = (t) => t.trim() ? t.trim().split(/\s+/).length : 0;
-  const co = el("input", { type: "text", id: "co", maxlength: 80, value: d.co || S.me.company || "" }), ta = el("textarea", { id: "pitch", maxlength: L.pitchMax, placeholder: "The way you would say it to an investor." }); ta.value = d.pitch || S.r?.pitch || "";
+  const co = el("input", { type: "text", id: "co", maxlength: 80, value: d.co || S.me.company || "" }), ta = el("textarea", { id: "pitch", maxlength: L.pitchMax, placeholder: "What it is:\nWho it is for:\nWhat I have done so far:\nWhat I need:" }); ta.value = d.pitch || S.r?.pitch || "";
   const n = el("span"), e = el("p", { class: "err", role: "alert" }), b = el("button", { class: "btn", type: "submit" }, "Go in front of the sharks");
   const keep = () => { const w = words(ta.value); n.textContent = `${w} / ${L.pitchWords} words`; n.className = w > L.pitchWords ? "over" : ""; store.set("pr-draft", JSON.stringify({ co: co.value, pitch: ta.value })); };
   ta.oninput = co.oninput = () => { keep(); e.textContent = ""; };
@@ -53,20 +53,23 @@ function setup(msg, fine) {
     ev.preventDefault(); if (S.busy) return; const p = ta.value.trim();
     if (co.value.trim().length < 2) { e.textContent = WORD.company; return co.focus(); }
     if (p.length < L.pitchMin) { e.textContent = "Write a little more pitch. What you make or want to make, who it is for, and what you have done so far."; return ta.focus(); }
-    if (words(p) > L.pitchWords) { e.textContent = `The pitch is longer than ${L.pitchWords} words. An investor will not listen to that much either.`; return ta.focus(); }
+    if (words(p) > L.pitchWords) { e.textContent = `The pitch is longer than ${L.pitchWords} words. Keep it short.`; return ta.focus(); }
     S.busy = true;
     try { const [x] = await Promise.all([go("start", { company: co.value, pitch: p }).then((y) => { if (y.care) throw Object.assign(new Error("care"), y); return y; }), cards(S.me.cast)]); S.busy = false; S.r = x.round; S.me.left = x.left; left(); await stage(true); }
     catch (x) { S.busy = false; x.care ? care(x.care) : END[x.message] ? wall(x.message) : setup(WORD[x.message] || WORD.server); }
   } },
-    el("div", { class: "f" }, el("label", { for: "co" }, "Name of what you are building"), co),
-    el("p", { class: "lead" }, `Only ${PR.by} and AI read your pitch; it is not shown to anyone else. You can delete it any time from the button below, or it is deleted on its own by ${dates("{gone}")}.`),
-    el("div", { class: "f" }, el("label", { for: "pitch" }, "Your pitch"), ta, el("div", { class: "count" }, el("span", {}, "Paste here or write here."), n)),
-    el("p", { class: "lead" }, (S.me.way.open ? "Five sharks, ten questions. Each shark asks twice, and no question comes again. " : `Ten sharks, five families. ${S.me.way.played ? "This time the other five will come. Improve your pitch; no question will come again. " : "In round one, one comes from each family. "}Each shark will ask one question. `) + "The sharks are invented, and some are rude on purpose. Sometimes they will say something wrong on purpose; correct it."), e, el("div", { class: "row" }, b));
+    el("div", { class: "f" }, el("label", { for: "co" }, "1. Name of what you are building"), co),
+    el("div", { class: "f" }, el("label", { for: "pitch" }, "2. Your pitch: 4 or 5 lines are enough. Answer these:"),
+      el("ul", { class: "ask4" }, [["What is it?", "One line your grandmother understands."], ["Who is it for?", "A real customer and their problem."], ["What have you done so far?", "Customers, money, or who you talked to."], ["What do you need?", "How much money, and for what."]].map(([a, c]) => el("li", {}, el("b", {}, a), " " + c))),
+      ta, el("div", { class: "count" }, el("span", {}, "Simple words. English is fine."), n)), e, el("div", { class: "row" }, b),
+    el("p", { class: "small" }, (S.me.way.open ? "Five sharks, ten questions. " : `${S.me.way.played ? "This time the other five sharks come. " : ""}Five sharks ask one question each, then you get a review. `) + "The sharks are AI. Some are rude, and some say wrong things on purpose: correct them."),
+    el("p", { class: "small" }, `Only ${PR.by} and AI read it. Your idea will not be copied or stolen. It is deleted by ${dates("{gone}")}.`));
   const none = S.me.left < 1;
-  put("app", el("section", { class: "set" }, el("h1", {}, none ? (finished() ? "Your rounds are done" : "Your rounds are over") : `${S.me.name.split(" ")[0]}, enter your pitch`), none ? (finished() ? null : el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "There is a third round too, with ten questions." : "Thank you for playing. The mock interview was up to here.")) : el("div", { class: "steps" }, fine ? el("p", { class: "note", role: "status" }, msg) : null, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
-    el("aside", {}, el("h3", {}, "Four things in a good pitch"), el("ul", { class: "tips" }, [["What", "One line that even your grandmother understands."], ["Who for", "A real customer, and their problem."], ["So far", "How many customers, how much money. If it is only an idea: who you talked to, and what they said."], ["What you need", "How much money, how much share, for what work."]].map(([a, c]) => el("li", {}, el("b", {}, a), c))),
+  const side_ = S.me.past.length || (S.r?.status === "done" && S.r.review);   // the side column only when there is something to put in it
+  put("app", el("section", { class: side_ ? "set" : "set one" }, el("h1", {}, none ? (finished() ? "Your rounds are done" : "Your rounds are over") : `${S.me.name.split(" ")[0]}, write your pitch`), none ? (finished() ? null : el("p", { class: "lead" }, S.me.way.offer && lastCall() ? "There is a third round too, with ten questions." : "Thank you for playing. The mock interview was up to here.")) : el("div", { class: "steps" }, fine ? el("p", { class: "note", role: "status" }, msg) : null, S.me.way.open ? me() : null, brief(), form), none ? wayBox() : null,
+    side_ ? el("aside", {},
       S.me.past.length ? el("div", { class: "past" }, el("h3", {}, "Earlier rounds"), el("ul", {}, S.me.past.map((p) => el("li", {}, day(p.at) + `, ${p.n || (p.mode === "ten" ? 10 : 5)} questions`, el("b", {}, p.score + "/10"))))) : null,
-      S.r?.status === "done" && S.r.review ? el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost small", type: "button", onclick: showReview }, "See the last review")) : null, S.me.past.length ? el("p", {}, el("button", { class: "btn ghost small", type: "button", id: "all", onclick: () => report() }, "Full report, all rounds")) : null)));
+      S.r?.status === "done" && S.r.review ? el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost small", type: "button", onclick: showReview }, "See the last review")) : null, S.me.past.length ? el("p", {}, el("button", { class: "btn ghost small", type: "button", id: "all", onclick: () => report() }, "Full report, all rounds")) : null) : null));
   keep(); if (msg && !none && !fine) { e.textContent = msg; e.scrollIntoView({ block: "center" }); }
 }
 

@@ -47,3 +47,4 @@ body.night{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width
 .story p{margin-top:12px;max-width:65ch;font-size:18px;line-height:1.6;color:#eef7f7;white-space:pre-line}
 @media(max-width:760px){.drawn li.story{order:0}}
 .way #words{min-height:130px;font-size:17px}
+.set.one{grid-template-columns:minmax(0,720px)}.ask4{margin:2px 0 8px;padding-inline-start:20px;display:grid;gap:4px;color:var(--mute)}.ask4 b{color:#eef7f7}
