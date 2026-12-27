@@ -31,3 +31,4 @@ footer{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--mute
 @media(max-width:760px){.seats{grid-template-columns:repeat(4,minmax(0,1fr))}.pop{max-width:150px;font-size:14px}.seat:nth-child(4n+1) .pop{left:4px;transform:none}.seat:nth-child(4n) .pop{left:auto;right:4px;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 [hidden]{display:none!important}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+footer .powered{margin-top:22px;text-align:center;font-weight:600}
