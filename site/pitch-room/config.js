@@ -1,19 +1,19 @@
 if (/\.in$/.test(location.hostname)) location.replace("https://" + location.hostname.replace(/\.in$/, ".com") + location.pathname + location.hash);   // one address only
 /* the name, the person, the server address and every word people get after the form. Change them here only.
-   {name} {city} {email} {by} are filled in, and so are the dates {form} {formDay} {formEnglish} {end} {endDay} {last} {gone}. gone: the day by which everything is deleted, said everywhere; the database deletes on its own wipe_at, which has to come before it. linkedin: the owner's own profile address; while it is empty, no button shows. */
+   {name} {city} {email} {by} are filled in, and so are the dates {form} {formDay} {formEnglish} {formEn} {end} {endDay} {endEn} {last} {lastEn} {gone}. gone: the day by which everything is deleted, said everywhere; the database deletes on its own wipe_at, which has to come before it. linkedin: the owner's own profile address; while it is empty, no button shows. */
 window.PR = { name: "Pitch Room", by: "Satvik", linkedin: "", goserveSite: "https://justgoserve.com", api: "https://tmxyizmkpwwfyazvrfhw.supabase.co/functions/v1/pitch-room", site: "https://innovate.justgoserve.com/pitch-room", formEnds: "2026-12-29T20:00:00+05:30", ends: "2026-12-30T10:00:00+05:30", gone: "2 January 2027" };   // the two ends stand here only until the server has said its own.
-const got = "{by} aapka proposal khud padhenge. Jawab yahin milega, {formDay} ki raat tak. Ye link sirf aapka hai. Kal isi se wapas aaiye.", till = "Tab tak, ye 5 sawaal kisi bhi idea par kaam aate hain. Zor se bol kar dekhiye.";
-PR.after = { founder: [got, till], idea: [got, till], other: [got, till], investor: [got, "Ek baat {by} zaroor jaanna chahenge: founders aapke saamne sabse zyada kahan atakte hain?"], join: "Aur aapse judna achha lagega." };
-PR.investors = "Aapki dilchaspi note ho gayi. Abhi koi investor tay nahi hai, isliye iska intezaar mat kijiye. Kabhi mauka bana bhi, to wo sabke liye nahi hoga. Aapse poochhe bina aapka idea kisi investor ko nahi dikhaya jaayega.";
-PR.goserve = { patna: "GoServe Patna mein order lena shuru karega, to aapko ek email aayega.", else: "GoServe abhi Patna ki taiyari mein hai. Kabhi {city} aaya, to aapko email karenge." };
+const got = "{by} will read your proposal himself. The answer comes here, by the night of {formDay}. This link is only yours. Come back with it tomorrow.", till = "Until then, these 5 questions work for any idea. Try saying them out loud.";
+PR.after = { founder: [got, till], idea: [got, till], other: [got, till], investor: [got, "One thing {by} will want to know: where do founders get stuck the most in front of you?"], join: "And it would be good to connect with you too." };
+PR.investors = "Your interest is noted. There is no investor fixed yet, so do not wait for it. If a chance comes, it will not be for everyone. Your idea will not be shown to any investor without asking you.";
+PR.goserve = { patna: "GoServe will send you an email when it starts taking orders in Patna.", else: "GoServe is being prepared in Patna right now. If it comes to {city}, we will email you." };
 /* the five sharks of round 1, one from each family. Their partners, who come in round 2, are not here on purpose: the server sends them when a person gets there. */
-PR.sides = {"money":["Tijori",["hisaab"],"Rupaya kahan ruka, kahan gaya, dekh lete hain."],"customer":["Grahak ke Jasoos",["cust"],"Dost aur asli customer ka farak pakad lete hain."],"work":["Mistri",["tech"],"Bana hai ya sirf bola hai, samajh jaate hain."],"market":["Doorbeen",["comp"],"Jo competitor aapko nahi dikha, inhe dikhta hai."],"team":["Nabz",["dil"],"Kaun kar raha hai, kitna hua, nabz se bata dete hain."]};
-PR.lines = {"hisaab":"Ek order ka hisaab, abhi.","cust":"Ghabrao mat beta. Bas ek chhota sa sawaal.","tech":"Boss, demo dikhao.","comp":"Number bolo, kahani nahi.","dil":"Jaldi. Ek naam. Achha, wo chhodo."};
-PR.role = {"hisaab":"ek customer ka hisaab","cust":"customer","tech":"technology","comp":"competition","dil":"founder aur deal"};
+PR.sides = {"money":["The Vault",["hisaab"],"Checks where the money stopped and where it went."],"customer":["The Customer Detective",["cust"],"Spots the difference between a friend and a real customer."],"work":["The Maker",["tech"],"Tells whether it is built or only said."],"market":["The Telescope",["comp"],"Sees the competitor you cannot see."],"team":["The Pulse",["dil"],"Tells from the pulse who is doing the work and how much is done."]};
+PR.lines = {"hisaab":"The maths of one order, right now.","cust":"Don't worry, dear. Just one small question.","tech":"Boss, show me the demo.","comp":"Give me the number, not the story.","dil":"Quickly. One name. Fine, forget it."};
+PR.role = {"hisaab":"one customer's numbers","cust":"customer","tech":"technology","comp":"competition","dil":"founder and deal"};
 /* who they are, in their own words. Invented, like the companies in it. */
-PR.intro = {"hisaab":["Kahani baad mein. Pehle ek order ka hisaab dikhaiye.","Main Nirupama. Bais saal pehle maine ek bakery kholi thi, Paune Nau Bakery. Bheed roz lagti thi. Paisa kabhi nahi bacha. Teesre saal taala laga diya. Phir finance head bani, aur ghaate mein doobi teen companies ka aakhri hisaab maine hi likha. Teeno mein galti ek hi thi: kisi ne ek order ka hisaab nahi kiya tha. Isliye main wahin se shuru karti hoon. Sau rupaye aaye, to kahan kahan gaye? Aur ek baat. Do baar alag number boliye, to meri laal pen ruk jaati hai."],"cust":["Achha beta, taareef sabne ki. Par paisa kisne diya, aur dobara kaun aaya?","Aao beta, baitho, paani piyo. Main Sudha. Apni rasoi se masala banana shuru kiya tha, naam rakha Dobara Masale. Padosiyon ne kaha, wah, kya khushboo hai! Par dobara lene koi nahi aaya. Tab samjhi beta, taareef muft hoti hai. Maine swaad badla, aur ek din ek didi doosra packet lene aayin. Main ro padi thi. Aaj bhi customer ka phone main khud uthati hoon. Tumse bas ek naam poochungi: kisne paisa diya? Doston ki taareef ko customer mat kehna, beta. Dil dukhta hai mera."],"tech":["Boss, bana hua, live, aur roz use hone wala. Teen alag cheezein hain.","Main Zubin. Bees saal payment systems banaye, boss. Ek mera apna tha, Athanni Switch, chhoti dukaanon ke liye. Demo mein ekdum smooth. Phir Diwali ki raat chaar ghante band raha. Teen baje phone baja, aur subah tak bajta raha. Baad mein maine use bech diya. Ab neend theek aati hai. Us raat ek baat seekhi: bana hua, live, aur roz use hone wala, teen alag cheezein hain. Main poochunga ki kal kitne logon ne use kiya. Aur AI bolna ho, to pehle bataiye wo karta kya hai."],"comp":["Nau competitor aaye, nau gaye. Tum kitne din tikoge, bhai?","Ruko ruko, pehle meri suno. Main Bikram. Meri pehli dukaan chhe mahine mein band hui thi. Saamne wale ne do rupaye sasta bech diya. Bas, khatam! Phir maine Khula Shutter khadi ki, poori retail chain. Nau competitor aaye, nau gaye. Bechi bhi apne daam par. Nau ke naam yaad hain, sunaun? Chhodo, time nahi hai. Tum ye batao: kal main tumhare saamne dukaan khol doon, tumse sasti, to kya karoge? Aur \"hamari quality achhi hai\" mat bolna, bhai. Wo sab bolte hain. Number lao, kahani nahi."],"dil":["Aapne abhi hum bola. Hum matlab kaun? Jaldi, ek naam.","Jaldi se. Main Tanya. Pehli company ek dost ke saath banayi thi, Aadha Aadha Studio. Naam mein hi gadbad thi. Aakhri faisla kiska hoga, ye kahin likha hi nahi. Do saal mein company bhi gayi, dosti bhi. Achha, wo chhodiye. Phir maine Teesri Kursi banayi, jahan logon ko mol bhaav sikhati thi. Wahan dekha ki sach dabaav mein hi bahar aata hai. Isliye main baat beech mein badal deti hoon, phir laut kar wahi poochti hoon. Ek shabd bhi badla, to mujhe pata chal jaata hai."]};
+PR.intro = {"hisaab":["Story later. First show me the maths of one order.","I am Nirupama. Twenty years ago I opened a bakery, Paune Nau Bakery. There was a crowd every day. The money never stayed. In the third year I locked it up. Then I became a finance head, and I wrote the final accounts for three loss-making companies. All three had the same mistake: nobody had done the maths of one order. So I start there. Hundred rupees came in; where did it go? And one more thing. Say a different number twice, and my red pen stops."],"cust":["Fine, dear, everyone praised it. But who paid, and who came back?","Come, dear, sit, drink some water. I am Sudha. I started making spices in my own kitchen and named it Dobara Masale. The neighbours said, wow, what a smell! But nobody came back to buy again. That is when I understood, dear: praise is free. I changed the taste, and one day a sister came to buy a second packet. I cried. Even today I answer the customer's phone myself. I will ask you only one name: who paid? Do not call friends' praise a customer, dear. It hurts me."],"tech":["Boss, built, live, and used every day. Three different things.","I am Zubin. I built payment systems for twenty years, boss. One was my own, Athanni Switch, for small shops. In the demo it was perfectly smooth. Then on Diwali night it stayed down for four hours. The phone rang at three in the morning, and kept ringing till morning. I sold it later. I sleep properly now. That night I learned one thing: built, live, and used every day are three different things. I will ask how many people used it yesterday. And if you say AI, first tell me what it does."],"comp":["Nine competitors came, nine went. How many days will you last, brother?","Wait, wait, listen to me first. I am Bikram. My first shop closed in six months. The shop opposite sold two rupees cheaper. That was it, finished! Then I started Khula Shutter, a full retail chain. Nine competitors came, nine went. I sold at my own price too. I remember the names of all nine; should I tell you? Forget it, no time. You tell me this: if tomorrow I open a shop in front of yours, cheaper than you, what will you do? And do not say \"our quality is good\", brother. Everyone says that. Bring the number, not the story."],"dil":["You just said 'we'. We means who? Quickly, one name.","Quickly. I am Tanya. I built my first company with a friend, Aadha Aadha Studio. The mistake was in the name itself. Who would have the final say was never written anywhere. In two years both the company and the friendship were gone. Okay, leave that. Then I built Teesri Kursi, where I taught people to bargain. There I saw that the truth comes out only under pressure. So I change the subject in the middle, then come back and ask the same thing again. If even one word changes, I know."]};
 /* after the first review, one shark says who is still outside */
-PR.partner = {"hisaab":"Meri saathi mujhse bhi kam bolti hain. Chuppi se ghabraiyega mat.","cust":"Mere saathi taali bahut bajate hain, beta. Phir achanak chup ho jaate hain.","tech":"Mera saathi aapka dost ban jaayega, boss. Phir bhi poochega.","comp":"Mera saathi chillata nahi. Bas aah bharta hai. Wo aur bura lagta hai.","dil":"Meri saathi se karenge mat boliye. Kiya hai boliye."};
+PR.partner = {"hisaab":"My partner speaks even less than I do. Do not be scared of silence.","cust":"My partner claps a lot, dear. Then suddenly goes quiet.","tech":"My partner will become your friend, boss. He will still ask.","comp":"My partner does not shout. He just sighs. That feels worse.","dil":"Do not say 'will do' to my partner. Say 'have done'."};
 /* a blank mind: the same shark waits once, the question stays */
 PR.blank = {"hisaab":"Koi baat nahi. Paani pijiye, main ruki hoon.","cust":"Arre beta, koi jaldi nahi. Aaram se.","tech":"Aaram se, boss. Server bhi kabhi hang hota hai.","comp":"Theek hai bhai, das second le lo. Main ginunga nahi.","dil":"Ruk jaiye. Saans. Ab dobara dekhiye."};
 /* the game: the visitor is the shark. Only what stands on GoServe's public site; no figures of the company. */
@@ -25,8 +25,8 @@ PR.dares = [
 ];
 /* the link from the end of the form. The same words for everybody who waits, so that nobody can find out here who wrote to us. */
 PR.wait = {
-  wait: ["{by} aapka proposal padhne wale hain", "Jawab yahan aur email par, {formDay} ki raat tak. Room isi page par khulega, bas yahin dobara dekh lijiye."],
-  over: ["Ye gift khatam ho gaya", "Naye round band ho chuke hain. Aane ke liye shukriya."],
+  wait: ["{by} will read your proposal", "The answer comes here and by email, by the night of {formDay}. The room opens on this page; just look here again."],
+  over: ["This gift is over", "New rounds are closed. Thank you for coming."],
 };
 /* the owner's WhatsApp channel or group. Its link stands in the settings of the server, never here. */
 PR.group = ["Join our WhatsApp community. We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Follow on WhatsApp"];
@@ -37,88 +37,76 @@ PR.five = [
   ["Koi badi company kal yahi shuru kare, to?", "Log phir bhi aapke paas kyun rukenge?"],
   ["Is hafte 500 rupaye mein kya test karenge?", "Ek chhota kadam, poora plan nahi."],
 ];
-PR.fiveEnd = "Jis sawaal par aap ruke, shuruaat wahin se kijiye. Aur koi dost hai jo har chai par apna idea sunata hai? Ye page use bhi bhej dijiye, form {form} tak khula hai.";
-const askJoin = "LinkedIn par request bhej dijiye" + (PR.linkedin ? ": " + PR.linkedin : ".");
+PR.fiveEnd = "Start with the question where you got stuck. And is there a friend who tells their idea at every cup of tea? Send this page to them too; the form is open until {formEn}.";
+const askJoin = "Send me a connection request on LinkedIn" + (PR.linkedin ? ": " + PR.linkedin : ".");
 PR.reply = {
-  other: ["Pitch Room: do line aur chahiye, {name}", `Namaste {name},
+  other: ["Pitch Room: two more lines needed, {name}", `Hello {name},
 
-Pitch Room ka form bharne ke liye shukriya.
+Thank you for filling the Pitch Room form.
 
-Aapka room abhi nahi khola hai, kyunki ek line se main nahi samajh paya ki aapka proposal kya hai aur kiske liye. Isi mail par do line likh dijiye. Startup hona zaroori nahi: dukaan, class, channel, side kaam, ya bas ek idea bhi chalega.
+Your room is not open yet because I could not tell from one line what your proposal is and who it is for. Please reply to this email with two lines. It does not have to be a startup: a shop, a class, a channel, a side project, or just an idea is fine too.
 
-Main dobara dekhunga. Jawab {form} tak aa jaye, to room isi gift mein khul sakta hai.
+I will read it again. If your reply comes by {formEn}, the room can open in this gift.
 
-Aapse judna bhi mujhe achha lagega. ${askJoin}
+It would be good to connect with you too. ${askJoin}`],
+  investor: ["Thank you {name} for joining Pitch Room", `Hello {name},
 
-In English: I could not tell yet what your proposal is. Please reply with two lines: what is it, and who is it for? A rough idea is fine. Until {formEnglish}.`],
-  investor: ["Shukriya {name}, Pitch Room mein aane ke liye", `Namaste {name},
+Thank you for filling the Pitch Room form. Here founders and people with startup ideas practise in front of AI sharks, before meeting a real investor.
 
-Pitch Room ka form bharne ke liye shukriya. Yahan founders aur startup idea wale log AI sharks ke saamne practice karte hain, asli investor se milne se pehle.
+If you would like to see a round yourself, reply "yes" to this email by {formEn}. I will open a room for you, free, until {endDay}.
 
-Khud ek round dekhna chahein, to {form} tak isi mail par "haan" likh dijiye. Main aapke liye room khol dunga, free, {endDay} tak.
+One thing I would like to know: where do founders get stuck the most in front of you? One line is enough; I will read it.
 
-Ek baat jaanna chahta hoon: founders aapke saamne sabse zyada kahan atakte hain? Ek line kaafi hai, main padhunga.
+One thing first: I do not show anyone's pitch, answers or score to anyone else.
 
-Ek baat pehle hi: kisi ki pitch, jawab ya score main kisi ko nahi dikhata.
+It would be good to connect with you too. ${askJoin}`],
+  founder: ["Pitch Room: two more lines needed, {name}", `Hello {name},
 
-Aapse judna mujhe achha lagega. ${askJoin}`],
-  founder: ["Pitch Room: do line aur chahiye, {name}", `Namaste {name},
+Thank you for filling the Pitch Room form.
 
-Pitch Room ka form bharne ke liye shukriya.
+Your room is not open yet because I could not tell from one line what you are building and who it is for. Please reply to this email with two lines: what you are building and whose problem it is. If it is a website or app, include its link too.
 
-Aapka room abhi nahi khola hai, kyunki ek line se main nahi samajh paya ki aap kya bana rahe hain aur kiske liye. Isi mail par do line likh dijiye: kya bana rahe hain, aur ye kiski problem hai. Website ya app ho to uska link bhi.
+I will read it again. If your reply comes by {formEn}, the room can open in this gift. If the link does not arrive by the night of {formDay}, the room did not open this time.
 
-Main dobara dekhunga. Jawab {form} tak aa jaye, to room isi gift mein khul sakta hai. {formDay} ki raat tak link na aaye, to is baar room nahi khul paya.
+It would be good to connect with you too. ${askJoin}`],
+  idea: ["Pitch Room: two more lines needed, {name}", `Hello {name},
 
-Aapse judna bhi mujhe achha lagega. ${askJoin}
+Thank you for writing your startup idea.
 
-In English: I could not tell yet what you are building. Please reply with two lines: what is it, and whose problem is it? A link to your website or app helps too. Until {formEnglish}.`],
-  idea: ["Pitch Room: do line aur chahiye, {name}", `Namaste {name},
+Your room is not open yet because I could not tell from one line what the idea is and who it is for. Please reply to this email with two lines: what you want to build and whose problem it is. A rough idea is fine too.
 
-Apna startup idea likhne ke liye shukriya.
+I will read it again. If your reply comes by {formEn}, the room can open in this gift. If the link does not arrive by the night of {formDay}, the room did not open this time.
 
-Aapka room abhi nahi khola hai, kyunki ek line se main nahi samajh paya ki idea kya hai aur kiske liye. Isi mail par do line likh dijiye: kya banana chahte hain, aur ye kiski problem hai. Kachcha idea bhi chalega.
-
-Main dobara dekhunga. Jawab {form} tak aa jaye, to room isi gift mein khul sakta hai. {formDay} ki raat tak link na aaye, to is baar room nahi khul paya.
-
-Aapse judna bhi mujhe achha lagega. ${askJoin}
-
-In English: I could not tell yet what you want to build. Please reply with two lines: what is it, and whose problem is it? A rough idea is fine. Until {formEnglish}.`],
+It would be good to connect with you too. ${askJoin}`],
 };
 /* other answers that the owner can pick on the card */
-const five = "Form ke baad jo 5 sawaal khule the, wo aapke hi hain.", try5 = five + " Unhe kisi aise insaan ke saamne aazmaiye jiski ye problem hai.", thanks = "Shukriya {name}, Pitch Room mein aane ke liye";
-const full = (first, what, en) => [thanks, `Namaste {name},
+const five = "The 5 questions that opened after the form are yours too.", try5 = five + " Try them in front of someone who has this problem.", thanks = "Thank you {name} for coming to Pitch Room";
+const full = (first, what, en) => [thanks, `Hello {name},
 
 ${first}
 
-Is baar jitne room khul sakte the, sab khul chuke hain, isliye aapka room nahi khol pa raha hoon. Ye aapke ${what} par faisla nahi hai. ${try5}
+All the rooms I could open this time are already open, so I cannot open your room now. This is not a decision about your ${what}. ${try5}
 
-Aapse judna bhi mujhe achha lagega. ${askJoin}
-
-In English: all the rooms I could open are taken, so I can't open one for you this time. That says nothing about your ${en}.`];
+It would be good to connect with you too. ${askJoin}`];
 PR.more = {
-  no: ["Chhoti na", { all: [thanks, `Namaste {name},
+  no: ["A short no", { all: [thanks, `Hello {name},
 
-Pitch Room ka form bharne ke liye shukriya.
+Thank you for filling the Pitch Room form.
 
-Maine aapka form padha. Is baar main aapka room nahi khol raha hoon.
+I read your form. I am not opening a room for you this time.
 
-Form ke baad jo 5 sawaal khule the, wo aapke hi hain.
+The 5 questions that opened after the form are yours too.
 
-Mujhse samajhne mein galti hui ho, to isi mail par ek line likh dijiye. Main padhunga.
+If I misunderstood something, reply to this email with one line. I will read it.`] }],
+  full: ["All rooms are full", { idea: full("Thank you for writing your startup idea.", "idea", "idea"), founder: full("Thank you for filling the Pitch Room form.", "startup", "startup") }],
+  broken: ["Technical problem", { all: ["Pitch Room: your room is not opening right now", `Hello {name},
 
-In English: I read your form, and I'm not opening a room for you this time. If I got something wrong, reply with one line and I'll read it.`] }],
-  full: ["Saare room bhar gaye", { idea: full("Apna startup idea likhne ke liye shukriya.", "idea", "idea"), founder: full("Pitch Room ka form bharne ke liye shukriya.", "startup", "startup") }],
-  broken: ["Technical dikkat", { all: ["Pitch Room: aapka room abhi nahi khul pa raha", `Namaste {name},
+I read your form, and your room was to open. But a technical problem happened on my side, so I cannot open the room right now.
 
-Maine aapka form padha, aur aapka room khulna tha. Par meri taraf se ek technical dikkat aa gayi hai, isliye abhi room nahi khol pa raha hoon.
+The mistake is mine, not your startup's or idea's. If it is fixed by {endDay}, your link will come to this email. If not, the room will not open this time, and I am sorry about that.
 
-Galti meri hai, aapke startup ya idea ki nahi. {endDay} tak theek ho gaya, to aapka link isi mail par aayega. Nahi hua, to is baar room nahi khul payega, aur iske liye maafi chahta hoon.
-
-${try5}
-
-In English: something broke on my side, so I can't open your room right now. It says nothing about your startup or idea. If it works again by {endDay}, your link comes to this address.`] }],
+${try5}`] }],
 };
-PR.usual = { founder: "Do line aur maango", idea: "Do line aur maango", investor: "Investor ka mail", other: "Do line aur maango" };
+PR.usual = { founder: "Ask for two more lines", idea: "Ask for two more lines", investor: "Investor email", other: "Ask for two more lines" };
 /* the partners have come: from the server, once */
 const meet = (m) => { if (!m || CAST[Object.keys(m.cast)[0]]) return; for (const [id, [first, o]] of Object.entries(m.cast)) addShark(id, first, o); for (const k in m.sides) PR.sides[k][1].push(m.sides[k]); for (const k of ["lines", "role", "blank", "intro"]) Object.assign(PR[k], m[k]); PR.dares.push(...m.dares); };
