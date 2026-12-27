@@ -51,3 +51,6 @@ nav.top .links a:hover{background:#123c46;color:#fff}
 .done .next{margin:14px 0 0;padding-inline-start:22px;display:grid;gap:8px;font-size:19px;color:#0d3f3b}.done .safe{font-weight:600}
 /* five cards in a row: "Looks at" always keeps room for two lines, so the line under it starts level on every card */
 @media(min-width:901px){:is(#five,#shut.met) .eye{min-height:3.1em}}
+/* both rows unlocked: one reading box between them. The gap between the rows equals the gap to the box, so a story from either row opens in the same place */
+#shut.met{margin-top:16px}
+@media(min-width:901px){#shut.met>li.story{order:-1}}
