@@ -49,3 +49,5 @@ nav.top .links a:hover{background:#123c46;color:#fff}
 .why{margin:18px 0 0;padding-inline-start:20px;display:grid;gap:10px;max-width:65ch;font-size:19px}
 .data{margin:0;padding-inline-start:20px;display:grid;gap:8px;max-width:80ch}
 .done .next{margin:14px 0 0;padding-inline-start:22px;display:grid;gap:8px;font-size:19px;color:#0d3f3b}.done .safe{font-weight:600}
+/* five cards in a row: "Looks at" always keeps room for two lines, so the line under it starts level on every card */
+@media(min-width:901px){#five .eye{min-height:3.1em}}
