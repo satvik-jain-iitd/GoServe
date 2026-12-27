@@ -96,7 +96,8 @@ async function cards(cast) {
 /* ---------- the round ---------- */
 const seat = (id) => $("s-" + id), here = () => S.r.cast || Object.keys(CAST), all = () => here().map(seat);
 const quiet = () => { all().forEach((s) => { s.classList.remove("on", "up", "say", "talks"); s.querySelector(".pop")?.remove(); }); $("seats").classList.remove("dim"); };
-const pop = async (id, t) => { const s = seat(id); s.classList.add("talks", "say"); s.append(el("div", { class: "pop" }, t)); await sleep(1500 + t.length * 22); s.querySelector(".pop")?.remove(); s.classList.remove("talks", "say"); };
+/* a line has to be read: these waits do not use sleep(), so reduced motion does not cut them short */
+const pop = async (id, t) => { const s = seat(id), b = el("div", { class: "pop" }, t), wait = (ms) => new Promise((r) => setTimeout(r, ms)); s.classList.add("talks", "say"); s.append(b); await wait(3000 + t.length * 60); await wait(1500); if (b.isConnected) { b.remove(); s.classList.remove("talks", "say"); } };   // only its own bubble: the next one may already be up
 let clock;
 const pips = () => { const r = S.r, i = r.log.length; return [...Array.from({ length: r.n }, (_, j) => el("i", { class: j < i - 1 ? "d" : j === i - 1 ? "n" : "" })), el("span", {}, `Question ${i} / ${r.n}`), el("span", { id: "tm" }, "")]; };
 function build() {
