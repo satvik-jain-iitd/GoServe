@@ -30,7 +30,7 @@ PR.wait = {
 };
 /* the owner's WhatsApp channel or group. Its link stands in the settings of the server, never here. */
 PR.group = ["We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Join our WhatsApp community"];
-PR.groupUrl = "";   // the owner pastes the invite link here; empty = no button. This file is public.
+PR.groupUrl = "https://whatsapp.com/channel/0029VbDXkBe8KMqkBL9c1C2m";   // the Builder Community channel; empty = no button. This file is public.
 PR.round3 = false;  // Part One: the third round is switched off, its code stays
 PR.goserveSiteIn = "https://justgoserve.in";
 PR.five = [

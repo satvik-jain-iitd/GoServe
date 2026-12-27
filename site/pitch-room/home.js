@@ -14,8 +14,8 @@ put("talk",
   el("li", { class: "rev" }, el("strong", {}, "6/10"), el("div", {}, el("b", {}, "Review"), el("p", {}, "Number doosri baar mein aaya. Agli baar 110 rupaye se shuru kijiye, phir boliye ki ads jodna baaki hai."))));
 
 const TRY = /^#try=([0-9a-f]{64})$/.exec(location.hash)?.[1]; if (TRY) history.replaceState(null, "", location.pathname);   // the owner's test link
-/* a lost link: the community, once the owner has put its address in config.js; until then the line in the page stands */
-if (PR.groupUrl) put("lost", "Already sent it and lost your link? ", el("a", { href: PR.groupUrl, target: "_blank", rel: "noopener noreferrer" }, "Join our WhatsApp community"), " and leave a message.");
+/* a lost link: only a group takes messages (a channel does not), so only a group link replaces the line in the page */
+if (/chat\.whatsapp\.com/.test(PR.groupUrl)) put("lost", "Already sent it and lost your link? ", el("a", { href: PR.groupUrl, target: "_blank", rel: "noopener noreferrer" }, "Join our WhatsApp community"), " and leave a message.");
 /* this browser has sent the form before: say so first, keep the form one press away */
 const mine = store.get("pr-status") || store.get("pr-key");
 if (mine && !TRY) {
