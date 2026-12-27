@@ -26,8 +26,8 @@
 #five>li{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
 #five button{display:flex;flex-direction:column;width:100%;height:100%;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:start;cursor:pointer}#five button:focus-visible{outline-offset:-4px}
 #five .face{height:150px}#five .face svg{height:188px}
-#five .who{padding:14px 16px 16px;display:grid;gap:6px;align-content:start}#five b{font-size:20px;line-height:1.2}#five .eye{color:var(--mute);font-size:14px}#five .quote{font-size:16px;line-height:1.4;font-weight:600}
-#five u{color:var(--tealink);font-size:15px;font-weight:600;margin-top:6px;text-underline-offset:3px}
+#five .who{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}#five b{font-size:20px;line-height:1.2}#five .eye{color:var(--mute);font-size:14px}#five .quote{font-size:16px;line-height:1.4;font-weight:600}
+#five u{color:var(--tealink);font-size:15px;font-weight:600;margin-top:auto;padding-top:6px;text-underline-offset:3px}
 #five>li.open{border-color:var(--tealink);box-shadow:0 0 0 2px var(--tealink)}#five>li.open u{text-decoration:none}
 #five>li.story{order:1;grid-column:1/-1;border-color:var(--tealink);padding:clamp(18px,3vw,28px)}
 #five .story h3{font-size:24px}#five .story h3 em{font-style:normal;font-size:15px;font-weight:600;color:var(--mute);margin-inline-start:12px}
