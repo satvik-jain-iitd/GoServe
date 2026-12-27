@@ -76,17 +76,26 @@ const FIN = '<svg viewBox="0 0 60 84" aria-hidden="true"><path d="M10 58C16 34 3
 async function cards(cast) {
   let skip = calm, wake; const nap = (ms) => skip ? null : Promise.race([sleep(ms), new Promise((r) => { wake = r; })]), n = TEN;
   const back = Array.from({ length: n }, () => el("div", { class: "bk", html: FIN })), deal = el("div", { class: "deal", "aria-hidden": "true" }, back);
-  const five = el("ul", { class: "drawn" }, cast.map((id) => el("li", { html: face(id) }, el("div", {}, el("em", {}, side(id)), el("b", {}, nm(id)), el("span", {}, PR.lines[id]), el("details", {}, el("summary", {}, "Meet them"), el("p", {}, PR.intro[id][1]))))));
+  /* one story at a time: a card opens it in the reading panel, another card swaps it, the same card shuts it */
+  const story = el("li", { class: "story", hidden: true }), paras = (t) => t.includes("\n") ? t : t.replace(/((?:[^.?!]+[.?!]+\s+){3})/g, "$1\n\n");
+  const meetThem = (id, li) => {
+    const shut = li.classList.contains("open");
+    five.querySelectorAll(".open").forEach((x) => { x.classList.remove("open"); x.querySelector("button").setAttribute("aria-expanded", "false"); });
+    story.hidden = shut; if (shut) return;
+    li.classList.add("open"); li.querySelector("button").setAttribute("aria-expanded", "true");
+    put(story, el("h2", {}, nm(id), el("em", {}, side(id))), el("p", {}, paras(PR.intro[id][1]))); li.after(story); story.scrollIntoView({ block: "nearest" });
+  };
+  const five = el("ul", { class: "drawn" }, cast.map((id) => el("li", {}, el("button", { type: "button", "aria-expanded": "false", html: face(id), onclick: (e) => meetThem(id, e.currentTarget.parentNode) }, el("span", { class: "txt" }, el("em", {}, side(id)), el("b", {}, nm(id)), el("span", {}, PR.lines[id]), el("u", {}, "Meet them"))))));
   const late = S.me.way.open, h = el("h1", {}, late ? "Five sharks, ten questions" : S.me.way.played ? "Tea is over. The other five are here today." : "Ten sharks, five families"), p = el("p", { class: "lead" }), b = el("button", { type: "button", class: "btn ghost small", onclick: () => { skip = true; wake?.(); } }, "Show them directly"), row = el("div", { class: "row" }, b);
-  put("app", el("section", { class: "draw" }, h, deal, five, p, row)); $("app").scrollIntoView({ block: "start" });
+  put("app", el("section", { class: "draw" }, el("div", { class: "tops" }, h, row), deal, five, p));   // Start stands above the cards, so an open story never pushes it away $("app").scrollIntoView({ block: "start" });
   /* the deck: five in a row, two rows. A place is a column and a row; the cards change places, then five go up and out. */
   const W = Math.min(deal.clientWidth, 640), g = W < 420 ? 8 : 14, w = Math.min(92, (W - g * 4) / 5), H = w * 1.4, at = (c, i) => { c.style.transform = `translate(${(i % 5) * (w + g)}px,${Math.floor(i / 5) * (H + g)}px)`; };
   deal.style.cssText = `--w:${w}px;height:${2 * H + g}px`; const l = [...back]; l.forEach((c) => { c.style.transform = `translate(${2 * (w + g)}px,${H / 2}px)`; });
   await nap(80); deal.classList.add("go"); l.forEach(at); await nap(600);
   for (let k = 0; k < 3; k++) { l.push(l.shift()); [l[k], l[9 - k]] = [l[9 - k], l[k]]; [l[2], l[6]] = [l[6], l[2]]; l.forEach(at); await nap(400); }
   for (let k = 0; k < 5; k++) { l[[0, 2, 4, 6, 9][k]].classList.add("pick"); await nap(110); } await nap(250);
-  /* what is left of the deck: five cards nobody has seen */
-  const rest = l.filter((c) => !c.classList.contains("pick")); l.forEach((c) => c.classList.contains("pick") && c.classList.add("up")); await nap(300); l.forEach((c) => c.classList.contains("pick") && c.remove()); rest.forEach(at); const names = Object.entries(PR.sides).map(([, x]) => x[0]); rest.forEach((c, i) => c.append(el("b", {}, names[i]))); deal.style.height = H + "px"; deal.classList.add("rest");
+  /* the five turn up and the deck leaves, so the cards and the story have the screen */
+  l.forEach((c) => c.classList.contains("pick") && c.classList.add("up")); await nap(300); deal.remove();
   if (!late && !S.me.way.played) h.textContent = "Today one has come from each family"; const li = [...five.children]; for (const x of li) { x.classList.add("on"); await nap(620); } li.forEach((x) => x.classList.add("on")); b.remove();
   tell(`Today's panel: ${cast.map((id) => `${nm(id)}, ${side(id)}`).join(". ")}`); put(p, late ? "Each shark twice. No question comes again." : S.me.way.played ? "You have now met all ten." : "The other five are outside drinking tea.");
   /* they start when the visitor is ready; by then Claude has mostly read the pitch */
