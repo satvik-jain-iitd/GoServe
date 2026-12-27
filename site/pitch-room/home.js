@@ -4,7 +4,16 @@ put("seats", ["", "hisaab", "", "tech", "cust", "", "comp", "", "dil", ""].map((
 const face = (id) => CAST[id].svg.replace('viewBox="0 0 160 200"', 'viewBox="22 8 116 104"');
 const say = (id, text) => el("li", { html: face(id) }, el("div", {}, el("b", {}, CAST[id].first), el("p", {}, text)));
 const you = (text) => el("li", { class: "you" }, el("p", {}, text));
-put("five", Object.keys(PR.intro).map((id) => el("li", {}, el("div", { class: "face", html: CAST[id].svg }), el("div", { class: "who" }, el("h3", {}, CAST[id].first), el("p", { class: "eye" }, "Looks at: " + PR.role[id]), el("blockquote", {}, PR.intro[id][0]), el("details", {}, el("summary", {}, "Their story"), el("p", {}, PR.intro[id][1]))))));
+/* one story at a time, as in the room: a card opens it in the reading panel, another card swaps it, the same card shuts it */
+const story = el("li", { class: "story", hidden: true });
+const meetThem = (id, li) => {
+  const shut = li.classList.contains("open");
+  $("five").querySelectorAll(".open").forEach((x) => { x.classList.remove("open"); x.querySelector("button").setAttribute("aria-expanded", "false"); });
+  story.hidden = shut; if (shut) return;
+  li.classList.add("open"); li.querySelector("button").setAttribute("aria-expanded", "true");
+  put(story, el("h3", {}, CAST[id].first, el("em", {}, "Looks at: " + PR.role[id])), el("p", {}, PR.intro[id][1])); li.after(story); story.scrollIntoView({ block: "nearest" });
+};
+put("five", Object.keys(PR.intro).map((id) => el("li", {}, el("button", { type: "button", "aria-expanded": "false", onclick: (e) => meetThem(id, e.currentTarget.parentNode) }, el("span", { class: "face", html: CAST[id].svg }), el("span", { class: "who" }, el("b", {}, CAST[id].first), el("span", { class: "eye" }, "Looks at: " + PR.role[id]), el("span", { class: "quote" }, PR.intro[id][0]), el("u", {}, "Their story"))))));
 put("shut", Array.from({ length: 5 }, () => el("li", {}, el("div", { class: "face", html: DARK }), el("p", {}, "Meet them in round 2"))));
 put("talk",
   say("hisaab", "500 rupaye ki ek online class. Teacher aur payment ki fees ke baad haath mein kya bachta hai?"),
