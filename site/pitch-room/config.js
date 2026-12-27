@@ -2,7 +2,7 @@ if (/\.in$/.test(location.hostname)) location.replace("https://" + location.host
 /* the name, the person, the server address and every word people get after the form. Change them here only.
    {name} {city} {email} {by} are filled in, and so are the dates {form} {formDay} {formEnglish} {formEn} {end} {endDay} {endEn} {last} {lastEn} {gone}. gone: the day by which everything is deleted, said everywhere; the database deletes on its own wipe_at, which has to come before it. linkedin: the owner's own profile address; while it is empty, no button shows. */
 window.PR = { name: "Pitch Room", by: "Satvik", linkedin: "", goserveSite: "https://justgoserve.com", api: "https://tmxyizmkpwwfyazvrfhw.supabase.co/functions/v1/pitch-room", site: "https://innovate.justgoserve.com/pitch-room", formEnds: "2026-12-29T20:00:00+05:30", ends: "2026-12-30T10:00:00+05:30", gone: "2 January 2027" };   // the two ends stand here only until the server has said its own.
-const got = ["Copy your link and keep it. It is only yours.", "{by} reads your form himself.", "Open your link by the night of {formDay} to see the answer."], till = "Until then, say these 5 questions out loud.";
+const got = ["Copy your room link and keep it safe. The link is only for you.", "{by} reads your form himself.", "Open your link by the night of {formDay} to see the answer."], till = "Until then, say these 5 questions out loud.";
 PR.after = { founder: [...got, till], idea: [...got, till], other: [...got, till], investor: [...got, "One thing {by} will want to know: where do founders get stuck the most in front of you?"], join: "And it would be good to connect with you too." };
 PR.safe = "Your idea will not be copied or stolen. This is free, for practice. Your file, pitch and answers are deleted by {gone}.";
 PR.goserve = { patna: "GoServe will send you an email when it starts taking orders in Patna.", else: "GoServe is being prepared in Patna right now. If it comes to {city}, we will email you." };
@@ -25,8 +25,8 @@ PR.dares = [
 ];
 /* the link from the end of the form. The same words for everybody who waits, so that nobody can find out here who wrote to us. */
 PR.wait = {
-  wait: ["{by} will read your proposal", "The answer comes here and by email, by the night of {formDay}. The room opens on this page; just look here again."],
-  over: ["This gift is over", "New rounds are closed. Thank you for coming."],
+  wait: ["{by} will read your proposal", "{by}'s answer comes on this page and by email, by the night of {formDay}. Your room opens on this page; just check this page again."],
+  over: ["The Pitch Room gift is over", "New rounds are closed. Thank you for coming."],
 };
 /* the owner's WhatsApp channel or group. Its link stands in the settings of the server, never here. */
 PR.group = ["We'll let you know when Pitch Room opens again, or when we have more apps for you.", "Join our WhatsApp community"];
@@ -40,7 +40,7 @@ PR.five = [
   ["Koi badi company kal yahi shuru kare, to?", "Log phir bhi aapke paas kyun rukenge?"],
   ["Is hafte 500 rupaye mein kya test karenge?", "Ek chhota kadam, poora plan nahi."],
 ];
-PR.fiveEnd = "Start with the question where you got stuck. And is there a friend who tells their idea at every cup of tea? Send this page to them too; the form is open until {formEn}.";
+PR.fiveEnd = "Start with the question you found hardest. Do you have a friend who talks about their idea at every cup of tea? Send this page to your friend too; the form is open until {formEn}.";
 const askJoin = "Send me a connection request on LinkedIn" + (PR.linkedin ? ": " + PR.linkedin : ".");
 PR.reply = {
   other: ["Pitch Room: two more lines needed, {name}", `Hello {name},
