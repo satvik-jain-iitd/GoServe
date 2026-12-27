@@ -46,3 +46,4 @@ body.night{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width
 .story h2{font-size:24px}.story h2 em{font-style:normal;font-size:15px;font-weight:600;color:var(--gold);margin-inline-start:12px}
 .story p{margin-top:12px;max-width:65ch;font-size:18px;line-height:1.6;color:#eef7f7;white-space:pre-line}
 @media(max-width:760px){.drawn li.story{order:0}}
+.way #words{min-height:130px;font-size:17px}
