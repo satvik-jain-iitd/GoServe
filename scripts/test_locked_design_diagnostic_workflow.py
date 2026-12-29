@@ -57,5 +57,45 @@ class LockedDesignDiagnosticWorkflowTests(unittest.TestCase):
         self.assertIn('if [ "$COUNT" -ne 1 ]', self.t)
 
 
+LOCKED = Path(__file__).resolve().parent.parent / "app/tests/e2e/locked/locked.ts"
+
+
+class LockedFontProbeTests(unittest.TestCase):
+    """Story #2052 (GS-WEB-018I): the font probe in locked.ts is diagnostic-only and must not move the baseline."""
+
+    def setUp(self):
+        self.src = LOCKED.read_text()
+        self.wf = W.read_text()
+
+    def test_normal_path_keeps_fonts_ready_wait_and_mandatory_compare(self):
+        self.assertIn("await page.evaluate(() => document.fonts.ready);", self.src)
+        self.assertIn("const got = ", self.src)
+        self.assertIn("compare(want, got, o)", self.src)
+
+    def test_baseline_measurement_precedes_any_explicit_font_load(self):
+        baseline = self.src.index("const got = ")
+        self.assertIn("document.fonts.load(", self.src)
+        self.assertLess(baseline, self.src.index("document.fonts.load("))
+
+    def test_explicit_load_targets_exact_text_and_weight(self):
+        self.assertIn("document.fonts.load('600 15px \"Anek Latin\"', \"Rent for a month\")", self.src)
+
+    def test_probe_is_gated_by_font_diag_flag_and_runs_after_baseline_write(self):
+        self.assertIn('process.env.LOCKED_FONT_DIAG === "1"', self.src)
+        gate = self.src.index("if (diag)")
+        self.assertLess(gate, self.src.index("document.fonts.load("))
+        self.assertLess(self.src.index("const got = "), gate)
+
+    def test_probe_records_state_geometry_stages_and_resource_timing(self):
+        for key in ("faces", "perChar", '"afterFontLoad"', '"afterTwoRaf"', "resourceTiming",
+                    "platformFonts", "browserVersion", "requestAnimationFrame"):
+            self.assertIn(key, self.src, f"probe missing: {key}")
+
+    def test_workflow_records_font_environment_and_sets_diag_flag(self):
+        self.assertIn("fc-match", self.wf)
+        self.assertIn("/etc/os-release", self.wf)
+        self.assertIn('LOCKED_FONT_DIAG: "1"', self.wf)
+
+
 if __name__ == "__main__":
     unittest.main()

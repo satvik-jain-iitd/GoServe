@@ -48,6 +48,10 @@ jobs:
             echo "node=$(node -v)"
             echo "uname=$(uname -a)"
             sha256sum public/fonts/*.woff2
+            head -3 /etc/os-release
+            echo "fc-match=$(fc-match 'Anek Latin' || echo none)"
+            echo "system-anek-faces=$(fc-list | grep -ci anek || true)"
+            echo "playwright-browsers=$(ls "$HOME/.cache/ms-playwright" 2>/dev/null | tr '\n' ' ')"
           } > "$RUNNER_TEMP/locked-2052/env-fonts.txt"
           cat "$RUNNER_TEMP/locked-2052/env-fonts.txt"
 
