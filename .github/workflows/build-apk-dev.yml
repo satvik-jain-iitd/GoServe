@@ -1,0 +1,147 @@
+name: Build DEV customer debug APK
+
+# Story #2049 (Epic #1986): DEV-only customer debug APK cloud build.
+# Does not touch build-apk.yml, release signing, GitHub Releases, Play uploads, or production.
+on:
+  push:
+    branches:
+      - feat/2049-dev-apk-cloud-build
+    paths:
+      - "ops/android/customer/**"
+      - ".github/workflows/build-apk-dev.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-customer-debug:
+    name: Build customer debug APK (DEV)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEV_WEB_HOST: goserve-app-dev.vercel.app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            ops/android/customer/build.gradle
+            ops/android/customer/app/build.gradle
+            ops/android/customer/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Validate DEV configuration (fail closed)
+        env:
+          SUPABASE_GOSERVE_DEV_URL: ${{ secrets.SUPABASE_GOSERVE_DEV_URL }}
+          SUPABASE_GOSERVE_DEV_ANON_KEY: ${{ secrets.SUPABASE_GOSERVE_DEV_ANON_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os, sys
+
+          host = os.environ.get("DEV_WEB_HOST", "")
+          url = os.environ.get("SUPABASE_GOSERVE_DEV_URL", "")
+          key = os.environ.get("SUPABASE_GOSERVE_DEV_ANON_KEY", "")
+
+          if host != "goserve-app-dev.vercel.app":
+              print("DEV_WEB_HOST mismatch: expected goserve-app-dev.vercel.app")
+              sys.exit(1)
+          if url != "https://tmxyizmkpwwfyazvrfhw.supabase.co":
+              print("SUPABASE_GOSERVE_DEV_URL missing or does not match DEV Supabase URL")
+              sys.exit(1)
+          if not key:
+              print("SUPABASE_GOSERVE_DEV_ANON_KEY is empty")
+              sys.exit(1)
+          if key.startswith("sb_secret_"):
+              print("Rejected privileged Supabase secret key")
+              sys.exit(1)
+
+          # Structural claim inspection for legacy JWT anon keys (not cryptographic verification).
+          parts = key.split(".")
+          if len(parts) != 3:
+              print("SUPABASE_GOSERVE_DEV_ANON_KEY format cannot be safely validated as a DEV anon JWT")
+              sys.exit(1)
+
+          try:
+              payload_b64 = parts[1] + "=" * (-len(parts[1]) % 4)
+              claims = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
+          except Exception:
+              print("SUPABASE_GOSERVE_DEV_ANON_KEY payload could not be decoded")
+              sys.exit(1)
+
+          ref = claims.get("ref")
+          role = claims.get("role")
+          if role == "service_role":
+              print("Rejected privileged service_role key")
+              sys.exit(1)
+          if ref != "tmxyizmkpwwfyazvrfhw" or role != "anon":
+              print("Rejected key claims: ref or role does not match DEV anon requirements")
+              sys.exit(1)
+
+          print("DEV config validated: host=goserve-app-dev.vercel.app, ref=tmxyizmkpwwfyazvrfhw, role=anon")
+          EOF
+
+      - name: Install Android SDK 36 components
+        run: |
+          set -euo pipefail
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          yes_rc=${PIPESTATUS[0]}
+          sdk_rc=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$sdk_rc" -ne 0 ]; then
+            echo "sdkmanager --licenses failed with exit code $sdk_rc"
+            exit "$sdk_rc"
+          fi
+          if [ "$yes_rc" -ne 0 ] && [ "$yes_rc" -ne 141 ]; then
+            echo "yes failed unexpectedly with exit code $yes_rc"
+            exit "$yes_rc"
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Build customer debug APK
+        working-directory: ops/android/customer
+        env:
+          SUPABASE_GOSERVE_DEV_URL: ${{ secrets.SUPABASE_GOSERVE_DEV_URL }}
+          SUPABASE_GOSERVE_DEV_ANON_KEY: ${{ secrets.SUPABASE_GOSERVE_DEV_ANON_KEY }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon \
+            -PgsHost="$DEV_WEB_HOST" \
+            -PgsSupabaseUrl="$SUPABASE_GOSERVE_DEV_URL" \
+            -PgsSupabaseAnon="$SUPABASE_GOSERVE_DEV_ANON_KEY" \
+            assembleCustomerDebug
+
+      - name: Package APK checksum and commit metadata
+        run: |
+          set -euo pipefail
+          APK="ops/android/customer/app/build/outputs/apk/customer/debug/app-customer-debug.apk"
+          test -f "$APK"
+          mkdir -p /tmp/dev-apk-out
+          cp "$APK" /tmp/dev-apk-out/app-customer-debug.apk
+          (cd /tmp/dev-apk-out && sha256sum app-customer-debug.apk > app-customer-debug.apk.sha256)
+          {
+            printf 'commit_sha=%s\n' "${{ github.sha }}"
+            printf 'branch=%s\n' "${{ github.ref_name }}"
+            printf 'dev_host=%s\n' "$DEV_WEB_HOST"
+            printf 'supabase_ref=tmxyizmkpwwfyazvrfhw\n'
+          } > /tmp/dev-apk-out/build-metadata.txt
+
+      - name: Upload DEV customer debug APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: goserve-customer-debug-dev-${{ github.sha }}
+          path: |
+            /tmp/dev-apk-out/app-customer-debug.apk
+            /tmp/dev-apk-out/app-customer-debug.apk.sha256
+            /tmp/dev-apk-out/build-metadata.txt
+          retention-days: 7
+          if-no-files-found: error
