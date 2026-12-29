@@ -92,11 +92,12 @@ jobs:
       - name: Install Android SDK 36 components
         run: |
           set -euo pipefail
-          set +o pipefail
+          set +e +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          yes_rc=${PIPESTATUS[0]}
-          sdk_rc=${PIPESTATUS[1]}
-          set -o pipefail
+          pipe_rc=("${PIPESTATUS[@]}")
+          set -euo pipefail
+          yes_rc=${pipe_rc[0]}
+          sdk_rc=${pipe_rc[1]}
           if [ "$sdk_rc" -ne 0 ]; then
             echo "sdkmanager --licenses failed with exit code $sdk_rc"
             exit "$sdk_rc"

@@ -78,5 +78,100 @@ class Workflow(unittest.TestCase):
         self.assertIn("ops/android/**/*.keystore", g)
 
 
+class DevWorkflowSdkLicenseTests(unittest.TestCase):
+    """Regression tests for the SDK license acceptance step in .github/workflows/build-apk-dev.yml."""
+
+    DEV_W = W.parent / "build-apk-dev.yml"
+
+    @classmethod
+    def _extract_sdk_step(cls) -> str:
+        lines = cls.DEV_W.read_text().splitlines()
+        in_step = False
+        in_run = False
+        run_indent = None
+        body = []
+        for line in lines:
+            if not in_step:
+                if line.strip() == "- name: Install Android SDK 36 components":
+                    in_step = True
+                continue
+            if not in_run:
+                if line.strip() == "run: |":
+                    in_run = True
+                continue
+            if not line.strip():
+                body.append("")
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if run_indent is None:
+                run_indent = indent
+            if indent < run_indent:
+                break
+            body.append(line[run_indent:])
+        assert body, "Install Android SDK 36 components run block not found"
+        return "\n".join(body)
+
+    def _run_sdk_step(self, yes_script: str, sdk_script: str):
+        import os, stat, subprocess, tempfile
+
+        script = self._extract_sdk_step()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mock_bin = tmp_path / "bin"
+            mock_bin.mkdir()
+            yes_bin = mock_bin / "yes"
+            yes_bin.write_text("#!/usr/bin/env bash\n" + yes_script + "\n")
+            yes_bin.chmod(yes_bin.stat().st_mode | stat.S_IEXEC)
+
+            sdk_dir = tmp_path / "sdk" / "cmdline-tools" / "latest" / "bin"
+            sdk_dir.mkdir(parents=True)
+            sdk_bin = sdk_dir / "sdkmanager"
+            sdk_bin.write_text("#!/usr/bin/env bash\n" + sdk_script + "\n")
+            sdk_bin.chmod(sdk_bin.stat().st_mode | stat.S_IEXEC)
+
+            marker = tmp_path / "install_called"
+            env = {
+                "PATH": f"{mock_bin}:/usr/bin:/bin",
+                "ANDROID_HOME": str(tmp_path / "sdk"),
+                "INSTALL_MARKER": str(marker),
+            }
+            proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+            return proc, marker.exists()
+
+    def test_succeeds_when_yes_exits_0_and_sdkmanager_exits_0(self):
+        proc, installed = self._run_sdk_step(
+            "exit 0",
+            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(installed)
+
+    def test_succeeds_when_yes_receives_sigpipe_141_and_sdkmanager_exits_0(self):
+        proc, installed = self._run_sdk_step(
+            "while echo y; do :; done",
+            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(installed)
+
+    def test_propagates_sdkmanager_failure_status(self):
+        proc, installed = self._run_sdk_step(
+            "exit 0",
+            'if [ "$1" = "--licenses" ]; then exit 7; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 7, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
+        self.assertIn("sdkmanager --licenses failed with exit code 7", proc.stdout + proc.stderr)
+        self.assertFalse(installed)
+
+    def test_rejects_unexpected_producer_failure(self):
+        proc, installed = self._run_sdk_step(
+            "exit 23",
+            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 23, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
+        self.assertIn("yes failed unexpectedly with exit code 23", proc.stdout + proc.stderr)
+        self.assertFalse(installed)
+
+
 if __name__ == "__main__":
     unittest.main()
