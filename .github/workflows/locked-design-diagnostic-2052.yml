@@ -47,7 +47,7 @@ jobs:
             echo "commit=${{ github.sha }}"
             echo "node=$(node -v)"
             echo "uname=$(uname -a)"
-            sha256sum public/fonts/* 2>/dev/null || echo "no public/fonts"
+            sha256sum public/fonts/*.woff2
           } > "$RUNNER_TEMP/locked-2052/env-fonts.txt"
           cat "$RUNNER_TEMP/locked-2052/env-fonts.txt"
 
@@ -55,16 +55,26 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: List selected diagnostic test
+        shell: bash
         run: |
+          set -euo pipefail
           npx playwright --version
-          npx playwright test \
+          LIST_OUT="$(npx playwright test \
             -c playwright.locked.config.ts \
             --project=chromium \
             tests/e2e/locked/admin.spec.ts \
             --grep 'ai-a-place-d$' \
-            --list
+            --list)"
+          echo "$LIST_OUT"
+          COUNT="$(echo "$LIST_OUT" | grep -c 'ai-a-place-d' || true)"
+          if [ "$COUNT" -ne 1 ]; then
+            echo "Expected exactly 1 selected test, got $COUNT"
+            exit 1
+          fi
 
       - name: Run targeted baseline reproduction
+        env:
+          LOCKED_FONT_DIAG: "1"
         run: |
           LOCKED_DIR="$RUNNER_TEMP/locked-2052" \
           npx playwright test \

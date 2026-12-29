@@ -50,6 +50,11 @@ class LockedDesignDiagnosticWorkflowTests(unittest.TestCase):
         block = self.t[idx:next_idx]
         self.assertIn("set -euo pipefail", block)
         self.assertIn("shell: bash", block)
+        self.assertNotIn("no public/fonts", block)
+
+    def test_enforces_exact_test_selection_and_font_diag_env(self):
+        self.assertIn("LOCKED_FONT_DIAG: \"1\"", self.t)
+        self.assertIn('if [ "$COUNT" -ne 1 ]', self.t)
 
 
 if __name__ == "__main__":

@@ -113,6 +113,37 @@ export async function locked(page: Page, name: string, o: Options = {}): Promise
   if (o.blur) { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(150); }
   const got = await measure(page);
   const dir = process.env.LOCKED_DIR;
+  if (dir && process.env.LOCKED_FONT_DIAG === "1") {
+    mkdirSync(dir, { recursive: true });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const walk = (n: any): any[] => [n, ...(n.children ?? []).flatMap(walk)];
+    const hit = walk(root).find((n) => n.nodeType === 3 && n.nodeValue?.trim() === "Rent for a month");
+    const parentId = hit?.parentId;
+    const platformFonts = parentId ? await cdp.send("CSS.getPlatformFontsForNode", { nodeId: parentId }) : null;
+    const probe = await page.evaluate(() => {
+      const fonts = [...document.fonts].map((f) => ({ family: f.family, weight: f.weight, style: f.style, status: f.status }));
+      const el = [...document.querySelectorAll("*")].find((e) => e.childNodes.length === 1 && e.childNodes[0].nodeType === 3 && e.textContent?.trim() === "Rent for a month");
+      const cs = el ? getComputedStyle(el) : null;
+      const r = el ? el.getBoundingClientRect() : null;
+      return {
+        fonts,
+        found: !!el,
+        rect: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null,
+        style: cs ? {
+          fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+          fontStyle: cs.fontStyle, fontStretch: cs.fontStretch, letterSpacing: cs.letterSpacing,
+          wordSpacing: cs.wordSpacing, fontVariationSettings: cs.fontVariationSettings,
+          fontFeatureSettings: cs.fontFeatureSettings, fontOpticalSizing: cs.fontOpticalSizing,
+          fontKerning: cs.fontKerning, fontSynthesis: cs.fontSynthesis,
+        } : null,
+      };
+    });
+    writeFileSync(`${dir}/${name}-font-diag.json`, JSON.stringify({ platformFonts, probe }, null, 2));
+    await cdp.detach();
+  }
   if (dir) { mkdirSync(dir, { recursive: true }); await page.screenshot({ path: `${dir}/${name}.png` }); writeFileSync(`${dir}/${name}.json`, JSON.stringify(got)); }
   const want = ref(name);
   if (!want) throw new Error(`no approved drawing is measured under the name ${name}`);
