@@ -39,6 +39,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
 
       - name: Record font asset hashes and environment
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/locked-2052"

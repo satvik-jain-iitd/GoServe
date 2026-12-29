@@ -44,6 +44,13 @@ class LockedDesignDiagnosticWorkflowTests(unittest.TestCase):
         self.assertNotIn("continue-on-error: true", self.t)
         self.assertNotRegex(self.t, r"playwright test[^\n]*\|\|\s*true")
 
+    def test_pipefail_step_uses_explicit_bash_shell(self):
+        idx = self.t.index("- name: Record font asset hashes and environment")
+        next_idx = self.t.index("- name: Install dependencies")
+        block = self.t[idx:next_idx]
+        self.assertIn("set -euo pipefail", block)
+        self.assertIn("shell: bash", block)
+
 
 if __name__ == "__main__":
     unittest.main()
