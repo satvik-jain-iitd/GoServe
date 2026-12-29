@@ -92,20 +92,10 @@ jobs:
       - name: Install Android SDK 36 components
         run: |
           set -euo pipefail
-          set +e +o pipefail
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          pipe_rc=("${PIPESTATUS[@]}")
-          set -euo pipefail
-          yes_rc=${pipe_rc[0]}
-          sdk_rc=${pipe_rc[1]}
-          if [ "$sdk_rc" -ne 0 ]; then
-            echo "sdkmanager --licenses failed with exit code $sdk_rc"
-            exit "$sdk_rc"
-          fi
-          if [ "$yes_rc" -ne 0 ] && [ "$yes_rc" -ne 141 ]; then
-            echo "yes failed unexpectedly with exit code $yes_rc"
-            exit "$yes_rc"
-          fi
+          ans_file="$(mktemp)"
+          trap 'rm -f "$ans_file"' EXIT
+          awk 'BEGIN { for (i = 0; i < 256; i++) print "y" }' > "$ans_file"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < "$ans_file" > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
       - name: Build customer debug APK

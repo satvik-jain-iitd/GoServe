@@ -111,17 +111,14 @@ class DevWorkflowSdkLicenseTests(unittest.TestCase):
         assert body, "Install Android SDK 36 components run block not found"
         return "\n".join(body)
 
-    def _run_sdk_step(self, yes_script: str, sdk_script: str):
-        import os, stat, subprocess, tempfile
+    def _run_sdk_step(self, sdk_script: str):
+        import stat, subprocess, tempfile
 
         script = self._extract_sdk_step()
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            mock_bin = tmp_path / "bin"
-            mock_bin.mkdir()
-            yes_bin = mock_bin / "yes"
-            yes_bin.write_text("#!/usr/bin/env bash\n" + yes_script + "\n")
-            yes_bin.chmod(yes_bin.stat().st_mode | stat.S_IEXEC)
+            tmp_dir = tmp_path / "tmp"
+            tmp_dir.mkdir()
 
             sdk_dir = tmp_path / "sdk" / "cmdline-tools" / "latest" / "bin"
             sdk_dir.mkdir(parents=True)
@@ -130,47 +127,43 @@ class DevWorkflowSdkLicenseTests(unittest.TestCase):
             sdk_bin.chmod(sdk_bin.stat().st_mode | stat.S_IEXEC)
 
             marker = tmp_path / "install_called"
+            stdin_capture = tmp_path / "stdin_captured"
             env = {
-                "PATH": f"{mock_bin}:/usr/bin:/bin",
+                "PATH": "/usr/bin:/bin",
+                "TMPDIR": str(tmp_dir),
                 "ANDROID_HOME": str(tmp_path / "sdk"),
                 "INSTALL_MARKER": str(marker),
+                "STDIN_CAPTURE": str(stdin_capture),
             }
             proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
-            return proc, marker.exists()
+            captured = stdin_capture.read_text() if stdin_capture.exists() else ""
+            leftovers = list(tmp_dir.iterdir())
+            return proc, marker.exists(), captured, leftovers
 
-    def test_succeeds_when_yes_exits_0_and_sdkmanager_exits_0(self):
-        proc, installed = self._run_sdk_step(
-            "exit 0",
-            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+    def test_uses_bounded_input_without_yes_pipestatus_or_or_true(self):
+        script = self._extract_sdk_step()
+        self.assertNotIn("yes ", script)
+        self.assertNotIn("PIPESTATUS", script)
+        self.assertNotIn("|| true", script)
+        self.assertIn("256", script)
+
+    def test_succeeds_with_256_affirmative_lines_and_cleans_up_tempfile(self):
+        proc, installed, captured, leftovers = self._run_sdk_step(
+            'if [ "$1" = "--licenses" ]; then cat > "$STDIN_CAPTURE"; exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue(installed)
+        self.assertEqual(captured.splitlines(), ["y"] * 256)
+        self.assertEqual(leftovers, [])
 
-    def test_succeeds_when_yes_receives_sigpipe_141_and_sdkmanager_exits_0(self):
-        proc, installed = self._run_sdk_step(
-            "while echo y; do :; done",
-            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertTrue(installed)
-
-    def test_propagates_sdkmanager_failure_status(self):
-        proc, installed = self._run_sdk_step(
-            "exit 0",
-            'if [ "$1" = "--licenses" ]; then exit 7; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+    def test_propagates_sdkmanager_failure_skips_install_and_cleans_up_tempfile(self):
+        proc, installed, captured, leftovers = self._run_sdk_step(
+            'if [ "$1" = "--licenses" ]; then cat > "$STDIN_CAPTURE"; exit 7; fi\ntouch "$INSTALL_MARKER"\nexit 0',
         )
         self.assertEqual(proc.returncode, 7, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
-        self.assertIn("sdkmanager --licenses failed with exit code 7", proc.stdout + proc.stderr)
         self.assertFalse(installed)
-
-    def test_rejects_unexpected_producer_failure(self):
-        proc, installed = self._run_sdk_step(
-            "exit 23",
-            'if [ "$1" = "--licenses" ]; then exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
-        )
-        self.assertEqual(proc.returncode, 23, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
-        self.assertIn("yes failed unexpectedly with exit code 23", proc.stdout + proc.stderr)
-        self.assertFalse(installed)
+        self.assertEqual(captured.splitlines(), ["y"] * 256)
+        self.assertEqual(leftovers, [])
 
 
 if __name__ == "__main__":
