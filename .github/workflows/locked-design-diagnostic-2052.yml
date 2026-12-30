@@ -79,8 +79,23 @@ jobs:
       - name: Run targeted baseline reproduction
         env:
           LOCKED_FONT_DIAG: "1"
+          DEBUG: pw:browser
         run: |
           LOCKED_DIR="$RUNNER_TEMP/locked-2052" \
+          npx playwright test \
+            -c playwright.locked.config.ts \
+            --project=chromium \
+            tests/e2e/locked/admin.spec.ts \
+            --grep 'ai-a-place-d$'
+
+      - name: Run B, the same test with font hinting off
+        if: success() || failure()
+        env:
+          LOCKED_FONT_DIAG: "1"
+          DEBUG: pw:browser
+          LOCKED_FONT_HINTING: "none"
+        run: |
+          LOCKED_DIR="$RUNNER_TEMP/locked-2052/hinting-none" \
           npx playwright test \
             -c playwright.locked.config.ts \
             --project=chromium \

@@ -117,9 +117,9 @@ const SNAP = `() => {
     r.selectNodeContents(node);
     const whole = r.getBoundingClientRect();
     const perChar = [];
-    for (let i = 0; i < node.data.length; i++) { r.setStart(node, i); r.setEnd(node, i + 1); const q = r.getClientRects(); const b = q[q.length - 1]; perChar.push(b ? [+b.left.toFixed(2), +b.width.toFixed(2)] : null); }
+    for (let i = 0; i < node.data.length; i++) { r.setStart(node, i); r.setEnd(node, i + 1); const q = r.getClientRects(); const b = q[q.length - 1]; perChar.push(b ? [b.left, b.top, b.width] : null); }
     const cs = getComputedStyle(t);
-    text = { tag: t.tagName, parentTag: t.parentElement ? t.parentElement.tagName : null, whole: [+whole.left.toFixed(2), +whole.width.toFixed(2)], perChar,
+    text = { tag: t.tagName, parentTag: t.parentElement ? t.parentElement.tagName : null, whole: [whole.left, whole.top, whole.width], perChar,
       fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, letterSpacing: cs.letterSpacing, wordSpacing: cs.wordSpacing,
       fontStretch: cs.fontStretch, fontVariationSettings: cs.fontVariationSettings, fontOpticalSizing: cs.fontOpticalSizing, fontSynthesis: cs.fontSynthesis,
       fontKerning: cs.fontKerning, textSizeAdjust: cs.textSizeAdjust, zoom: cs.zoom, transform: cs.transform };

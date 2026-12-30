@@ -6,7 +6,8 @@ import base from "./playwright.config";
 
 const PORT = Number(process.env.LOCKED_PORT ?? 4190);
 const use = { baseURL: `http://localhost:${PORT}`, timezoneId: "Asia/Kolkata", serviceWorkers: "block" as const, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: process.env.PW_CHROME } } : {};   // a machine whose browser is not where Playwright looks
+const hinting = process.env.LOCKED_FONT_HINTING === "none" ? ["--font-render-hinting=none"] : [];   // diagnostic only, Story #2052
+const chrome = { launchOptions: { ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), args: hinting } };   // PW_CHROME: a machine whose browser is not where Playwright looks
 const env = Object.fromEntries([...(base.webServer as { command: string }).command.matchAll(/(VITE_\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
 export default defineConfig({
   testDir: "./tests/e2e/locked", outputDir: "./test-results/locked", retries: 0, reporter: [["line"]], workers: 2, timeout: 45_000,

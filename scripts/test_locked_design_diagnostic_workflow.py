@@ -97,5 +97,41 @@ class LockedFontProbeTests(unittest.TestCase):
         self.assertIn('LOCKED_FONT_DIAG: "1"', self.wf)
 
 
+CONFIG = Path(__file__).resolve().parent.parent / "app/playwright.locked.config.ts"
+
+
+class LockedFontHintingABTests(unittest.TestCase):
+    """Story #2052 (GS-WEB-022A): default rendering against --font-render-hinting=none, in one job."""
+
+    def setUp(self):
+        self.cfg = CONFIG.read_text()
+        self.src = LOCKED.read_text()
+        wf = W.read_text()
+        self.a = wf[wf.index("- name: Run targeted baseline reproduction"):wf.index("- name: Run B")] if "- name: Run B" in wf else ""
+        self.b = wf[wf.index("- name: Run B"):wf.index("- name: Upload")] if "- name: Run B" in wf else ""
+
+    def test_flag_is_added_only_when_asked(self):
+        self.assertIn('process.env.LOCKED_FONT_HINTING === "none"', self.cfg)
+        self.assertIn('"--font-render-hinting=none"', self.cfg)
+
+    def test_both_cases_run_the_same_test_and_differ_only_in_hinting_and_folder(self):
+        self.assertTrue(self.b, "no Run B step")
+        cmd = lambda t: " ".join(t[t.index("npx playwright test"):].split("\n      - name")[0].split())
+        self.assertEqual(cmd(self.a), cmd(self.b))
+        self.assertNotIn("LOCKED_FONT_HINTING", self.a)
+        self.assertIn('LOCKED_FONT_HINTING: "none"', self.b)
+        self.assertIn('LOCKED_DIR="$RUNNER_TEMP/locked-2052/hinting-none"', self.b)
+
+    def test_second_case_runs_after_the_first_fails_and_masks_nothing(self):
+        self.assertIn("if: success() || failure()", self.b)
+        self.assertNotIn("continue-on-error", self.b)
+
+    def test_probe_keeps_raw_coordinates_and_the_log_shows_the_launch_arguments(self):
+        self.assertIn("DEBUG: pw:browser", self.a)
+        self.assertIn("DEBUG: pw:browser", self.b)
+        self.assertNotIn("b.width.toFixed", self.src)
+        self.assertIn("[b.left, b.top, b.width]", self.src)
+
+
 if __name__ == "__main__":
     unittest.main()
