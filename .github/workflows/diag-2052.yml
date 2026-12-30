@@ -1,0 +1,41 @@
+# Story 2052, temporary. Lives only on branch diagnostic/2052-remaining. Removed after the evidence is kept.
+name: Diagnostic 2052
+
+on:
+  push:
+    branches: [diagnostic/2052-remaining]
+    paths: [.github/workflows/diag-2052.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Hook the specs of this checkout
+        run: node tests/diag-2052/run.mjs generate .
+      - name: Run the experiments (red tests are evidence, only infrastructure errors fail the job)
+        run: node tests/diag-2052/run.mjs run . diag-out
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: diag-2052
+          path: app/diag-out
+          if-no-files-found: error
+          retention-days: 7
