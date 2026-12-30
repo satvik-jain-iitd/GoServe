@@ -107,74 +107,13 @@ export function compare(want: Measured, got: Measured, o: Options = {}): string[
   return out.filter((l) => !(o.known ?? []).some((r) => r.test(l)));
 }
 
-// Diagnostic only (GS-WEB-018I): font state and the label's geometry, read in the same evaluation as the measurement.
-const SNAP = `() => {
-  const faces = [...document.fonts].map((f) => ({ family: f.family, weight: f.weight, style: f.style, status: f.status, unicodeRange: f.unicodeRange.slice(0, 60) }));
-  const t = [...document.querySelectorAll("*")].find((e) => e.childNodes.length === 1 && e.childNodes[0].nodeType === 3 && e.textContent?.trim() === "Rent for a month");
-  let text = null;
-  if (t) {
-    const node = t.childNodes[0], r = document.createRange();
-    r.selectNodeContents(node);
-    const whole = r.getBoundingClientRect();
-    const perChar = [];
-    for (let i = 0; i < node.data.length; i++) { r.setStart(node, i); r.setEnd(node, i + 1); const q = r.getClientRects(); const b = q[q.length - 1]; perChar.push(b ? [b.left, b.top, b.width] : null); }
-    const cs = getComputedStyle(t);
-    text = { tag: t.tagName, parentTag: t.parentElement ? t.parentElement.tagName : null, whole: [whole.left, whole.top, whole.width], perChar,
-      fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, letterSpacing: cs.letterSpacing, wordSpacing: cs.wordSpacing,
-      fontStretch: cs.fontStretch, fontVariationSettings: cs.fontVariationSettings, fontOpticalSizing: cs.fontOpticalSizing, fontSynthesis: cs.fontSynthesis,
-      fontKerning: cs.fontKerning, textSizeAdjust: cs.textSizeAdjust, zoom: cs.zoom, transform: cs.transform };
-  }
-  return { status: document.fonts.status, faces, text };
-}`;
-
-/** The same measurement as measure(), with the font snapshot read just before and just after it, in one browser evaluation. */
-const measureProbe = (page: Page) => page.evaluate(`(() => { const snap = ${SNAP}; ${MEASURE}; const before = snap(); const m = window.__gsMeasure(); const after = snap(); return { before, m, after }; })()`) as Promise<{ before: unknown; m: Measured; after: unknown }>;
-
-/** Platform fonts that the browser really painted the label with (CDP), read as close to the measurement as the call allows. */
-async function platformFontsOf(cdp: any): Promise<unknown> {
-  const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-  const walk = (n: any): any[] => [n, ...(n.children ?? []).flatMap(walk)];
-  const hit = walk(root).find((n) => n.nodeType === 3 && n.nodeValue?.trim() === "Rent for a month");
-  return hit?.parentId ? cdp.send("CSS.getPlatformFontsForNode", { nodeId: hit.parentId }) : null;
-}
-
 /** The app stands at the drawing's moment: measure it and compare. With LOCKED_DIR set, the app's picture and measurements are kept there for the eye. */
 export async function locked(page: Page, name: string, o: Options = {}): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   if (o.blur) { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.waitForTimeout(150); }
+  const got = await measure(page);
   const dir = process.env.LOCKED_DIR;
-  const diag = !!dir && process.env.LOCKED_FONT_DIAG === "1";
-  // Diagnostic (GS-WEB-018I): the baseline is read in one browser evaluation, with the font state read just before and after it.
-  // With the flag off, this is the same single measurement as before.
-  const probe = diag ? await measureProbe(page) : null;
-  const got = probe ? probe.m : await measure(page);
   if (dir) { mkdirSync(dir, { recursive: true }); await page.screenshot({ path: `${dir}/${name}.png` }); writeFileSync(`${dir}/${name}.json`, JSON.stringify(got)); }
-  if (diag) {
-    // Explicit font load and two animation frames come only after the baseline above is written; the assertion below still uses the baseline.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("DOM.enable");
-    await cdp.send("CSS.enable");
-    const baseline = { ...probe!, platformFonts: await platformFontsOf(cdp) };
-    await page.evaluate(async () => { await document.fonts.load('600 15px "Anek Latin"', "Rent for a month"); await document.fonts.ready; });
-    const afterLoad = await measureProbe(page);
-    const afterLoadFonts = await platformFontsOf(cdp);
-    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-    const afterTwoRaf = await measureProbe(page);
-    const afterTwoRafFonts = await platformFontsOf(cdp);
-    const resourceTiming = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => /\.(woff2|ttf)(\?|$)/.test(e.name)).map((e) => {
-      const r = e as PerformanceResourceTiming;
-      return { name: r.name.split("/").pop(), initiatorType: r.initiatorType, startTime: Math.round(r.startTime), duration: Math.round(r.duration), transferSize: r.transferSize, responseStatus: (r as any).responseStatus ?? null };
-    }));
-    const browserVersion = page.context().browser()?.version() ?? null;
-    const dpr = await page.evaluate(() => devicePixelRatio);
-    const stages = {
-      "baseline": baseline,
-      "afterFontLoad": { ...afterLoad, platformFonts: afterLoadFonts },
-      "afterTwoRaf": { ...afterTwoRaf, platformFonts: afterTwoRafFonts },
-    };
-    writeFileSync(`${dir}/${name}-font-probe.json`, JSON.stringify({ browserVersion, dpr, resourceTiming, stages }, null, 2));
-    await cdp.detach();
-  }
   const want = ref(name);
   if (!want) throw new Error(`no approved drawing is measured under the name ${name}`);
   const lines = compare(want, got, o);
