@@ -1,6 +1,6 @@
 # CR-0175: one place decides who is told, when, how loud and with which words (20261225180000_notices.sql). Every check ends in ROLLBACK.
 # Run: set -a; . ~/Desktop/Secrets/infrastructure_and_cloud/02_databases.env; set +a; python3 -m unittest scripts/test_notices.py
-import json, os, sys, unittest
+import json, os, re, sys, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql, migration_inside
 from test_order_tracking import CUST, K, O, OTHER, RIDER, SETUP, who
@@ -67,6 +67,57 @@ def act(kind, do, receipt=None):   # the tap on the alert, by a phone without a 
             f"insert into res (r) select notice_act_v1(s, r, '{do}') from tap", "reset role"]
 
 
+SECRETS = ("Asha", "98765", "Flat 4", "Green Park", "345")   # the customer of order(): name, phone, address, and the ₹345 of the bill
+
+
+UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+RING_MS, DAY_MS = 40 * 60 * 1000, 24 * 60 * 60 * 1000
+
+
+def nothing_about_the_customer(sends, now=None):
+    """The kitchen's ring, as notice_sends_take_v1 hands it out, says nothing about the customer of order() (story 2052).
+    Some parts are made by the database and not from the order, and their digits can hold "345" by chance (CI run 53025665977: a receipt that ended in 109345):
+      send              notice_sends.id, an identity number; the same beside the message and in it
+      receipt           notice_sends.receipt, gen_random_uuid(): a version 4 uuid
+      at, version       ms(now()), ms(updated_at): a time in ms
+      since, ends       notices_kitchen: since when the first order waits, and 40 minutes after that
+      orders[].since    since when that order waits
+      step              "<the id of an order of the ring>:<the time in ms it began>"
+    Each is first held to exactly that, and only then left out (of the step only its time). A price in the place of a time is no time of today.
+    Everything else is searched, also a part nobody expected."""
+    now = time.time() * 1000 if now is None else now
+    rest = json.loads(json.dumps(sends))
+
+    def need(ok, what, v):
+        assert ok, f"{what} is not as the database makes it: {v!r}"
+
+    def a_time(v):
+        return type(v) is int and abs(v - now) < DAY_MS
+
+    for x in rest:
+        m = x["message"]
+        send, inside = x.pop("send", None), m.pop("send", None)
+        need(type(send) is int and send > 0, "send (a row number)", send)
+        need(type(inside) is int and inside == send, "message.send (the same row number)", inside)
+        receipt = m.pop("receipt", None)
+        need(isinstance(receipt, str) and UUID4.fullmatch(receipt), "receipt (a random uuid, version 4)", receipt)
+        since, ends = m.pop("since", None), m.pop("ends", None)
+        need(a_time(since), "since (a time of today in ms)", since)
+        need(type(ends) is int and ends == since + RING_MS, "ends (40 minutes after since)", ends)
+        for k in ("at", "version"):
+            v = m.pop(k, None)
+            need(a_time(v), f"{k} (a time of today in ms)", v)
+        for o in m["orders"]:
+            v = o.pop("since", None)
+            need(a_time(v) and v >= since, "orders[].since (a time of today in ms, not before since)", v)
+        order, _, began = str(m.get("step")).rpartition(":")
+        need(order in [o.get("id") for o in m["orders"]] and began.isascii() and began.isdigit() and a_time(int(began)), "step (an order of the ring, then the time it began)", m.get("step"))
+        m["step"] = order
+    left = json.dumps(rest)
+    for secret in SECRETS:
+        assert secret not in left, secret
+
+
 cook, cook2, adm, rid, cus = dev(COOK, "kitchen", "android"), dev(COOK2, "kitchen"), dev(ADM, "admin", "android"), dev(RIDER, "rider", "android"), dev(CUST, "customer")
 ST = f"(select status from orders where id = '{O}') as st"
 
@@ -79,8 +130,7 @@ class Kitchen(unittest.TestCase):
         m = r["rs"][0]
         self.assertEqual(sorted(x["address"] for x in m), sorted(["kitchen-android-c5", "kitchen-web-c5", "kitchen-web-c8"]), r)
         self.assertEqual({(x["message"]["level"], x["message"]["round"], x["message"]["orders"][0]["dishes"], x["ttl"]) for x in m}, {("ring", 1, "2 Veg thali, 1 Rajma chawal", 60)})
-        for secret in ("Asha", "98765", "Flat 4", "Green Park", "345"):
-            self.assertNotIn(secret, json.dumps(m), secret)
+        nothing_about_the_customer(m)
 
     def test_an_online_order_rings_only_when_its_money_is_there(self):
         pay = f"update orders set paid_at = now() where id = '{O}'"
@@ -368,6 +418,46 @@ class Phones(unittest.TestCase):
 
     def test_the_simulators_city_tells_nobody(self):
         self.assertEqual(run(f"update kitchens set synthetic = true where id = '{K}'", cook, cus, adm, order(), TICK, go("accepted"))["n"], [])
+
+
+class Privacy(unittest.TestCase):
+    """Story 2052. No database: the check of the kitchen's ring itself, on a message as notice_sends_take_v1 makes it."""
+    NOW = 1798745522026
+
+    def ring(self, receipt="d3518db0-08a0-4f17-af9e-ca2520429dea", send=86, at=NOW, since=NOW, **message):
+        return [{"old": False, "ttl": 60, "auth": None, "kind": "android", "send": send, "p256dh": None, "address": "kitchen-android-c5", "message": {
+            "v": 2, "at": at, "app": "kitchen", "tag": f"ring:{K}", "url": "/kitchen/", "body": "2 Veg thali, 1 Rajma chawal.\nNote: Less spicy. No onion", "ends": since + 2_400_000, "kind": "kitchen_ring", "send": send,
+            "step": f"{O}:{since}", "level": "ring", "round": 1, "since": since, "title": "New order", "orders": [{"id": O, "no": "0000", "note": "Less spicy. No onion", "since": since, "dishes": "2 Veg thali, 1 Rajma chawal"}],
+            "status": "kitchen_new", "buttons": [{"do": "open", "words": "See the order"}], "receipt": receipt, "version": since, "waiting": 1, "kitchen_id": K, **message}}]
+
+    def ok(self, **o):
+        nothing_about_the_customer(self.ring(**o), self.NOW)
+
+    def refused(self, sends, why):
+        with self.assertRaisesRegex(AssertionError, why):
+            nothing_about_the_customer(sends, self.NOW)
+
+    def test_a_receipt_that_holds_345_by_chance_is_let_through(self):
+        self.ok(receipt="65477f0c-ee38-4a2e-ab39-373236109345")   # the one of CI run 53025665977
+
+    def test_a_time_or_a_send_number_that_holds_345_by_chance_is_let_through(self):
+        self.ok(at=self.NOW + 345, since=self.NOW - 3_450_000)   # at; and since, ends, the order's since, version and the end of step
+        self.ok(send=345)
+
+    def test_the_bill_or_the_customer_in_any_words_is_refused(self):
+        for key, leak in (("body", "Keep ₹345 ready."), ("title", "Asha"), ("url", "/kitchen/?to=9876500009"), ("new_field", "Flat 4, Green Park"), ("total_paise", 34500), ("no", "0345")):
+            self.refused(self.ring(**{key: leak}), "345|Asha|98765|Flat 4")
+        r = self.ring(); r[0]["orders"] = [{**r[0]["message"]["orders"][0], "address": "Flat 4"}]; self.refused(r, "Flat 4")   # beside the message too
+        r = self.ring(); r[0]["message"]["orders"][0]["customer"] = "Asha"; self.refused(r, "Asha")
+        r = self.ring(); r[0]["message"]["buttons"][0]["amount"] = 345; self.refused(r, "345")
+
+    def test_the_bill_in_the_place_of_a_time_a_receipt_or_a_step_is_refused(self):
+        for o in ({"at": 34500}, {"version": 34500}, {"ends": 34500}, {"since": 34500}, {"at": str(self.NOW)}, {"send": "345"}, {"send": -345}, {"send": True},
+                  {"receipt": "345"}, {"receipt": "Asha 9876500009"}, {"receipt": "00000000-0000-0000-0000-000000000345"}, {"receipt": None},
+                  {"step": f"{O}:34500"}, {"step": f"Asha:{self.NOW}"}, {"step": f"{O}:{self.NOW}:345"}, {"ends": self.NOW + 345}):
+            self.refused(self.ring(**o), "is not as the database makes it")
+        r = self.ring(); r[0]["message"]["orders"][0]["since"] = 34500; self.refused(r, "is not as the database makes it")
+        r = self.ring(); r[0]["message"]["send"] = 345; self.refused(r, "is not as the database makes it")   # not the send it came with
 
 
 if __name__ == "__main__":
