@@ -1,4 +1,5 @@
 // The whole R-B mechanism on a real page: the helper, the gate's own measure and compare.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { compare, measure, ref, type Measured } from "./locked";
 import { INK, ownLines, tagLines, V3B_MISSING } from "./only";
@@ -6,12 +7,28 @@ import { INK, ownLines, tagLines, V3B_MISSING } from "./only";
 const tag = (o: { text?: string; x?: number; w?: number; css?: string } = {}) => `<span class="gs-kitchen-tag" style="position:absolute;left:${o.x ?? 209}px;top:304px;width:${o.w ?? 117}px;height:24px;box-sizing:border-box;background:white;border:1px solid rgb(var(--edge));border-radius:6px;font:600 12px/14px 'Helvetica Neue';color:rgb(var(--ink));white-space:nowrap;padding:4px 9px;${o.css ?? ""}">${o.text ?? "GoServe Kitchen"}</span>`;
 // the drawing's colours as the bare page's own variables
 const VARS = `<style>:root{--ink:${INK.day};--edge:225,230,221;--paper:255,255,255}</style>`;
-async function put(page: Page, html: string) { await page.setContent(`<body style="margin:0;width:412px;height:915px;background:gainsboro">${VARS}${html}</body>`); }
+// Story 2052: the bare page brings its own fonts from this repository, so its widths do not depend on the machine. The helper asks for these
+// family names; the tag's "Helvetica Neue" is Bricolage Grotesque here (its words are as wide as on the real screen).
+const FACES = [["Helvetica Neue", "bricolage-grotesque-latin-1"], ["DM Mono", "dm-mono-latin-3"]].map(([name, file]) => [name, readFileSync(new URL(`../../../public/fonts/${file}.woff2`, import.meta.url)).toString("base64")]);
+async function put(page: Page, html: string) {
+  await page.setContent(`<body style="margin:0;width:412px;height:915px;background:gainsboro">${VARS}${html}</body>`);
+  // load() rejects when a file cannot be read as a font
+  await page.evaluate(async (faces) => { for (const [name, data] of faces) document.fonts.add(await new FontFace(name, `url(data:font/woff2;base64,${data})`, { weight: "400 800" }).load()); }, FACES);
+}
+// which font file really drew the words
+async function drawnWith(page: Page, selector: string) {
+  const cdp = await page.context().newCDPSession(page); await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument"), { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  return (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts.map((f) => `${f.isCustomFont ? "own" : "host"}:${f.familyName}:${f.glyphCount}`);
+}
 const run = async (page: Page) => { const { known } = await tagLines(page, false, 209, 304); const got = await measure(page); return compare({ ...got, text: [], boxes: [], pics: [], ctl: [] } as Measured, got, { known }); };
 test.use({ actionTimeout: 1_000 });
 test.describe.configure({ timeout: 60_000 });
 
-test("the known tag alone leaves nothing", async ({ page }) => { await put(page, tag()); expect(await run(page)).toEqual([]); });
+test("the known tag alone leaves nothing", async ({ page }) => {
+  await put(page, tag()); expect(await drawnWith(page, ".gs-kitchen-tag")).toEqual([expect.stringMatching(/^own:Bricolage.*:15$/)]);
+  expect(await run(page)).toEqual([]);
+});
 for (const [what, html, why] of [["wrong text", tag({ text: "GoServe Kitchem" }), /toHaveText/], ["missing", "", /toHaveCount/], ["hidden by visibility", tag({ css: "visibility:hidden" }), /toBeVisible/], ["hidden by opacity", tag({ css: "opacity:0" }), /measured once/], ["not shown", tag({ css: "display:none" }), /toBeVisible/], ["moved 5 px", tag({ x: 214 }), /out of bounds/], ["4 px wider", tag({ w: 121 }), /out of bounds/], ["twice", tag() + tag({ x: 20 }), /toHaveCount/]] as const)
   test(`${what}: refused`, async ({ page }) => { await put(page, html); await expect(run(page)).rejects.toThrow(why); });
 test("another box of the same size, and other words the same, are still reported", async ({ page }) => {
@@ -23,6 +40,7 @@ for (const [what, html] of [["wrong price", "wrong"], ["second price elsewhere",
   await put(page, html ? price("₹90", 795) : price("₹100", 795) + price("₹100", 500));
   const own = () => ownLines(page, page.locator("#one"), { text: "₹100", night: false, font: [17, "600", "DM Mono"], words: [[27, 794, 30, 18], [29, 798, 42, 23]] });   // wider bounds: this bare page has no DM Mono
   if (html) return expect(own()).rejects.toThrow(/toHaveText/);
+  expect(await drawnWith(page, "#one")).toContainEqual(expect.stringMatching(/^own:DM Mono.*:\d+$/));
   const { known } = await own(), got = await measure(page);
   expect(compare({ ...got, text: [], boxes: [], pics: [], ctl: [] } as Measured, got, { known })).toHaveLength(1);
 });
