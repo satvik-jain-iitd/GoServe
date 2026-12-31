@@ -1,0 +1,10 @@
+// what the app asks the network for before the first dish shows: a returning customer at his saved address (0 taps). Requests in order, with a 200 ms answer for each server call to see what waits for what.
+import { test } from "@playwright/test"; import { setup, phoneLoc } from "/home/claude/goserve/app/tests/e2e/helpers";
+test.use({ serviceWorkers: "block", baseURL: "http://localhost:4180", isMobile: true, hasTouch: true, viewport: { width: 412, height: 915 } });
+const HOME = { id: "h1", label: "Home", address: "Flat 4, Sample Garden Colony", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-01T10:00:00Z", house: "Flat 4", landmark: null };
+for (const [name, held] of [["returning", true]] as const) test(name, async ({ page, context }) => { const net = await setup(context, page, [], { pin: null }); net.state.addresses = [HOME]; void held;
+  await context.addInitScript((p) => { localStorage.setItem("gs-place", JSON.stringify(p)); localStorage.setItem("gs-pin", "110016"); }, { address: HOME.address, pin: "110016", lat: HOME.lat, lng: HOME.lng, house: "", landmark: "", confirmed: true, id: "h1" });
+  await phoneLoc(page, { perm: "granted", pos: { latitude: 28.5683, longitude: 77.2436 } });
+  await context.route("https://test.supabase.co/**", async (r) => { await new Promise((d) => setTimeout(d, 200)); return r.fallback(); });
+  let t0 = 0; const L: string[] = []; page.on("request", (r) => { const u = r.url(); if (u.includes("test.supabase.co") && r.method() !== "OPTIONS") L.push(`${Date.now() - t0} ${r.method()} ${u.replace("https://test.supabase.co", "").split("&")[0].slice(0, 70)}`); });
+  t0 = Date.now(); await page.goto("/customer/"); await page.getByRole("button", { name: /^Add / }).first().waitFor(); const t = Date.now() - t0; await page.waitForTimeout(300); console.log("KM first Add in the page at", t, "ms; server calls before it:", L.filter((x) => +x.split(" ")[0] < t).length); for (const l of L.filter((x) => +x.split(" ")[0] < t)) console.log("KM", l); });

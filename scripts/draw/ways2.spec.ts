@@ -1,0 +1,26 @@
+// 23 Dec, his question on the CR-0049 card: "jahan pe tum bas ek option de rahe ho ... agar wahan pe do option aa gaye ya teen option aa gaye, tab kaise ye adjust hoga?"
+// The proposed welcome (CR-0051 reel, CR-0052 ways switched in admin) with one, two and three ways on, at 412 x 915 and 360 x 640. Live build (main b841882, :4180);
+// the ways are switched by the test server as the admin's switches would; the reel is drawn in by newlook.ts. Nothing in the app is changed.
+import { test, expect, type Page } from "@playwright/test";
+import fs from "node:fs";
+import { signinSetup } from "/home/claude/goserve/app/tests/e2e/signin-steps";
+import { newWelcome, routeImgs } from "./newlook";
+const OUT = "/home/claude/work/review/ways"; const F = `${OUT}/facts.json`;
+const note = (k: string, v: unknown) => { const all = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, "utf8")) : {}; all[k] = v; fs.writeFileSync(F, JSON.stringify(all, null, 1)); };
+test.use({ deviceScaleFactor: 2, serviceWorkers: "block", baseURL: "http://localhost:4180", isMobile: true, hasTouch: true });
+for (const night of [false, true]) for (const size of [{ width: 412, height: 915 }, { width: 360, height: 640 }]) for (const n of [1, 2, 3] as const) test(`row ${n} at ${size.width} ${night}`, async ({ page, context }) => {
+  if (night) await context.addInitScript(() => { try { localStorage.setItem("gs-theme", "night"); } catch { /* */ } });
+  await routeImgs(context); await signinSetup(context, page, { email: n === 3, size }); await page.goto("/customer/");
+  await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible(); await expect(page.locator(".ui-start")).toHaveCount(0, { timeout: 10000 }); await page.waitForTimeout(300);
+  if (n > 1) await page.evaluate(() => { const box = document.querySelector(".ui-welcome .ui-ways") as HTMLElement; const bs = [...box.querySelectorAll<HTMLElement>("button")]; const row = document.createElement("div"); row.className = "rv-row"; row.style.cssText = "display:flex;gap:0;width:100%;height:56px;box-sizing:border-box;border:1px solid var(--md-primary);border-radius:6px;overflow:hidden"; if (bs.length === 3) bs.splice(0, 3, bs[0], bs[2], bs[1]);
+    for (const b of bs) { const full = b.textContent!.trim(); b.setAttribute("aria-label", full); const w = /mobile/.test(full) ? "Phone" : /Google/.test(full) ? "Google" : "Email"; const svg = b.querySelector("svg, img")!; Object.assign((svg as HTMLElement).style, { width: "28px", height: "28px", flex: "none", margin: "0", position: "static" }); if (w !== "Google") Object.assign((svg as HTMLElement).style, { fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" });
+      b.replaceChildren(svg); b.style.cssText = "flex:1 1 0;min-width:0;width:auto;height:100%;min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;border:0;border-radius:0;box-shadow:none" + (row.children.length ? ";border-left:1px solid var(--md-primary)" : ""); row.append(b); }
+    box.replaceChildren(row); });
+  await newWelcome(page, { ways: n === 1 ? "mobile" : "keep", t: 1.0 }); await page.waitForTimeout(300);
+  const m = await page.evaluate(() => { const reel = document.querySelector(".ui-welcome-thali") as HTMLElement; const stage = reel.querySelector(".rv-stage") as HTMLElement; const body = document.querySelector(".ui-slip-body") as HTMLElement; const sc = document.scrollingElement!;
+    const btns = [...document.querySelectorAll<HTMLElement>(".ui-welcome .ui-ways button")].map((b) => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return { words: (b.textContent || "").trim(), top: Math.round(r.top), h: Math.round(r.height), filled: cs.backgroundColor === "rgb(69, 101, 78)" }; });
+    const terms = (document.querySelector(".ui-welcome-terms") as HTMLElement).getBoundingClientRect(); const slip = (document.querySelector(".ui-slip") as HTMLElement).getBoundingClientRect();
+    return { reel: [Math.round(reel.clientWidth), Math.round(reel.clientHeight)], short: stage.classList.contains("short"), buttons: btns, termsTop: Math.round(terms.top), slipBottom: Math.round(slip.bottom), pageScrolls: sc.scrollHeight > sc.clientHeight + 1, slipScrolls: body.scrollHeight > body.clientHeight + 1, viewport: [innerWidth, innerHeight] }; });
+  note(`r${n}-${size.width}${night ? '-night' : ''}`, m); console.log(`r${n}-${size.width}${night ? '-night' : ''}`, JSON.stringify(m)); const look = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ui-welcome .ui-ways button")].map((b) => { const c = getComputedStyle(b), i = b.querySelector("svg, img")!, r = b.getBoundingClientRect(), q = i.getBoundingClientRect(); return [b.getAttribute("aria-label"), Math.round(r.width) + "x" + Math.round(r.height), "bg " + c.backgroundColor, "edge " + c.borderTopWidth + " " + c.borderTopColor, "icon " + getComputedStyle(i).color, Math.round(q.width), "off " + (q.left + q.width / 2 - r.left - r.width / 2).toFixed(1) + "," + (q.top + q.height / 2 - r.top - r.height / 2).toFixed(1)].join(" | "); })); if (n === 3) console.log("LOOK", size.width, night, "\n" + look.join("\n"));
+  await page.screenshot({ path: `${OUT}/r${n}-${size.width}${night ? '-night' : ''}.png` });
+});
