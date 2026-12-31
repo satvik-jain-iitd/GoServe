@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { phoneAt, setup, toDeliverTo, typePlace } from "../helpers";
 import { signinSetup, type Calls } from "../signin-steps";
 import { NINE, STEPS } from "../screensSteps";
+import { tagLines } from "./only";
 import { locked, measure } from "./locked";
 import { menu12 } from "./menu12";
 import { phoneOf, sizeOf } from "./moment";
@@ -99,6 +100,7 @@ test("v3-m-scroll-d: the menu, scrolled", async ({ context, page }) => {
   await page.locator(".ui-scroll").evaluate((e) => { e.scrollTop = 430; }); await page.waitForTimeout(500); await locked(page, "v3-m-scroll-d", { known: [...PICS, /“Breakfast”/, /icon missing: 28,143/] });   // a sample of the next group; the ends of the list differ by the test's dishes
 });
 const MAP = [/(photo|icon) (extra|missing|moved|colour)/, /“(Ola Maps|© OpenStreetMap contributors|·)”/, /extra: “?(OpenStreetMap|©)/, /GoServe Kitchen/, /18×18|118×24|box extra: \d+,\d+ (197|269)×20/, /(Ola Maps|OpenStreetMap)/];
+const SAMPLE = [...MAP.filter((r) => !/Kitchen|118×24/.test(r.source)), /18×18|box extra: \d+,\d+ (197|269)×20/];   // for the screens that name the tag by its element
 async function map(context: BrowserContext, page: Page, name: string) {
   const net = await setup(context, page, []); await phoneOf(context, page, name);
   net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
@@ -109,7 +111,7 @@ async function map(context: BrowserContext, page: Page, name: string) {
 }
 for (const name of ["mm-009c-d", "mm-009c-n"]) test(`${name}: the place could not be checked`, async ({ context, page }) => {
   await map(context, page, name); await context.route("**/functions/v1/serviceability**", (r) => r.fulfill({ status: 502, headers: { "access-control-allow-origin": "*" }, body: "{}" })); await page.getByRole("button", { name: "Add new address" }).click();
-  await expect(page.getByText("We could not check this place. Try again.")).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(900); await locked(page, name, { known: [...MAP, /“Try again”/, /20,839 372×56|21,840 370×54/] });   // the board drew a small button's letters; the main button is 18 px everywhere (CR-0079)
+  await expect(page.getByText("We could not check this place. Try again.")).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(900); const tag = await tagLines(page, name.endsWith("-n"), 209, 304); await locked(page, name, { known: [...SAMPLE, ...tag.known, /“Try again”/, /20,839 372×56|21,840 370×54/] }); await tag.still();   // the board drew a small button's letters; the main button is 18 px everywhere (CR-0079)
 });
 for (const name of ["v3-010-w-d", "v3-010-w-n"]) test(`${name}: the address is being saved`, async ({ context, page }) => {
   await map(context, page, name); await page.getByRole("button", { name: "Add new address" }).click(); await page.waitForTimeout(1300); await page.getByRole("button", { name: "Confirm & proceed" }).click(); await page.getByLabel("House, street, colony, ward").fill("Gali No 3, Chowk Ke Paas"); await page.getByLabel("Landmark (optional)").fill("Near The Park Gate");

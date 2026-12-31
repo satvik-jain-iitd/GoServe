@@ -2,11 +2,13 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { setup, toDeliverTo } from "../helpers";
 import { NINE, STEPS } from "../screensSteps";
+import { exact, tagLines, V3B_MISSING } from "./only";
 import { locked } from "./locked";
 import { phoneOf } from "./moment";
 
 const GEO = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
 const MAP = [/(photo|icon) (extra|missing|moved|colour)/, /“(Ola Maps|© OpenStreetMap contributors|·)”/, /extra: “?(OpenStreetMap|©)/, /GoServe Kitchen/, /18×18|118×24|box extra: \d+,\d+ (197|269)×20/, /(Ola Maps|OpenStreetMap)/];   // the map's own pictures, and its credit line, which stays until the map is Google's (CR-0100)
+const SAMPLE = [...MAP.filter((r) => !/Kitchen|118×24/.test(r.source)), /18×18|box extra: \d+,\d+ (197|269)×20/];   // for the screens that name the tag by its element
 async function at9(context: BrowserContext, page: Page, name: string) { await page.clock.install({ time: NINE }); await phoneOf(context, page, name); }
 async function map(context: BrowserContext, page: Page, name: string) {
   const net = await setup(context, page, []);
@@ -19,7 +21,10 @@ async function map(context: BrowserContext, page: Page, name: string) {
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeVisible(); await page.waitForTimeout(1300);
   return net;
 }
-for (const name of ["v3-009-d", "v3-009-n", "v3b-009-360"]) test(`${name}: the pin map`, async ({ context, page }) => { await map(context, page, name); await locked(page, name, { known: MAP }); });   // where the kitchen stands on the drawing's map is a sample
+for (const name of ["v3-009-d", "v3-009-n", "v3b-009-360"]) test(`${name}: the pin map`, async ({ context, page }) => { await map(context, page, name);
+  if (name !== "v3b-009-360") return locked(page, name, { known: MAP });
+  const tag = await tagLines(page, false, 183, 167, [234.2, 176, 97.7, 15]);   // the drawing has the tag at another sample place
+  await locked(page, name, { known: [...SAMPLE, ...tag.known, exact(V3B_MISSING)] }); await tag.still(); });   // where the kitchen stands on the drawing's map is a sample
 test("v3-009-far: from far away it asks to zoom in", async ({ context, page }) => {
   await map(context, page, "v3-009-far");
   const cdp = await context.newCDPSession(page);   // two fingers close on the map
@@ -29,7 +34,7 @@ test("v3-009-far: from far away it asks to zoom in", async ({ context, page }) =
   await locked(page, "v3-009-far", { known: MAP });
 });
 for (const name of ["mm-009b-d", "mm-009b-n"]) test(`${name}: we don't reach here yet`, async ({ context, page }) => {
-  const net = await map(context, page, name); net.state.serve = { status: 200, body: { ok: true, serviceable: false, request_here: true, kitchens: [] } }; await page.getByRole("button", { name: "Confirm & proceed" }).click(); await expect(page.getByText("We don't reach here yet")).toBeVisible(); await locked(page, name, { known: MAP });
+  const net = await map(context, page, name); net.state.serve = { status: 200, body: { ok: true, serviceable: false, request_here: true, kitchens: [] } }; await page.getByRole("button", { name: "Confirm & proceed" }).click(); await expect(page.getByText("We don't reach here yet")).toBeVisible(); const tag = await tagLines(page, name.endsWith("-n"), 209, 304); await locked(page, name, { known: [...SAMPLE, ...tag.known] }); await tag.still();
 });
 const sheetUp = async (page: Page) => { await expect(page.locator(".ui-open")).toHaveCount(0); await page.waitForTimeout(600); };
 const details = async (context: BrowserContext, page: Page, name: string, landmark: string) => { await map(context, page, name); await page.getByRole("button", { name: "Confirm & proceed" }).click(); await page.getByLabel("House, street, colony, ward").fill("Gali No 3, Chowk Ke Paas"); await page.getByLabel("Landmark (optional)").fill(landmark); await page.waitForTimeout(600); };
