@@ -9,12 +9,19 @@ const tag = (o: { text?: string; x?: number; w?: number; css?: string } = {}) =>
 const VARS = `<style>:root{--ink:${INK.day};--edge:225,230,221;--paper:255,255,255}</style>`;
 // Story 2052: the bare page brings its own fonts from this repository, so its widths do not depend on the machine. The helper asks for these
 // family names; the tag's "Helvetica Neue" is Bricolage Grotesque here (its words are as wide as on the real screen).
-const FACES = [["Helvetica Neue", "bricolage-grotesque-latin-1"], ["DM Mono", "dm-mono-latin-3"]].map(([name, file]) => [name, readFileSync(new URL(`../../../public/fonts/${file}.woff2`, import.meta.url)).toString("base64")]);
+// DM Mono's file is one weight, 500, as in app/src/styles/fonts.css; the page asks for 600 and the browser takes this one
+const FACES = [["Helvetica Neue", "bricolage-grotesque-latin-1", "400 800"], ["DM Mono", "dm-mono-latin-3", "500"]].map(([name, file, weight]) => [name, weight, readFileSync(new URL(`../../../public/fonts/${file}.woff2`, import.meta.url)).toString("base64")]);
 async function put(page: Page, html: string) {
   await page.setContent(`<body style="margin:0;width:412px;height:915px;background:gainsboro">${VARS}${html}</body>`);
   // load() rejects when a file cannot be read as a font
-  await page.evaluate(async (faces) => { for (const [name, data] of faces) document.fonts.add(await new FontFace(name, `url(data:font/woff2;base64,${data})`, { weight: "400 800" }).load()); }, FACES);
+  await page.evaluate(async (faces) => {
+    for (const [name, weight, data] of faces) document.fonts.add(await new FontFace(name, `url(data:font/woff2;base64,${data})`, { weight }).load());
+    // the browser has chosen our file for the price's own signs, every font is ready, and the page is laid out again before anybody looks
+    if ((await document.fonts.load("600 17px 'DM Mono'", "0123456789")).length !== 1 || !document.fonts.check("600 17px 'DM Mono'", "0123456789")) throw new Error("DM Mono is not chosen for the digits");
+    await document.fonts.ready; void document.body.offsetWidth;
+  }, FACES);
 }
+const MONO4 = [expect.stringMatching(/^own:DM Mono.*:4$/)];   // four signs, all from the repository's font, none from the machine
 // which font file really drew the words
 async function drawnWith(page: Page, selector: string) {
   const cdp = await page.context().newCDPSession(page); await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
@@ -36,11 +43,11 @@ test("another box of the same size, and other words the same, are still reported
   const lines = await run(page); expect(lines.filter((l) => l.startsWith("box extra: 20,500 117×24"))).toHaveLength(1); expect(lines.filter((l) => /^words extra: “GoServe Kitchen” at 20,/.test(l))).toHaveLength(1);
 });
 for (const [what, html] of [["wrong price", "wrong"], ["second price elsewhere", ""]] as const) test(`price, ${what}`, async ({ page }) => {
-  const price = (v: string, y: number) => `<p style="position:absolute;left:28px;top:${y}px;margin:0;width:39px;height:22px;font:600 17px/22px 'DM Mono';color:rgb(var(--ink));white-space:nowrap" ${y === 795 ? 'id="one"' : ""}>${v}</p>`;
-  await put(page, html ? price("₹90", 795) : price("₹100", 795) + price("₹100", 500));
-  const own = () => ownLines(page, page.locator("#one"), { text: "₹100", night: false, font: [17, "600", "DM Mono"], words: [[27, 794, 30, 18], [29, 798, 42, 23]] });   // wider bounds: this bare page has no DM Mono
+  const price = (v: string, y: number) => `<p style="position:absolute;left:28px;top:${y}px;margin:0;width:41px;height:22px;font:600 17px/22px 'DM Mono';color:rgb(var(--ink));white-space:nowrap" ${y === 795 ? 'id="one"' : ""}>${v}</p>`;
+  await put(page, html ? price("9000", 795) : price("1000", 795) + price("1000", 500));
+  const own = () => ownLines(page, page.locator("#one"), { text: "1000", night: false, font: [17, "600", "DM Mono"], words: [[27, 794, 30, 18], [29, 798, 42, 23]] });   // bounds as before; the price is digits only, so that no sign comes from the machine's font. Four digits are 40.8 px: the page's own box is 41 px for them
+  expect(await drawnWith(page, "#one"), "every sign of the price is drawn by the repository's DM Mono").toEqual(MONO4);
   if (html) return expect(own()).rejects.toThrow(/toHaveText/);
-  expect(await drawnWith(page, "#one")).toContainEqual(expect.stringMatching(/^own:DM Mono.*:\d+$/));
   const { known } = await own(), got = await measure(page);
   expect(compare({ ...got, text: [], boxes: [], pics: [], ctl: [] } as Measured, got, { known })).toHaveLength(1);
 });
@@ -58,8 +65,9 @@ test("a change after the check is refused at the last comparison", async ({ page
   await expect(still()).rejects.toThrow(/as it was checked/);
 });
 for (const [what, css, why] of [["wrong colour", "color:red", /text colour/], ["half opacity", "opacity:.5", /text colour|opacity/]] as const) test(`price, ${what}: refused`, async ({ page }) => {
-  await put(page, `<p id="one" style="position:absolute;left:28px;top:795px;margin:0;width:39px;height:22px;font:600 17px/22px 'DM Mono';color:rgb(var(--ink));white-space:nowrap;${css}">₹100</p>`);
-  await expect(ownLines(page, page.locator("#one"), { text: "₹100", night: false, font: [17, "600", "DM Mono"], words: [[27, 794, 30, 18], [29, 798, 42, 23]] })).rejects.toThrow(why);
+  await put(page, `<p id="one" style="position:absolute;left:28px;top:795px;margin:0;width:41px;height:22px;font:600 17px/22px 'DM Mono';color:rgb(var(--ink));white-space:nowrap;${css}">1000</p>`);
+  expect(await drawnWith(page, "#one"), "every sign of the price is drawn by the repository's DM Mono").toEqual(MONO4);
+  await expect(ownLines(page, page.locator("#one"), { text: "1000", night: false, font: [17, "600", "DM Mono"], words: [[27, 794, 30, 18], [29, 798, 42, 23]] })).rejects.toThrow(why);
 });
 test("the drawing's own missing-box line is named whole and once", () => {
   const want = ref("v3b-009-360")!;
