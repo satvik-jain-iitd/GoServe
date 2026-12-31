@@ -27,10 +27,13 @@ test("ph-c-002-d: the welcome says what is brought, not in how many minutes, and
   expect(m.text.some((t) => /20 min/.test(t.x))).toBe(false);
 });
 // The reel (story 2052): a slide stands 3200 ms of the test's clock, its caption fades in over 700 ms of real time. Step the clock until the wanted caption has just come up.
+// Both steps are bounded (200 × 200 ms of the test clock) and fail if the old caption stays or the wanted one never comes.
 const showing = (page: Page) => page.evaluate(() => document.querySelector(".ui-reel-cap")?.textContent ?? "");
 async function comesUp(page: Page, line: string) {
   for (let k = 0; k < 200 && (await showing(page)).includes(line); k++) await page.clock.runFor(200);   // one already up may be half over
+  expect(await showing(page), "the old caption left").not.toContain(line);
   for (let k = 0; k < 200 && !(await showing(page)).includes(line); k++) await page.clock.runFor(200);
+  expect(await showing(page), "the wanted caption came").toContain(line);
 }
 for (const name of ["v3-r1", "v3-r2", "v3-r3", "v3-r4", "v3-r5"]) test(`${name}: a photo of the kitchen reel`, async ({ context, page }) => {
   await page.clock.install(); await welcome(context, page, name); await page.goto("/customer/"); await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible(); await page.clock.runFor(6_000); await gone(page); await photosHere(page);
@@ -39,11 +42,13 @@ for (const name of ["v3-r1", "v3-r2", "v3-r3", "v3-r4", "v3-r5"]) test(`${name}:
   if (line) {
     await comesUp(page, line);
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);   // the slide stays; the fade is CSS and runs on in real time
+    expect(await showing(page), "the wanted caption is still up after the pause").toContain(line);
     await expect.poll(() => page.locator(".ui-reel-cap").evaluate((e) => e.getAnimations().every((a) => a.playState === "finished")), { timeout: 5_000 }).toBe(true);
     expect(await strength()).toBeGreaterThan(0.98);
   }
   const moment = () => page.evaluate(() => [Date.now(), document.querySelector(".ui-reel > img.on")?.getAttribute("src"), document.querySelector(".ui-reel-cap")?.textContent]);
   const before = await moment();
+  if (line) expect(before[2], "the wanted caption is the one measured").toContain(line);
   await locked(page, name, { known: [...NEW_WORDS, ...REEL, /Hot at your door/, ...(line ? [] : [/words (missing|extra)/])] });   // the last line lost its minutes with CR-0188
   expect(await moment(), "the slide and the clock stood still while it was measured").toEqual(before);
 });
