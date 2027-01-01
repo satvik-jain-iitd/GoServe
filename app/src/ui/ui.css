@@ -1312,14 +1312,17 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 /* Card CR-0007: from the tap until Google's page comes, a 3 px bar fills along the bottom edge of the tapped button, in the colour of its words:
    fast at first, then slower, toward 90 % in 3 s. The other ways and the Terms line dim and do not react. */
 .ui-btn.is-busy { position: relative; overflow: hidden; }
-.ui-busy-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: currentColor; border-radius: 0 3px 3px 0; animation: ui-busy-fill 3000ms cubic-bezier(.1,.7,.3,1) forwards; }
+/* CR-0193 (owner, 1 Jan 2027): an answer that comes within 450 ms shows no waiting at all; only a real wait shows the line. */
+:root { --gs-wait: 450ms; }
+.ui-busy-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; opacity: 0; background: currentColor; border-radius: 0 3px 3px 0; animation: ui-busy-fill 3000ms cubic-bezier(.1,.7,.3,1) var(--gs-wait) forwards, ui-busy-show 1ms linear var(--gs-wait) forwards; }
 @keyframes ui-busy-fill { to { width: 90%; } }
-.ui-welcome[data-busy] .ui-ways > :not(.ui-google-stack), .ui-welcome[data-busy] .ui-welcome-terms { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
-@media (prefers-reduced-motion: reduce) { .ui-busy-bar { animation: none; width: 90%; } }
+@keyframes ui-busy-show { to { opacity: 1; } }
+.ui-welcome[data-busy] .ui-ways > :not(.ui-google-stack), .ui-welcome[data-busy] .ui-welcome-terms { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease var(--gs-wait); }
+@media (prefers-reduced-motion: reduce) { .ui-busy-bar { animation: ui-busy-show 1ms linear var(--gs-wait) forwards; width: 90%; } }
 
 /* CR-0010 (review 10 Dec): every field's edge at rest is --md-outline, the outlined button's edge (Day 6.51:1, Night 9.64:1 on the card); the light --md-outline-variant edge was 1.64:1. Changed in place on the field rules above. */
 /* CR-0011 (review 10 Dec): while the mobile step sends, Other ways and the field rest at 50% and do not react; Send code shows the bar of CR-0007. */
-.ui-signin-step[data-busy] .ui-ways > .ui-btn.ghost, .ui-signin-step[data-busy] .otp-box { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+.ui-signin-step[data-busy] .ui-ways > .ui-btn.ghost, .ui-signin-step[data-busy] .otp-box { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease var(--gs-wait); }
 
 /* Design review, SCREEN-004 (owner, 10 Dec 2026). Card CR-0013: a code box with the cursor shows the app's tapped edge, 2 px of the primary colour and no browser ring,
    as every other field (story 1397). The box keeps its size (border-box), so nothing moves. */
@@ -1329,12 +1332,12 @@ div.feedback-sent { z-index: 45; }   /* story 2004: the thank-you card shows ove
 .otp-boxes + .ui-code-row .ui-link { position: relative; }
 .otp-boxes + .ui-code-row .ui-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }
 /* Card CR-0016: while the code is checked, the boxes and the row under them rest at 50% and do not react; Verify keeps its fill and shows the bar of CR-0007. */
-.otp-boxes[data-busy], .ui-code-row[data-busy] { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+.otp-boxes[data-busy], .ui-code-row[data-busy] { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease var(--gs-wait); }
 
 /* Design review, SCREEN-005 and 006 (owner, 10 Dec 2026).
    Cards CR-0019 and CR-0022: while the email or the password is checked, the step has the busy look of CR-0011; on the password step Change email rests too
    (Show sits in the field's box, which already rests). */
-.ui-signin-step[data-busy] .ui-code-row { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease; }
+.ui-signin-step[data-busy] .ui-code-row { opacity: 0.5; pointer-events: none; transition: opacity 120ms ease var(--gs-wait); }
 /* Card CR-0021: Show (Hide) and Change email keep their look; each gets a 48 px touch area centred on its words, as CR-0015. Show's area is the field's height
    and stays inside the room the field keeps for it, so a tap on the typed text lands in the field. */
 .ui-pw-show::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: 48px; transform: translate(-50%, -50%); }

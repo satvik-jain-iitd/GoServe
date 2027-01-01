@@ -50,6 +50,12 @@ Made by a script from the design review on 24 Dec 2026. These are the approved r
 - **Build:** After a tap the button works: a 4 px line at its foot fills from left to right in yellow (#FFDE59). Day: on the green button. Night: the yellow button turns blue (#2B3A5C) with white words while it works, so the line is yellow on dark there too. What you typed and every line you read stay at full strength, so they can be read and checked. The other buttons cannot be tapped and go one step quieter, but their words stay at least 4.5 : 1. On a walnut button the same yellow line.
 - **Right when:** The line shows within 0.1 s of the tap, reaches 90% in 3 s and fills up when the answer comes. The button keeps its size, its words and its place. A second tap does nothing. Yellow on green 4.9 : 1, on blue 8.5 : 1, on walnut 6.4 : 1. Resting words 4.9 : 1 in Day (#667569) and 6 : 1 or more in Night (#9AA5BD). With reduce motion on, the line stands still at 90%.
 
+### CR-0193 · A fast answer shows no waiting (owner, 1 Jan 2027; changes CR-0095)
+
+- **Why:** The line ran on every button for every tap, so the app looked slow even when the answer came at once.
+- **Build:** For the first 0.45 s after a tap nothing about waiting is shown: no line, no blue in Night, no resting of the other buttons. If the answer has not come by then, all three start together and go on as CR-0095 says. A second tap is refused from the first moment, as before.
+- **Right when:** An answer within 0.45 s leaves the button looking as it did. A slower one shows the line from 0.45 s. The button keeps its size, its words and its place in both cases.
+
 ### CR-0149 · The customer app's other moments, in the new look
 
 - **Build:** Each one stands on the board of its own screen now, under Other moments. One rule for all: one short line, always in the same place, right above the button that helps. What the customer typed is wrong: walnut. The network: plain ink. Yellow is a note, never an error.

@@ -16,13 +16,13 @@
 .ui-pair > button:disabled { cursor: not-allowed; -webkit-tap-highlight-color: transparent; }
 .ui-pair > button:disabled > * { opacity: 0.45; }
 .ui-pair > button.main:disabled { background: transparent; color: var(--gs-quiet); }
-.ui-pair > button.rests { color: var(--gs-rest); cursor: default; }
+.ui-pair > button.rests { color: var(--gs-rest); cursor: default; transition: color 0s linear var(--gs-wait); }
 .ui-pair.quiet { height: 52px; }   /* two ways that only help (Resend code, Get a call): one step lighter */
 .ui-pair.quiet > button { font-weight: 600; }
 
 /* The moving line (CR-0095): yellow on a dark button, Day and Night. In Night the yellow button turns blue while it works. */
 .ui-busy-bar { height: 4px; background: var(--gs-warm-yellow); }
-[data-theme="night"] .is-busy:not(.danger, .danger-fill) { background: var(--gs-busy) !important; color: #fff !important; }
+[data-theme="night"] .is-busy:not(.danger, .danger-fill) { background: var(--gs-busy) !important; color: #fff !important; transition: background-color 0s linear var(--gs-wait), color 0s linear var(--gs-wait); }
 
 /* One shape for every question on the way in */
 .ui-ask { position: fixed; inset: 0; z-index: 1; max-width: 32rem; margin: 0 auto; background: var(--md-background); color: var(--md-on-background); overflow: hidden; }
