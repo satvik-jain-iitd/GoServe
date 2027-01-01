@@ -10,13 +10,12 @@ const MENU = [
   { id: "d3", name: "Gulab Jamun", price_paise: 9000, image_url: null, image_credit: null, veg: true, category: "Sweet" },
 ];
 
-test("S1 today's thalis stand first, the sections hold the other dishes, and Add turns into a stepper", async ({ page, context }) => {
+test("S1 the thalis stand first, in a section named Thali (CR-0197), the sections hold the other dishes, and Add turns into a stepper", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = MENU;
   await page.goto("/customer/");
-  const today = page.getByRole("region", { name: "Today's thali" });
-  await expect(today).toHaveCount(2);
-  await expect(today.first().getByRole("button", { name: "Add Veg Thali" })).toBeVisible();
+  await expect(page.locator(".ui-section h2").first()).toHaveText("Thali");
+  await expect(page.locator(".ui-list").first().getByRole("button", { name: /^Add (Non-veg|Veg) Thali$/ })).toHaveCount(2);
   await expect(page.getByRole("heading", { name: "Main" })).toBeVisible();
   await page.getByRole("button", { name: "Add Dal Makhani" }).click();
   await expect(page.getByRole("button", { name: "Add Dal Makhani" })).toHaveCount(0);
@@ -27,12 +26,12 @@ test("S1 today's thalis stand first, the sections hold the other dishes, and Add
   await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);
 });
 
-test("S2 a menu with no thali has no hero", async ({ page, context }) => {
+test("S2 a menu with no thali has no Thali section", async ({ page, context }) => {
   const net = await setup(context, page);
   net.state.menu = MENU.slice(2);
   await page.goto("/customer/");
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today's thali" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Thali" })).toHaveCount(0);
 });
 
 test("S3 tapping a dish photo opens the Dish sheet; Add puts the chosen number in the cart", async ({ page, context }) => {

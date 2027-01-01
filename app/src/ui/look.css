@@ -305,9 +305,6 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-banner .ui-tag { position: absolute; left: 12px; top: 12px; z-index: 3; }
 .ui-banner .ui-reel-bars { bottom: 10px; }
 .ui-banner .ui-reel-bars i { background: rgb(255 255 255 / 0.4); }
-.ui-thali-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; padding: 12px 20px 0; }
-.ui-thali-row h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: 600; line-height: 24px; }
-.ui-thali-row .ui-price { margin: 17px 0 0; }
 .ui-top.round + .ui-scroll > div:first-child .ui-section { margin-top: 16px; }   /* search results start right under the bar */
 .ui-section { margin: 32px 28px 0; padding-bottom: 6px; border-bottom: 0; }
 .ui-list .ui-tile { grid-template-columns: minmax(0, 1fr) 132px; grid-template-areas: "body photo"; align-items: start; gap: 14px; padding: 16px 0 26px; }
@@ -320,14 +317,14 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 .ui-list .ui-tile .ui-price { margin-top: 4px; font-size: 17px; font-weight: 600; }
 .ui-most { width: fit-content; padding: 2px 9px; border-radius: 999px; background: var(--gs-warm-yellow); color: #263528; font-size: 12px; font-weight: 700; line-height: 17.400px; }
 .ui-add { position: relative; box-sizing: border-box; width: 38px; height: 38px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1.5px solid #263528; border-radius: 19px; background: var(--gs-warm-yellow); color: #263528; box-shadow: 0 1px 5px rgb(30 40 20 / 0.25), 0 0 0 2px var(--gs-ring-page, var(--md-background)); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ui-add::after, .ui-list .ui-step::after, .ui-thali-row .ui-step::after { content: ""; position: absolute; inset: -6px; }   /* 48 px to the touch */
+.ui-add::after, .ui-list .ui-step::after { content: ""; position: absolute; inset: -6px; }   /* 48 px to the touch */
 .ui-add:active { transform: scale(0.94); }
 .ui-add:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 3px; }
 .ui-list .ui-tile > .ui-add, .ui-list .ui-tile > .ui-step { grid-area: photo; align-self: end; justify-self: end; transform: translate(8px, 12px); z-index: 2; }
-.ui-list .ui-step, .ui-thali-row .ui-step { position: relative; box-sizing: border-box; width: 96px; height: 38px; padding: 0 2px; display: flex; align-items: center; justify-content: space-between; border: 1.5px solid #263528; border-radius: 19px; background: var(--gs-warm-yellow); color: #263528; box-shadow: 0 1px 5px rgb(30 40 20 / 0.25), 0 0 0 2px var(--gs-ring-page, var(--md-background)); }
-.ui-list .ui-step button, .ui-thali-row .ui-step button { position: relative; z-index: 1; width: 30px; height: 32px; padding: 0; border: 0; color: inherit; font-size: 18px; }
-.ui-list .ui-step button::after, .ui-thali-row .ui-step button::after { content: ""; position: absolute; inset: -8px -9px; }
-.ui-list .ui-step span, .ui-thali-row .ui-step span { min-width: 18px; font-size: 15px; font-weight: 800; color: inherit; }
+.ui-list .ui-step { position: relative; box-sizing: border-box; width: 96px; height: 38px; padding: 0 2px; display: flex; align-items: center; justify-content: space-between; border: 1.5px solid #263528; border-radius: 19px; background: var(--gs-warm-yellow); color: #263528; box-shadow: 0 1px 5px rgb(30 40 20 / 0.25), 0 0 0 2px var(--gs-ring-page, var(--md-background)); }
+.ui-list .ui-step button { position: relative; z-index: 1; width: 30px; height: 32px; padding: 0; border: 0; color: inherit; font-size: 18px; }
+.ui-list .ui-step button::after { content: ""; position: absolute; inset: -8px -9px; }
+.ui-list .ui-step span { min-width: 18px; font-size: 15px; font-weight: 800; color: inherit; }
 [data-theme="night"] .ui-list { --gs-ring-page: #1c2740; }
 .ui-list .ui-tile.sold .ui-stamp { grid-area: photo; align-self: center; justify-self: center; z-index: 1; width: auto; margin: 0; padding: 3px 9px; background: #fff; font-size: 17px; transform: rotate(-6deg); }
 [data-theme="night"] .ui-list .ui-tile.sold .ui-stamp { background: var(--gs-top); }
