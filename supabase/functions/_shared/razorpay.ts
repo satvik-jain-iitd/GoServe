@@ -21,8 +21,9 @@ export const razorpay = (env: (k: string) => string | undefined = (k) => Deno.en
     const a = await res.json().catch(() => null);
     if (res.ok && a) return a;
     // 4xx: it will never take this call as it is, except when it says "too many" (429), "at the same time" (409) or "who are you" (401: a wrong key can be put right).
-    // "invalid request sent" is also its answer when the balance cannot pay a refund yet (seen with test keys, #2074), so that one is asked again.
-    const final = res.status >= 400 && res.status < 500 && ![401, 409, 429].includes(res.status) && a?.error?.description !== "invalid request sent";
+    // A balance too small for a refund answers 400 too ("invalid request sent" with test keys, "enough balance" on its page), so that is asked again (#2074).
+    const short = /invalid request sent|enough balance/i.test(a?.error?.description ?? "");
+    const final = res.status >= 400 && res.status < 500 && ![401, 409, 429].includes(res.status) && !short;
     throw new GatewayError(`the gateway said ${res.status}${text(a?.error?.code) ? ` ${a.error.code}` : ""}${text(a?.error?.description) ? `: ${String(a.error.description).slice(0, 120)}` : ""}`, final);
   };
   return {

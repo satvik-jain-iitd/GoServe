@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql, migration_inside
 from test_order_tracking import CUST, K, O, OTHER, RIDER, SETUP, who
 
-MIG = [m for m in (migration_inside(["20261225180000_notices.sql"], "to_regclass('public.notices') is not null"),) if m]
+MIG = [m for m in (migration_inside(["20261225180000_notices.sql"], "to_regclass('public.notices') is not null"),
+                   migration_inside(["20270102100000_refund_short.sql"], "to_regproc('public.refund_short') is not null")) if m]
 COOK, COOK2, ADM, R2 = [f"00000000-0000-0000-0000-0000000000{x}" for x in ("c5", "c8", "c6", "c7")]
 O2, O3 = O.replace("f1", "f2"), O.replace("f1", "f3")
 D1, D2 = [f"00000000-0000-0000-0000-0000000000{x}" for x in ("d1", "d2")]
@@ -330,6 +331,14 @@ class Questions(unittest.TestCase):
     def test_money_back_that_did_not_go_reaches_you(self):
         owed = f"insert into refunds (source, order_id, route, amount_paise, why, state) values ('payment:x', '{O}', 'gateway', 100, 'x', 'stuck')"
         self.assertEqual(lines(run(adm, order(), owed, TICK), kind="money_stuck"), [("Money back did not go", "No. 0000. Tap to see why.", None)])
+
+    def test_a_refund_the_balance_cannot_pay_reaches_you_at_the_first_no(self):
+        owed = f"insert into refunds (source, order_id, route, amount_paise, why, state, tries) values ('payment:x', '{O}', 'gateway', 100, 'x', 'sending', 1)"
+        for said in ("the gateway said 400 BAD_REQUEST_ERROR: invalid request sent", "Your account does not have enough balance to carry out the refund operation."):
+            r = run(adm, order(), owed, f"select refund_failed_v1(id, '{said}') from refunds")
+            self.assertEqual(lines(r, kind="money_stuck"), [("Money back did not go", "No. 0000. Tap to see why.", None)], said)
+        quiet = run(adm, order(), owed, "select refund_failed_v1(id, 'the gateway did not answer') from refunds")
+        self.assertEqual(lines(quiet, kind="money_stuck"), [])
 
     def test_we_are_open_goes_once_to_who_asked_and_only_while_it_is_true(self):
         wish = who(CUST) + [f"insert into res (r) select open_alert_add_v2('{K}')", "reset role"]
