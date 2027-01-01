@@ -37,6 +37,7 @@ STEPS = {
     ("ci.yml", "db", "Start an empty database"): MAC + ": `supabase db start` needs Docker; the DB job runs in CI",
     ("ci.yml", "db", "Apply every migration in order, one transaction each, and list the ones that fail"): MAC + ": needs the CI database",
     ("ci.yml", "db", "Rows dev has by hand that some tests need (story"): MAC + ": needs the CI database",
+    ("ci.yml", "db", "Lay the AI files (a copy run; never a real server)"): MAC + ": needs the CI database",
     ("ci.yml", "db", "Install the database driver"): MAC + ": needs the CI database",
     ("ci.yml", "db", "Database tests (no real key; GS_DB_URL points at the local database)"): MAC + ": needs the CI database",
     ("ci.yml", "db", "Gate (a new failure, or a listed test that now passes, fails the job)"): MAC + ": needs the CI database",
