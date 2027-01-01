@@ -19,7 +19,8 @@ describe("ci.yml (story #895)", () => {
   });
   it("jobs.app keeps the name the repo ruleset requires (App (typecheck, unit, e2e, build))", () => expect(jobs.app).toMatch(/^    name: App \(typecheck, unit, e2e, build\)$/m));
   it("every change is held against the locked design; the whole browser suite runs only when the owner presses the button (owner, 24 Dec 2026)", () => {
-    expect(jobs.browser).toContain("playwright test -c playwright.locked.config.ts");
+    expect(jobs.browser).toContain("bash ../scripts/screens.sh --check");   // story 2058: the same suite, through the one command
+    expect(readFileSync(new URL("../../../scripts/screens.sh", import.meta.url), "utf8")).toContain("playwright test -c playwright.locked.config.ts");
     expect(text).not.toContain("test:e2e -- ");
     expect(jobs.app).not.toContain("test:e2e");
     const suite = readFileSync(new URL("../../../.github/workflows/release-suite.yml", import.meta.url), "utf8"), script = readFileSync(new URL("../../../scripts/suite.sh", import.meta.url), "utf8");
