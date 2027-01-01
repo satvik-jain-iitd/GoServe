@@ -167,3 +167,25 @@ for (const v of V) test(`ai-k-voice-${v}: asked by voice`, async ({ context, pag
   await atHour(context, page, `ai-k-voice-${v}`, day(19, 5), AI({ dishes: { d2: Object.fromEntries(["2026-09-29", "2026-10-06", "2026-10-13", "2026-10-20"].map((w) => [`${w}T20`, 4])) }, cards: [{ dishId: "d2", dishName: "Chhole chawal", mode: "batch", portionsPerBatch: 5, smallestBatch: 5, cookMin: 20, holdMin: 60 }] }), []);
   await page.getByText("Ask by voice").click(); await expect(page.getByText("GoServe says")).toBeVisible(); await onSheet(page, `ai-k-voice-${v}`);
 });
+
+// CR-0195 (#2072): a dish that was cooked and never sold is picked from the menu, never typed.
+test("CR-0195: another dish was left is picked from the menu and joins the list at 0", async ({ context, page }) => {
+  await atHour(context, page, "ai-k-count-d", EVENING, AI({ sold: SOLD }), NO_CASH, shut);
+  await page.getByText("Count what is left").click();
+  const add = page.getByRole("button", { name: "Another dish was left" }), sheet = page.getByRole("dialog", { name: "Which dish?" });
+  await add.click();
+  await expect(sheet.getByRole("button", { name: "Veg thali" })).toHaveCount(0);   // already in the list
+  await sheet.getByRole("button", { name: "Poha" }).click();
+  await expect(sheet).toHaveCount(0);
+  const row = page.locator(".ks-potrow", { hasText: "Poha" });
+  await expect(row).toContainText("Not sold today");
+  await expect(row.locator("output")).toHaveText("0");
+  for (const n of ["Aloo paratha", "Besan cheela", "Uttapam", "Litti chokha"]) { await add.click(); await sheet.getByRole("button", { name: n }).click(); }
+  await expect(add).toHaveCount(0);   // every menu dish is in the list
+});
+test("CR-0195: with nothing sold today the count opens with only the button", async ({ context, page }) => {
+  await atHour(context, page, "ai-k-count-d", EVENING, AI(), NO_CASH, shut);
+  await page.getByText("Count what is left").click();
+  await expect(page.locator(".ks-potrow")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Another dish was left" })).toBeVisible();
+});
