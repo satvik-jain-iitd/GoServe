@@ -22,4 +22,4 @@ Rule: nothing on this branch is changed. A new approved design gets a new dated 
 
 ## Changes after 24 Dec
 
-The owner changed some screens on 1 Jan 2027 (CR-0192 to CR-0195). They are in `changes/2027-01-01/`, on branch `design/changes-2027-01-01`. Read its README first.
+The owner changed some screens on 1 and 2 Jan 2027 (CR-0192 to CR-0196). They are in `changes/2027-01-01/`, on branch `design/changes-2027-01-01`. Read its README first.

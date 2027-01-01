@@ -1,4 +1,4 @@
-# Design changes of 1 Jan 2027 (CR-0192 to CR-0195)
+# Design changes of 1 and 2 Jan 2027 (CR-0192 to CR-0196)
 
 For the coder (Claude Code). These are changes the owner made to the locked design after 24 Dec 2026.
 The drawings in `drawings/` (24 Dec) stay as they were. Where a change below touches a screen, **the pictures in this folder win**.
@@ -12,6 +12,7 @@ https://claude.ai/code/artifact/e25413d0-12cc-4a23-a6c3-9c831e4fbc24
 | CR-0193 | A fast answer shows no waiting | **Built** and pushed | Nothing to build. See below |
 | CR-0194 | The order on the menu: Delivered, more than one order | **Proposal. NOT approved** | **Do not build.** Wait for the owner |
 | CR-0195 | What is left? Another dish was left (#2072) | **Locked** by the owner, 1 Jan 2027 | Build in the web app (kitchen), then native |
+| CR-0196 | The unpaid online order: not placed until paid (#2077) | **Locked** by the owner, 2 Jan 2027 | Build in the web app (customer), then native |
 
 All pictures were drawn on the real app (`build/locked-design`) with test data, then changed in the page. The new parts are painted; they are not built. Pictures are at 2x.
 
@@ -85,6 +86,49 @@ Honest notes on the pictures:
 - Not decided by the owner: what Save does with a picked dish that is left at 0. Treat it like any other row at 0 unless he says otherwise.
 
 Pictures: `lf-1-button-d` (the button), `lf-2-list-d` (the open list), `lf-3-picked-d` (after Poha is picked), `lf-4-none-d`, `lf-5-all-d`, and `-n` for Night.
+
+## CR-0196 · The unpaid online order (GoServe #2077)
+
+Board: `CUSTOMER-023 · final · CR-0196 · The unpaid online order: it is not placed until it is paid`
+It changes the locked board `CUSTOMER-023 · final · CR-0075 · Paying online` and the paying picture on the iPhone board. Size 390 x 844.
+
+The owner's words: "Sense hi nahi bana rahi. Order place ho gaya lekin keh raha hai Nothing was charged. Try again."
+What is true: an order that is to be paid online and is not paid is **not placed**. The kitchen has not got it.
+
+While the order is not paid (before the first try, while the UPI app is open, and after a payment that did not go through):
+
+| Part | Was | Now |
+|---|---|---|
+| Heading | Order placed | `Pay to place your order` |
+| Stamp | Placed (grey) | `Not paid`, in the full ink of the slip, same place, same box |
+| Line under the stamp | Not paid yet / Waiting for payment | `The kitchen gets it when you pay`, in full ink |
+| Steps | Placed is ticked, with "Now" | Placed is **not** ticked, no "Now" |
+| Bottom bar and buttons | | **Unchanged**: the way to pay, the amount beside it, Cancel (left, walnut), Pay now / Open the app / Try again (right, filled) |
+
+While we ask the bank, after the customer has paid again (`u4-checking-*`):
+- Heading `Checking your payment`. Stamp `Checking`, in the grey of the Placed stamp. Line `Asking your bank. Do not pay again.`
+- In the bar the small line says `Asking your bank`. Cancel and Try again stay in place and are asleep, so nobody pays twice.
+- Placed is not ticked yet. No guess about the result.
+
+When the money has come (`u5-paid-*`): the normal Order placed screen, as the app has it today. No change.
+
+Nothing may jump. Measured in the drawings, in all five states, Day and Night: the slip at y 116, the stamp box 151, the line 237, the total 385, the steps 461, the two buttons 768. The stamp box keeps its height whatever the stamp says. No scroll at 390 x 844.
+Contrast of the new words: heading 6.5 (Day), 14.9 (Night); Not paid and its line 12.9; Checking 5.0.
+
+Locked as drawn, the owner may still change these (he was asked and did not answer yet):
+1. When the money has come the bottom bar gets shorter (the way-to-pay line goes; its top edge comes down by 52 px; the buttons do not move). This is how the app is today. Leave it as it is unless he says otherwise.
+2. The line "Do not pay again" and the two sleeping buttons in the checking state were decided while drawing.
+3. How long checking may last before the screen says something else is not decided. Do not invent a timeout message; ask.
+
+Files:
+- `u1-pay`, `u2-app`, `u3-notpaid`, `u4-checking`, `u5-paid`, each `-d` (Day) and `-n` (Night), 390 x 844. `u1-pay-s` is the short phone (360 x 640). `u2-app-412` is 412 x 915.
+- `phones/ph-i-pay-d.png`: the iPhone board picture.
+- `rejected-today/`: the screen as it was, Day and Night. Rejected.
+
+These older drawings show the rejected look (Order placed + stamp Placed + not paid) and must be made again from the built app:
+`drawings/zp/zp__023p-d|n|s`, `zp__023q-d`, `zp__023r-d|n`, `drawings/aic/zpx__023r-d|n`, `drawings/pay/pay__b-fail.png`, `drawings/zz2/zz__o-fail-d.png`, and any other picture of an online order with `paid_at` empty. In the gate: `app/tests/e2e/locked/order.spec.ts` (tests `zp-023p`, `zp-023q`, `zp-023r`) and their references.
+
+Honest notes: state 5 is the app as it is. In states 1 to 3 the heading, stamp, line and tick are painted on the real screen. State 4 (checking) is painted whole; the app has no such state today. The money-back wording after a cancel is another issue (#2076) and is not part of this.
 
 ## scripts/
 
