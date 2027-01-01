@@ -20,14 +20,14 @@ test("S2 an account that is not a rider says so and shows no deliveries", async 
   net.state.rider = null;
   net.state.anonymous = false;
   await page.goto("/rider/");
-  await expect(page.getByText("This Google account is not on the rider list")).toBeVisible();   // H11: R2
-  await expect(page.getByRole("button", { name: "Pick up 0f0f0f0f" })).toHaveCount(0);
+  await expect(page.getByText("Ask the admin to add this account.")).toBeVisible();   // H11: R2
+  await expect(page.getByRole("button", { name: "Pick up 0f0f" })).toHaveCount(0);
 });
 
 test("S3 the rider app reads the orders assigned to this rider, not a session or a kitchen", async ({ page, context }) => {
   const net = await setup(context, page, [{ ...order("ready"), rider_id: SESSION }]);
   await page.goto("/rider/");
-  await expect(page.getByRole("button", { name: "Pick up 0f0f0f0f" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pick up 0f0f" })).toBeVisible();
   expect(net.calls.orderReads.some((u) => u.includes(`rider_id=eq.${SESSION}`))).toBe(true);
   expect(net.calls.orderReads.some((u) => u.includes("session_id=eq.") || u.includes("kitchen_id=eq."))).toBe(false);
   void ID;

@@ -23,11 +23,11 @@ def to_cash(session=CUST, order=O):
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
 class PaymentExpiry(unittest.TestCase):
-    def test_a_payment_older_than_the_limit_fails_and_the_order_goes_back_to_cash_and_the_kitchen_can_accept(self):
+    def test_a_payment_older_than_the_limit_fails_and_the_order_never_turns_into_cash_by_itself(self):   # 24 Dec 2026: only the customer switches to cash; the job ends an order nobody paid
         r = run(create(), age(16), expire(), act(KITCHEN, "accept"), final=PAY + ", " + ORD)
         self.assertEqual((r["rs"][1]["ok"], r["rs"][1]["expired"]), (True, 1), r)
         self.assertEqual(r["pay"]["status"], "failed", r)
-        self.assertEqual((r["ord"]["payment_method"], r["ord"]["status"]), ("cod", "accepted"), r)
+        self.assertEqual((r["ord"]["payment_method"], r["ord"]["status"]), ("online", "placed"), r)
 
     def test_a_young_payment_is_left_alone(self):
         r = run(create(), age(5), expire(), final=PAY + ", " + ORD)
@@ -39,9 +39,9 @@ class PaymentExpiry(unittest.TestCase):
         self.assertEqual(r["rs"][2]["expired"], 0, r)
         self.assertEqual((r["pay"]["status"], r["ord"]["payment_method"], r["ord"]["paid"]), ("paid", "online", True), r)
 
-    def test_a_late_webhook_after_the_expiry_is_refused_not_paid(self):
-        r = run(create(), age(16), expire(), paid())
-        self.assertEqual(r["rs"][2]["error"], "payment_closed", r)
+    def test_money_that_comes_after_the_expiry_still_pays_an_order_that_waits(self):   # 24 Dec 2026: money that came is never answered "closed" (test_money_owed.py has every case)
+        r = run(create(), age(16), expire(), paid(), final=PAY + ", " + ORD)
+        self.assertEqual((r["rs"][2]["ok"], r["pay"]["status"], r["ord"]["paid"]), (True, "paid", True), r)
 
     def test_the_customer_switches_to_cash_and_the_payment_closes(self):
         r = run(create(), to_cash(), act(KITCHEN, "accept"), final=PAY + ", " + ORD)

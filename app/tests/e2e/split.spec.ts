@@ -30,9 +30,9 @@ test("S3 when the other device resets, this one clears too", async ({ page, cont
   const net = await setup(context, page, [order("placed")]);
   await page.goto("/console/");
   await page.getByRole("button", { name: "Kitchen" }).click();
-  await expect(page.getByText("No. 0f0f0f0f")).toBeVisible();
+  await expect(page.getByText("No. 0f0f")).toBeVisible();
   net.push("DELETE", { id: "0f0f0f0f-1111-4222-8333-444444444444" });
-  await expect(page.getByRole("heading", { name: "No new tickets" })).toBeVisible({ timeout: 5000 });   // H11: K6
+  await expect(page.getByRole("heading", { name: "No new orders" })).toBeVisible({ timeout: 5000 });   // H11: K6
 });
 
 test("S3 when the other device resets, the customer tracker goes back to the menu", async ({ page, context }) => {

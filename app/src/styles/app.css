@@ -1,3 +1,6 @@
+/* The whole height of the screen. dvh (Chrome 108, Safari 15.4) follows the browser's own bars; an older phone gets vh, so that the menu still scrolls and the tabs stay on the screen. */
+:root { --full-h: 100vh; }
+@supports (height: 100dvh) { :root { --full-h: 100dvh; } }
 body {
   margin: 0;
   background: var(--md-background);
@@ -15,7 +18,7 @@ h1 {
 
 /* Customer screens (story #48). Colours and sizes come from the tokens only. */
 .shell { padding-bottom: var(--gs-space-9); }
-.shell:not(.below) { height: 100dvh; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }   /* story 932: the document is locked, so the console and ops pages scroll inside their own box */
+.shell:not(.below) { height: var(--full-h); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }   /* story 932: the document is locked, so the console and ops pages scroll inside their own box */
 h2 { font-size: var(--gs-text-xl); color: var(--md-on-background); }
 ul { list-style: none; margin: 0; padding: 0; }
 .dishes { display: grid; gap: var(--gs-space-4); }
@@ -93,7 +96,7 @@ select { font: inherit; padding: var(--gs-space-3); border: 1px solid var(--md-o
 .legal a { color: inherit; }
 
 /* The Ink screens fill the phone: header, scrolling body, tabs (story H10b, #193). Nothing sits under them (story #242). */
-.frame { display: flex; flex-direction: column; height: 100dvh; max-width: 28rem; margin: 0 auto; box-sizing: border-box; background: var(--md-background); }
+.frame { display: flex; flex-direction: column; height: var(--full-h); max-width: 28rem; margin: 0 auto; box-sizing: border-box; background: var(--md-background); }
 .below { max-width: 28rem; margin: 0 auto; padding: 0; }   /* #242: nothing under a board; only the feedback sheet mounts here */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .below .feedback-btn { position: static; box-shadow: none; }   /* on the Ink screens Feedback waits below the phone frame until You (H10d) holds it */

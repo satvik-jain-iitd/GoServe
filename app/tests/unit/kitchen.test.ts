@@ -68,7 +68,6 @@ describe("rider steps", () => {
     expect(riderActions("out_for_delivery")).toEqual([
       { kind: "event", event: "order.arriving", label: "Arriving" },
       { kind: "status", to: "delivered", label: "Delivered" },
-      { kind: "refused", label: "Not delivered" },   // story H14
     ]);
   });
   it("the rider has no button before Ready or after Delivered", () => {
@@ -104,6 +103,13 @@ describe("H11 kitchen tabs", () => {
     expect(newTickets(rows).map((r) => r.created_at)).toEqual(["2026-10-24T10:01:00Z", "2026-10-24T10:05:00Z"]);
     expect(cookingTickets(rows).map((r) => r.created_at)).toEqual(["2026-10-24T10:00:00Z", "2026-10-24T10:02:00Z"]);
     expect(readyTickets(rows)).toHaveLength(1);
+  });
+  it("an online order comes to the kitchen when it is paid, not before; cash comes at once", () => {
+    const at = "2026-12-24T10:00:00Z";
+    const online = { ...o("placed", at), id: "online", payment_method: "online", paid_at: null };
+    expect(newTickets([online])).toEqual([]);
+    expect(newTickets([{ ...online, paid_at: at }]).map((r) => r.id)).toEqual(["online"]);
+    expect(newTickets([{ ...o("placed", at), id: "cash", payment_method: "cod" }, { ...o("placed", at), id: "older row" }]).map((r) => r.id)).toEqual(["cash", "older row"]);
   });
   it("deliveredToday keeps only today's delivered orders, newest first", () => {
     const now = new Date("2026-10-24T20:00:00");
@@ -239,7 +245,7 @@ describe("item 18: a kitchen row of another day shows its date", () => {
 import { cashByRider } from "../../src/lib/kitchen";
 import { olderDue } from "../../src/lib/pastDays";
 describe("cancelled orders are never cash owed (item 30)", () => {
-  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: null, cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
+  const o = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, status, rider_id: "r1", total_paise: 32000, paid_by: "cash", cash_handed_at: null, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:30:00Z", delivered_at: status === "delivered" ? "2026-11-28T10:30:00Z" : null, ...over }) as never;
   const all = [o("ddb6a500", "cancelled"), o("older-delivered", "delivered"), o("today", "delivered", { created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:30:00Z", delivered_at: "2026-12-01T10:30:00Z" })];
   it("the hand-over sheet's older cash leaves out the cancelled order", () => {
     const rows = cashByRider([all[2]], all);

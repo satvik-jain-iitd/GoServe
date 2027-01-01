@@ -1,0 +1,107 @@
+# The one button before a release (owner, 24 Dec 2026): Actions, Release suite, Run workflow. It never starts by itself: no schedule, no push, no pull_request.
+# GitHub shows the button only when this file is on the default branch (main); then "Use workflow from" picks the branch to test.
+# The answer stands on the run's own page in words. The whole report with pictures is the file goserve-report below it. No job here holds a secret, and none speaks to a server of ours.
+name: Release suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      why:
+        description: "What is this release? One line, it stands on the report"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (functions, database, four apps at once, the dinner rush)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with: { deno-version: v2.x }
+      - name: Browser
+        working-directory: app
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Quick checks, database, the city
+        run: bash scripts/suite.sh fast db city
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: part-server, path: suite-out, if-no-files-found: error, retention-days: 7 }
+
+  browser:
+    name: Screens and taps (${{ matrix.shard }} of 6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: { image: "mcr.microsoft.com/playwright:v1.64.0-noble", options: --ipc=host }
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4, 5, 6] }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: bash scripts/suite.sh browser
+        env: { SHARD: "${{ matrix.shard }}/6", CI: "true" }
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "part-browser-${{ matrix.shard }}", path: suite-out, if-no-files-found: error, retention-days: 7 }
+
+  looks:
+    name: The look (the locked design)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: { image: "mcr.microsoft.com/playwright:v1.64.0-noble", options: --ipc=host }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: bash scripts/suite.sh looks
+        env: { CI: "true" }
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: part-looks, path: suite-out, if-no-files-found: error, retention-days: 7 }
+
+  shell:
+    name: The Android app without a phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: bash scripts/suite.sh shell
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: part-shell, path: suite-out, if-no-files-found: error, retention-days: 7 }
+
+  report:
+    name: The report
+    needs: [server, browser, looks, shell]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Collect the parts
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p parts suite-out
+          gh run download "$GITHUB_RUN_ID" --pattern 'part-*' --dir parts || true
+          for d in parts/*/; do cp -r "$d". suite-out/; done
+      - name: Write the page
+        env: { WHY: "${{ inputs.why }}" }
+        run: |
+          rc=0; bash scripts/suite.sh report || rc=$?
+          cat suite-out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: goserve-report, path: suite-out, retention-days: 90 }

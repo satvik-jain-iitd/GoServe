@@ -4,6 +4,8 @@ node_modules
 
 # build output
 dist/
+dist-city/
+dist-locked/
 .astro/
 build/
 
@@ -52,3 +54,4 @@ ops/android/**/*.jks
 ops/android/**/*.keystore
 supabase/.temp/
 screens-out/
+suite-out/

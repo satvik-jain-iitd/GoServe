@@ -43,6 +43,9 @@ const svg = (role, { maskable = false } = {}) => {
 </svg>`;
 };
 
+// The two eyes of the bag are holes here: a phone shows every painted point in one colour.
+const badge = (role) => role !== "customer" ? glyph[role] : `<mask id="m"><rect x="-60" y="-56" width="120" height="120" fill="#fff"/><circle cx="-8" cy="6" r="4.5" fill="#000"/><circle cx="8" cy="6" r="4.5" fill="#000"/></mask><g mask="url(#m)">${glyph.customer.replace(/<circle[^>]*>/g, "")}</g>`;
+
 mkdirSync(PUBLIC, { recursive: true });
 const browser = await chromium.launch();
 for (const role of Object.keys(glyph)) {
@@ -56,6 +59,13 @@ for (const role of Object.keys(glyph)) {
       await page.close();
     }
   }
+}
+// The small sign beside an alert's text (nt-icons): only the inner sign of each app, white on nothing; the phone colours it itself.
+for (const role of ["customer", "kitchen", "rider", "admin"]) {
+  const page = await browser.newPage({ viewport: { width: 96, height: 96 } });
+  await page.setContent(`<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -56 120 120" width="96" height="96">${badge(role)}</svg></body>`);
+  await page.screenshot({ path: join(PUBLIC, `badge-${role}-96.png`), omitBackground: true });
+  await page.close();
 }
 await browser.close();
 console.log("icons written for", Object.keys(glyph).join(", "));

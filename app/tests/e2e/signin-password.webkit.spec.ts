@@ -14,7 +14,7 @@ test("W1 the password step fits on an iPhone with the longest email and a long p
   const m = await page.evaluate(() => {
     const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
     const input = document.querySelector<HTMLInputElement>("#otp-password")!;
-    return { doc: document.scrollingElement!.scrollWidth - innerWidth, slip: r(".ui-slip").right, sub: r(".ui-welcome-sub").right, field: r("#otp-password"),
+    return { doc: document.scrollingElement!.scrollWidth - innerWidth, slip: innerWidth - 20, sub: r(".ui-ask-sub").right, field: r("#otp-password"),
       show: r(".ui-pw-show"), pad: parseFloat(getComputedStyle(input).paddingRight) };
   });
   expect(m.doc).toBeLessThanOrEqual(0);

@@ -1,5 +1,6 @@
 // Story #998, board A2-AddressOla: Use my location asks our geocode function first; the pin map card carries the Ola credit line; when it says no, OpenStreetMap answers and the credit line is not shown.
 import { test, expect, type Page } from "@playwright/test";
+import { firstOpenToMenu, toMapFromBill } from "./firstOpen";
 import { setup } from "./helpers";
 
 const OSM = { "access-control-allow-origin": "*", "content-type": "application/json" };
@@ -14,7 +15,7 @@ async function start(context: any, page: Page, geocode: { status: number; body: 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 28.57, longitude: 77.24 });
   await page.goto("/customer/");
-  await page.getByRole("button", { name: "Use my current location" }).click();
+  await firstOpenToMenu(page); await toMapFromBill(page);
   return { net, osm };
 }
 
@@ -45,5 +46,6 @@ test("S3 our function says no (off, over the cap, an error): OpenStreetMap answe
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(osm.n).toBeGreaterThan(0);
     await context.unroute("https://nominatim.openstreetmap.org/reverse**");
+    await page.evaluate(() => localStorage.clear());   // the next round is a new phone
   }
 });

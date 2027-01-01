@@ -20,7 +20,7 @@ const watch = (page: Page) => page.addInitScript(() => {   // what the customer 
   new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) if (!e.hadRecentInput && w.__rows !== null) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: false });
   new MutationObserver(() => {
     if (w.__rows === null && document.querySelectorAll(".ui-tile").length > 0) w.__rows = { at: performance.now(), done: [...document.querySelectorAll<HTMLImageElement>(".ui-tile img")].filter((i) => i.complete && i.naturalWidth > 0).length, imgs: document.querySelectorAll(".ui-tile img").length, ph: document.querySelectorAll(".ui-tile .ui-ph").length, n: document.querySelectorAll(".ui-tile").length };
-    if (document.querySelector(".ui-wait[data-of='menu'], .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel")) { if (!w.__skel) w.__skelAt = performance.now(); w.__skel = true; }   // story 1999: the menu's whole-screen wait is its loading state now (the app's start wait, before the menu, was never counted here)
+    if (document.querySelector(".ui-wait[data-of='menu'], .ui-menu-skel, [aria-label='Loading the menu'] .ui-skel, .ui-hero .ui-skel, .ui-shapes")) { if (!w.__skel) w.__skelAt = performance.now(); w.__skel = true; }   // story 1999: the menu's whole-screen wait is its loading state now (the app's start wait, before the menu, was never counted here)
   }).observe(document, { childList: true, subtree: true });
 });
 
@@ -60,15 +60,4 @@ test("S3 photos already in the cache: no loading state is flashed at all", async
   await page.goto("/customer/");
   await expect(rows(page).first()).toBeVisible();
   expect(await page.evaluate(() => (window as any).__skel)).toBe(false);
-});
-
-test("S4 the profile banner reads the session already in memory: it is there on the first paint, not after a slow call", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.anonymous = false; net.state.userEmail = "amit@example.test";
-  await page.goto("/customer/");
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
-  await context.route("https://test.supabase.co/auth/v1/user", async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }); });
-  await page.reload();
-  await page.getByRole("button", { name: /^You: / }).click();
-  await expect(page.getByTestId("signed-in")).toHaveText("Signed in as Amit Kumar", { timeout: 800 });   // far less than the 3 s the call takes
 });

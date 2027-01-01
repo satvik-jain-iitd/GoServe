@@ -1,7 +1,7 @@
 // Story #905: the order keeps the customer's drop point. A device fix is saved as drop_lat and drop_lng. Story 1532: a typed address has no point, so it cannot be ordered to.
 import { test, expect, type Page } from "@playwright/test";
 import { setup } from "./helpers";
-import { firstOpenToMenu } from "./firstOpen";
+import { firstOpenToMenu, saveDoor, toMapFromBill } from "./firstOpen";
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const NOMINATIM = { address: { house_number: "B-12", road: "Lajpat Nagar II", suburb: "Lajpat Nagar", city: "New Delhi", state: "Delhi", postcode: "110016", country: "India" } };
@@ -20,21 +20,16 @@ async function start(context: any, page: Page) {
   await context.route("https://nominatim.openstreetmap.org/reverse**", (r: any) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify(NOMINATIM) }));
   return orders;
 }
-async function orderFromBill(page: Page) {
-  await page.getByRole("button", { name: "Add Butter Chicken" }).click();
-  await page.getByRole("button", { name: /View bill/ }).click();
-  await page.getByLabel("Phone").fill("9876543210");
-  await page.getByRole("button", { name: /Place order/ }).click();
-  await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
-}
-
 test("S1 an order placed after the pin map carries the drop point", async ({ page, context }) => {
   const orders = await start(context, page);
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 28.5677, longitude: 77.2432 });
   await page.goto("/customer/");
   await firstOpenToMenu(page);
-  await orderFromBill(page);
+  await toMapFromBill(page);
+  await saveDoor(page);
+  await page.getByRole("button", { name: /Place order/ }).click();
+  await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   expect(orders).toHaveLength(1);
   expect(orders[0].address.lat).toBeCloseTo(28.5677, 3);
   expect(orders[0].address.lng).toBeCloseTo(77.2432, 3);

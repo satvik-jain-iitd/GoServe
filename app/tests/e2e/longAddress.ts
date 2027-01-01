@@ -49,68 +49,41 @@ const openRider = async (context: BrowserContext, page: Page, orders: object[], 
 export function riderLongAddress() {
   for (const width of WIDTHS) for (const a of LONG) {
     const at = `${width}px, ${a.name}`;
-    test(`rider Pick up, ${at}: the address wraps inside the card and the amount stays in it`, async ({ page, context }) => {
-      await openRider(context, page, [job("ready", a.text)], { width, height: 780 });
-      await expect(page.locator(".ui-pick-addr")).toHaveText(a.text);
-      await expectNoSideScroll(page, `Pick up ${at}`);
-      expect(await lines(page, ".ui-pick-addr"), "the address is more than one line high").toBeGreaterThan(1.5);
-      await expectInside(page, ".ui-pick-addr", ".ui-slip", `Pick up ${at}`);
-      await expectInside(page, ".ui-slip-total span", ".ui-slip", `Pick up ${at}`);
-    });
-
-    test(`rider trip list, ${at}: every address stays inside the card`, async ({ page, context }) => {
-      await openRider(context, page, [0, 1, 2].map((i) => job("ready", a.text, i)), { width, height: 780 });
-      await expect(page.locator(".ui-tick-addr")).toHaveCount(3);
-      await expectNoSideScroll(page, `trip ${at}`);
-      expect(await lines(page, ".ui-tick-addr"), "the address is more than one line high").toBeGreaterThan(1.5);
-      await expectInside(page, ".ui-tick-addr", ".ui-slip", `trip ${at}`);
-      await expectInside(page, ".ui-slip-total span", ".ui-slip", `trip ${at}`);
-    });
-
-    test(`rider On the way, ${at}: the address stays beside the round buttons`, async ({ page, context }) => {
-      await openRider(context, page, [job("out_for_delivery", a.text)], { width, height: 780 });
-      await expect(page.locator(".ui-deliver")).toContainText(a.text);
-      await expectNoSideScroll(page, `On the way ${at}`);
-      await expectInside(page, ".ui-deliver", ".ui-slip", `On the way ${at}`);
-      await expectInside(page, ".ui-rx-acts", ".ui-slip", `On the way ${at}`);
-    });
+    for (const [name, orders] of [["Pick up", [job("ready", a.text)]], ["trip list", [0, 1, 2].map((i) => job("ready", a.text, i)), ".ks-slip"], ["On the way", [job("out_for_delivery", a.text)]]] as [string, object[]][])
+      test(`rider ${name}, ${at}: the address wraps inside the card`, async ({ page, context }) => {
+        await openRider(context, page, orders, { width, height: 780 });
+        await expect(page.locator(".ks-who :is(h2, h3)")).toHaveText(orders.map(() => a.text));
+        await expectNoSideScroll(page, `${name} ${at}`);
+        expect(await lines(page, ".ks-who :is(h2, h3)"), "the address is more than one line high").toBeGreaterThan(1.5);
+        await expectInside(page, ".ks-who", ".ks-slip", `${name} ${at}`);
+        await expectInside(page, orders.length > 1 ? ".ks-line b" : ".ks-sum b", ".ks-slip", `${name} ${at}`);
+      });
 
     test(`rider Today, ${at}: the delivered row stays inside the screen`, async ({ page, context }) => {
       await openRider(context, page, [{ ...job("delivered", a.text), paid_by: "cash" }], { width, height: 780 });
       await page.getByRole("button", { name: "Today", exact: true }).click();
-      const row = page.locator(".ui-row", { hasText: `No. ${ID.slice(0, 8)}` });
+      const row = page.getByRole("button", { name: new RegExp(`^Order ${ID.slice(0, 4)}`) });
       await expect(row).toContainText(a.text);
       await expectNoSideScroll(page, `Today ${at}`);
-      const box = (await row.boundingBox())!;
+      const box = (await row.boundingBox())!, money = (await row.getByText("₹640").boundingBox())!;
       expect(box.x + box.width, `Today ${at}: the row ends at ${box.x + box.width}px`).toBeLessThanOrEqual(width + 0.5);
-      const end = (await row.locator(".ui-row-end").boundingBox())!;
-      expect(end.x + end.width, `Today ${at}: the amount ends at ${end.x + end.width}px`).toBeLessThanOrEqual(width + 0.5);
+      expect(money.x + money.width, `Today ${at}: the amount ends at ${money.x + money.width}px`).toBeLessThanOrEqual(width + 0.5);
     });
   }
 
-  // The reviewer's case: a short phone, an address of three lines. The button stays at the foot, whole; the card is reached by scrolling inside the scroll area.
-  test("rider Pick up on a 360 by 640 phone, an address of 3 lines: Picked up stays at the bottom, fully on the screen", async ({ page, context }) => {
+  // The reviewer's case: a short phone, a long address. The step stays at the foot, whole; the amount is reached by scrolling.
+  test("rider Pick up on a 360 by 640 phone with a long address: Picked up stays at the foot, fully on the screen", async ({ page, context }) => {
     const size = { width: 360, height: 640 };
     await openRider(context, page, [job("ready", LONG[0].text)], size);
-    await expect(page.locator(".ui-pick-addr")).toHaveText(LONG[0].text);
-    expect(await lines(page, ".ui-pick-addr"), "the address takes three lines or more").toBeGreaterThanOrEqual(2.9);
+    await expect(page.locator(".ks-who h3")).toHaveText(LONG[0].text);
     await expectNoSideScroll(page, "Pick up 360x640");
-    const button = page.locator(".ui-bottom button");
-    await expect(button).toHaveText(["Picked up"]);
-    const b = (await button.boundingBox())!;
-    const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;   // the tabs are the last thing on the screen; the button sits right on top of them
-    expect(nav.y + nav.height, `the tabs end at ${nav.y + nav.height}px on a ${size.height}px screen`).toBeLessThanOrEqual(size.height + 0.5);
+    const button = page.getByRole("button", { name: `Pick up ${ID.slice(0, 4)}` }), b = (await button.boundingBox())!, nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+    expect(nav.y + nav.height, "the tabs are the last thing on the screen").toBeLessThanOrEqual(size.height + 0.5);
     expect(b.y + b.height, `the button ends at ${b.y + b.height}px, the tabs start at ${nav.y}px`).toBeLessThanOrEqual(nav.y + 0.5);
-    expect(nav.y - (b.y + b.height), "the button sits at the foot, with only the foot bar's own padding under it").toBeLessThanOrEqual(32);
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(size.width);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), "the page itself does not scroll down").toBeLessThanOrEqual(0);
-    // The last line of the card (the amount) is reachable: after a scroll inside the scroll area it sits above the foot bar.
-    const total = page.locator(".ui-slip-total");
-    await total.scrollIntoViewIfNeeded();
-    const t = (await total.boundingBox())!;
-    const foot = (await page.locator(".ui-bottom").boundingBox())!;
-    expect(t.y + t.height, `the amount ends at ${t.y + t.height}px, the foot bar starts at ${foot.y}px`).toBeLessThanOrEqual(foot.y + 0.5);
+    expect([b.x >= 0, b.x + b.width <= size.width]).toEqual([true, true]);
+    const total = page.locator(".ks-sum"); await total.scrollIntoViewIfNeeded();
+    const t = (await total.boundingBox())!, foot = (await page.locator(".ks-foot").boundingBox())!;
+    expect(t.y + t.height, `the amount ends at ${t.y + t.height}px, the foot starts at ${foot.y}px`).toBeLessThanOrEqual(foot.y + 0.5);
     await expect(button).toBeEnabled();
   });
 }

@@ -32,11 +32,11 @@ describe("analytics", () => {
     expect(ph.init.mock.calls[0][1]).toMatchObject({ capture_pageview: "history_change", capture_pageleave: true, defaults: "2026-08-30" });
   });
 
-  it("S2c (story #739) session replay is on with every input masked; surveys stay off", async () => {
+  it("S2c the screen is never recorded (Privacy says so, 24 Dec 2026); surveys stay off", async () => {
     resetAnalytics();
     const ph = fakePosthog();
     await initAnalytics({ VITE_POSTHOG_KEY: "phc_test" }, (async () => ph) as never, store());
-    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_session_recording: false, session_recording: { maskAllInputs: true }, disable_surveys: true });
+    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_session_recording: true, disable_surveys: true });
   });
 
   it("S2d (story #740) the SDK captures exceptions by itself", async () => {
@@ -74,8 +74,8 @@ describe("analytics", () => {
     expect(ph.init.mock.calls[0][1].api_host).toBe("https://x.example");
   });
 
-  it("S4 the events (story 1680 adds rating_saved, story 2003 feedback_form_opened), and capture sends the name and its props", async () => {
-    expect([...EVENTS]).toEqual(["first_open", "code_ok", "address_set", "order_placed", "delivered_yes", "feedback_sent", "cancel_failed", "error_shown", "rating_saved", "feedback_form_opened"]);
+  it("S4 the events (story 1680 adds rating_saved), and capture sends the name and its props", async () => {
+    expect([...EVENTS]).toEqual(["first_open", "code_ok", "address_set", "order_placed", "delivered_yes", "feedback_sent", "cancel_failed", "error_shown", "rating_saved"]);
     resetAnalytics();
     const ph = fakePosthog();
     await initAnalytics({ VITE_POSTHOG_KEY: "k" }, (async () => ph) as never, store());

@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const url = process.env.SUPABASE_GOSERVE_DEV_URL;
 const anon = process.env.SUPABASE_GOSERVE_DEV_ANON_KEY;
-const isDev = !!url && url.includes("tmxyizmkpwwfyazvrfhw");
+const isDev = !!url && (url.includes("tmxyizmkpwwfyazvrfhw") || url === "http://127.0.0.1:54321");   // the test server, or the city on this machine (city/up.sh, 24 Dec 2026)
 
 // Public landmarks and the pin codes they really sit in (the reviewer's table, 10 Nov).
 const PLACES: { name: string; lat: number; lng: number; real: string[] }[] = [

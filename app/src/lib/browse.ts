@@ -1,5 +1,4 @@
 // Finding a dish on the loaded menu (story D2): category chips, a veg toggle and a search box. All local, no network.
-import { openingClock } from "./area";
 import type { Dish } from "./menu";
 import { isThali } from "./home";
 
@@ -16,4 +15,3 @@ export const filterDishes = (dishes: Dish[], f: Filter): Dish[] => {
   return dishes.filter((d) => (!f.category || d.category === f.category) && (!f.categories?.length || f.categories.includes(categoryKey(d))) && (!f.vegOnly || d.veg !== false) && (!q || d.name.toLowerCase().includes(q)));
 };
 
-export const openTill = (closesAt: string | null | undefined): string => (closesAt ? `Open till ${openingClock(closesAt)}` : "");

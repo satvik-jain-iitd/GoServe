@@ -1,11 +1,12 @@
 // Story #468: GET /staff/mine, POST /staff and DELETE /staff. One person can work in several kitchens. The data sources are injected, so these tests need no network.
 import { assertEquals } from "jsr:@std/assert@1";
-import { makeHandler, type Deps } from "./index.ts";
+import { makeHandler, readyOf, type Deps } from "./index.ts";
 
 const KA = "7e57ab1e-0000-4000-8000-0000000000b1", KB = "7e57ab1e-0000-4000-8000-0000000000b2", U = "7e57ab1e-0000-4000-8000-0000000000c1";
 const calls: unknown[][] = [];
 const deps = (o: Partial<Deps> = {}): Deps => ({
   session: async (req) => (req.headers.get("authorization") ? "admin1" : null),
+  ready: () => ({ sms: false, code: true, online: false }),
   mine: async (u) => { calls.push(["mine", u]); return { ok: true, kitchens: [{ kitchen_id: KA, name: "A", role: "owner" }, { kitchen_id: KB, name: "B", role: "staff" }] }; },
   add: async (...a) => { calls.push(["add", ...a]); return { ok: true }; },
   remove: async (...a) => { calls.push(["remove", ...a]); return { ok: true }; }, ...o,
@@ -59,4 +60,18 @@ Deno.test("a dead database is 502 with no detail; other routes are 404 and other
   assertEquals((await call(makeHandler(deps()), "GET", "/other")).status, 404);
   const put = await call(makeHandler(deps()), "PUT", "", {});
   assertEquals([put.status, put.headers.get("allow")], [405, "GET, POST, DELETE"]);
+});
+
+Deno.test("GET /staff/ready says yes or no for each outside service, to a signed-in person only (CR-0153)", async () => {
+  const h = makeHandler(deps()), res = await call(h, "GET", "/ready");
+  assertEquals([res.status, await res.json()], [200, { ok: true, sms: false, code: true, online: false }]);
+  assertEquals((await call(h, "GET", "/ready", undefined, null)).status, 401);
+  assertEquals((await call(h, "POST", "/ready", {})).status, 404);
+});
+
+Deno.test("readyOf: a sender, a six digit code, and the payment company only with all three keys", () => {
+  const of = (e: Record<string, string>) => readyOf((n) => e[n]), keys = { PAYMENTS_PROVIDER: "razorpay", RAZORPAY_KEY_ID: "a", RAZORPAY_KEY_SECRET: "b", PAYMENTS_WEBHOOK_SECRET: "c" };
+  assertEquals(of({}), { sms: false, code: false, online: false });
+  assertEquals(of({ OTP_SMS_PROVIDER: "x", OTP_FIXED_CODE: "123456", ...keys }), { sms: true, code: true, online: true });
+  assertEquals(of({ OTP_FIXED_CODE: "12", ...keys, RAZORPAY_KEY_SECRET: "" }), { sms: false, code: false, online: false });
 });

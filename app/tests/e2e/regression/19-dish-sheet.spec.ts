@@ -74,7 +74,7 @@ test("TC 19.3 sad: kitchen closed, the sheet has no Add at all, and it comes bac
   const net = await setup(context, page);
   (net.state.kitchens[0] as { open?: boolean }).open = false;
   await page.goto(PATH);
-  await expect(page.getByText(/^Kitchen closed/).first()).toBeVisible();
+  await expect(page.getByText("The kitchen is closed", { exact: true }).first()).toBeVisible();
   const sheet = await openSheet(page);
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();   // the sheet is up
   await expect(sheet.getByText("How many", { exact: true })).toHaveCount(0);

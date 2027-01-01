@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 const url = process.env.SUPABASE_GOSERVE_DEV_URL;
 const anon = process.env.SUPABASE_GOSERVE_DEV_ANON_KEY;
 const service = process.env.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY;
-const isDev = !!url && url.includes("tmxyizmkpwwfyazvrfhw");   // never against production
+const isDev = !!url && (url.includes("tmxyizmkpwwfyazvrfhw") || url === "http://127.0.0.1:54321");   // the test server, or the city on this machine (city/up.sh, 24 Dec 2026); never against production
 describe.skipIf(!isDev || !anon || !service)("kitchen_turn_on on goserve-dev", () => {
   const admin = createClient(url!, service!, { auth: { persistSession: false } });
   const ids: string[] = [];

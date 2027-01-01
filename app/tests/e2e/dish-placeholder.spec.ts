@@ -34,16 +34,6 @@ test("S3 a sold out dish keeps the placeholder, grey, with no words of its own",
   await expect(tile).toHaveText("");
 });
 
-test("S4 the admin dish row shows it too", async ({ page, context }) => {
-  const net = await setup(context, page);
-  net.state.admin = true;
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "City", exact: true }).click();
-  await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-  const thumb = page.locator(".ui-dish-thumb.ui-ph").first();
-  await expect(thumb.locator(FORK)).toHaveCount(1);
-});
-
 test("S5 the plate sits in the middle of its tile", async ({ page, context }) => {
   await setup(context, page);
   await page.goto("/customer/");

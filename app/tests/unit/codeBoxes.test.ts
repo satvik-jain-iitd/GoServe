@@ -27,10 +27,10 @@ describe("the words follow the length (story 1942)", () => {
     expect(codeWords(4)).toBe("4 digit code");
   });
   it("the sheets take the number from the length, never from a typed digit count", () => {
-    for (const f of ["screens/DoorCodeSheet.tsx", "screens/PickupCodeSheet.tsx"]) {
+    for (const f of ["screens/DoorCodeSheet.tsx", "screens/PickupCodeSheet.tsx", "screens/KitchenScreen.tsx"]) {
       const t = readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8").replace(/\/\/[^\n]*/g, "");
       expect(t, f).not.toMatch(/\b\d digit/);
-      expect(t, f).toMatch(/codeWords\(/);
+      expect(t, f).toMatch(f.includes("Pickup") ? /length=\{len\}/ : /codeWords\(/);   // the kitchen's sheet shows the boxes; the words stand on the slip (CR-0110)
     }
   });
 });

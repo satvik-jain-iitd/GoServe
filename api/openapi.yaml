@@ -13,15 +13,30 @@ paths:
   /health:
     get:
       operationId: getHealth
-      summary: Is the server up
+      summary: Is the server all right
+      description: "For a watcher outside, once a minute. 503 names the parts that stand still: database, clock (the job of every 15 seconds), jobs, alerts, orders. Nothing is said about the project or anybody's order."
       x-handler: ../supabase/functions/health/index.ts
+      x-contract-handler: ../supabase/functions/health/fixture.ts
       responses:
         "200":
-          description: The server is up. Nothing else is said.
+          description: All right.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+        "503":
+          description: Something stands still.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, service, time, wrong]
+                properties:
+                  ok: { const: false }
+                  service: { const: health }
+                  time: { type: string }
+                  wrong: { type: array, items: { enum: [database, clock, jobs, alerts, orders] } }
   /menu:
     get:
       operationId: getMenu
@@ -83,6 +98,7 @@ paths:
                         type: array
                         items: { type: string, format: uuid }
                       swap: { type: boolean, description: "On a sold-out dish: replace it with the server's one alternative at the same quantity, with the swap discount. On a dish that is on sale it does nothing." }
+                      out: { type: boolean, description: "The customer took this dish off the bill because it is sold out. It is never priced or ordered; it is sent so that the bill can still show it." }
                 address:
                   type: object
                   required: [pin_code]
@@ -90,6 +106,8 @@ paths:
                     pin_code: { type: string, pattern: "^[0-9]{6}$" }
                 coupon_code: { type: string, maxLength: 40 }
                 no_coupon: { type: boolean, description: "true: apply no coupon, not even the best one. Not allowed together with coupon_code." }
+                fee_as_of: { type: string, maxLength: 40, description: "The time of the delivery fee the app loaded. Something that is not a time is ignored." }
+                ask: { type: boolean, description: "true: a sold-out dish is not refused. The bill of the dishes that stand comes back, with sold_out and was_to_pay_paise." }
       responses:
         "200":
           description: The quote. Prices come from the catalog; a price in the request is ignored.
@@ -299,6 +317,7 @@ paths:
                         type: array
                         items: { type: string, format: uuid }
                       swap: { type: boolean, description: "On a sold-out dish: replace it with the server's one alternative at the same quantity, with the swap discount. On a dish that is on sale it does nothing." }
+                      out: { type: boolean, description: "The customer took this dish off the bill because it is sold out. It is never priced or ordered; it is sent so that the bill can still show it." }
                 address:
                   type: object
                   required: [pin_code, text]
@@ -307,13 +326,22 @@ paths:
                     text: { type: string, minLength: 1, maxLength: 300 }
                     lat: { type: number, minimum: -90, maximum: 90, description: "The exact point the food goes to, set by the customer on the map. Sent with lng. With the settings switch order_needs_point on, an order with no valid lat and lng is refused with 422 point_required. With the switch off (the start) it still goes, with no point." }
                     lng: { type: number, minimum: -180, maximum: 180 }
+                    landmark: { type: string, maxLength: 120, description: "Kept apart from the text: the rider reads it first." }
+                method: { enum: [cod, online], description: "How it will be paid. An online order rings in the kitchen only when its money is there. Left out: cod." }
+                app:
+                  type: object
+                  additionalProperties: false
+                  description: "The app that sent it: which phone and which build."
+                  properties:
+                    platform: { enum: [ios, android, other] }
+                    version: { type: string, maxLength: 40 }
                 coupon_code: { type: string, maxLength: 40 }
                 no_coupon: { type: boolean, description: "true: apply no coupon, not even the best one. Not allowed together with coupon_code." }
                 idempotency_key: { type: string, minLength: 8, maxLength: 64 }
                 expected_to_pay_paise: { type: integer, minimum: 0 }
       responses:
         "200":
-          description: The same idempotency key was used before. This is the order that already exists (created false).
+          description: The same idempotency key was used before, or the same bag to the same address was ordered in the last three minutes. This is the order that already exists (created false).
           content:
             application/json:
               schema:
@@ -331,7 +359,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "401":
-          description: There is no login (an anonymous login counts).
+          description: There is no login.
           content:
             application/json:
               schema:
@@ -343,7 +371,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PriceChanged"
         "422":
-          description: A rule refused the order (empty, sold_out, kitchen_closed, quantity, add-on pick, coupon rule, session_order_cap, point_required when the address has no point and the switch order_needs_point is on). error is a stable code, message is for the customer.
+          description: A rule refused the order (empty, sold_out, kitchen_closed, quantity, add-on pick, coupon rule, session_order_cap, sign_in_first for a guest, two_on_the_way when two cash orders are not delivered yet, way_closed when paying online is off, point_required when the address has no point and the switch order_needs_point is on). error is a stable code, message is for the customer.
           content:
             application/json:
               schema:
@@ -433,7 +461,7 @@ paths:
     post:
       operationId: postOtpSend
       summary: Send a six digit code to a phone number
-      description: "TEST DOUBLE until the owner picks the SMS provider: the sender is FakeSms and delivers nothing (docs/product/founder-checklist.md). The rules are in the database: 3 sends per phone per 10 minutes, 5 tries per code, 10 minutes of life, one use. The code is never in an answer."
+      description: "TEST DOUBLE until the owner picks the SMS provider: the sender is FakeSms and delivers nothing (docs/product/founder-checklist.md). The rules are in the database: a ceiling for the person, the number, the internet address and the day; 5 tries; 10 minutes of life; one use. The code is never in an answer."
       x-handler: ../supabase/functions/otp/index.ts
       x-contract-handler: ../supabase/functions/otp/fixture.ts
       requestBody:
@@ -446,6 +474,7 @@ paths:
               required: [phone]
               properties:
                 phone: { type: string, pattern: "^[6-9][0-9]{9}$" }
+                by: { enum: [sms, call], description: "call: the code is read out on a phone call. Left out: sms." }
       responses:
         "200":
           description: The code was sent (to the sender; never in this answer).
@@ -542,7 +571,7 @@ paths:
     post:
       operationId: postPaymentsCreate
       summary: Start an online payment for an order the caller placed
-      description: "TEST DOUBLE until the owner's Razorpay KYC click: the gateway is FakeGateway (docs/product/founder-checklist.md). The amount comes from the order in the database, never from the request. The order becomes online and waits for the payment; cash on delivery never calls this."
+      description: "Razorpay with PAYMENTS_PROVIDER=razorpay and its keys; the FakeGateway on the test project only. The amount comes from the order in the database, never from the request. The order becomes online and waits for the payment; cash on delivery never calls this."
       x-handler: ../supabase/functions/payments/index.ts
       x-contract-handler: ../supabase/functions/payments/fixture.ts
       requestBody:
@@ -596,7 +625,7 @@ paths:
     post:
       operationId: postPaymentsWebhook
       summary: The gateway tells us a payment was made
-      description: "No login: the signature is the proof. signature = hex HMAC-SHA256 over provider_order_id|provider_payment_id with our own secret (PAYMENTS_WEBHOOK_SECRET), the Razorpay shape. A bad signature is 400 and writes nothing. A repeat answers 200."
+      description: "No login: the signature is the proof. With Razorpay it stands in the header X-Razorpay-Signature, hex HMAC-SHA256 over the raw body with PAYMENTS_WEBHOOK_SECRET, and the body is Razorpay's own. The body below is the FakeGateway's (test project only): signature = hex HMAC-SHA256 over provider_order_id|provider_payment_id. A bad signature is 400 and writes nothing. A repeat answers 200."
       x-handler: ../supabase/functions/payments/index.ts
       x-contract-handler: ../supabase/functions/payments/fixture.ts
       requestBody:
@@ -644,6 +673,104 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /payments/check:
+    post:
+      operationId: postPaymentsCheck
+      summary: Is this order paid? The gateway's own books are asked now
+      description: "The app calls this when the customer is back from the UPI app, so nobody waits for a message that is late or lost. paid is false while no money is there."
+      x-handler: ../supabase/functions/payments/index.ts
+      x-contract-handler: ../supabase/functions/payments/fixture.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [order_id]
+              properties:
+                order_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paid, or not yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, paid]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  paid: { type: boolean }
+        "400":
+          description: The request is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no login.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          description: The order was not found (also for an order that is not the caller's).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "409":
+          description: The order cannot be paid any more (order_not_payable).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "502":
+          description: The database or the gateway could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /payments/tend:
+    post:
+      operationId: postPaymentsTend
+      summary: The database's own call when there is money work
+      description: "Sends what is owed back, asks the gateway about open payments and about refunds it never spoke of again. Only with our own secret in x-money-secret (MONEY_SECRET); no app calls it."
+      x-handler: ../supabase/functions/payments/index.ts
+      x-contract-handler: ../supabase/functions/payments/fixture.ts
+      responses:
+        "200":
+          description: What was done.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok, sent, failed, found]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  sent: { type: integer }
+                  failed: { type: integer }
+                  found: { type: integer }
+        "401":
+          description: The secret is wrong or missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The secret is not set.
           content:
             application/json:
               schema:
@@ -923,6 +1050,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /staff/ready:
+    get:
+      operationId: getStaffReady
+      summary: Which outside services are set up on this server
+      description: "Yes or no for each, never a name or a key: a real SMS sender, the fixed code of the test time, paying online. The Admin app's page Is everything working? shows it (CR-0153)."
+      x-handler: ../supabase/functions/staff/index.ts
+      x-contract-handler: ../supabase/functions/staff/fixture.ts
+      responses:
+        "200":
+          description: Yes or no for each service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicesReady"
+        "401":
+          description: There is no login.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /staff:
     post:
       operationId: postStaff
@@ -1160,7 +1313,7 @@ paths:
     post:
       operationId: postPushNotify
       summary: The system says an order changed; every device of its customer gets a push
-      description: "Not for apps. The caller is the system and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The text comes from the order status. A token the push service says is dead is forgotten. A failed send is counted, not hidden."
+      description: "Not for apps. The caller is the system and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The text comes from the order status. A token the push service says is dead is forgotten. A failed send is counted, not hidden. The data of the message also has call: whose number the call button has (kitchen, rider, support), left out when there is no number. Android keeps only the newest message of an order for a phone that is off (collapse key = the order; delivered and cancelled wait 8 hours, a running step 1 hour)."
       x-handler: ../supabase/functions/push/index.ts
       x-contract-handler: ../supabase/functions/push/fixture.ts
       requestBody:
@@ -1214,7 +1367,7 @@ paths:
     post:
       operationId: postPushWeb
       summary: The database says an outbox row is new; every web subscription of its customer gets a push with the words inside
-      description: "Not for apps. The caller is the database (pg_net) and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The function claims the row, sends one encrypted VAPID push per subscription (urgency high, ttl 600 s), forgets a subscription the push service says is dead (404, 410) and reports the row. A row already sent or claimed by the retry sends nothing (skipped). Without the VAPID secrets it answers 503 and claims nothing."
+      description: "Not for apps. The caller is the database (pg_net) and proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). The function claims the row, sends one encrypted VAPID push per subscription (urgency high, ttl 600 s, 8 hours for delivered and cancelled; topic = the order, so the push service keeps only the newest), forgets a subscription the push service says is dead (404, 410) and reports the row. A row already sent or claimed by the retry sends nothing (skipped). Without the VAPID secrets it answers 503 and claims nothing. A kitchen alert also goes to the staff member's Android devices as a data message: kind kitchen_alert, status new, again or done (done stops a ringing phone), order_id, title, body, url. It has no money, name or phone number."
       x-handler: ../supabase/functions/push/index.ts
       x-contract-handler: ../supabase/functions/push/fixture.ts
       requestBody:
@@ -1250,6 +1403,44 @@ paths:
                 $ref: "#/components/schemas/Error"
         "503":
           description: The notify secret or the VAPID secrets are not set (notify_not_configured, web_not_configured).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The database could not be reached. No detail is given.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /push/send:
+    post:
+      operationId: postPushSend
+      summary: The database has lines to tell; every line goes to one installed app, browser or chat
+      description: "Not for apps. The caller is the database (pg_net), which proves it with our own secret in the x-push-secret header (PUSH_NOTIFY_SECRET). It takes no body fields. The function takes the waiting lines (notice_sends_take_v1), sends twenty at a time with 3 seconds for each, and reports each one (notice_sends_done_v1). Who is told, when, how loud and in which words is decided by the database alone. A line that failed is tried again by the next round (every 15 seconds); an address that is dead is forgotten."
+      x-handler: ../supabase/functions/push/index.ts
+      x-contract-handler: ../supabase/functions/push/fixture.ts
+      responses:
+        "200":
+          description: The waiting lines were tried.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushNotified"
+        "400":
+          description: The body is not JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The secret is wrong or missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The notify secret is not set (notify_not_configured).
           content:
             application/json:
               schema:
@@ -1348,6 +1539,31 @@ components:
               from: { type: string }
               to: { type: string }
               discount_paise: { type: integer, minimum: 0 }
+        was_to_pay_paise: { type: integer, minimum: 0, description: "Only with ask: what the bill would be if every dish could be had." }
+        sold_out:
+          description: "Only with ask: every dish that is sold out, in the order of the bill, and every dish the customer took out."
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [menu_item_id, name, qty, line_paise, answer, alternative, to_pay_with_paise]
+            properties:
+              menu_item_id: { type: string }
+              name: { type: string }
+              qty: { type: integer, minimum: 1 }
+              line_paise: { type: integer, minimum: 0 }
+              back: { const: true, description: "The customer took it out and it is on sale again." }
+              answer: { enum: [swap, out, null] }
+              alternative:
+                type: [object, "null"]
+                additionalProperties: false
+                required: [menu_item_id, name, price_paise, discount_paise]
+                properties:
+                  menu_item_id: { type: string }
+                  name: { type: string }
+                  price_paise: { type: integer, minimum: 0 }
+                  discount_paise: { type: integer, minimum: 0 }
+              to_pay_with_paise: { type: [integer, "null"], minimum: 0, description: "What is to pay if the alternative is swapped in. If the dish is taken out it is to_pay_paise." }
         offers:
           description: "Every valid coupon that applies to this cart, best saving first (a tie: the smaller code). The first one is applied unless the customer typed a code."
           type: array
@@ -1484,6 +1700,7 @@ components:
         ok:
           const: true
         expires_in_s: { type: integer, minimum: 1 }
+        sent: { type: boolean, description: "Did a message or a call really leave? False while no company for them is set." }
     OtpVerified:
       type: object
       additionalProperties: false
@@ -1503,6 +1720,7 @@ components:
         ok:
           const: true
         provider: { type: string }
+        key: { type: string, description: "The payment company's public key id. The page opens the payment with it. Absent with the FakeGateway." }
         provider_order_id: { type: string }
         amount_paise: { type: integer, minimum: 0 }
         currency: { const: INR }
@@ -1614,6 +1832,16 @@ components:
               kitchen_id: { type: string, format: uuid }
               name: { type: string }
               role: { enum: [owner, staff] }
+    ServicesReady:
+      type: object
+      additionalProperties: false
+      required: [ok, sms, code, online]
+      properties:
+        ok:
+          const: true
+        sms: { type: boolean }
+        code: { type: boolean }
+        online: { type: boolean }
     StaffChanged:
       type: object
       additionalProperties: false

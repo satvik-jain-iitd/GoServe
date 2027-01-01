@@ -24,9 +24,9 @@ async function firstOpen(context: BrowserContext, page: Page, verify: { status: 
 const title = (page: Page) => page.getByRole("heading", { name: "Where do we reach you?" });
 
 test("S1 first open shows the ways (Google, then mobile filled); one tap opens the number screen, and no menu (epic 1953)", async ({ page, context }) => {
-  await firstOpen(context, page);
+  const { net } = await firstOpen(context, page); net.state.googleLogin = true;
   await page.goto("/customer/");
-  await expect(page.getByTestId("google-signin")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await page.getByRole("button", { name: "Continue with mobile" }).click();
   await expect(title(page)).toBeVisible();
   await expect(page.getByLabel("Mobile", { exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ test("S3 a wrong code shows the line and stays on the code screen, with no menu"
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel("Digit 1")).toBeEnabled();
   await page.getByLabel("Digit 1").pressSequentially("111111");   // CR-0014 (review 10 Dec): the sixth digit checks the code; no tap on Verify
-  await expect(page.getByRole("alert")).toHaveText("That code is not right.");
+  await expect(page.getByRole("alert")).toHaveText("That code is not right. Type it again.");
   await expect(page.getByText("Butter Chicken")).toHaveCount(0);
 });
 

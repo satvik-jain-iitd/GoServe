@@ -1,136 +1,57 @@
-// Story H7 (#190): the admin Simulator tab. Parameters, Seed, Reset, the tick switch, Tick now, and the counts.
-// Story #848 (boards A-Sim-Groups, A-Sim-Clear): two groups, Kitchens and Riders, each with its own seed button; Clear everything sits under Start over, dev only. Every tap is one webhook call (lib/sim.ts).
+// CR-0138, 0150: the simulator. What is in the test city in three numbers, two switches, a page for the kitchens and one for the riders; starting over asks for its word. One button at the foot moves the city one step.
 import { useEffect, useState } from "react";
-import { callSim, clearAll, clearShown, CLEAR_WORD, readClearAllowed, countsLine, groupLine, KNOB_DEFAULTS, SEED_DEFAULTS, simDeps, SimError, tickLine, type Knobs, type SimAnswer } from "../lib/sim";
+import { callSim, clearAll, clearShown, CLEAR_WORD, KNOB_DEFAULTS, readClearAllowed, SEED_DEFAULTS, simDeps, SimError, tickLine, type Knobs, type SimAnswer } from "../lib/sim";
 import { getClient } from "../lib/supabase";
-import { useBackCloses } from "../lib/back";
-import { DangerSheet, Skeleton } from "../ui";
+import { Amount, Inner, Stats, Step, Switch, TypeSheet } from "../ui/Admin";
+import { Row } from "../ui/Staff";
+import { RIDER } from "./AdminOrders";
+import type { Me } from "./AdminScreen";
 
-type Form = typeof SEED_DEFAULTS;
-const FIELDS: { key: keyof Form; label: string; min: number; max: number }[] = [
-  { key: "riders_per_kitchen", label: "Riders per kitchen", min: 1, max: 20 }, { key: "online_pct", label: "Riders online %", min: 0, max: 100 },
-];
-// #284: how the programmed kitchens and riders misbehave. Percent of orders (or of tick rolls) that go wrong.
-const KNOBS: { key: Exclude<keyof Knobs, "demo">; label: string }[] = [
-  { key: "reject_pct", label: "Kitchen turns the order away %" }, { key: "sold_out_pct", label: "Item sold out %" },
-  { key: "delay_pct", label: "Kitchen is slow %" }, { key: "rider_drop_pct", label: "Rider drops out %" },
-];
-
-export function AdminSim() {
-  const [state, setState] = useState<SimAnswer | null>(null);
-  const [form, setForm] = useState<Form>(SEED_DEFAULTS);
-  const [knobs, setKnobs] = useState<Knobs>(KNOB_DEFAULTS);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [clearing, setClearing] = useState(false);
-  const [allowed, setAllowed] = useState<boolean | null>(null);   // story #941: asked of the database directly; null until it answers
-  const [word, setWord] = useState("");
-  const [resetting, setResetting] = useState(false);   // story 1714: Reset the city asks in our own sheet
-  const [resetWord, setResetWord] = useState("");
-  const closeReset = () => { setResetting(false); setResetWord(""); };
-  useBackCloses(resetting, closeReset);
-
-  const run = async (go: () => Promise<SimAnswer>, say: (a: SimAnswer) => string, apply: (a: SimAnswer) => void) => {
-    setBusy(true); setError(null); setNote(null);
-    try { const a = await go(); apply(a); setNote(say(a)); }
-    catch (e) { setError(e instanceof SimError ? e.message : "Something went wrong. Please try again."); }
-    finally { setBusy(false); }
-  };
-  useEffect(() => { callSim("status", {}, simDeps()).then((a) => { setState(a); if (a.knobs) setKnobs(a.knobs); }, (e) => setError(e instanceof SimError ? e.message : "Could not reach the simulator.")); }, []);
-
-  useEffect(() => { if (import.meta.env.VITE_SIM_CLEAR === "1") void readClearAllowed(getClient()).then(setAllowed); }, []);
-
-  const counts = (a: SimAnswer) => setState((s) => ({ ...(s ?? { ok: true }), ...a }));
-  const seedKitchens = () => run(() => callSim("seed_kitchens", {}, simDeps()), (a) => `Seeded: ${a.kitchens} kitchens, ${a.dishes} dishes.`, counts);
-  const seedRiders = () => run(() => callSim("seed_riders", form, simDeps()), (a) => `Seeded: ${a.riders} riders.`, counts);
-  const saveKnobs = () => run(() => callSim("knobs", knobs, simDeps()), () => "Scenario saved.", (a) => { if (a.knobs) setKnobs(a.knobs); });
-  const reset = () => {
-    closeReset();
-    void run(() => callSim("reset", {}, simDeps()), (a) => `Removed: ${a.kitchens} kitchens, ${a.riders} riders, ${a.dishes} dishes.`, () => counts({ ok: true, kitchens: 0, kitchens_open: 0, riders: 0, riders_online: 0, dishes: 0 }));
-  };
-  const clear = async () => {
-    setClearing(false); setWord("");
-    await run(async () => ({ ...(await clearAll(getClient(), (t) => setNote(`Clearing… ${t.orders.toLocaleString("en-IN")} orders gone`))) }), (a) => `Cleared: ${a.kitchens} kitchens, ${a.riders} riders, ${a.dishes} dishes, ${a.orders} orders.`, () => counts({ ok: true, kitchens: 0, kitchens_open: 0, kitchens_real: 0, riders: 0, riders_online: 0, riders_real: 0, dishes: 0 }));
-  };
-  const knobField = (f: { key: Exclude<keyof Knobs, "demo">; label: string }) => (
-    <div key={f.key} className="ui-field"><label htmlFor={`sim-${f.key}`}>{f.label}</label>
-      <input id={`sim-${f.key}`} className="mono-input" type="number" inputMode="numeric" min={0} max={100} value={knobs[f.key]} onChange={(e) => setKnobs({ ...knobs, [f.key]: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
-  );
-  const demo = (on: boolean) => run(() => callSim("knobs", { demo: on }, simDeps()), (a) => (a.knobs?.demo ? "Demo mode is on. The city stays steady and quick." : "Demo mode is off. Your old numbers are back."), (a) => { if (a.knobs) setKnobs(a.knobs); });
-  const toggle = (on: boolean) => run(() => callSim(on ? "enable" : "disable", {}, simDeps()), (a) => (a.enabled ? "The city moves every minute." : "The city stands still."), (a) => counts({ ok: true, enabled: a.enabled }));
-  const tick = () => run(() => callSim("tick", {}, simDeps()), tickLine, () => undefined);
-
+const RESET: [string, string][] = [["Goes", "Every made-up kitchen, rider and dish."], ["Stays", "Real kitchens, riders and orders, and every account."]], CLEAR: [string, string][] = [["Goes", "Every kitchen, dish, rider, order, rating and payment."], ["Stays", "The run log and every account."]];
+export function AdminSim({ onBack, onReset }: { onBack: () => void; onReset: () => Promise<void>; me: Me }) {
+  const [state, setState] = useState<SimAnswer | null>(null), [seed, setSeed] = useState(SEED_DEFAULTS), [knobs, setKnobs] = useState<Knobs>(KNOB_DEFAULTS), [busy, setBusy] = useState<string | null>(null), [note, setNote] = useState<string | null>(null), [loud, setLoud] = useState(false);
+  const [page, setPage] = useState<"kitchens" | "riders" | null>(null), [ask, setAsk] = useState<"reset" | "clear" | null>(null), [word, setWord] = useState(""), [allowed, setAllowed] = useState<boolean | null>(null);
+  const fail = (e: unknown) => { setNote(e instanceof SimError ? e.message : "Something went wrong. Please try again."); setLoud(true); };
+  const run = async (what: string, go: () => Promise<SimAnswer>, say: (a: SimAnswer) => string, apply: (a: SimAnswer) => void = () => undefined) => { setBusy(what); setNote(null); setLoud(false); try { const a = await go(); apply(a); setNote(say(a)); return true; } catch (e) { fail(e); return false; } finally { setBusy(null); } };
+  useEffect(() => { callSim("status", {}, simDeps()).then((a) => { setState(a); if (a.knobs) setKnobs(a.knobs); }, fail); if (import.meta.env.VITE_SIM_CLEAR === "1") void readClearAllowed(getClient()).then(setAllowed); }, []);
+  const counts = (a: SimAnswer) => setState((s) => ({ ...(s ?? { ok: true }), ...a })), sim = (a: Parameters<typeof callSim>[0], p: Parameters<typeof callSim>[1] = {}) => () => callSim(a, p, simDeps()), n = (x: number | undefined) => (x === undefined ? "–" : String(x));
+  const close = () => { setAsk(null); setWord(""); };
+  const gone = async () => { counts({ ok: true, kitchens: 0, kitchens_open: 0, riders: 0, riders_online: 0, dishes: 0 }); close(); await onReset(); };
+  const reset = async () => { if (await run("reset", sim("reset"), (a) => `Gone: ${a.kitchens} kitchens, ${a.riders} riders, ${a.dishes} dishes.`)) await gone(); else close(); };
+  const clear = async () => { if (await run("clear", async () => ({ ...(await clearAll(getClient(), (t) => setNote(`Clearing… ${t.orders.toLocaleString("en-IN")} orders gone`))) }), (a) => `Gone: ${a.kitchens} kitchens, ${a.riders} riders, ${a.dishes} dishes, ${a.orders} orders.`)) await gone(); else close(); };
+  const keep = async (k: Knobs) => run("knobs", sim("knobs", k), () => "Saved.", (a) => { if (a.knobs) setKnobs(a.knobs); });
+  if (page) return <><Step onBack={() => setPage(null)} /><Knob key={page} kind={page} knobs={knobs} seed={seed} busy={busy} note={note} loud={loud} onBack={() => { setNote(null); setPage(null); }}
+    onSave={async (k, s) => { const changed = (Object.keys(k) as (keyof Knobs)[]).some((x) => k[x] !== knobs[x]); setSeed(s); if (changed) await keep(k); else setNote("Saved."); }}
+    onSeed={(s) => void (page === "kitchens" ? run("seed", sim("seed_kitchens"), (a) => `Added: ${a.kitchens} kitchens, ${a.dishes} dishes.`, counts) : run("seed", sim("seed_riders", s), (a) => `Added: ${a.riders} riders.`, counts)).then(onReset)} /></>;
+  const canClear = clearShown(import.meta.env.VITE_SIM_CLEAR, allowed);
   return (
-    <div className="ui-pad">
-      <p className="ui-meta">Synthetic only. Real kitchens, riders and orders never change.</p>
-      {error && <p role="alert" className="ui-note error">{error}</p>}
-      {note && <p role="status" className="ui-note">{note}</p>}
-      {state ? <p data-testid="sim-counts" className="mono ui-foot ui-day-total">{countsLine(state)}</p> : <Skeleton lines={1} />}
-      <div className="ui-row ui-row-static">
-        <label htmlFor="sim-on" className="ui-row-label"><span>City moves every minute</span><span className="ui-row-sub">Riders walk, a few kitchens and dishes flip</span></label>
-        <input id="sim-on" className="ui-switch" type="checkbox" role="switch" checked={state?.enabled === true} disabled={busy || !state} onChange={(e) => void toggle(e.target.checked)} />
-      </div>
-      <div className="ui-row ui-row-static">
-        <label htmlFor="sim-demo" className="ui-row-label"><span>Demo mode</span><span className="ui-row-sub">No flips, no turned-away orders, quick kitchens and riders</span></label>
-        <input id="sim-demo" className="ui-switch" type="checkbox" role="switch" checked={knobs.demo === true} disabled={busy || !state} onChange={(e) => void demo(e.target.checked)} />
-      </div>
-      <div className="ui-pad-y"><button type="button" className="ui-btn ghost" disabled={busy} onClick={() => void tick()}>Tick now</button></div>
-      <section className="ui-group" aria-label="Kitchens">
-        <h2>Kitchens</h2>
-        <p className="ui-meta">{state ? groupLine(state.kitchens, state.kitchens_real) : ""}</p>
-        <details className="ui-details">
-          <summary><span>Kitchen scenario</span><span className="ui-meta">{`Turns away ${knobs.reject_pct}% · sold out ${knobs.sold_out_pct}% · slow ${knobs.delay_pct}%`}</span></summary>
-          <div className="ui-form ui-form-flush">
-            {KNOBS.filter((f) => f.key !== "rider_drop_pct").map(knobField)}
-            <div className="ui-form-acts"><button type="button" className="ui-btn big" disabled={busy} onClick={() => void saveKnobs()}>Save the kitchen scenario</button></div>
-            <p className="ui-meta">Orders are placed by people, never by the simulator. These numbers say how often a programmed kitchen turns one away or runs slow.</p>
-          </div>
-        </details>
-        <div className="ui-form ui-form-flush">
-          <div className="ui-form-acts"><button type="button" className="ui-btn big" disabled={busy} onClick={() => void seedKitchens()}>Seed the kitchens</button></div>
-          <p className="ui-meta">Ten Delhi kitchens, menus and photos. Riders stay.</p>
+    <>
+      <Inner title="Simulator" sub="Made up. Real orders never change." onBack={onBack} text={note} loud={loud} foot={[{ icon: "next", word: "Move the city one step", busy: busy === "tick", onClick: () => void run("tick", sim("tick"), (a) => tickLine(a).replace(/^Tick: /, "")) }]}>
+        <div className="ks-card"><Stats list={[[n(state?.kitchens), "Kitchens"], [n(state?.riders), "Riders"], [n(state?.dishes), "Dishes"]]} /></div>
+        <div className="ks-list first">
+          <Switch title="City moves every minute" sub="Riders walk, a few dishes sell out" on={state?.enabled === true} off={!state || !!busy} onChange={(v) => void run("on", sim(v ? "enable" : "disable"), (a) => (a.enabled ? "The city moves every minute." : "The city stands still."), (a) => counts({ ok: true, enabled: a.enabled }))} />
+          <Switch title="Demo mode" sub="Everything open and quick, for a demo" on={knobs.demo === true} off={!state || !!busy} onChange={(v) => void run("demo", sim("knobs", { demo: v }), (a) => (a.knobs?.demo ? "Demo mode is on." : "Demo mode is off. Your old numbers are back."), (a) => { if (a.knobs) setKnobs(a.knobs); })} />
         </div>
-      </section>
-      <section className="ui-group" aria-label="Riders">
-        <h2>Riders</h2>
-        <p className="ui-meta">{state ? groupLine(state.riders, state.riders_real) : ""}</p>
-        <details className="ui-details">
-          <summary><span>Rider scenario</span><span className="ui-meta">{`${form.riders_per_kitchen} per kitchen · ${form.online_pct}% online · drops out ${knobs.rider_drop_pct}%`}</span></summary>
-          <div className="ui-form ui-form-flush">
-            {FIELDS.map((f) => (
-              <div key={f.key} className="ui-field"><label htmlFor={`sim-${f.key}`}>{f.label}</label>
-                <input id={`sim-${f.key}`} className="mono-input" type="number" inputMode="numeric" min={f.min} max={f.max} value={form[f.key]} onChange={(e) => setForm({ ...form, [f.key]: Math.min(f.max, Math.max(f.min, Number(e.target.value) || 0)) })} /></div>
-            ))}
-            {KNOBS.filter((f) => f.key === "rider_drop_pct").map(knobField)}
-            <div className="ui-form-acts"><button type="button" className="ui-btn big" disabled={busy} onClick={() => void saveKnobs()}>Save the rider scenario</button></div>
-            <p className="ui-meta">Riders per kitchen and the online share are used the next time you seed the riders. The drop-out number is saved with the scenario.</p>
-          </div>
-        </details>
-        <div className="ui-form ui-form-flush">
-          <div className="ui-form-acts"><button type="button" className="ui-btn big ghost" disabled={busy} onClick={() => void seedRiders()}>Seed the riders</button></div>
-        </div>
-      </section>
-      <section className="ui-group" aria-label="Start over">
-        <h2>Start over</h2>
-        <div className="ui-pad-y ui-form-acts">
-          <button type="button" className="ui-btn ghost" disabled={busy} onClick={() => setResetting(true)}>Reset the city</button>
-          {clearShown(import.meta.env.VITE_SIM_CLEAR, allowed) && <button type="button" className="ui-btn ghost danger" disabled={busy || allowed === null} aria-disabled={busy || allowed === null} onClick={() => setClearing(true)}>Clear everything</button>}
-        </div>
-        <p className="ui-meta">{clearShown(import.meta.env.VITE_SIM_CLEAR, allowed) ? "Everything goes. Logs and accounts stay. Seed brings it back." : "Reset removes the synthetic kitchens, riders and dishes. Real ones stay."}</p>
-      </section>
-      {resetting && (
-        <DangerSheet id="reset-word" title="Reset the city?" kicker="Synthetic only · cannot be undone" sentence="Remove every synthetic kitchen, rider and dish? Real ones stay."
-          facts={[["Goes", "Every synthetic kitchen, rider and dish."], ["Stays", "Real kitchens, riders and orders, and every account."]]}
-          word="RESET" value={resetWord} onValue={setResetWord} confirmLabel="Reset" leaveLabel="Keep the city"
-          busy={busy} onConfirm={reset} onClose={closeReset} />
-      )}
-      {clearing && (
-        <DangerSheet id="clear-word" title="Clear everything?" kicker="Dev only · cannot be undone" sentence="This empties the dev city. Seed the kitchens brings it back."
-          facts={[["Goes", "Every kitchen and dish, every rider, orders, order events, ratings, payments, tracking."], ["Stays", "Run log, decision log, and every account."]]}
-          word={CLEAR_WORD} value={word} onValue={setWord} confirmLabel="Clear" leaveLabel="Keep the city"
-          busy={busy} onConfirm={() => void clear()} onClose={() => { setClearing(false); setWord(""); }} />
-      )}
-    </div>
+        <h2 className="ks-group">What happens in the city</h2>
+        <div className="ks-list"><Row sign="hat" title="Kitchens" sub={`Turn away ${knobs.reject_pct}% · sold out ${knobs.sold_out_pct}% · slow ${knobs.delay_pct}%`} onClick={() => { setNote(null); setPage("kitchens"); }} /><Row mark={RIDER} title="Riders" sub={`${seed.riders_per_kitchen} each kitchen · ${seed.online_pct}% online`} onClick={() => { setNote(null); setPage("riders"); }} /></div>
+        <h2 className="ks-group">Start over</h2>
+        <div className="ks-list"><Row sign="retry" danger title="Reset the city" sub="Made-up kitchens, riders and dishes go" onClick={() => setAsk("reset")} />{canClear && <Row sign="bin" danger title="Clear everything" sub="Every order and rating goes too" onClick={allowed ? () => setAsk("clear") : undefined} />}</div>
+      </Inner>
+      {ask === "reset" && <TypeSheet title="Reset the city?" sub="It takes away what the simulator made. It cannot be undone." facts={RESET} word="RESET" act="Reset" icon="retry" keep="Keep the city" value={word} onValue={setWord} busy={busy === "reset"} onDo={() => void reset()} onClose={close} />}
+      {ask === "clear" && <TypeSheet title="Clear everything?" sub="This empties the test city. It cannot be undone." facts={CLEAR} word={CLEAR_WORD} act="Clear" icon="bin" keep="Keep the city" value={word} onValue={setWord} busy={busy === "clear"} onDo={() => void clear()} onClose={close} />}
+    </>
+  );
+}
+type Seed = typeof SEED_DEFAULTS;
+function Knob({ kind, knobs, seed, busy, note, loud, onBack, onSave, onSeed }: { kind: "kitchens" | "riders"; knobs: Knobs; seed: Seed; busy: string | null; note: string | null; loud: boolean; onBack: () => void; onSave: (k: Knobs, s: Seed) => Promise<void>; onSeed: (s: Seed) => void }) {
+  const [k, setK] = useState(knobs), [s, setS] = useState(seed), pct = (v: string) => Math.min(100, Number(v) || 0), dirty = (["reject_pct", "sold_out_pct", "delay_pct", "rider_drop_pct"] as const).some((x) => k[x] !== knobs[x]) || s.riders_per_kitchen !== seed.riders_per_kitchen || s.online_pct !== seed.online_pct;
+  const p = (key: "reject_pct" | "sold_out_pct" | "delay_pct" | "rider_drop_pct", title: string) => <Amount title={title} after="%" max={3} value={String(k[key])} onChange={(v) => setK({ ...k, [key]: pct(v) })} />;
+  return (
+    <Inner title={kind === "kitchens" ? "Kitchens" : "Riders"} sub="Simulator" onBack={onBack} text={note} loud={loud} foot={[{ icon: "close", word: "Cancel", off: !dirty, onClick: () => { setK(knobs); setS(seed); } }, { icon: "check", word: "Save", kind: dirty ? "main" : "asleep", off: !dirty, busy: busy === "knobs", onClick: () => void onSave(k, s) }]}>
+      <div className="ks-card rows bare">{kind === "kitchens" ? <>{p("reject_pct", "Turn an order away")}{p("sold_out_pct", "A dish is sold out")}{p("delay_pct", "Cook slowly")}</>
+        : <><Amount title="Riders for each kitchen" sub="1 to 20" max={2} value={String(s.riders_per_kitchen)} onChange={(v) => setS({ ...s, riders_per_kitchen: Math.min(20, Math.max(v === "" ? 0 : 1, Number(v) || 0)) })} /><Amount title="Online" sub="Of all riders" after="%" max={3} value={String(s.online_pct)} onChange={(v) => setS({ ...s, online_pct: pct(v) })} />{p("rider_drop_pct", "Drop out on the way")}</>}</div>
+      <h2 className="ks-group">Put them in the city</h2>
+      <div className="ks-list">{kind === "kitchens" ? <Row sign="hat" title="Add ten sample kitchens" sub="With menus and photos. Riders stay." right={<button type="button" className="do" disabled={!!busy} onClick={() => onSeed(s)}>Add</button>} /> : <Row mark={RIDER} title="Add sample riders" sub="For every sample kitchen" right={<button type="button" className="do" disabled={!!busy} onClick={() => onSeed({ ...s, riders_per_kitchen: Math.max(1, s.riders_per_kitchen) })}>Add</button>} />}</div>
+    </Inner>
   );
 }

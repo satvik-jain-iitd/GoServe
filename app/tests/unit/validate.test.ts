@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { adminMessage } from "../../src/lib/admin";
 import { dishProblem, kitchenProblem } from "../../src/lib/validate";
 
-const GOOD = { name: "Tau Ka Dhaba", address: "12 Lajpat Nagar, Delhi", phone: "9876543210", pins: "110024, 110049", opensAt: "10:00", closesAt: "22:00" };
+const GOOD = { name: "Tau Ka Dhaba", address: "12 Lajpat Nagar, Delhi", phone: "9876543210", pins: "110024, 110049", opensAt: "10:00", closesAt: "22:00", cooks: "20", fssai: "10000000000000" };
 
 describe("kitchenProblem", () => {
   it("S1 a complete kitchen has no problem", () => expect(kitchenProblem(GOOD)).toBeNull());
@@ -20,6 +20,11 @@ describe("kitchenProblem", () => {
     expect(kitchenProblem({ ...GOOD, name: "x".repeat(61) })).toMatch(/name/i);
     expect(kitchenProblem({ ...GOOD, address: "ab" })).toMatch(/address/i);
     expect(kitchenProblem({ ...GOOD, address: "x".repeat(201) })).toMatch(/address/i);
+  });
+  it("CR-0171 the cooking time is 5 to 90 minutes, and the food licence has 14 digits or is not there yet", () => {
+    for (const c of ["", "4", "91", "x"]) expect(kitchenProblem({ ...GOOD, cooks: c }), c).toMatch(/5 to 90/);
+    for (const n of ["", "1000 0000 0000 00"]) expect(kitchenProblem({ ...GOOD, fssai: n }), n).toBeNull();
+    expect(kitchenProblem({ ...GOOD, fssai: "123" })).toMatch(/14 digits/);
   });
   it("S1 the opening and closing time must differ; one alone or none is fine; a late-night kitchen (22:00 to 02:00) is fine", () => {
     expect(kitchenProblem({ ...GOOD, opensAt: "10:00", closesAt: "10:00" })).toMatch(/time/i);

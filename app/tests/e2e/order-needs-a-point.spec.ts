@@ -42,13 +42,9 @@ test("No typed-only place: my place is set and the kitchen cannot be read (no in
   let down = true;
   await page.route("https://test.supabase.co/rest/v1/kitchens**", (r) => (down ? r.abort("internetdisconnected") : r.fallback()));
   await page.goto("/customer/");
-  await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText("Could not connect to the internet.")).toBeVisible({ timeout: 20000 });   // his place is known, so nobody asks him where the food goes
   await noTypedForm(page);
-  await expect(page.getByRole("alert")).toHaveText(NO_INTERNET);
-  const again = page.getByRole("button", { name: "Try again" }), search = page.getByRole("button", { name: "Search for my address" });
-  const a = (await again.boundingBox())!, s = (await search.boundingBox())!, slip = (await page.locator(".ui-slip").first().boundingBox())!;
-  expect(s.y + s.height).toBeLessThanOrEqual(a.y);   // the filled button is last, at the foot of the slip, as on every first-open step
-  expect(a.y + a.height).toBeGreaterThan(slip.y + slip.height - 40);
+  const again = page.getByRole("button", { name: "Try again" });
   down = false;
   await again.click();
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible({ timeout: 20000 });

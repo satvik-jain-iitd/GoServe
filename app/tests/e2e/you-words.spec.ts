@@ -43,7 +43,8 @@ test("S4 a customer's note goes out as kind other, with no pick (epic 2002; befo
 test("S5 the privacy and terms pages carry the new contact address", async ({ page }) => {
   for (const path of ["/privacy/", "/terms/"]) {
     await page.goto(path);
-    await expect(page.getByText("avinturetech@gmail.com").first()).toBeVisible();   // #771: the privacy page names it in the delete section too
+    await expect(page.locator("body")).toContainText("support@justgoserve.com");   // CR-0155, CR-0156: one address for everything
+    await expect(page.locator("body")).not.toContainText("avinturetech@gmail.com");
     await expect(page.locator("body")).not.toContainText("klickbae8yt@gmail.com");
   }
 });

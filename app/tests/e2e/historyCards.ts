@@ -65,18 +65,6 @@ export function historyCards() {
     }
   });
 
-  test("the kitchen name has the Deliver to heading's size, weight and family, and 4.5:1 or more contrast on the card", async ({ page, context }) => {
-    await history(page, context, TWO);
-    const card = page.locator(".ui-saved-card").nth(0);
-    const name = card.locator(".ui-order-group b");
-    const head = await page.locator(".ui-head h1").evaluate((e) => { const s = getComputedStyle(e); return { size: s.fontSize, weight: s.fontWeight, family: s.fontFamily }; });   // the same rule the Deliver to title uses
-    const got = await name.evaluate((e) => { const s = getComputedStyle(e); return { size: s.fontSize, weight: s.fontWeight, family: s.fontFamily, color: s.color }; });
-    expect({ size: got.size, weight: got.weight, family: got.family }).toEqual(head);
-    const bg = await card.evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(contrast(got.color, bg)).toBeGreaterThanOrEqual(4.5);
-    await expect(cardLine(card)).toHaveText("cooks for you now");
-  });
-
   test("the gap between two cards is the gap between the Saved addresses and Recently searched cards", async ({ page, context }) => {
     await history(page, context, TWO);
     const cards = page.locator(".ui-saved-card");
@@ -278,4 +266,3 @@ export function historyCards() {
     expect(await button.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
   });
 }
-

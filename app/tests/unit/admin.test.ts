@@ -1,6 +1,6 @@
 // Story A2 (#149): the admin screen's input rules.
 import { describe, expect, it } from "vitest";
-import { cityCount, kitchenLine, parsePins, removeKitchen, turnKitchenOn } from "../../src/lib/admin";
+import { parsePins, turnKitchenOn } from "../../src/lib/admin";
 
 describe("parsePins", () => {
   it("reads pin codes separated by commas or spaces and drops repeats", () => {
@@ -42,38 +42,6 @@ describe("photoPath", () => {
   it("keeps the photo under its kitchen with a safe name", () => {
     expect(photoPath("k-1", "My Dish (1).JPG", "abc")).toBe("k-1/abc.jpg");
     expect(photoPath("k-1", "noext", "abc")).toBe("k-1/abc.jpg");
-  });
-});
-
-import { filterAdminOrders, istDayStart, listTodayOrders, LIVE, sumNumbers, type AdminOrder, type DayNumbers } from "../../src/lib/admin";
-
-describe("istDayStart (story A4)", () => {
-  it("is midnight in India, as a UTC moment", () => {
-    expect(istDayStart(new Date("2026-10-23T10:00:00Z"))).toBe("2026-10-22T18:30:00.000Z");
-    expect(istDayStart(new Date("2026-10-23T19:00:00Z"))).toBe("2026-10-23T18:30:00.000Z");   // 00:30 on 24 Oct in India
-  });
-});
-
-const ord = (id: string, kitchen_id: string, status: string): AdminOrder => ({ id, kitchen_id, status, created_at: "2026-10-23T10:00:00Z", total_paise: 100, items: [], address: "a", customer_name: null, customer_phone: null, cancel_reason: null });
-describe("filterAdminOrders", () => {
-  const list = [ord("a", "k1", "placed"), ord("b", "k2", "delivered"), ord("c", "k1", "cancelled")];
-  it("keeps all when no filter is set", () => {
-    expect(filterAdminOrders(list, "", "").map((o) => o.id)).toEqual(["a", "b", "c"]);
-  });
-  it("filters by kitchen and by status", () => {
-    expect(filterAdminOrders(list, "k1", "").map((o) => o.id)).toEqual(["a", "c"]);
-    expect(filterAdminOrders(list, "", "delivered").map((o) => o.id)).toEqual(["b"]);
-    expect(filterAdminOrders(list, "k1", "cancelled").map((o) => o.id)).toEqual(["c"]);
-  });
-});
-
-describe("sumNumbers", () => {
-  const row = (kitchen_name: string, orders: number, delivered: number, cancelled: number, cash_paise: number): DayNumbers => ({ kitchen_id: kitchen_name, kitchen_name, orders, delivered, cancelled, cash_paise });
-  it("adds the kitchens into one day total", () => {
-    expect(sumNumbers([row("A", 5, 3, 1, 90000), row("B", 2, 2, 0, 40000)])).toEqual({ orders: 7, delivered: 5, cancelled: 1, cash_paise: 130000 });
-  });
-  it("is all zeros for no kitchens", () => {
-    expect(sumNumbers([])).toEqual({ orders: 0, delivered: 0, cancelled: 0, cash_paise: 0 });
   });
 });
 
@@ -155,38 +123,6 @@ describe("adminMessage when the network is gone or a rider cannot be removed (st
   });
 });
 
-// Story #900 (moved from the kitchen app, story #850): the admin removes a kitchen; the data path is one database function.
-describe("removeKitchen", () => {
-  type Reply = { data: unknown; error: { message: string; code?: string } | null };
-  const client = (reply: Reply, calls: unknown[][] = [], open: number | null = 3) => ({
-    rpc: async (...a: unknown[]) => { calls.push(a); return reply; },
-    from: () => ({ select: () => ({ eq: () => ({ not: async () => (open === null ? { count: null, error: { message: "x" } } : { count: open, error: null }) }) }) }),
-  }) as never;
-  const CONNECT = "Could not reach GoServe. Check your connection and try again.";
-  it("calls kitchen_remove_v2 with the kitchen and says nothing when it worked", async () => {
-    const calls: unknown[][] = [];
-    expect(await removeKitchen(client({ data: { ok: true, staff: 2 }, error: null }, calls), "k-1")).toBeNull();
-    expect(calls).toEqual([["kitchen_remove_v2", { p_kitchen: "k-1" }]]);
-  });
-  it("S1 open orders: the line says how many, and what to do", async () => {
-    const refuse = { data: { ok: false, error: "orders_open", message: "x" }, error: null };
-    expect(await removeKitchen(client(refuse, [], 3), "k-1")).toBe("This kitchen has 3 open orders. Finish or cancel them first.");
-    expect(await removeKitchen(client(refuse, [], 1), "k-1")).toBe("This kitchen has 1 open order. Finish or cancel them first.");
-    expect(await removeKitchen(client(refuse, [], null), "k-1")).toBe("This kitchen has open orders. Finish or cancel them first.");
-  });
-  it("S2 a non-admin is told so", async () => {
-    expect(await removeKitchen(client({ data: null, error: { message: "not_allowed", code: "42501" } }), "k-1")).toBe("Only an admin can remove a kitchen.");
-  });
-  it("S3 a missing database function or a dead network is not called 'try again': it says GoServe could not be reached", async () => {
-    expect(await removeKitchen(client({ data: null, error: { message: "Could not find the function public.kitchen_remove_v2(p_kitchen) in the schema cache", code: "PGRST202" } }), "k-1")).toBe(CONNECT);
-    expect(await removeKitchen(client({ data: null, error: { message: "TypeError: Failed to fetch", code: "" } }), "k-1")).toBe(CONNECT);
-    expect(await removeKitchen(client({ data: null, error: { message: "fetch failed" } }), "k-1")).toBe(CONNECT);
-  });
-  it("any other database error keeps the plain retry line", async () => {
-    expect(await removeKitchen(client({ data: null, error: { message: "boom", code: "XX000" } }), "k-1")).toBe("Could not remove the kitchen. Try again.");
-  });
-});
-
 import { fitSize } from "../../src/lib/photo";
 describe("fitSize (story #921)", () => {
   it("keeps the ratio and makes the longest side 800", () => {
@@ -239,32 +175,5 @@ describe("turnKitchenOn", () => {
     expect(await turnKitchenOn(client({ data: null, error: { message: "TypeError: Failed to fetch", code: "" } }), "k-1")).toBe("Could not reach GoServe. Check your connection and try again.");
     expect(await turnKitchenOn(client({ data: null, error: { message: "boom", code: "XX000" } }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
     expect(await turnKitchenOn(client({ data: { ok: false, error: "not_found" }, error: null }), "k-1")).toBe("Could not turn the kitchen on. Try again.");
-  });
-});
-
-describe("story 1855: the city on the Admin City screen", () => {
-  it("counts the different cities, ignoring blanks and spelling case", () => {
-    expect(cityCount([{ city: "Delhi" }, { city: "delhi " }, { city: "Kota" }, { city: null }, {}])).toBe(2);
-  });
-  it("the header says the count: 9 cities, 1 city, nothing when none is set", () => {
-    expect(cityCount([])).toBe(0);
-  });
-  it("a row line starts with the city, then pins, staff and invites", () => {
-    expect(kitchenLine({ city: "Delhi", pin_codes: ["110092"] }, [], 1)).toBe("Delhi · 110092 · 1 invited");
-  });
-  it("a kitchen with no city shows no empty dot", () => {
-    expect(kitchenLine({ city: null, pin_codes: ["110092"] }, ["Asha"], 0)).toBe("110092 · Asha");
-    expect(kitchenLine({ city: "", pin_codes: [] }, [], 0)).toBe("No pin code yet");
-    expect(kitchenLine({ city: "Kota", pin_codes: [] }, [], 0)).toBe("Kota");
-  });
-});
-
-describe("item 4: the admin list holds today's orders and every live order of an older day", () => {
-  it("asks for created today OR status live, newest first", async () => {
-    const seen: string[] = [];
-    const chain: any = { select: () => chain, or: (f: string) => { seen.push(f); return chain; }, order: () => Promise.resolve({ data: [], error: null }) };
-    await listTodayOrders({ from: () => chain } as any);
-    expect(seen[0]).toContain("created_at.gte.");
-    expect(seen[0]).toContain(`status.in.(${LIVE.join(",")})`);
   });
 });

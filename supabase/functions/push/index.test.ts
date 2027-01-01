@@ -228,3 +228,141 @@ Deno.test("story 1936 web: the title is the fact for the step and keeps the minu
   await post(makeHandler(deps({ web: web({ job: async () => job }) })), "web", { outbox_id: 9 }, SEC);
   assertEquals(sentWeb.map((w) => (w.payload as { title: string }).title), ["Cooking now", "25 min \u2022 On the way", "At your door", "Order cancelled", "Kitchen is open", "GoServe Kitchen"]);
 });
+
+// 24 Dec: the call button never dials a stranger. The database says whose number it is; the message passes it on, null when there is none.
+Deno.test("notify: the message says whose number the call button has", async () => {
+  for (const call of ["support", null]) {
+    reset();
+    const job = { ok: true as const, status: "ready", kitchen: "K", rider_phone: call ? "9000000009" : null, call, devices: [{ platform: "android" as const, token: "tok-a" }] };
+    await post(makeHandler(deps({ job: async () => job })), "notify", { order_id: O }, SEC);
+    const m = fake.sent[0] as Record<string, unknown>;
+    assertEquals([m.call, m.rider_phone], [call, call ? "9000000009" : null]);
+  }
+});
+
+// 24 Dec: the native kitchen app. The keys are the ones its own prompt asks for (goserve-native, web-kitchen-alert-native-prompt.md); done is new: it stops a ringing phone.
+const RING = { kind: "kitchen_alert", status: "new", order_id: O, title: "GoServe Kitchen", body: "New order #7e57ab1e · 3 items", url: "/kitchen/" };
+const kitchenJob = (o: Partial<WebJob> = {}): WebJob => ({ ok: true, done: false, subscriptions: [], devices: [{ platform: "android", token: "tok-cook" }], device_message: RING, ...o });
+
+Deno.test("web: a kitchen alert goes to the cook's native app too, with exactly the message of the database, and leaves one trace line", async () => {
+  reset(); resetWeb();
+  const lines: unknown[][] = [];
+  const res = await post(makeHandler(deps({ trace: async (...a) => { lines.push(a); }, web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC);
+  assertEquals(await res.json(), { ok: true, sent: 1, failed: 0, forgotten: 0 });
+  assertEquals(fake.sent as unknown, [{ platform: "android", token: "tok-cook", ...RING }]);
+  assertEquals([sentWeb, webLog, lines], [[], ["done 9 1 0"], [[O, "kitchen_new", 1, 0, 0]]]);
+});
+
+Deno.test("web: browser and native app together, one row, both are reached", async () => {
+  reset(); resetWeb();
+  const subs = [{ endpoint: "https://p.example/a", p256dh: "k1", auth: "a1", message: { title: "GoServe Kitchen", body: RING.body, order_id: O, status: "kitchen_new", url: "/kitchen/" } }];
+  const res = await post(makeHandler(deps({ web: web({ job: async () => kitchenJob({ subscriptions: subs }) }) })), "web", { outbox_id: 9 }, SEC);
+  assertEquals([(await res.json()).sent, sentWeb.length, fake.sent.length], [2, 1, 1]);
+});
+
+Deno.test("web: a native token that is gone is forgotten; a failed ring keeps the row for the retry and says why", async () => {
+  reset(); resetWeb(); fake.gone.add("tok-cook");
+  assertEquals(await (await post(makeHandler(deps({ web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC)).json(), { ok: true, sent: 0, failed: 0, forgotten: 1 });
+  assertEquals(forgotten, ["tok-cook"]);
+  reset(); resetWeb(); fake.broken.add("tok-cook"); doneNotes.length = 0;
+  assertEquals((await (await post(makeHandler(deps({ web: web({ job: async () => kitchenJob() }) })), "web", { outbox_id: 9 }, SEC)).json()).failed, 1);
+  assertEquals([webLog, doneNotes], [["done 9 0 1"], ["native 1 failed"]]);
+});
+
+Deno.test("web: a customer's row never reaches a native device through this route", async () => {
+  reset(); resetWeb();
+  await post(makeHandler(deps({ web: web() })), "web", { outbox_id: 7 }, SEC);
+  assertEquals(fake.sent, []);
+});
+
+Deno.test("web: the sender hears which order and step a push is about, so the push service can drop older ones", async () => {
+  resetWeb();
+  const about: unknown[] = [];
+  await post(makeHandler(deps({ web: web({ send: async (_s, _p, a) => { about.push(a); return { status: 201 }; } }) })), "web", { outbox_id: 7 }, SEC);
+  assertEquals(about, [{ order_id: "o1", status: "ready" }, { order_id: undefined, status: undefined }]);
+});
+
+// 24 Dec (CR-0175): POST /push/send. The database decides who, when, how loud and the words; this only carries.
+import { sendNotices, type NoticeDeps } from "./index.ts";
+import type { Row, Told } from "../_shared/push.ts";
+const line = (send: number, kind: Row["kind"], address: string, more: Partial<Row["message"]> = {}): Row => ({
+  send, kind, address, p256dh: kind === "web" ? "k" : null, auth: kind === "web" ? "a" : null, old: false, ttl: 600,
+  message: { title: "New order", body: "2 dishes", v: 2, send, receipt: `r${send}`, kind: "k_new", app: "kitchen", tag: `order:${O}`, level: "ring", ...more },
+});
+const box = (rows: Row[], o: Partial<NoticeDeps> = {}) => {
+  const told: Told[] = [], web: unknown[][] = [];
+  let left = [...rows];
+  const d: NoticeDeps = {
+    take: async (n) => { const now = left.slice(0, n); left = left.slice(n); return now; },
+    done: async (t) => { told.push(...t); },
+    web: async (...a) => { web.push(a); return { status: a[0].endpoint.endsWith("dead") ? 410 : a[0].endpoint.endsWith("busy") ? 503 : 201 }; }, ...o,
+  };
+  return { d, told, web };
+};
+
+Deno.test("send: web, android and ios each go their own way, and each line is told how it went", async () => {
+  reset();
+  fake.gone.add("tok-dead"); fake.broken.add("tok-broken");
+  const { d, told, web } = box([line(1, "web", "https://p.example/a"), line(2, "web", "https://p.example/dead"), line(3, "web", "https://p.example/busy"), line(4, "android", "tok-a"), line(5, "android", "tok-dead"), line(6, "ios", "tok-i"), line(7, "android", "tok-broken")]);
+  assertEquals(await sendNotices(fake, d), { sent: 3, failed: 2, forgotten: 2 });
+  assertEquals(told.map((t) => [t.send, t.ok, !!t.gone]), [[1, true, false], [2, false, true], [3, false, false], [4, true, false], [5, false, true], [6, true, false], [7, false, false]]);
+  assertEquals(told[2].error, "status 503");
+  assertEquals(fake.notices.map((n) => n.address), ["tok-a", "tok-i"]);
+  assertEquals(JSON.parse(web[0][1] as string).receipt, "r1");
+  assertEquals((web[0][2] as { topic: string; ttl: number; quiet: boolean }).ttl, 600);
+});
+
+Deno.test("send: 100 phones go twenty at a time, and one that hangs holds back only its own twenty", async () => {
+  reset();
+  let now = 0, most = 0;
+  const { d, told } = box(Array.from({ length: 100 }, (_, i) => line(i + 1, "web", `https://p.example/${i}`)), {
+    web: async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 2)); now--; return { status: 201 }; },
+  });
+  assertEquals((await sendNotices(fake, d)).sent, 100);
+  assertEquals([most, told.length], [20, 100]);
+});
+
+Deno.test("send: what went out is written down after each twenty, so a call cut off never sends those again", async () => {
+  reset();
+  const writes: number[] = [];
+  const { d } = box(Array.from({ length: 45 }, (_, i) => line(i + 1, "web", `https://p.example/${i}`)), { done: async (t) => { writes.push(t.length); } });
+  await sendNotices(fake, d);
+  assertEquals(writes, [20, 20, 5]);
+});
+
+Deno.test("send: it stops taking new lines after 15 seconds; the next round has them", async () => {
+  reset();
+  let t = 0, takes = 0;
+  const d: NoticeDeps = { take: async () => { takes++; t += 8000; return [line(takes, "web", "https://p.example/a")]; }, done: async () => {}, web: async () => ({ status: 201 }) };
+  await sendNotices(fake, d, () => t);
+  assertEquals(takes, 2);
+});
+
+Deno.test("send: no keys means a failure that says so, never a silent success; an error never carries an address", async () => {
+  reset();
+  const { d, told } = box([line(1, "web", "https://p.example/a"), line(2, "telegram", "123")], { web: null });
+  await sendNotices(fake, d);
+  assertEquals(told.map((t) => [t.ok, t.error]), [[false, "web_not_configured"], [false, "telegram_not_configured"]]);
+  const two = box([line(3, "web", "https://p.example/secret")], { web: async () => { throw new Error("cannot reach https://p.example/secret now"); } });
+  await sendNotices(fake, two.d);
+  assertEquals(two.told[0].error, "cannot reach [url] now");
+});
+
+Deno.test("send: telegram gets the title and the body as text", async () => {
+  reset();
+  const texts: string[][] = [];
+  const { d, told } = box([line(1, "telegram", "123", { app: "admin", title: "No cook has answered", body: "Order A1B2, 6 minutes" })], { telegram: async (c, x) => { texts.push([c, x]); return { gone: false }; } });
+  await sendNotices(fake, d);
+  assertEquals([texts, told[0].ok], [[["123", "No cook has answered\nOrder A1B2, 6 minutes"]], true]);
+});
+
+Deno.test("send: only the database may call it", async () => {
+  reset();
+  const { d } = box([line(1, "web", "https://p.example/a")]);
+  const h = makeHandler(deps({ notices: d }));
+  assertEquals((await post(h, "send", {})).status, 401);
+  assertEquals((await post(h, "send", {}, { "x-push-secret": "wrong" })).status, 401);
+  const r = await post(h, "send", {}, { "x-push-secret": SECRET });
+  assertEquals([r.status, await r.json()], [200, { ok: true, sent: 1, failed: 0, forgotten: 0 }]);
+  assertEquals((await post(makeHandler(deps()), "send", {}, { "x-push-secret": SECRET })).status, 503);
+});

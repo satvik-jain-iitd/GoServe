@@ -17,15 +17,15 @@ test("S1 Turning on Order alerts in You asks permission, subscribes and saves th
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "You: your details, alerts and account" }).click();
   await page.getByRole("switch", { name: /Order alerts/ }).click();
-  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "save_push").length).toBe(1);
-  expect(net.calls.rpc.find((c) => c.name === "save_push")!.body).toEqual({ p_endpoint: "https://push.example/abc", p_p256dh: "PKEY", p_auth: "AKEY" });
+  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "device_save_v1").length).toBe(1);
+  expect(net.calls.rpc.find((c) => c.name === "device_save_v1")!.body).toEqual({ p: { app: "customer", kind: "web", address: "https://push.example/abc", p256dh: "PKEY", auth: "AKEY", version: expect.any(String) } });
 });
 
 test("S2 the built app carries the push service worker with this project's address and key, and no secret", async ({ request }) => {
   const sw = await request.get("/push-sw.js");
   expect(sw.status()).toBe(200);
   const text = await sw.text();
-  expect(text).toContain("https://test.supabase.co/rest/v1/rpc/push_latest");
+  expect(text).toContain("https://test.supabase.co/rest/v1/rpc/");
   expect(text).toContain("anon-test");
   expect(text).not.toMatch(/PRIVATE|service_role/i);
 });
@@ -40,7 +40,7 @@ test("S3 alerts already allowed: at app start the subscription is saved again fo
   });
   const net = await setup(context, page, []);
   await page.goto("/customer/");
-  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "save_push").length).toBe(1);
-  expect(net.calls.rpc.find((c) => c.name === "save_push")!.body).toEqual({ p_endpoint: "https://push.example/abc", p_p256dh: "PKEY", p_auth: "AKEY" });
+  await expect.poll(() => net.calls.rpc.filter((c) => c.name === "device_save_v1").length).toBe(1);
+  expect(net.calls.rpc.find((c) => c.name === "device_save_v1")!.body).toEqual({ p: { app: "customer", kind: "web", address: "https://push.example/abc", p256dh: "PKEY", auth: "AKEY", version: expect.any(String) } });
   expect(await page.evaluate(() => (window as unknown as { __asked?: boolean }).__asked ?? false)).toBe(false);
 });

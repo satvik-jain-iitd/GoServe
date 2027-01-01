@@ -29,3 +29,9 @@ export async function turnAlertsOff(d: { subscription: () => Promise<Sub | null>
     return "failed";
   }
 }
+
+/** CR-0152: an iPhone can show our alerts only from the Home Screen. In Safari itself there is nothing to allow, so Turn on alerts leads to the three taps of Get GoServe first. */
+export const needsHomeScreen = (w: { navigator: { userAgent: string; maxTouchPoints?: number; standalone?: boolean }; Notification?: unknown; matchMedia?: (q: string) => { matches: boolean } }): boolean => {
+  const n = w.navigator, apple = /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && (n.maxTouchPoints ?? 0) > 1);
+  return apple && typeof w.Notification === "undefined" && n.standalone !== true && !w.matchMedia?.("(display-mode: standalone)").matches;
+};

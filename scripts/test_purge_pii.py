@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MIG = "" if os.environ.get("SKIP_MIG") else open(os.path.join(HERE, "..", "supabase", "migrations", "20261108150000_purge_pii.sql")).read() + "; " + open(os.path.join(HERE, "..", "supabase", "migrations", "20261201190000_purge_money_note.sql")).read()   # story 1884
 
 # The personal columns of an order, and what the purge leaves in them. `address` is NOT NULL, so it carries a marker.
-PII_ORDERS = {"customer_name": None, "customer_phone": None, "address": "[deleted]", "drop_lat": None, "drop_lng": None, "instructions": None, "pin_code": None, "money_due_note": None}   # story 1884: the rider's words about who did not pay
+PII_ORDERS = {"customer_name": None, "customer_phone": None, "address": "[deleted]", "drop_lat": None, "drop_lng": None, "instructions": None, "pin_code": None, "money_due_note": None, "refuse_note": None}   # story 1884: the rider's words about who did not pay
 # Columns of orders that look personal by name but are not: the kitchen's words, the app platform, the order's own session link (a user id, deleted with the login).
 NOT_PERSONAL = {"session_id", "cancel_reason", "client_platform", "pin_code_kitchen"}
 LOOKS_PERSONAL = re.compile(r"(name|phone|address|email|lat|lng|note|instruction|pin_code|photo)")
@@ -22,7 +22,7 @@ FILL = [
     f"insert into push_devices (session_id, platform, token) values ('{CUST}', 'android', 'tok-a')",
     f"insert into push_subscriptions (session_id, endpoint, p256dh, auth) values ('{CUST}', 'https://push.example/abc', 'k', 'a')",
     f"insert into otp_codes (phone, code_hash, expires_at) values ('{PHONE}', 'h', now() + interval '5 minutes')",
-    f"update orders set customer_name = 'Asha', customer_phone = '{PHONE}', drop_lat = 28.5, drop_lng = 77.2, instructions = 'Ring twice', pin_code = '110016', money_due_reason = 'other', money_due_note = 'Rider says it is Asha at Flat 4' where id = '{O}'",
+    f"update orders set customer_name = 'Asha', customer_phone = '{PHONE}', drop_lat = 28.5, drop_lng = 77.2, instructions = 'Ring twice', pin_code = '110016', money_due_reason = 'other', money_due_note = 'Rider says it is Asha at Flat 4', refuse_code = 'other', refuse_note = 'Asha was not in Flat 4' where id = '{O}'",
 ]
 
 

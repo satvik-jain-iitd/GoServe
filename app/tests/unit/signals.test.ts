@@ -14,8 +14,8 @@ describe("clientPlatform", () => {
 });
 
 describe("riderActions", () => {
-  it("an order on the way can be arriving, delivered or not delivered", () => {
-    expect(riderActions("out_for_delivery").map((a) => a.label)).toEqual(["Arriving", "Delivered", "Not delivered"]);
+  it("an order on the way can be arriving or delivered (a no has its own sheet, CR-0120)", () => {
+    expect(riderActions("out_for_delivery").map((a) => a.label)).toEqual(["Arriving", "Delivered"]);
     expect(riderActions("ready").map((a) => a.label)).toEqual(["Pick up"]);
   });
 });

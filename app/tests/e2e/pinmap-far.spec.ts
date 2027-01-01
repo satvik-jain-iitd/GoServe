@@ -21,13 +21,13 @@ async function toMap(page: Page, context: Parameters<typeof setup>[0], serve: { 
   return net;
 }
 
-test("S1 a pin outside every area: the button reads Invite the founders here; one tap saves the ask and opens the founder note, never C7 or NK-A", async ({ page, context }) => {
+test("S1 a pin outside every area: the button reads Tell me when you come here; one tap saves the ask and opens the founder note, never C7 or NK-A", async ({ page, context }) => {
   const net = await toMap(page, context, FAR);
-  await expect(page.getByText("Not in our area yet")).toHaveCount(0);   // story 1500: the no is said only after Confirm's lookup
+  await expect(page.getByText("We don't reach here yet")).toHaveCount(0);   // story 1500: the no is said only after Confirm's lookup
   await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  await expect(page.getByText("Not in our area yet")).toBeVisible();
+  await expect(page.getByText("We don't reach here yet")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Invite the founders here" }).click();
+  await page.getByRole("button", { name: "Tell me when you come here" }).click();
   await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toBeVisible();
   await expect(page.getByRole("group", { name: "A letter from co-founder Satvik Jain" })).toContainText("Green Park");
   const asks = net.calls.rpc.filter((c) => c.name === "area_request_add_v2");
@@ -40,7 +40,7 @@ test("S1 a pin outside every area: the button reads Invite the founders here; on
 test("S2 Change location on the letter returns to the map", async ({ page, context }) => {
   await toMap(page, context, FAR);
   await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the lookup, then the no
-  await page.getByRole("button", { name: "Invite the founders here" }).click();
+  await page.getByRole("button", { name: "Tell me when you come here" }).click();
   await page.getByRole("button", { name: "Change location" }).click();
   await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
 });
@@ -49,9 +49,9 @@ test("S2b when the ask cannot be saved the words say so on the map and the butto
   const net = await toMap(page, context, FAR);
   net.state.areaRequest = { ok: false, message: "That pin code is not valid." };
   await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the lookup, then the no
-  await page.getByRole("button", { name: "Invite the founders here" }).click();
+  await page.getByRole("button", { name: "Tell me when you come here" }).click();
   await expect(page.getByRole("alert")).toContainText("That pin code is not valid.");
-  await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Tell me when you come here" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toHaveCount(0);
 });
 
@@ -73,7 +73,7 @@ test("S4 while the serve check is still loading Confirm waits, and never flashes
 });
 
 // Story 1426 (board PE1, owner "Haan A"): a place with no serve answer is never confirmed. This replaces the old S5 (offline went on to C7).
-const CHECK = "We could not check this place. Check your internet.";
+const CHECK = "We could not check this place. Try again.";
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
 const SERVED = { ok: true, serviceable: true, request_here: false, kitchens: [{ kitchen_id: "k-1", name: "Green Park Kitchen", distance_m: 1230, eta_min: 30, open: true }] };
 async function drag(page: Page) {
@@ -86,7 +86,7 @@ async function drag(page: Page) {
 async function failedState(page: Page) {
   await expect(page.getByText(CHECK)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/^We deliver here/)).toHaveCount(0);
-  await expect(page.getByText("Not in our area yet")).toHaveCount(0);
+  await expect(page.getByText("We don't reach here yet")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
 }
@@ -122,7 +122,7 @@ test("S7 the network comes back: Try again asks again and brings the true line a
   down = false;
   const before = asks;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeDisabled();   // busy: no second tap
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");   // at work: a second tap does nothing
   await expect(page.getByText(/^We deliver here/)).toBeVisible();
   expect(asks).toBeGreaterThan(before);
   await expect(page.getByText(CHECK)).toHaveCount(0);

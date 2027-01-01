@@ -1,3 +1,4 @@
+import { askShell, inAppAgent } from "./shellBridge";
 // The rider's own row (story A5): online or offline, and the last shared location. Row level security lets a rider read and change only their own row.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hhmmOf, type Hours } from "./kitchen";
@@ -5,7 +6,7 @@ import { hhmmOf, type Hours } from "./kitchen";
 export type RiderRow = { name: string | null; phone?: string | null; online: boolean };
 export type KitchenCard = { name: string; address: string | null; opens_at?: string | null; closes_at?: string | null; lat?: number | null; lng?: number | null; phone?: string | null };
 /** What the rider screens get from the gate (story H11): who, online or not, and the two taps. Null in the demo console. */
-export type RiderGateState = { name: string | null; phone: string | null; online: boolean; flip: () => Promise<void>; signOut: () => void };
+export type RiderGateState = { name: string | null; phone: string | null; online: boolean; noPlace: boolean; flipping: boolean; error: string | null; flip: () => Promise<void>; signOut: () => void };   // noPlace: online, and the phone refuses the place
 export const LOCATION_EVERY_MS = 10_000;
 /** Story 1182: the rider is "near" the door within this many metres of the order's pin, and the Arriving button shows. A guess (docs/assumptions.md). */
 export const DOOR_NEAR_M = 150;
@@ -20,7 +21,17 @@ export async function getRider(c: Client, userId: string): Promise<RiderRow | nu
   return (data?.[0] as RiderRow | undefined) ?? null;
 }
 export async function setOnline(c: Client, userId: string, online: boolean): Promise<boolean> {
-  return !(await c.from("riders").update({ online, updated_at: new Date().toISOString() }).eq("user_id", userId)).error;
+  const ok = !(await c.from("riders").update({ online, updated_at: new Date().toISOString() }).eq("user_id", userId)).error;
+  if (ok) void placeInApp(c, online);
+  return ok;
+}
+/** 26 Dec 2026: in our Android rider app the phone itself goes on sending his place while he is online, also with the app closed (CR-0181). In a browser nothing happens. */
+export async function placeInApp(c: Client, online: boolean): Promise<void> {
+  try {
+    if (typeof navigator === "undefined" || !inAppAgent(navigator.userAgent)) return;
+    const token = online ? (await (c as unknown as { auth?: { getSession: () => Promise<{ data: { session: { access_token: string } | null } }> } }).auth?.getSession())?.data.session?.access_token : null;
+    await askShell(online && token ? `place:start:${token}` : "place:stop");
+  } catch { /* the page still sends his place while it is open */ }
 }
 // Story H14: rider_ping updates the rider's last place and keeps one history row (for the location-gap number).
 export async function sendLocation(c: Client, lat: number, lng: number): Promise<boolean> {
@@ -39,7 +50,7 @@ export async function fetchOnlyKitchen(c: Pick<SupabaseClient, "from">): Promise
   const { data, error } = await c.from("kitchens").select(KITCHEN_COLS).eq("active", true).eq("synthetic", false).limit(2);
   return !error && data?.length === 1 ? (data[0] as KitchenCard) : null;
 }
-/** The cash the rider holds from today's deliveries: every order is cash at the door (paid_by unset or "cash"). */
+/** The cash the rider holds from today's deliveries: only what was written down as cash. */
 export { cashInHand, handedOver } from "./kitchen";   // story #229: one cash rule for both screens
 /** The kitchen's hours as the cash day needs them ("HH:MM" or null). */
 export const hoursOf = (k: KitchenCard | null): Hours | null => (k ? { opens: hhmmOf(k.opens_at), closes: hhmmOf(k.closes_at) } : null);

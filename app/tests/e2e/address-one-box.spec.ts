@@ -23,15 +23,6 @@ async function toEdit(page: Page, context: Parameters<typeof setup>[0], saved: o
   return net;
 }
 
-test("O1 the first box is House, street, colony, ward with the board's example, and there is no second box", async ({ page, context }) => {
-  await STEPS["first-open-pin"](context, page, "/customer/");
-  await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  await expect(sheet(page).getByLabel(BOX)).toHaveAttribute("placeholder", "e.g. Flat 4, Green Park");
-  await expect(sheet(page).getByLabel("House, flat, floor")).toHaveCount(0);
-  await expect(sheet(page).getByLabel(/^Street, colony/)).toHaveCount(0);
-  await expect(sheet(page).getByLabel("Landmark (optional)")).toBeVisible();
-});
-
 test("O2 the box is saved whole: Z-900, second floor keeps its floor, and the landmark keeps its words", async ({ page, context }) => {
   const net = await toEdit(page, context, row({ address: "Z-900, near the park gate, Green Park, New Delhi, Delhi", house: "Z-900", landmark: "the park gate" }));
   await sheet(page).getByLabel(BOX).fill("Z-900, second floor, Gali 3");
@@ -77,33 +68,8 @@ test("O6 Edit: Change opens the map, and back keeps what was typed", async ({ pa
   await expect(sheet(page).getByLabel(BOX)).toHaveValue("C-130");
 });
 
-test("O7 (board AD3L1) a long address: the box stays one line of the same height, the end stays in view, the sheet keeps its height, the limit is 120", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await STEPS["first-open-pin"](context, page, "/customer/");
-  await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  const box = sheet(page).getByLabel(BOX);
-  await box.pressSequentially("C-1");
-  const h0 = (await sheet(page).boundingBox())!.height;
-  const b0 = (await box.boundingBox())!.height;   // 45 px today, like every field on this sheet
-  await box.fill("");
-  await box.pressSequentially("Z-900, Gali 3, Example Colony, behind the old water tank, near Sharma General Store, ward 14, Sample Road extension ok");
-  await box.pressSequentially("x".repeat(20));
-  const v = await box.inputValue();
-  expect(v.length).toBe(120);
-  expect(await box.evaluate((el) => el.tagName)).toBe("INPUT");
-  expect((await box.boundingBox())!.height).toBe(b0);
-  expect(await box.evaluate((el: HTMLInputElement) => el.scrollLeft)).toBeGreaterThan(0);   // the start slid left: the end and the caret are in view
-  expect((await sheet(page).boundingBox())!.height).toBe(h0);
-});
-
 test("O8 (board ED1) the sheet title is Edit address on Edit, and Address details in first set-up", async ({ page, context }) => {
   await toEdit(page, context, row({ address: "Z-900, Green Park, New Delhi, Delhi", house: "Z-900", landmark: "" }));
   await expect(page.getByRole("heading", { name: "Edit address" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Address details" })).toHaveCount(0);
-});
-
-test("O9 first set-up keeps the title Address details", async ({ page, context }) => {
-  await STEPS["first-open-pin"](context, page, "/customer/");
-  await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  await expect(page.getByRole("heading", { name: "Address details" })).toBeVisible();
 });

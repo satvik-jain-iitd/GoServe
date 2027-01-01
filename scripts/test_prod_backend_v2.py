@@ -126,7 +126,8 @@ class Main(unittest.TestCase):
         self.assertEqual(kinds[16], "POST")                    # then the secrets
         self.assertEqual(os.stat(vault).st_mode & 0o777, 0o600)
         keys = [l.split("=")[0] for l in open(vault) if "=" in l]
-        self.assertEqual(keys, ["PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET"])
+        self.assertEqual(keys, ["PAYMENTS_WEBHOOK_SECRET", "PUSH_NOTIFY_SECRET", "MONEY_SECRET"])
+        self.assertNotIn("OTP_FIXED_CODE", str(fake.writes))   # 24 Dec 2026: the code everybody knows is never set by a release
         for l in open(vault):
             if "=" in l:
                 self.assertNotIn(l.strip().split("=")[1], out)  # no value is printed
@@ -198,7 +199,7 @@ class Story1909(unittest.TestCase):
 
     def test_T2_dry_run_with_both_fresh_keys_in_the_vault_says_none(self):
         v = os.path.join(tempfile.mkdtemp(), "v.env")
-        open(v, "w").write("PAYMENTS_WEBHOOK_SECRET=a\nPUSH_NOTIFY_SECRET=b\n")
+        open(v, "w").write("PAYMENTS_WEBHOOK_SECRET=a\nPUSH_NOTIFY_SECRET=b\nMONEY_SECRET=c\n")
         self.assertIn("not yet in the vault file: none", run(Fake(ALL), [], vault=v))
 
     def test_T3_apply_refuses_to_remake_a_secret_prod_already_has(self):
@@ -258,6 +259,25 @@ class Story1927(unittest.TestCase):
     def test_U4_the_dry_run_names_the_one_function(self):
         out = run(Fake(ALL), ["--functions-only", "--only", "push"])
         self.assertIn("will deploy only push", out)
+
+
+class NoPendingFileIsSkipped(unittest.TestCase):
+    """Release, 1 Jan 2027: four of the 20 new files named an object an older file had made, so the tool took them as already run."""
+    # what prod has today under the names those files used to be checked by (read on prod, read only)
+    SHADOWS = {"constraint:order_alarms_kind_check", "constraint:payments_status_check", "function:kitchen_handover/1"}
+
+    def test_all_new_files_are_listed_in_order_and_one_by_one(self):
+        v2 = p.load("supabase/migrations")
+        new = [f for f, _ in v2 if f >= "20261224"]
+        self.assertGreaterEqual(len(new), 20)
+        marks = dict(v2)
+        old = {m for f, m in v2 if f < "20261224" and m}
+        for k in range(len(new)):
+            present = old | self.SHADOWS | {marks[f] for f in new[:k]}
+            if k >= 17:   # Postgres gives the column check of 20261226110000 this name
+                present.add("constraint:orders_cancel_code_check")
+            plan = p.build_plan("prodref", "GoServe", [], v2, present)
+            self.assertEqual([f for f in plan["v2_missing"] if f >= "20261224"], new[k:], f"after {k} files")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ const url = process.env.SUPABASE_GOSERVE_DEV_URL;
 const anon = process.env.SUPABASE_GOSERVE_DEV_ANON_KEY;
 const service = process.env.SUPABASE_GOSERVE_DEV_SERVICE_ROLE_KEY;
 const KITCHEN = "11111111-1111-1111-1111-111111111111";
-const isDev = !!url && url.includes("tmxyizmkpwwfyazvrfhw");   // never production
+const isDev = !!url && (url.includes("tmxyizmkpwwfyazvrfhw") || url === "http://127.0.0.1:54321");   // the test server, or the city on this machine (city/up.sh, 24 Dec 2026); never production
 
 describe.skipIf(!isDev || !anon || !service)("rider_change_paid on goserve-dev", () => {
   let admin: SupabaseClient;   // made in beforeAll: without the dev keys the file is skipped, never crashes at load
@@ -18,6 +18,7 @@ describe.skipIf(!isDev || !anon || !service)("rider_change_paid on goserve-dev",
     const client = createClient(url!, anon!, { auth: { persistSession: false } });
     const { data } = await client.auth.signInAnonymously();
     users.push(data.user!.id);
+    expect((await admin.from("riders").insert({ user_id: data.user!.id, name: "Test rider" })).error).toBeNull();   // an order names only a rider who exists (since 25 Dec 2026)
     return { client, id: data.user!.id };
   };
   const delivered = async (riderId: string, extra: Record<string, unknown> = {}): Promise<string> => {

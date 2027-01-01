@@ -92,9 +92,10 @@ class OrderActions(unittest.TestCase):
 
     def test_the_customer_confirms_once_and_nobody_else_can(self):
         # #1874: the Yes never writes paid_by (story #1293, migration 20261110140000); only the rider's deliver records the method.
-        r = run(act(KITCHEN, "accept"), act(KITCHEN, "prepare"), act(KITCHEN, "ready"), act(OTHER, "confirm"), act(CUST, "confirm"), act(CUST, "confirm"),
+        on_its_way = f"update orders set status = 'out_for_delivery' where id = '{O}'"   # 24 Dec 2026: only food on its way can be confirmed, and with the door code off
+        r = run("update settings set value = 'false' where name = 'drop_code_on'", act(KITCHEN, "accept"), act(KITCHEN, "prepare"), act(KITCHEN, "ready"), act(CUST, "confirm"), "reset role", on_its_way, act(OTHER, "confirm"), act(CUST, "confirm"), act(CUST, "confirm"),
                 final=EVENTS + ", (select paid_by from orders where id = '" + O + "') as paid, " + STATUS)
-        self.assertEqual([x.get("error") for x in r["rs"][3:]], ["not_allowed", None, "already_done"])
+        self.assertEqual([x.get("error") for x in r["rs"][3:]], ["illegal_step", "not_allowed", None, "already_done"])
         self.assertEqual((r["status"], r["paid"]), ("delivered", None))
         self.assertEqual(r["ev"].count("order.confirmed"), 1)
 

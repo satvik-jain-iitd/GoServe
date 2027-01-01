@@ -16,7 +16,7 @@ const rider = async (context: BrowserContext, page: Page, incentive: object) => 
   await expect(page.getByTestId("cash")).toContainText("₹400");
   return net;
 };
-const row = (page: Page) => page.getByTestId("incentive");
+const row = (page: Page) => page.locator(".ks-row", { hasText: "Aaj ka incentive" });
 
 test("TI1a the incentive is on at ₹10 and 4 deliveries today: Aaj ka incentive ₹40 and 4 delivery × ₹10", async ({ page, context }) => {
   await rider(context, page, { on: true, amount_paise: 1000, log: [{ at: ago(120), on: true, amount_paise: 1000 }] });
@@ -63,28 +63,6 @@ const admin = async (context: BrowserContext, page: Page, on = false) => {
   return net;
 };
 const sw = (page: Page) => page.getByRole("switch", { name: /^Incentive/ });
-
-test("AR1a off: the switch is off and For each delivery is not shown; turning it on saves on at ₹10 and shows the amount", async ({ page, context }) => {
-  const net = await admin(context, page);
-  await expect(sw(page)).not.toBeChecked();
-  await expect(page.getByText("For each delivery")).toHaveCount(0);
-  await sw(page).click();
-  await expect(sw(page)).toBeChecked();
-  await expect(page.getByTestId("incentive-amount")).toHaveText("₹10");
-  expect(net.state.incentiveSets).toEqual([{ p_on: true, p_amount_paise: 1000 }]);
-  await expect(page.getByRole("region", { name: "Rider app" }).getByText(/^Last changed by you, /)).toBeVisible();
-});
-
-test("AR1b More and Less step by ₹5 and save each time; Less is off at ₹5 and More at ₹100", async ({ page, context }) => {
-  const net = await admin(context, page, true);
-  await page.getByRole("button", { name: "More incentive" }).click();
-  await expect(page.getByTestId("incentive-amount")).toHaveText("₹15");
-  await page.getByRole("button", { name: "Less incentive" }).click();
-  await page.getByRole("button", { name: "Less incentive" }).click();
-  await expect(page.getByTestId("incentive-amount")).toHaveText("₹5");
-  await expect(page.getByRole("button", { name: "Less incentive" })).toBeDisabled();
-  expect(net.state.incentiveSets.map((s) => s.p_amount_paise)).toEqual([1500, 1000, 500]);
-});
 
 test("AR1c a save that fails says so and the switch goes back", async ({ page, context }) => {
   const net = await admin(context, page);

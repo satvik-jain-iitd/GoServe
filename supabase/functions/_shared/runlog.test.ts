@@ -6,7 +6,9 @@ import { withRunLog, type Row } from "./runlog.ts";
 const rows: Row[] = [];
 const write = async (r: Row) => { rows.push(r); };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const call = (h: (r: Request) => Promise<Response>, headers: Record<string, string> = {}) => h(new Request("https://x.test/quote", { method: "POST", headers, body: JSON.stringify({ secret: "do-not-log" }) }));
+const wait = () => new Promise((r) => setTimeout(r, 5));   // the row is written after the answer
+const call = async (h: (r: Request) => Promise<Response>, headers: Record<string, string> = {}) => { const res = await asked(h, headers); await wait(); return res; };
+const asked = (h: (r: Request) => Promise<Response>, headers: Record<string, string> = {}) => h(new Request("https://x.test/quote", { method: "POST", headers, body: JSON.stringify({ secret: "do-not-log" }) }));
 
 Deno.test("a good call leaves one row with the function, the status, the time and a request id, and the answer carries the same id", async () => {
   rows.length = 0;
@@ -17,6 +19,19 @@ Deno.test("a good call leaves one row with the function, the status, the time an
   assertEquals(rows.length, 1);
   assertEquals([rows[0].workflow, rows[0].status, rows[0].request_id, rows[0].error], ["fn:quote", 200, id, null]);
   assertEquals(typeof rows[0].duration_ms, "number");
+  assertEquals(rows[0].order_id, null);
+});
+
+Deno.test("24 Dec: the row knows which order the call is about, from what was asked or from the answer, and only ever its id", async () => {
+  const O = "7e57ab1e-0000-4000-8000-0000000000f1";
+  const post = (b: unknown, answer: unknown) => withRunLog("orders", async (r) => { await r.json().catch(() => null); return json(200, answer); }, write)(new Request("https://x.test/a", { method: "POST", body: JSON.stringify(b) }));
+  rows.length = 0;
+  await post({ order_id: O }, { ok: true });
+  await post({ lines: [] }, { ok: true, order: { id: O, address: "Flat 4" } });
+  await post({ order_id: "Asha 9876543210" }, { ok: true });
+  await post([], null);
+  await wait();
+  assertEquals(rows.map((r) => r.order_id), [O, O, null, null]);
 });
 
 Deno.test("a failing call leaves a row with the error code and the request id (the scenario)", async () => {

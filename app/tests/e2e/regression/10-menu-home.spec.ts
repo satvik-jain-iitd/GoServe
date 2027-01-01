@@ -150,7 +150,7 @@ test("TC 10.8 Kitchen closes while open: the bill is cleared, the closed menu sh
   await expect(bar).toBeVisible();   // proves a bill exists to be cleared
   await page.clock.fastForward(11 * 60_000);
   await expect(bar).toHaveCount(0);
-  await expect(page.getByText("Kitchen closed. Opens at 9:00 am.")).toBeVisible();
+  await expect(page.getByText("You can look at the menu. Ordering starts at 9 am.")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "The kitchen just closed. Your bill was cleared. Order again from 9:00 am." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
 });

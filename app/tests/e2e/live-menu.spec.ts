@@ -17,12 +17,11 @@ test("S1 the kitchen's hours change to after now: within 5 s the phone says clos
   await expect(add(page, "Butter Chicken")).toBeEnabled();
   Object.assign(net.state.kitchens[0], { opens_at: "18:00:00", closes_at: "22:00:00" });
   net.push("UPDATE", net.state.kitchens[0], "kitchens");
-  await expect(page.getByText("Kitchen closed. Opens at 6:00 pm.")).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText("Order from 6:00 pm.")).toBeVisible();
+  await expect(page.getByText("You can look at the menu. Ordering starts at 6 pm.")).toBeVisible({ timeout: 5000 });
   await expect(add(page, "Butter Chicken")).toHaveCount(0);
   Object.assign(net.state.kitchens[0], { opens_at: "00:00:00", closes_at: "23:59:00" });
   net.push("UPDATE", net.state.kitchens[0], "kitchens");
-  await expect(page.getByText("Kitchen closed. Opens at 6:00 pm.")).toHaveCount(0, { timeout: 5000 });
+  await expect(page.getByText("You can look at the menu. Ordering starts at 6 pm.")).toHaveCount(0, { timeout: 5000 });
   await expect(add(page, "Butter Chicken")).toBeEnabled();
 });
 
@@ -34,7 +33,7 @@ test("S2 the closed state has no live stepper or Add, and the bill is kept", asy
   await expect(page.getByRole("status", { name: "Quantity of Butter Chicken" })).toHaveText("1");
   (net.state.kitchens[0] as { open?: boolean }).open = false;
   net.push("UPDATE", net.state.kitchens[0], "kitchens");
-  await expect(page.getByText(/^Kitchen closed/).first()).toBeVisible({ timeout: 5000 });
+  await expect(page.getByText("The kitchen is closed", { exact: true }).first()).toBeVisible({ timeout: 5000 });
   await expect(page.getByRole("button", { name: "More Butter Chicken" })).toHaveCount(0);
   await expect(add(page, "Butter Chicken")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);   // story #1160: no View bill bar while closed (the bill clearing itself is story #1162)
@@ -63,7 +62,7 @@ test("S4 the closed and sold-out screens have no serious contrast or role violat
   for (const theme of ["day", "night"]) {
     await context.addInitScript((t) => { try { localStorage.setItem("gs-theme", t); } catch { /* blocked */ } }, theme);
     await page.goto("/customer/");
-    await expect(page.getByText(/^Kitchen closed/).first()).toBeVisible();
+    await expect(page.getByText("The kitchen is closed", { exact: true }).first()).toBeVisible();
     expect(await scan(page)).toEqual([]);
   }
 });

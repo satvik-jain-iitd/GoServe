@@ -1,4 +1,5 @@
 // Story #355: GET /help. The topics with their questions and answers, from the faq table. The database orders them and leaves out what is switched off.
+import { serverKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 
@@ -17,8 +18,8 @@ export const makeHandler = (deps: Deps) => async (req: Request): Promise<Respons
 
 const live: Deps = {
   topics: async () => {
-    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")!}/rest/v1/rpc/help_v2`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: "{}" });
+    const key = serverKey();
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")!}/rest/v1/rpc/help_v2`, { method: "POST", headers: keyHeaders(key), body: "{}" });
     if (!res.ok) throw new Error("rpc failed");
     return (await res.json()).topics;
   },

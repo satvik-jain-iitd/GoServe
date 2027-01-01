@@ -1,5 +1,6 @@
 // What the Feedback button builds, shrinks, queues and sends (story S-B, #94, ADR-014).
 // Words only (#1751): the report is saved by the database function feedback_save_v2. The picture is a later story.
+import { newId } from "./newId";
 import { PlaceError } from "./orders";
 import type { TrailEntry } from "./trail";
 
@@ -34,15 +35,7 @@ type BuildInput = {
   phone: string; online: boolean; now: Date; trail: TrailEntry[]; image?: string; topic?: string;
 };
 
-// Story 2004: crypto.randomUUID is missing on WebView before 92 and Safari before 15.4; there the id is made from getRandomValues (a version 4 uuid).
-export function noteId(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
+export const noteId = newId;
 
 export function buildPayload(i: BuildInput): Report {
   const text = i.text.trim().slice(0, i.role === "customer" ? CUSTOMER_MAX : TEXT_MAX);

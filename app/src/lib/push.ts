@@ -1,5 +1,4 @@
-// Web push (story A7). The customer allows notifications once; the phone subscribes with our public key and the subscription is saved in the database.
-// The server sends a push with no text; the service worker (pwa-push.ts) asks the database what to say.
+// Web push (story A7). A person allows notifications once; the browser subscribes with our public key and the subscription is saved in the database (phone.ts).
 export type PushResult = "on" | "denied" | "unsupported" | "not_set_up" | "failed";
 
 // The public key comes as url-safe base64 without padding.
@@ -63,8 +62,9 @@ export function unlockSound(): void {
     if (ctx.state === "suspended") void ctx.resume();
   } catch { /* no audio: the notification still comes */ }
 }
-/** One ring: two short high tones and a buzz. Silent when the phone has not been tapped yet. */
+/** One ring: two short high tones and a buzz. An installed app may speak without a tap, a page in the browser only after one, so it is tried again at every ring. */
 export function ringOnce(): void {
+  unlockSound();
   try {
     if (ctx && ctx.state === "running") {
       for (const [at, hz] of [[0, 988], [0.28, 1319]] as const) {
@@ -85,10 +85,4 @@ export function alertsState(perm: string | undefined, supported: boolean, off: b
   if (perm === "denied") return "blocked";
   if (perm === "granted" && !off) return "on";
   return "ask";
-}
-
-type KitchenDeps = Parameters<typeof enablePush>[0];
-/** Saves this phone's subscription for the signed-in staff member. Asks the phone only when `ask` is true (the tap); otherwise it only re-saves an allowed one. */
-export function kitchenPush(d: Omit<KitchenDeps, "permission">, ask: boolean, request: () => Promise<string>, current: () => string): Promise<PushResult> {
-  return enablePush({ ...d, permission: async () => (ask && current() === "default" ? request() : current()) });
 }

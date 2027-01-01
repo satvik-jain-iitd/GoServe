@@ -1,16 +1,17 @@
 // "History" of the Ink v3 boards 08 and 08e (story H10d, #193), as the owner picked in story 1589 (frame history-1): the orders grouped by kitchen, a row with the dishes,
 // the time and the price, a chevron, no tag. Only an exception is a word. A tap on the row opens the order. Story 1738: a delivered row has a small outline "Order again" button on the right.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clock12 } from "../lib/clock";
 import { formatRupees } from "../lib/money";
 import { cancelKind, statusLabel, type Order } from "../lib/kitchen";
 import { TabBar, Waiting } from "../ui";
+import { getClient } from "../lib/supabase";
 
 const when = (iso: string, now = new Date()) => {
   const d = new Date(iso);
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === now.toDateString()) return `today ${clock12(d)}`;
-  if (d.toDateString() === yesterday.toDateString()) return `yesterday ${clock12(d)}`;   // a 23:50 order seen at 00:10
+  if (d.toDateString() === yesterday.toDateString()) return "yesterday";   // a 23:50 order seen at 00:10
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
 const dishes = (o: Order) => o.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(", ");
@@ -26,17 +27,28 @@ function groups(orders: Order[], now: string | null) {
   return [...by.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));   // a stable sort keeps the newest-first order among the others
 }
 
+type Stars = Record<string, { food: number | null; rider: number | null; has_rider: boolean }>;
+const STAR = <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" /></svg>;
+// CR-0099: the stars he gave, or the way to give them. A list that could not be read shows neither: nobody is asked twice for what he may have given.
+function Rated({ r }: { r: Stars[string] }) {
+  if (r.food === null && r.rider === null) return <span className="ui-order-rate">Rate this order</span>;
+  return <span className="ui-order-stars">{(["food", "rider"] as const).map((f) => r[f] !== null && <span key={f}>{f === "food" ? "Food" : "Rider"} {STAR} {r[f]}</span>)}</span>;
+}
+
 type Props = { orders: Order[]; loading: boolean; kitchenName: string; kitchenId: string | null; kitchenNames: Record<string, string>; onOpen: (o: Order) => void; onAgain: (o: Order) => void; againOff: boolean; onMenu: () => void };
 
 export function OrdersScreen({ orders, loading, kitchenName, kitchenId, kitchenNames, onOpen, onAgain, againOff, onMenu }: Props) {
   const empty = !loading && orders.length === 0;
+  const [stars, setStars] = useState<Stars>({});
+  useEffect(() => { let on = true; void getClient().rpc("my_ratings_v1").then(({ data }) => { if (on && data) setStars(data as Stars); }, () => undefined); return () => { on = false; }; }, []);
   const [open, setOpen] = useState<string[]>([]);   // the kitchens the customer opened on this visit; not saved anywhere
   return (
     <>
-      <header className="ui-head">
+      <header className={empty ? "ui-head round" : "ui-head"}>
         <h1>History</h1>
       </header>
-      <div className={empty ? "ui-scroll ui-center" : "ui-scroll ui-orders"}>
+      <div className={empty ? "ui-scroll ui-center ui-none" : "ui-scroll ui-orders"}>
+        {!empty && <div className="ui-under" aria-hidden="true" />}
         {loading && orders.length === 0 && <Waiting />}
         {empty && (
           <div className="ui-empty">
@@ -64,6 +76,7 @@ export function OrdersScreen({ orders, loading, kitchenName, kitchenId, kitchenN
                   <span className="ui-order-main">
                     <span className="ui-order-items">{dishes(o)}</span>
                     <span className="ui-order-sub">{when(o.created_at)}{word && <> · <span className={`ui-order-word${bad ? " bad" : ""}`}>{word}</span></>}{!bad && <> · <span className="mono">{formatRupees(o.total_paise)}</span></>}</span>
+                    {o.status === "delivered" && stars[o.id] && <Rated r={stars[o.id]} />}
                   </span>
                   {o.status !== "delivered" && CHEVRON}   {/* story 1738: a delivered row has the Order again button instead of the chevron; the row still opens the order */}
                   </button>

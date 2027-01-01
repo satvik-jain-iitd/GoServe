@@ -2,6 +2,7 @@
 // phone, the first screens would open with the previous person's address (privacy, and food to the wrong place). Before the app reads any of it, the account that is signed in
 // now is compared with the one that saved the device state; when they differ the personal keys are cleared and the new account takes the phone. The phone's own settings
 // (theme, the phone-code switch's last read) stay. The saved addresses live on the server, so the new account's own list loads as usual.
+import { reloadPage } from "./back";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 export const OWNER_KEY = "gs-device-user";
 const PERSONAL = ["gs-place", "gs-pin", "gs-kitchen", "gs-draft", "gs_alerts_asked", "gs-joined-session"];
@@ -19,14 +20,15 @@ export const GUEST_KEY = "gs-device-guest";   // "1" when the account that holds
 /** Story 1586: the holder of the phone was a real user (an owner is recorded and it is not a guest). A guest login that shows up later must not take the phone from them. */
 export const wasSignedIn = (s: Store = window.localStorage): boolean => { try { return !!s.getItem(OWNER_KEY) && s.getItem(GUEST_KEY) !== "1"; } catch { return false; } };
 
-/** Design review, SCREEN-001, card CR-0002 (owner, 9 Dec 2026): this phone holds a saved sign-in right now, a stored session of a real user and not of a guest.
- *  Read from storage, so it answers with no network. */
-export const holdsSignIn = (s: Store = window.localStorage): boolean => { try { const who = signedIn(s, storageKeys(s)); return !!who && !who.guest; } catch { return false; } };
+// The page starts again for another person. Until it has, nothing of the last one may be written back: the screens still hold the bag and the address, and they save what they hold.
+let over = false;
+export const startingOver = (): boolean => over;
+export const startOver = (): void => { over = true; reloadPage(); };
 
 /** Answers true when it cleared another account's state (the caller may then reload, because the screens already hold the old state in memory). */
-export function claimDevice(s: Store = window.localStorage, live = false): boolean {
+export function claimDevice(s: Store = window.localStorage, live = false, real?: string): boolean {   // real: the id the server just signed in, for the moment when the phone's own copy of the login is not read again yet
   try {
-    const who = signedIn(s, storageKeys(s));
+    const who = real ? { id: real, guest: false } : signedIn(s, storageKeys(s));
     if (!who) return false;
     const me = who.id;
     const owner = s.getItem(OWNER_KEY);

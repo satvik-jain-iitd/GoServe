@@ -1,10 +1,10 @@
-// The role apps (story #83): customer, kitchen, rider, ops and admin are separate installable apps on one origin. The address picks the app.
-// The root address is the demo console (all roles, split view, demo tools); the health page has its own address.
-export const ROLE_APPS = ["customer", "kitchen", "rider", "ops", "admin"] as const;
+// The role apps (story #83): customer, kitchen, rider and admin are separate installable apps on one origin. The address picks the app.
+// The root address is the demo console (all roles, split view, demo tools). CR-0153: the open /ops/ and /health/ pages are gone; "Is everything working?" in the Admin app tells the owner.
+export const ROLE_APPS = ["customer", "kitchen", "rider", "admin"] as const;
 export type RoleApp = (typeof ROLE_APPS)[number];
 
 export function roleFromPath(pathname: string): RoleApp | null {
-  const m = /^\/(customer|kitchen|rider|ops|admin)\/?$/.exec(pathname);
+  const m = /^\/(customer|kitchen|rider|admin)\/?$/.exec(pathname);
   return m ? (m[1] as RoleApp) : null;
 }
 

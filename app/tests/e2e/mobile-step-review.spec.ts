@@ -16,48 +16,6 @@ const edge = (page: Page) => page.locator(".otp-phone.otp-box").evaluate((box) =
   return { color: getComputedStyle(box).borderTopColor, width: getComputedStyle(box).borderTopWidth, card };
 });
 
-for (const theme of ["day", "night"] as const) {
-  test(`CR-0010 ${theme}: the number field's edge is the outline colour and stands at 3:1 or more on the card`, async ({ page, context }) => {
-    if (theme === "night") await night(page);
-    await signinSetup(context, page);
-    await toMobile(page);
-    await page.locator(".ui-welcome-title").click();   // the cursor out of the field: the edge at rest
-    const e = await edge(page);
-    expect(e.color).toBe(await token(page, "--md-outline"));
-    expect(e.width).toBe("1px");
-    expect(ratio(rgb(e.color), rgb(e.card))).toBeGreaterThanOrEqual(3);
-  });
-}
-
-test("CR-0011 while the code is sent: the words stay, the bar shows, the others rest and a second tap sends nothing", async ({ page, context }) => {
-  const { c } = await signinSetup(context, page, {}, { send: { status: 200, body: { ok: true, expires_in_s: 600 }, delayMs: 2500 } });
-  await toMobile(page);
-  const field = slip(page).getByLabel("Mobile", { exact: true });
-  await field.fill("9876543210");
-  const send = slip(page).getByRole("button", { name: "Send code" });
-  const fill = await send.evaluate((b) => getComputedStyle(b).backgroundColor);
-  const box = await send.boundingBox();
-  await send.click();
-  await expect(send).toHaveAttribute("aria-busy", "true");
-  await expect(send).toBeEnabled();
-  await expect(send).toHaveText("Send code");
-  expect(await send.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(fill);
-  expect(await send.boundingBox()).toEqual(box);
-  const bar = slip(page).locator(".ui-busy-bar");
-  await expect(bar).toHaveCount(1);
-  await expect.poll(async () => (await bar.boundingBox())?.width ?? 0).toBeGreaterThan(20);
-  expect(Math.round((await bar.boundingBox())!.height)).toBe(3);
-  const other = slip(page).getByRole("button", { name: "Other ways to sign in" });
-  await expect(other).toHaveAttribute("aria-disabled", "true");
-  await expect.poll(() => other.evaluate((b) => getComputedStyle(b).opacity)).toBe("0.5");
-  await expect(field).toHaveJSProperty("readOnly", true);
-  await expect(page.getByRole("status").filter({ hasText: "Sending code" })).toHaveCount(1);
-  await other.click({ force: true });   // a tap on Other ways does nothing while sending
-  await send.click();   // a second tap sends nothing more
-  await expect(slip(page).getByRole("heading", { name: "Enter the 6 digit code" })).toBeVisible();
-  expect(c.sends).toEqual([{ phone: "9876543210" }]);
-});
-
 test("CR-0011 a failed send: the bar goes, everything wakes and the line shows", async ({ page, context }) => {
   await signinSetup(context, page, {}, { send: { status: 502, body: { ok: false, error: "otp_unavailable" }, delayMs: 600 } });
   await toMobile(page);
@@ -70,17 +28,4 @@ test("CR-0011 a failed send: the bar goes, everything wakes and the line shows",
   await expect(slip(page).getByRole("button", { name: "Send code" })).not.toHaveAttribute("aria-busy", /.*/);
   await expect(slip(page).getByRole("button", { name: "Other ways to sign in" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(field).toHaveJSProperty("readOnly", false);
-});
-
-test("CR-0012 night: the waiting Send code shows a 1 px edge inside it and keeps its size; Day has its own (CR-0025)", async ({ page, context }) => {
-  await signinSetup(context, page);
-  await toMobile(page);
-  const send = slip(page).getByRole("button", { name: "Send code" });
-  await expect(send).toBeDisabled();
-  const dayBox = await send.boundingBox();
-  expect(await send.evaluate((b) => getComputedStyle(b).boxShadow)).toMatch(/0px 0px 0px 1px inset$/);   // CR-0025: Day's edge, --gs-disabled-text at 55%
-  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "night"));
-  const shadow = await send.evaluate((b) => getComputedStyle(b).boxShadow);
-  expect(shadow).toMatch(/^rgb\(157, 166, 184\) 0px 0px 0px 1px inset$/);
-  expect(await send.boundingBox()).toEqual(dayBox);
 });

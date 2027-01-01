@@ -14,7 +14,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     await expect(card).toContainText("is bringing your order");
     await expect(card).toContainText("A.Z.Q.");
     await expect(card).not.toContainText("Abcdefghijklmnopqrstuvwxyz");
-    const m = await card.evaluate((el) => { const s = el.querySelector("strong")!; return { h: s.getBoundingClientRect().height, fs: parseFloat(getComputedStyle(s).fontSize), over: s.scrollWidth > s.clientWidth, right: el.getBoundingClientRect().right <= innerWidth }; });
+    const m = await card.evaluate((el) => { const s = el.querySelector("b")!; return { h: s.getBoundingClientRect().height, fs: parseFloat(getComputedStyle(s).fontSize), over: s.scrollWidth > s.clientWidth, right: el.getBoundingClientRect().right <= innerWidth }; });
     expect(m.over).toBe(false);
     expect(m.right).toBe(true);
     expect(m.h).toBeLessThan(m.fs * 1.6);   // one line box

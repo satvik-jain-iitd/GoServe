@@ -32,7 +32,8 @@ class DeleteAccount(unittest.TestCase):
     def test_a_customer_with_data_loses_all_of_it_and_the_login_and_nobody_else_does(self):
         r = run(PERSONAL, delete(CUST), final=MINE + ", " + THEIRS)
         self.assertEqual(r["rs"][0]["ok"], True, r)
-        self.assertEqual([r[k] for k in ("orders_1", "order_events_1", "customers_1", "push_subscriptions_1", "feedback_1", "users_1")], [0] * 6, r)
+        self.assertEqual([r[k] for k in ("customers_1", "push_subscriptions_1", "feedback_1", "users_1")], [0] * 4, r)
+        self.assertEqual(r["orders_1"], 1, r)   # 24 Dec 2026: the bill stays, without the person (test_order_facts.py)
         self.assertEqual([r[k] for k in ("orders_3", "customers_3", "push_subscriptions_3", "feedback_3", "users_3")], [1, 1, 1, 1, 1], r)
 
     def test_a_guest_with_no_profile_rows_can_delete_too(self):

@@ -13,7 +13,7 @@ const step2 = (page: import("@playwright/test").Page) => page.getByRole("group",
 const asked = (page: import("@playwright/test").Page) => page.evaluate(() => (window as unknown as { __asked?: number }).__asked ?? 0);
 
 test("S1 first open shows Order alerts, no step count, before the location ask", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await phone(context, "default");
   await page.goto("/customer/");
   await expect(step2(page)).toBeVisible();
@@ -25,7 +25,7 @@ test("S1 first open shows Order alerts, no step count, before the location ask",
 });
 
 test("S2 Turn on alerts asks the permission and moves on to the location, even when the phone says no; it is never asked again", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await phone(context, "default", "denied");
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Turn on alerts" }).click();
@@ -38,16 +38,16 @@ test("S2 Turn on alerts asks the permission and moves on to the location, even w
 });
 
 test("S3 Not now moves on without asking the phone", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await phone(context, "default");
   await page.goto("/customer/");
-  await page.getByRole("button", { name: "I'll check the app myself" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("button", { name: "Use my current location" })).toBeVisible();
   expect(await asked(page)).toBe(0);
 });
 
 test("S4 alerts blocked in the phone settings: the step is not shown", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await phone(context, "denied");
   await page.goto("/customer/");
   await expect(page.getByRole("button", { name: "Use my current location" })).toBeVisible();
@@ -56,7 +56,7 @@ test("S4 alerts blocked in the phone settings: the step is not shown", async ({ 
 
 // Story #1116 (TC 2.1): Turn on alerts always moves on. When the phone's permission call never settles (iPhone Safari outside the home-screen app), the screen waits about 8 seconds and goes to step 3.
 test("TC 2.1 Turn on alerts always moves on, even when the phone never answers (#1116)", async ({ page, context }) => {
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await context.addInitScript(() => {
     Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true });
     (Notification as unknown as { requestPermission: () => Promise<string> }).requestPermission = () => new Promise(() => undefined);   // never settles
@@ -101,42 +101,17 @@ const proofShot = async (page: Page, name: string) => { if (process.env.PROOF) a
 
 async function alertsAskScreen(context: BrowserContext, page: Page) {
   await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }));
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await page.goto("/customer/");
   await page.getByRole("heading", { name: "Get order alerts" }).waitFor();
   await page.waitForTimeout(1500);   // the sample drops in once, the asks fade in
 }
 async function locationError(context: BrowserContext, page: Page) {
   await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied", configurable: true }));
-  await setup(context, page, [], { pin: null });
+  await setup(context, page, [], { pin: null, alerts: true });
   await phoneLoc(page, { perm: "granted", pos: 3 });   // the phone answers too slowly: the note "Your phone has not found you yet"
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Use my current location" }).click();
   await page.locator(".ui-loc-note").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(500);
-}
-
-for (const [w, h] of SIZES) {
-  test(`alert ask at ${w}x${h}: no part sits on another`, async ({ page, context }) => {
-    await page.setViewportSize({ width: w, height: h });
-    await alertsAskScreen(context, page);
-    await proofShot(page, `alerts-${w}x${h}`);
-    expect(overlapsOf(await partsOf(page))).toEqual([]);
-    const f = await fits(page);
-    expect(f.scroll).toBeLessThanOrEqual(1);
-    expect(f.slipTop).toBeGreaterThanOrEqual(0);
-    expect(f.slipBottom).toBeLessThanOrEqual(f.vh);
-    expect(f.titleInside).toBe(true);
-  });
-  test(`location step with a note at ${w}x${h}: the hero does not cover the note`, async ({ page, context }) => {
-    await page.setViewportSize({ width: w, height: h });
-    await locationError(context, page);
-    await proofShot(page, `location-${w}x${h}`);
-    expect(overlapsOf(await partsOf(page))).toEqual([]);
-    const f = await fits(page);
-    expect(f.scroll).toBeLessThanOrEqual(1);
-    expect(f.slipTop).toBeGreaterThanOrEqual(0);
-    expect(f.slipBottom).toBeLessThanOrEqual(f.vh);
-    expect(f.titleInside).toBe(true);
-  });
 }

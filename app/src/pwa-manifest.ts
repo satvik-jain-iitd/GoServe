@@ -9,7 +9,7 @@ const base = {
   display: "standalone" as const,
   orientation: "portrait" as const,   // an installed Android app stays upright; iPhone ignores this, the landscape media query in app.css fills the width
   theme_color: tokens.color.core.deepGreen,
-  background_color: tokens.color.core.cream,
+  background_color: tokens.color.paper,
   icons: [
     { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -20,7 +20,7 @@ const base = {
 export const manifest = { ...base, start_url: "/" };
 
 // One manifest per role app (story #83): its own name, install identity (id) and scope, so each can be installed on the same phone.
-const NAMES: Record<RoleApp, [string, string]> = { customer: ["GoServe", "GoServe"], kitchen: ["GoServe Kitchen", "Kitchen"], rider: ["GoServe Rider", "Rider"], ops: ["GoServe Ops", "Ops"], admin: ["GoServe Admin", "Admin"] };
+const NAMES: Record<RoleApp, [string, string]> = { customer: ["GoServe", "GoServe"], kitchen: ["GoServe Kitchen", "Kitchen"], rider: ["GoServe Rider", "Rider"], admin: ["GoServe Admin", "Admin"] };
 // Each role has its own icon set (design/brand/icons): the same pin and badge, a different glyph and ring colour, so the four apps are easy to tell apart on a home screen.
 const roleIcons = (role: RoleApp) => [
   { src: `/icons/${role}-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },

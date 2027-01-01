@@ -13,7 +13,7 @@ test("S1 the typed mobile number is 16px or more", async ({ page, context }) => 
   expect(await size("#otp-phone")).toBeGreaterThanOrEqual(16);
 });
 
-test("S2 no +91 is shown in the phone field, and a typed 10 digit number is sent as before (story #793)", async ({ page, context }) => {
+test("S2 +91 stands before the field, never in what is sent", async ({ page, context }) => {
   await setup(context, page, [], { guest: true });
   await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   const sends: unknown[] = [];
@@ -28,7 +28,7 @@ test("S2 no +91 is shown in the phone field, and a typed 10 digit number is sent
   await page.getByRole("button", { name: "Continue with mobile" }).click();   // epic #1953
   const input = page.getByLabel("Mobile", { exact: true });
   await expect(input).toBeVisible();
-  expect(await page.locator(".ui-field", { has: input }).innerText()).not.toContain("+91");
+  await expect(page.locator(".ui-91").getByText("+91")).toBeVisible();
   await input.fill("7678296693");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect.poll(() => sends).toEqual([{ phone: "7678296693" }]);

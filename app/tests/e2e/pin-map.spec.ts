@@ -108,9 +108,9 @@ test("S5 a pin no kitchen reaches gets the red strip after Confirm's lookup, not
   await open(page, context, { serve: { status: 200, body: { ok: true, serviceable: false, request_here: true, kitchens: [] } } });
   await page.getByRole("button", { name: "Add new address" }).click();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toBeEnabled();
-  await expect(screen(page).getByText("Not in our area yet")).toHaveCount(0);
+  await expect(screen(page).getByText("We don't reach here yet")).toHaveCount(0);
   await page.getByRole("button", { name: "Confirm & proceed" }).click();
-  await expect(screen(page).getByText("Not in our area yet")).toBeVisible();
+  await expect(screen(page).getByText("We don't reach here yet")).toBeVisible();
   await expect(screen(page).getByText(/We deliver here/)).toHaveCount(0);
 });
 

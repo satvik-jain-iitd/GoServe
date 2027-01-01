@@ -6,7 +6,7 @@ import { STEPS, NINE } from "../screensSteps";
 const PATH = "/customer/";
 test.use({ viewport: { width: 390, height: 844 } });
 
-const row = (page: Page) => page.getByRole("link", { name: "See the rider on Google Maps" });   // story 1498: the row opens Google Maps; the app's own map is gone
+const row = (page: Page) => page.getByRole("link", { name: /is bringing your order/ });   // story 1498: the row opens Google Maps; the app's own map is gone
 const slip = (page: Page) => page.getByRole("region", { name: "Order", exact: true });
 
 test("TC 28.1 Order on the way: the On the way stamp, minutes (no By time, story 1742), the rider row with its words, the steps, Call the rider", async ({ page, context }) => {

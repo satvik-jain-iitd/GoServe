@@ -127,16 +127,17 @@ test("M4 The map screen does not ask for location by itself", async ({ page, con
 
 test("M5 the kitchen admin's pin screen, for a kitchen with no place yet, moves to the phone", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
-  await latePhone(context, 800);
+  await context.setGeolocation({ latitude: PHONE.lat, longitude: PHONE.lng });
   const net = await start(page, context);
   net.state.admin = true;
   await page.goto("/admin/");
   await page.getByRole("button", { name: "City", exact: true }).click();
-  await page.getByRole("button", { name: "+ Add a kitchen" }).click();
-  await page.locator(".ui-locrow").click();
-  await expect(page.getByRole("region", { name: "Pin map" })).toBeVisible();
-  await expect(page.locator(".gs-here-dot")).toHaveCount(1, { timeout: 8000 });
-  await page.waitForTimeout(800);
-  await page.getByRole("button", { name: "Save location" }).click();   // story 1500: the kitchen screen reads the place once, on Save location
-  await expect.poll(() => { const u = new URL(net.calls.geocode.at(-1) ?? "https://x/?lat=0&lng=0"); return metres({ lat: Number(u.searchParams.get("lat")), lng: Number(u.searchParams.get("lng")) }, PHONE); }, { timeout: 8000 }).toBeLessThan(50);
+  await page.getByRole("button", { name: "Add a kitchen" }).click();
+  await page.getByRole("button", { name: /^Set the place/ }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 8000 });   // it wakes when the map stands at the phone
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByLabel("Kitchen name").fill("Saket Kitchen"); await page.getByLabel("Phone").fill("9876500012"); await page.getByLabel("Address").fill("5, Saket, Delhi"); await page.getByLabel("Pin codes").fill("110017");
+  await page.getByRole("button", { name: "Save kitchen" }).click();
+  await expect.poll(() => net.calls.kitchenWrites.length).toBe(1);
+  expect(metres(net.calls.kitchenWrites[0].body as { lat: number; lng: number }, PHONE)).toBeLessThan(30);
 });
