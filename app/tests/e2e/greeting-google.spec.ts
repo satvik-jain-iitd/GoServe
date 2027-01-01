@@ -4,7 +4,7 @@ import { setup } from "./helpers";
 
 test("S3 with an empty name, a linked Google profile fills You", async ({ page, context }) => {
   const net = await setup(context, page);
-  net.state.anonymous = false;   // the test's Google profile is "Amit Kumar"
+  net.state.anonymous = false; net.state.googleLogin = true;   // the test's Google profile is "Amit Kumar"
   await page.goto("/customer/");
   await page.getByRole("button", { name: /^You: / }).click();
   await expect(page.getByTestId("account")).toContainText("Amit");
@@ -22,7 +22,7 @@ test("S4 a name the customer already typed is never overwritten by Google", asyn
 
 test("S5 the Continue with Google button is on You, and not on Menu or Orders", async ({ page, context }) => {
   const net = await setup(context, page);
-  net.state.phoneUser = true;   // story 829: behind the wall a customer is signed in; one who came by phone code has no Google name
+  net.state.phoneUser = true; net.state.googleLogin = true;   // story 829: behind the wall a customer is signed in; one who came by phone code has no Google name
   await page.goto("/customer/");
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
   await expect(page.getByTestId("google-signin")).toHaveCount(0);
