@@ -215,6 +215,13 @@ jobs:
           GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f scripts/db_replay/fixtures.sql
 
+      - name: Lay the AI files (a copy run; never a real server)   # same order as scripts/ai_sql.sh, here one transaction a file
+        env:
+          GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          sed -i 's/psql "$1" -Xq1/psql "$1" -Xq -1/' scripts/ai_sql.sh
+          sh scripts/ai_sql.sh "$GS_DB_URL"
+
       - name: Install the database driver
         run: pip install "psycopg[binary]==3.2.*"
 
