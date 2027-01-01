@@ -27,8 +27,7 @@
 /* One shape for every question on the way in */
 .ui-ask { position: fixed; inset: 0; z-index: 1; max-width: 32rem; margin: 0 auto; background: var(--md-background); color: var(--md-on-background); overflow: hidden; }
 .ui-ask > form { height: 100%; }
-.ui-ask-in { --ask-top: max(44px, calc(env(safe-area-inset-top) + 8px)); position: relative; isolation: isolate; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; padding: var(--ask-top) 20px max(20px, env(safe-area-inset-bottom)); }
-.ui-ask-head { flex: none; box-sizing: border-box; min-height: calc(150px - var(--ask-top)); padding-bottom: 36px; }   /* CR-0192: the answer starts at max(top bar, small line + 14) + 22 */
+.ui-ask-in { position: relative; isolation: isolate; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; padding: max(44px, calc(env(safe-area-inset-top) + 8px)) 20px max(20px, env(safe-area-inset-bottom)); }
 .ui-ask-top { position: absolute; left: 0; right: 0; top: 0; z-index: -1; height: 128px; background: var(--gs-top); border-radius: 0 0 20px 20px; }
 .ui-ask h1 { flex: none; margin: 0; color: #fff; font-family: var(--gs-font-display); font-weight: 800; font-size: 24px; line-height: 28px; letter-spacing: -0.02em; }
 .ui-ask-sub { flex: none; display: block; min-height: 19px; margin: 4px 0 0; font-size: 14px; line-height: 19px; color: rgb(255 255 255 / 0.9); text-wrap: balance; }
@@ -100,7 +99,7 @@ body .ui-ask .otp-phone.otp-box[data-wrong] { border: 2px solid var(--md-error);
 @media (prefers-reduced-motion: reduce) { .ui-ask-alert, .ui-road-rider, .ui-road-rider .ui-wheel { animation: none !important; transition: none !important; } }
 @media (max-height: 699px) {
   .ui-road { top: -46px; }
-  .ui-ask-in { --ask-top: max(34px, calc(env(safe-area-inset-top) + 8px)); }
+  .ui-ask-in { padding-top: max(34px, calc(env(safe-area-inset-top) + 8px)); }
   .ui-ask.staff .ui-ask-in { padding-top: max(40px, calc(env(safe-area-inset-top) + 8px)); }
   .ui-food > img { height: 100%; }
   .ui-food.deep > img { height: max(100%, 440px); }
