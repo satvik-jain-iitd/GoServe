@@ -68,6 +68,13 @@ test("CR-0196: not paid says Pay to place your order, and Placed is not ticked",
   await expect(page.getByLabel("Order progress").locator("[aria-current], .done, .now")).toHaveCount(0);
 });
 
+// CR-0196, picture u4: their page said paid and our server has not heard yet. The payment company's page is stood in for.
+for (const v of ["d", "n"]) test(`zp-023t-${v}: checking the payment`, async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  await paying(context, page, `zp-023t-${v}`, { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment"); await expect(page.getByRole("button", { name: "Try again" })).toBeDisabled(); await page.waitForTimeout(500); await locked(page, `zp-023t-${v}`, { known: TOUCH });
+});
+
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
 const sheet = async (page: Page) => { await page.waitForTimeout(500); return Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; };
 const calm = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };
