@@ -10,11 +10,12 @@ const ITEMS = [{ menu_item_id: "d0", name: "Veg thali", qty: 1, price_paise: 125
 const iso = (ms: number) => new Date(NINE.getTime() + ms).toISOString(), DAY = 86_400_000, id = (n: number) => `0a1a0a1a-1111-4222-8333-44444444444${n}`;
 const past = (n: number, d: number, items: object[], t: number, st = "delivered") => ({ ...order(st, iso(-d * DAY), iso(-d * DAY - 2_400_000)), id: id(n), items, total_paise: t });
 const TOP = /box extra: 0,101 (412|360)×64/;   // the lower half of the coloured top: the drawing painted it with a pseudo element, which cannot be measured; the picture shows it
-async function open(context: BrowserContext, page: Page, name: string, o: { orders?: object[]; known?: boolean; ratings?: object } = {}) {
+async function open(context: BrowserContext, page: Page, name: string, o: { orders?: object[]; known?: boolean; ratings?: object; google?: boolean } = {}) {
   await page.clock.install({ time: NINE });
   const net = await menu12(context, page, {}, o.orders ?? []);
   if (o.known ?? true) net.state.customer = { user_id: "u", name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" } as never;
   net.state.ratings = o.ratings ?? {};
+  net.state.googleLogin = o.google ?? false;
   await phoneOf(context, page, name); await page.goto("/customer/"); await expect(page.locator(".ui-open")).toHaveCount(0); await expect(page.getByRole("button", { name: "Add Rajma chawal" })).toBeVisible();
   return net;
 }
@@ -44,7 +45,7 @@ for (const v of ["d", "n"]) test(`ph-c-help-${v}: Contact and complaints`, async
   await page.getByRole("button", { name: /Contact and complaints/ }).click(); await expect(page.getByRole("heading", { name: "Contact and complaints" })).toBeVisible(); await still(page);
   await locked(page, `ph-c-help-${v}`, { known: [/7:40/, /button extra: “(Back|Write to us|National Consumer Helpline)/, /icon missing: 3\d\d,1\d (16×16|27×13)/, /box missing: 150,902 112×4/, /box extra: 0,0 412×130/] });   // the phone's bars; the coloured top under the head (a pseudo element in the drawing); painted rows that are links in the app
 });
-for (const v of ["d", "n"]) test(`mm-029a-${v}: You, nothing saved yet`, async ({ context, page }) => { await permission(context, "default"); await open(context, page, `mm-029a-${v}`, { known: false }); await you(page); await says(page, "default"); await oneRowMore(page); await locked(page, `mm-029a-${v}`, { known: [TOP] }); });
+for (const v of ["d", "n"]) test(`mm-029a-${v}: You, nothing saved yet`, async ({ context, page }) => { await permission(context, "default"); await open(context, page, `mm-029a-${v}`, { known: false, google: true }); await you(page); await says(page, "default"); await oneRowMore(page); await locked(page, `mm-029a-${v}`, { known: [TOP] }); });
 for (const v of ["d", "n", "s"]) test(`ai-c-data-${v}: Your data`, async ({ context, page }) => { await open(context, page, `ai-c-data-${v}`); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await expect(page.getByRole("switch", { name: /Learn from/ })).toBeChecked(); await still(page); await locked(page, `ai-c-data-${v}`, { known: [TOP] }); });
 test("ai-c-dataoff-d: Learn from my orders is off", async ({ context, page }) => {
   const net = await open(context, page, "ai-c-dataoff-d"); await you(page); await page.getByRole("button", { name: /^Your data/ }).click(); await page.getByRole("switch", { name: /Learn from/ }).click(); await expect(page.getByText("Off. Your orders are left out from today.")).toBeVisible();
