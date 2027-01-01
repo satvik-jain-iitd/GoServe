@@ -73,7 +73,7 @@ describe("the run", () => {
     await no.r.pay(); await yes.r.pay(); expect([no.said, yes.said]).toEqual([["starting", "waiting", "failed"], ["starting", "waiting", "PAID"]]);
   });
   it("their page says paid and our server has not heard yet: it is never called a failure", async () => {
-    const x = run({ went: "paid" }); await x.r.pay(); expect([x.said, x.waits]).toEqual([["starting", "waiting", "waiting"], [2000, 4000, 8000]]);
+    const x = run({ went: "paid" }); await x.r.pay(); expect([x.said, x.waits]).toEqual([["starting", "checking"], [2000, 4000, 8000]]);   // CR-0196: asleep buttons until our server knows, so nobody pays twice
   });
   it("nothing could be opened, the server refused, or it was paid already", async () => {
     const shut = run({ went: new Error("x") }), no = run({ create: { ok: false, error: "network", message: "Could not start the payment. Try again." } }), done = run({ create: { ok: false, error: "already_paid", message: "x" } });

@@ -1,9 +1,9 @@
 // CR-0075, CR-0076: paying for an order that stands. One run at a time: make the payment, open the app or the page, then ask our server whether the money is there. The live order says "paid";
-// this only says what the customer can do now. ready: Pay now. starting: the button works. waiting: Open the app. failed: Try again, nothing was charged.
+// this only says what the customer can do now. ready: Pay now. starting: the button works. checking (CR-0196): their page said paid, we ask; both buttons sleep so nobody pays twice. waiting: Open the app. failed: Try again, nothing was charged.
 import type { Created, Went } from "./payGateway";
 import type { PayResult } from "./payments";
 
-export type PayState = "ready" | "starting" | "waiting" | "failed";
+export type PayState = "ready" | "starting" | "checking" | "waiting" | "failed";
 export type PayDeps = {
   create: (order: string) => Promise<PayResult<Created>>; open: (made: Created) => Promise<Went>; check: (order: string) => Promise<boolean | null>;   // check: null when our server did not answer
   say: (state: PayState, error: string | null) => void; paid: () => void; wait: (ms: number) => Promise<void>;
@@ -25,8 +25,9 @@ export class PayRun {
     try { went = await this.d.open(made); } catch { if (on()) this.d.say("failed", NOT_OPENED); return; }
     if (!on()) return;
     if (went === "left" || went === "none") return this.d.say("waiting", null);   // the page hears when the customer is back: back()
-    this.d.say("waiting", null);
-    if (!(await this.asked(me, went === "paid" ? ASK_MS : [0])) && on()) this.d.say(went === "paid" ? "waiting" : "failed", null);
+    this.d.say(went === "paid" ? "checking" : "waiting", null);
+    // ponytail: how long "checking" may last is the owner's open question, so no timeout words. The live order says "paid" when the server knows; opening the app again gives Pay now.
+    if (!(await this.asked(me, went === "paid" ? ASK_MS : [0])) && went !== "paid" && on()) this.d.say("failed", null);
   }
   /** The page is in front again. Not paid is not yet a no: the customer may have come back only to look, so the button stays Open the app. */
   async back(): Promise<void> { await this.asked(this.run, ASK_MS); }

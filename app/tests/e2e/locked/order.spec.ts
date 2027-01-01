@@ -58,6 +58,16 @@ for (const v of ["d", "n", "s"]) test(`zp-023p-${v}: waiting for the payment`, a
 test("zp-023q-d: the app is open", async ({ context, page }) => { await paying(context, page, "zp-023q-d", { provider: "fake" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Open the app" })).toBeVisible(); await page.waitForTimeout(500); await locked(page, "zp-023q-d", { known: TOUCH }); });
 test("zp-023r-d: it did not go through", async ({ context, page }) => { await paying(context, page, "zp-023r-d", { provider: "razorpay" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Try again" })).toBeVisible(); await page.waitForTimeout(500); await locked(page, "zp-023r-d", { known: TOUCH }); });
 
+// CR-0196 (#2077): an online order that is not paid is not placed, and the page says so
+test("CR-0196: not paid says Pay to place your order, and Placed is not ticked", async ({ context, page }) => {
+  await paying(context, page, "zp-023p-d");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay to place your order");
+  await expect(page.locator(".ui-stamp")).toHaveText("Not paid");
+  await expect(page.getByRole("status").filter({ hasText: "The kitchen gets it when you pay" })).toBeVisible();
+  await expect(page.getByLabel("Order progress").getByText("Now")).toHaveCount(0);
+  await expect(page.getByLabel("Order progress").locator("[aria-current], .done, .now")).toHaveCount(0);
+});
+
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
 const sheet = async (page: Page) => { await page.waitForTimeout(500); return Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; };
 const calm = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };
