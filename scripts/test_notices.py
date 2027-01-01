@@ -340,6 +340,14 @@ class Questions(unittest.TestCase):
         quiet = run(adm, order(), owed, "select refund_failed_v1(id, 'the gateway did not answer') from refunds")
         self.assertEqual(lines(quiet, kind="money_stuck"), [])
 
+    def test_a_short_refund_tells_you_once_and_again_when_it_ends_stuck(self):
+        owed = f"insert into refunds (source, order_id, route, amount_paise, why, state, tries) values ('payment:x', '{O}', 'gateway', 100, 'x', 'sending', 1)"
+        no = "select refund_failed_v1(id, 'invalid request sent') from refunds"
+        again = "update refunds set state = 'sending', tries = tries + 1"
+        steps = lambda r: [x["step"] for x in r["n"] if x["kind"] == "money_stuck"]
+        self.assertEqual(steps(run(adm, order(), owed, no, TICK, again, no, TICK)), ["short"])
+        self.assertEqual(sorted(steps(run(adm, order(), owed, no, TICK, again, "update refunds set tries = 8", no, TICK, TICK))), ["short", "stuck"])
+
     def test_we_are_open_goes_once_to_who_asked_and_only_while_it_is_true(self):
         wish = who(CUST) + [f"insert into res (r) select open_alert_add_v2('{K}')", "reset role"]
         shut, open_ = (f"update kitchens set open = {x} where id = '{K}'" for x in ("false", "true"))
