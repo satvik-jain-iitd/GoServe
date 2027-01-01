@@ -4,6 +4,7 @@
 // provider (docs/product/founder-checklist.md). Until then this endpoint cannot log a real customer in.
 // The rules (how many codes for a person, a number, an internet address and a day; 5 tries; 10 minutes; one use) are in the database (20261225190000_safe_doors.sql). On the right code the phone is linked to the CALLER's own user,
 // so the user id does not change and the guest orders stay with the account. A phone that already belongs to another user answers phone_in_use.
+import { msg91Sender } from "./msg91.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { callerIp, testServer, serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
@@ -185,10 +186,10 @@ const SIX = /^[0-9]{6}$/;
 export const mobileReady = (env: { OTP_SMS_PROVIDER?: string; OTP_FIXED_CODE?: string }) => !!env.OTP_SMS_PROVIDER || SIX.test(env.OTP_FIXED_CODE ?? "");
 // 24 Dec (system design review): the code everybody knows opened any account on any server. Now it opens every number only on the test server and a developer's machine. On the live server it
 // opens the numbers listed in OTP_TEST_NUMBERS (ten digits, with commas: ours, and the one the app shops use for their check), and none at all once real customers are on
-// (settings live_customers) or a real sender is set. When the switch cannot be read, the answer is no.
-export type FixedEnv = { url?: string; code?: string; numbers?: string; sender?: string };
+// (settings live_customers). A listed number keeps the fixed code beside a real sender and gets no text (owner, 1 Jan 2027). When the switch cannot be read, the answer is no.
+export type FixedEnv = { url?: string; code?: string; numbers?: string };
 export const fixedOpens = (e: FixedEnv, phone: string, liveCustomers: boolean): boolean =>
-  SIX.test(e.code ?? "") && /^[6-9][0-9]{9}$/.test(phone) && (testServer(e.url) || (!e.sender && !liveCustomers && (e.numbers ?? "").split(",").map((n) => n.trim()).includes(phone)));
+  SIX.test(e.code ?? "") && /^[6-9][0-9]{9}$/.test(phone) && (testServer(e.url) || (!liveCustomers && (e.numbers ?? "").split(",").map((n) => n.trim()).includes(phone)));
 const live: Deps = {
   ready: () => mobileReady({ OTP_SMS_PROVIDER: Deno.env.get("OTP_SMS_PROVIDER"), OTP_FIXED_CODE: Deno.env.get("OTP_FIXED_CODE") }),
   identify,
@@ -215,8 +216,8 @@ const live: Deps = {
     return token ? ((await identify(token))?.id ?? null) : null;
   },
   issue: (phone, person, ip) => rpc("otp_send_v3", { p_phone: phone, p_person: person, p_ip: ip }),
-  // FakeSms: delivers nothing. Swap this one line for the provider's sender when the owner clicks.
-  sms: async () => false,
+  // MSG91 when OTP_SMS_PROVIDER=msg91; else nothing is sent (msg91.ts).
+  sms: msg91Sender(),
   check: (phone, code, person, ip) => rpc("otp_verify_v3", { p_phone: phone, p_code: code, p_person: person, p_ip: ip }),
   link: async (userId, phone) => {
     const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: keyHeaders(service()), body: JSON.stringify({ phone, phone_confirm: true }) });
@@ -227,20 +228,28 @@ const live: Deps = {
 };
 // Story #665 (owner, 28 Oct): until an SMS provider is clicked, the code is fixed (OTP_FIXED_CODE, six digits), for the numbers fixedOpens lets in. `issue` and `sms` are untouched, so the
 // send rules still hold. Any other code, and any other number, still goes to the database.
-export const withFixedCode = (deps: Deps, env: () => FixedEnv, liveCustomers: () => Promise<boolean>): Deps => ({
-  ...deps,
-  check: async (phone, code, person, ip) => {
-    const e = env();
-    return code === e.code && fixedOpens(e, phone, testServer(e.url) ? false : await liveCustomers().catch(() => true)) ? { ok: true as const, phone: stored(phone) } : await deps.check(phone, code, person, ip);
-  },
-});
+export const withFixedCode = (deps: Deps, env: () => FixedEnv, liveCustomers: () => Promise<boolean>): Deps => {
+  const opens = async (e: FixedEnv, phone: string) => fixedOpens(e, phone, testServer(e.url) ? false : await liveCustomers().catch(() => true));
+  return {
+    ...deps,
+    check: async (phone, code, person, ip) => {
+      const e = env();
+      return code === e.code && await opens(e, phone) ? { ok: true as const, phone: stored(phone) } : await deps.check(phone, code, person, ip);
+    },
+    // A number the fixed code opens gets no text: nobody waits for it, and it may be a stranger's. `phone` is the stored form, 91 and ten digits. The test server texts as before.
+    sms: async (phone, code, by) => {
+      const e = env();
+      return !testServer(e.url) && await opens(e, phone.slice(2)) ? false : await deps.sms(phone, code, by);
+    },
+  };
+};
 const liveCustomers = async () => {
   const res = await fetch(`${url()}/rest/v1/settings?select=value&name=eq.live_customers&limit=1`, { headers: keyHeaders(service(), false) });
   if (!res.ok) throw new Error("read failed");
   return (await res.json())[0]?.value === true;
 };
 // The env is read when a code is checked, not at import: the test run has no env permission.
-const fixedEnv = (): FixedEnv => ({ url: Deno.env.get("SUPABASE_URL"), code: Deno.env.get("OTP_FIXED_CODE"), numbers: Deno.env.get("OTP_TEST_NUMBERS"), sender: Deno.env.get("OTP_SMS_PROVIDER") });
+const fixedEnv = (): FixedEnv => ({ url: Deno.env.get("SUPABASE_URL"), code: Deno.env.get("OTP_FIXED_CODE"), numbers: Deno.env.get("OTP_TEST_NUMBERS") });
 const liveWithFixed: Deps = withFixedCode(live, fixedEnv, liveCustomers);
 export const handler = withCors(withRunLog("otp", makeHandler(liveWithFixed), writeRunLog));   // story #356: one run_log row per call
 

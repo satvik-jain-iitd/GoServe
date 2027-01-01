@@ -2,6 +2,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { order } from "../helpers";
 import { NINE } from "../screensSteps";
+import { ownLines } from "./only";
 import { locked } from "./locked";
 import { menu12, MENU12 } from "./menu12";
 import { phoneOf } from "./moment";
@@ -53,5 +54,7 @@ for (const name of ["nt-032-dish-d", "nt-032-dish-n", "nt-032-told-d", "nt-032-t
   const told = name.includes("told");
   await open(context, page, name, (n) => { n.state.menu = MENU12.map((d) => (d.id === "d1" ? { ...d, available: false } : { ...d })); n.state.answers.notice_choices_v1 = { how: true, dishes: told ? ["d1"] : [], open: [] }; }); await here(page);
   await expect(page.getByText(told ? "We will tell you." : "Tell me when it is back")).toBeVisible();
-  await page.locator(".ui-tile.sold").evaluate((t) => { document.querySelector(".ui-scroll")!.scrollTop += t.getBoundingClientRect().top - 330; }); await page.waitForTimeout(500); await locked(page, name, { known: [...PICS, /See below|0,814 412×36|icon missing: 161,824|28,795 41×22|354,838 38×|363,847 20×3|corner: 0,0 412×152|box (missing|extra): (20,1(32|52) 372|32,165 \d+)×|button extra: “(Tell me when|Remove: |Add Kadhi)/] });   // it is scrolled here: See below stands only before the first scroll (CR-0024); the two answers are buttons
+  await page.locator(".ui-tile.sold").evaluate((t) => { document.querySelector(".ui-scroll")!.scrollTop += t.getBoundingClientRect().top - 330; }); await page.waitForTimeout(500);
+  const price = await ownLines(page, page.locator(".ui-tile", { hasText: "Kadhi chawal" }).locator("p.ui-price"), { text: "₹100", night: name.endsWith("-n"), font: [17, "600", "DM Mono"], words: [[27, 794, 38, 21], [29, 796, 42, 23]] });
+  await locked(page, name, { known: [...price.known, ...PICS, /See below|0,814 412×36|icon missing: 161,824|354,838 38×|363,847 20×3|corner: 0,0 412×152|box (missing|extra): (20,1(32|52) 372|32,165 \d+)×|button extra: “(Tell me when|Remove: |Add Kadhi)/] }); await price.still();   // it is scrolled here: See below stands only before the first scroll (CR-0024); the two answers are buttons
 });

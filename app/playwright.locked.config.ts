@@ -6,7 +6,9 @@ import base from "./playwright.config";
 
 const PORT = Number(process.env.LOCKED_PORT ?? 4190);
 const use = { baseURL: `http://localhost:${PORT}`, timezoneId: "Asia/Kolkata", serviceWorkers: "block" as const, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: process.env.PW_CHROME } } : {};   // a machine whose browser is not where Playwright looks
+// Font hinting is off for Chromium only (Story #2052). On Linux, hinting gave whole-pixel glyph widths: "Rent for a month" was 119 px, the approved drawing has 110.4 px. With this flag it was
+// 110.44 px, with the same browser and the same font file (run 52730684019). Proven for that one label only; the full locked suite must judge the rest. WebKit and the product are not touched.
+const chrome = { launchOptions: { args: ["--font-render-hinting=none"], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) } };   // PW_CHROME: a machine whose browser is not where Playwright looks
 const env = Object.fromEntries([...(base.webServer as { command: string }).command.matchAll(/(VITE_\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
 export default defineConfig({
   testDir: "./tests/e2e/locked", outputDir: "./test-results/locked", retries: 0, reporter: [["line"]], workers: 2, timeout: 45_000,

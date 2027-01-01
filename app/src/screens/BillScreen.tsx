@@ -55,7 +55,7 @@ function BillRow({ r, onChange }: { r: Row; onChange: (id: string) => void }) {
 }
 
 /** The question at the thumb. The bill stays sharp and in sight above it. */
-function AskPanel({ a, dish, onAnswer, onPickAnother }: { a: Asking; dish?: Dish; onAnswer: Props["onAnswer"]; onPickAnother: Props["onPickAnother"] }) {
+export function AskPanel({ a, dish, onAnswer, onPickAnother }: { a: Asking; dish?: Dish; onAnswer: Props["onAnswer"]; onPickAnother: Props["onPickAnother"] }) {
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, [a.id]);   // a screen reader hears the next question in the same place
   const alt = a.alternative, price = alt && alt.price_paise - alt.discount_paise, off = alt ? Math.round((100 * alt.discount_paise) / Math.max(1, alt.price_paise)) : 0;
@@ -66,7 +66,7 @@ function AskPanel({ a, dish, onAnswer, onPickAnother }: { a: Asking; dish?: Dish
         <div className="o">
           {dish?.image_url && <img src={dish.image_url} alt="" />}
           <div><b>{alt.name} instead</b>{dish?.description && <span className="w">{dish.description}</span>}
-            <span><i className="mono">{formatRupees(price!)}{off > 0 && <> <s>{formatRupees(alt.price_paise)}</s></>}</i>{off > 0 && ` · ${off}% off to say sorry`}</span></div>
+            <span><i className="mono">{`${formatRupees(price!)}${off > 0 ? " " : ""}`}{off > 0 && <s>{formatRupees(alt.price_paise)}</s>}</i>{off > 0 && ` · ${off}% off to say sorry`}</span></div>
         </div>
       ) : <p>{a.gone ? "This address has another kitchen." : "Nothing like it is on the menu today."}</p>}
       <div className="t mono" aria-hidden="true"><span>To pay {formatRupees(a.out_paise)}</span><span>{alt && a.with_paise !== null ? `To pay ${formatRupees(a.with_paise)}` : "You choose"}</span></div>

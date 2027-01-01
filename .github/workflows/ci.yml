@@ -104,7 +104,7 @@ jobs:
         run: npm ci
 
       - name: Every screen against its drawing (on a real build)
-        run: npx playwright test -c playwright.locked.config.ts
+        run: bash ../scripts/screens.sh --check
 
       - name: Upload what differs
         if: failure()

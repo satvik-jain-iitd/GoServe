@@ -145,7 +145,7 @@ Deno.test("fixed code: on the test server it opens any number without the databa
   assertEquals(asked, [[N1, "654321", "u1", "1.2.3.4"]]);
 });
 
-Deno.test("fixed code: on the live server only a listed number, never with live customers, a real sender, or a switch that cannot be read", async () => {
+Deno.test("fixed code: on the live server only a listed number, never with live customers or a switch that cannot be read", async () => {
   const opens = (e: object, live: () => Promise<boolean>, n: string) => withFixedCode(refusing(), () => ({ url: LIVE, code: "123456", numbers: ` ${N1}, 9000000001`, ...e }), live).check(n, "123456", "u1", null).then((r) => r.ok);
   const off = async () => false;
   assertEquals(await opens({}, off, N1), true);
@@ -153,10 +153,22 @@ Deno.test("fixed code: on the live server only a listed number, never with live 
   assertEquals(await opens({ numbers: undefined }, off, N1), false);
   assertEquals(await opens({}, async () => true, N1), false);
   assertEquals(await opens({}, () => Promise.reject(new Error("down")), N1), false);
-  assertEquals(await opens({ sender: "msg91" }, off, N1), false);
+  assertEquals(await opens({ sender: "msg91" }, off, N1), true);   // owner, 1 Jan 2027: our test number and the app shop's keep working beside real texts
+  assertEquals(await opens({ sender: "msg91" }, off, N2), false);
 });
 
-Deno.test("fixed code: issue and sms are untouched, so the send rules hold", async () => {
+Deno.test("fixed code: no text goes to a number the fixed code opens; every other number gets its text", async () => {
+  const texted: string[] = [];
+  const base = deps({ sms: async (phone) => { texted.push(phone); return true; } });
+  const on = (live: boolean) => withFixedCode(base, () => ({ url: LIVE, code: "123456", numbers: N1, sender: "msg91" }), async () => live);
+  assertEquals(await on(false).sms("91" + N1, "482913", "sms"), false);
+  assertEquals(await on(false).sms("91" + N1, "482913", "call"), false);
+  assertEquals(await on(false).sms("91" + N2, "482913", "sms"), true);
+  assertEquals(await on(true).sms("91" + N1, "482913", "sms"), true);   // real customers on: the test way is off, the number is a number like any other
+  assertEquals(texted, ["91" + N2, "91" + N1]);
+});
+
+Deno.test("fixed code: issue is untouched, so the send rules hold", async () => {
   const fixed = withFixedCode(deps({ issue: async () => ({ ok: false, error: "too_many_sends", message: "m" }) }), () => ({ url: TEST, code: "123456" }), async () => false);
   assertEquals((await fixed.issue(N1, "u1", null)).ok, false);
 });

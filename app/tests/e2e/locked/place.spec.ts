@@ -14,7 +14,7 @@ const still = async (page: Page) => { await expect(page.locator(".ui-start, .ui-
 const upTo = (name: string) => ({ above: name.includes("360") ? 640 : 915 });
 
 for (const name of ["v3-007-d", "v3-007-360"]) test(`${name}: order alerts`, async ({ context, page }) => {
-  await first(context, page, name, true); await page.goto("/customer/"); await expect(page.getByRole("heading", { name: "Get order alerts" })).toBeVisible(); await still(page); await locked(page, name, { known: [/photo extra/] });   // the photo lies under its shade in the drawing
+  await first(context, page, name, true); await context.addInitScript(() => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); }); await page.goto("/customer/"); expect(await page.evaluate(() => Notification.permission)).toBe("default"); await expect(page.getByRole("heading", { name: "Get order alerts" })).toBeVisible(); await still(page); await locked(page, name, { known: [/photo extra/] });   // the photo lies under its shade in the drawing. Story 2052: a headless browser says "denied"; this is a phone not asked yet
 });
 for (const name of ["v3-008-d", "v3-008-n", "v3-008-360"]) test(`${name}: where does the food go`, async ({ context, page }) => {
   await first(context, page, name); await page.goto("/customer/"); await expect(page.getByRole("heading", { name: "Where does the food go?" })).toBeVisible(); await still(page); await locked(page, name, { ...upTo(name), known: [RIDER] });

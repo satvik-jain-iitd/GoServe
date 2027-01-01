@@ -90,8 +90,17 @@ def dropped_later(folder="supabase/migrations"):
     return out
 
 
+# The first object of these files was made by an older file too, so it proves nothing. Each is checked by a table only that file makes.
+OWN_MARKER = {
+    "20261225120000_order_ends.sql": "table:order_riders",
+    "20261225130000_money_owed.sql": "table:refunds",
+    "20261225150000_cash_book.sql": "table:money_log",
+    "20261227120000_admin_day.sql": "table:admin_answers",   # its constraint has the name Postgres gives the column check of 20261226110000
+}
+
+
 def load(folder):
-    return [(os.path.basename(f), marker(open(f).read())) for f in sorted(glob.glob(os.path.join(ROOT, folder, "*.sql")))]
+    return [(os.path.basename(f), OWN_MARKER.get(os.path.basename(f)) or marker(open(f).read())) for f in sorted(glob.glob(os.path.join(ROOT, folder, "*.sql")))]
 
 
 def build_plan(ref, name, v1, v2, present):

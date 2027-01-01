@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { phoneAt, setup, toDeliverTo, typePlace } from "../helpers";
 import { signinSetup, type Calls } from "../signin-steps";
 import { NINE, STEPS } from "../screensSteps";
+import { tagLines } from "./only";
 import { locked, measure } from "./locked";
 import { menu12 } from "./menu12";
 import { phoneOf, sizeOf } from "./moment";
@@ -26,12 +27,31 @@ test("ph-c-002-d: the welcome says what is brought, not in how many minutes, and
   near(terms.b[0], 65.6); near(terms.b[1], 808); near(last.b[0] + last.b[2], 346.4); expect(terms.f.slice(0, 3)).toEqual([14, "400", "Anek Latin"]);
   expect(m.text.some((t) => /20 min/.test(t.x))).toBe(false);
 });
+// The reel (story 2052): a slide stands 3200 ms of the test's clock, its caption fades in over 700 ms of real time. Step the clock until the wanted caption has just come up.
+// Both steps are bounded (200 × 200 ms of the test clock) and fail if the old caption stays or the wanted one never comes.
+const showing = (page: Page) => page.evaluate(() => document.querySelector(".ui-reel-cap")?.textContent ?? "");
+async function comesUp(page: Page, line: string) {
+  for (let k = 0; k < 200 && (await showing(page)).includes(line); k++) await page.clock.runFor(200);   // one already up may be half over
+  expect(await showing(page), "the old caption left").not.toContain(line);
+  for (let k = 0; k < 200 && !(await showing(page)).includes(line); k++) await page.clock.runFor(200);
+  expect(await showing(page), "the wanted caption came").toContain(line);
+}
 for (const name of ["v3-r1", "v3-r2", "v3-r3", "v3-r4", "v3-r5"]) test(`${name}: a photo of the kitchen reel`, async ({ context, page }) => {
   await page.clock.install(); await welcome(context, page, name); await page.goto("/customer/"); await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible(); await page.clock.runFor(6_000); await gone(page); await photosHere(page);
   const line = { "v3-r1": "Tadka, the moment you order", "v3-r2": "Rotis, puffed on the flame", "v3-r3": "Rotis, puffed on the flame", "v3-r4": "Dal, poured hot", "v3-r5": "Packed, and on its way" }[name];
   const strength = () => page.getByText(line ?? "").evaluate((e) => { let o = 1; for (let x: Element | null = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; });
-  if (line) await expect.poll(async () => { await page.clock.runFor(200); return await strength(); }, { timeout: 25_000, intervals: [20] }).toBeGreaterThan(0.98);
+  if (line) {
+    await comesUp(page, line);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);   // the slide stays; the fade is CSS and runs on in real time
+    expect(await showing(page), "the wanted caption is still up after the pause").toContain(line);
+    await expect.poll(() => page.locator(".ui-reel-cap").evaluate((e) => e.getAnimations().every((a) => a.playState === "finished")), { timeout: 5_000 }).toBe(true);
+    expect(await strength()).toBeGreaterThan(0.98);
+  }
+  const moment = () => page.evaluate(() => [Date.now(), document.querySelector(".ui-reel > img.on")?.getAttribute("src"), document.querySelector(".ui-reel-cap")?.textContent]);
+  const before = await moment();
+  if (line) expect(before[2], "the wanted caption is the one measured").toContain(line);
   await locked(page, name, { known: [...NEW_WORDS, ...REEL, /Hot at your door/, ...(line ? [] : [/words (missing|extra)/])] });   // the last line lost its minutes with CR-0188
+  expect(await moment(), "the slide and the clock stood still while it was measured").toEqual(before);
 });
 for (const name of ["mm-002f-d", "mm-002f-n"]) test(`${name}: signed out, the bill is kept`, async ({ context, page }) => {
   const net = await setup(context, page); net.state.googleLogin = false; net.state.emailLogin = false; net.state.otpLogin = true; await phoneOf(context, page, name); await context.addInitScript(() => localStorage.setItem("gs-otp-gate", "1"));
@@ -80,6 +100,7 @@ test("v3-m-scroll-d: the menu, scrolled", async ({ context, page }) => {
   await page.locator(".ui-scroll").evaluate((e) => { e.scrollTop = 430; }); await page.waitForTimeout(500); await locked(page, "v3-m-scroll-d", { known: [...PICS, /“Breakfast”/, /icon missing: 28,143/] });   // a sample of the next group; the ends of the list differ by the test's dishes
 });
 const MAP = [/(photo|icon) (extra|missing|moved|colour)/, /“(Ola Maps|© OpenStreetMap contributors|·)”/, /extra: “?(OpenStreetMap|©)/, /GoServe Kitchen/, /18×18|118×24|box extra: \d+,\d+ (197|269)×20/, /(Ola Maps|OpenStreetMap)/];
+const SAMPLE = [...MAP.filter((r) => !/Kitchen|118×24/.test(r.source)), /18×18|box extra: \d+,\d+ (197|269)×20/];   // for the screens that name the tag by its element
 async function map(context: BrowserContext, page: Page, name: string) {
   const net = await setup(context, page, []); await phoneOf(context, page, name);
   net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
@@ -90,7 +111,7 @@ async function map(context: BrowserContext, page: Page, name: string) {
 }
 for (const name of ["mm-009c-d", "mm-009c-n"]) test(`${name}: the place could not be checked`, async ({ context, page }) => {
   await map(context, page, name); await context.route("**/functions/v1/serviceability**", (r) => r.fulfill({ status: 502, headers: { "access-control-allow-origin": "*" }, body: "{}" })); await page.getByRole("button", { name: "Add new address" }).click();
-  await expect(page.getByText("We could not check this place. Try again.")).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(900); await locked(page, name, { known: [...MAP, /“Try again”/, /20,839 372×56|21,840 370×54/] });   // the board drew a small button's letters; the main button is 18 px everywhere (CR-0079)
+  await expect(page.getByText("We could not check this place. Try again.")).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(900); const tag = await tagLines(page, name.endsWith("-n"), 209, 304); await locked(page, name, { known: [...SAMPLE, ...tag.known, /“Try again”/, /20,839 372×56|21,840 370×54/] }); await tag.still();   // the board drew a small button's letters; the main button is 18 px everywhere (CR-0079)
 });
 for (const name of ["v3-010-w-d", "v3-010-w-n"]) test(`${name}: the address is being saved`, async ({ context, page }) => {
   await map(context, page, name); await page.getByRole("button", { name: "Add new address" }).click(); await page.waitForTimeout(1300); await page.getByRole("button", { name: "Confirm & proceed" }).click(); await page.getByLabel("House, street, colony, ward").fill("Gali No 3, Chowk Ke Paas"); await page.getByLabel("Landmark (optional)").fill("Near The Park Gate");
