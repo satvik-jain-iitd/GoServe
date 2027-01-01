@@ -1,4 +1,4 @@
-# Design changes of 1 and 2 Jan 2027 (CR-0192 to CR-0196)
+# Design changes of 1 and 2 Jan 2027 (CR-0192 to CR-0197)
 
 For the coder (Claude Code). These are changes the owner made to the locked design after 24 Dec 2026.
 The drawings in `drawings/` (24 Dec) stay as they were. Where a change below touches a screen, **the pictures in this folder win**.
@@ -13,6 +13,7 @@ https://claude.ai/code/artifact/e25413d0-12cc-4a23-a6c3-9c831e4fbc24
 | CR-0194 | The order on the menu: Delivered, more than one order | **Proposal. NOT approved** | **Do not build.** Wait for the owner |
 | CR-0195 | What is left? Another dish was left (#2072) | **Locked** by the owner, 1 Jan 2027 | Build in the web app (kitchen), then native |
 | CR-0196 | The unpaid online order: not placed until paid (#2077) | **Locked** by the owner, 2 Jan 2027 | Build in the web app (customer), then native |
+| CR-0197 | The thali is a dish in the list, in a first section named Thali | **Locked** by the owner, 2 Jan 2027 | Build in the web app (customer menu), then native |
 
 All pictures were drawn on the real app (`build/locked-design`) with test data, then changed in the page. The new parts are painted; they are not built. Pictures are at 2x.
 
@@ -129,6 +130,45 @@ These older drawings show the rejected look (Order placed + stamp Placed + not p
 `drawings/zp/zp__023p-d|n|s`, `zp__023q-d`, `zp__023r-d|n`, `drawings/aic/zpx__023r-d|n`, `drawings/pay/pay__b-fail.png`, `drawings/zz2/zz__o-fail-d.png`, and any other picture of an online order with `paid_at` empty. In the gate: `app/tests/e2e/locked/order.spec.ts` (tests `zp-023p`, `zp-023q`, `zp-023r`) and their references.
 
 Honest notes: state 5 is the app as it is. In states 1 to 3 the heading, stamp, line and tick are painted on the real screen. State 4 (checking) is painted whole; the app has no such state today. The money-back wording after a cancel is another issue (#2076) and is not part of this.
+
+## CR-0197 · The thali is a dish in the list
+
+Board: `CUSTOMER-013 · final · CR-0197 · The thali is a dish in the list, in a first section named Thali`
+It changes the locked menu (CR-0053, 0073, 0074). Sizes 412 x 915 and 360 x 640.
+
+The owner's words: "The thali is still being treated as an item inside the carousel but it's not the item in the carousel. Thali will be the item inside the list, like chapati or anything else, right? Just the category will be thali."
+
+The change:
+1. The line under the banner (`section.ui-thali-row` in `app/src/screens/MenuScreen.tsx`: name, price, a round +, no photo) **goes**. The banner holds only photos.
+2. The list gets a section **Thali**. Every dish whose category is a thali (`isThali` in `app/src/lib/home.ts`) is a **normal row** in it: the same component as every other dish row (CR-0053). No special row.
+3. **Thali is always the first section**, right under the banner. The other sections keep the order they have today. (The kitchen has no order of sections today: the customer menu is read `order("name")` and a section stands where its first dish falls. Do not build a section order here; it is another card.)
+4. A thali with a count: the + becomes the counter at the same corner, as on every row (`t2-count-*`).
+5. A sold-out thali: the same as any sold-out dish, and it **stays in its section** (`t3-sold-*`). Today a sold-out thali vanishes from the top ("a sold-out thali is not today's thali"); that rule goes with the line.
+6. A kitchen with no thali: no Thali section, nothing else changes (`t4-none-*`, this is the app as it is).
+7. Search, filter and the closed kitchen already show the thali as a normal row. `filterSectionsOf` already puts Thali first; the plain menu can use the same order. Check the closed kitchen: today it puts the thali **after** the other rows (CR-0084); ask the owner before changing that.
+
+Nothing may jump: a thali row is 175 px high with no count, with a count and sold out, like every row. The top bar (152 high), the search and the banner (at y 156) stay where they are.
+
+Honest notes on the pictures: both thalis show the same photo (the test menu has one thali; Non veg thali is painted in) and Non veg thali has no non-veg mark. The app shows each thali's own photo and its own mark. Prices are samples. States 1 to 3 are painted from real rows; state 4 is the app.
+
+Files: `t1-top-d|n|s` (the menu), `t2-count-d|n`, `t3-sold-d|n`, `t4-none-d|n`. `rejected-today/`: the menu as it was.
+
+These 44 older drawings show the rejected line under the banner and must be made again from the built app (found by searching the text of every menu drawing):
+- `drawings/aic/`: `zpx__013f-d`, `zpx__013f-n`, `zpx__013k-d`, `zpx__013k-n`
+- `drawings/bar2/`: `bar__c-d0-menu`, `bar__c-d1-menu`, `bar__c-d2-menu`, `bar__v-night`
+- `drawings/fin/`: `fin__night`, `fin__top-two`
+- `drawings/m22/`: `m22__c-d0-menu`, `m22__c-d1-menu`, `m22__c-d2-menu`, `m22__mf-412-night`, `m22__mf-412-top`, `m22__mf-412-top2`
+- `drawings/m23/`: `m23__f-412-night`, `m23__f-412-top`
+- `drawings/ny/`: `nw__night-yellow`
+- `drawings/story2/`: `story__back-d-3`, `story__back-n-3`
+- `drawings/top/`: `top__a-360`, `top__a-night`, `top__a`, `top__b`, `top__c`
+- `drawings/zmb/`: `zm__013i-d`, `zm__013i-n`
+- `drawings/zp/`: `zp__013f-d`, `zp__013f-n`, `zp__013k-d`, `zp__013k-n`, `zp__n32m-d`, `zp__n32m-n`, `zp__n32t-d`, `zp__n32t-n`
+- `drawings/zt8/`: `zt__m-here-d`, `zt__m-here-n`
+- `drawings/zz2/`: `zz__m-360`, `zz__m-top-d`, `zz__m-top-n`
+- `drawings/zz2x/`: `zz__c-open-d`, `zz__m-360`, `zz__m-top-n`
+
+On the review board the pictures of the menu on these boards are **not redrawn yet**: CR-0053, CR-0073, CR-0074, CR-0084, G-04 (CR-0054), the proposal CR-0194, the guide tiles and the two phones boards.
 
 ## scripts/
 
