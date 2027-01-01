@@ -26,6 +26,15 @@ class AiProd(unittest.TestCase):
             ai_prod.run("B1", apply=True, send=send, say=lambda _: None)
         self.assertEqual(len(sent), 2)
 
+    def test_a_batch_can_start_again_at_the_file_that_failed(self):
+        sent, fs = [], ai_prod.files("B1")
+        ai_prod.run("B1", apply=True, send=sent.append, say=lambda _: None, start=fs[3])
+        self.assertEqual(len(sent), len(fs) - 3)
+
+    def test_a_start_that_is_not_in_the_batch_is_refused(self):
+        with self.assertRaises(ValueError):
+            ai_prod.run("B1", apply=True, send=self.fail, say=lambda _: None, start="docs/x.sql")
+
     def test_an_unknown_batch_is_refused(self):
         with self.assertRaises(KeyError):
             ai_prod.run("docs/x.sql", apply=True, send=self.fail, say=lambda _: None)
