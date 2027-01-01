@@ -183,7 +183,6 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
   const one = listed.length === 1;
   const held = busy && step !== "code";   // CR-0011, CR-0019, CR-0022: the button keeps its words and shows the moving line; what was typed stays readable (CR-0095)
   const heard = !held ? "" : step === "mobile" ? "Sending code" : step === "email" ? "Checking email" : "Signing in";
-  const photo = <FoodPhoto food="roti" />;
   const wrong = !!error && error.error !== "network" && !error.error.endsWith("_unavailable");
 
   if (step === "ways") {
@@ -214,7 +213,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
   if (step === "mobile") {
     const ok = isMobile(phone);
     return (
-      <Ask label="Welcome" title="Where do we reach you?" photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void send(); }}>
+      <Ask label="Welcome" title="Where do we reach you?" busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void send(); }}>
         <div className="ui-field">
           <label htmlFor="otp-phone">Mobile</label>
           <div className="otp-phone otp-box ui-91">
@@ -234,7 +233,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
     const ok = isEmail(email1);
     const short = !ok && !!email1 && shape;
     return (
-      <Ask label="Welcome" title="What is your email?" photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void checkEmail(); else if (email1) setShape(true); }}>
+      <Ask label="Welcome" title="What is your email?" busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void checkEmail(); else if (email1) setShape(true); }}>
         <div className="ui-field">
           <label htmlFor="otp-email">Email</label>
           <div className="otp-phone otp-box">
@@ -253,7 +252,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
   if (step === "password") {
     const ok = password.length >= (has === "new" ? MIN_PW : 1);
     return (
-      <Ask label="Welcome" title={has === "new" ? "Set a password" : "Enter your password"} sub={<>For {email1}<button type="button" className="ui-link" aria-label="Change email" onClick={back}>Change</button></>} photo={photo} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void enter(); }}>
+      <Ask label="Welcome" title={has === "new" ? "Set a password" : "Enter your password"} sub={<>For {email1}<button type="button" className="ui-link" aria-label="Change email" onClick={back}>Change</button></>} busy={held} onBlank={closeKeyboardOnBlank} onSubmit={() => { if (ok) void enter(); }}>
         <input type="email" name="username" autoComplete="username" value={email1} readOnly hidden />   {/* a password manager saves the pair */}
         <div className="ui-field">
           <span className="ui-label-row"><label htmlFor="otp-password">Password</label>{has === "new" && <span>8 characters or more</span>}</span>
@@ -274,7 +273,7 @@ export function OtpSheet({ phone: start, ways, onVerified, note, slides, still, 
   const change = <button type="button" className="ui-link" aria-label="Change number" onClick={back}>Change</button>;
   const bad = error?.error === "wrong_code" || error?.error === "code_expired" || error?.error === "no_code" || error?.error === "too_many_attempts";
   return (
-    <Ask label="Welcome" title="Enter the 6 digit code" photo={photo} busy={checking} onBlank={closeKeyboardOnBlank}
+    <Ask label="Welcome" title="Enter the 6 digit code" busy={checking} onBlank={closeKeyboardOnBlank}
       sub={noSms ? <>Test phase: no SMS is sent to {showPhone(phone)}.<br />Enter the test code.{change}</> : <>Sent to {showPhone(phone)}{change}</>}>
       <div className="otp-boxes">
         {digits.map((d, i) => (

@@ -25,15 +25,20 @@ export function Line({ text, wrong, news }: { text: string | null | undefined; w
   return text ? <p role={news ? "status" : "alert"} className={`ui-ask-line${wrong ? " wrong" : ""}`}>{text}</p> : null;
 }
 
-type Props = { title: string; sub?: ReactNode; photo: ReactNode; children: ReactNode; label?: string; look?: "welcome" | "staff"; busy?: boolean; onSubmit?: () => void; onBlank?: PointerEventHandler };
+type Props = { title: string; sub?: ReactNode; photo?: ReactNode; children: ReactNode; label?: string; look?: "welcome" | "staff"; busy?: boolean; onSubmit?: () => void; onBlank?: PointerEventHandler };
 export function Ask({ title, sub, photo, children, label, look, busy, onSubmit, onBlank }: Props) {
   const fit = useSheetFit();
   const page = (
     <section className="ui-ask-in" aria-label={label} data-busy={busy ? "" : undefined}>
       <div className="ui-ask-top" aria-hidden="true" data-open-top="" />
-      <h1>{title}</h1>
-      <p className="ui-ask-sub">{sub}</p>
-      {photo}
+      {photo ? <>
+        <h1>{title}</h1>
+        <p className="ui-ask-sub">{sub}</p>
+        {photo}
+      </> : <div className="ui-ask-head">   {/* CR-0192: no photo, so the answer stands at one height under the top and nothing moves for the keyboard */}
+        <h1>{title}</h1>
+        <p className="ui-ask-sub">{sub}</p>
+      </div>}
       <div className="ui-ask-answer">{children}</div>
     </section>
   );
