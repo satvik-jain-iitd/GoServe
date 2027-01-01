@@ -27,11 +27,12 @@ export function Reel({ slides = KITCHEN_SLIDES, run = true, cap, from, mark }: {
   const here = useRef<boolean[]>([]);
   const [quiet] = useState(still);
   const moves = run && !quiet && list.length > 1;
+  const count = list.length;   // story 2067: a screen makes a new list on every draw; the clock must not start again with it
   useEffect(() => {   // every 3.2 s the next photo that is here; with none here yet the same photo stays and is asked again
     if (!moves) return;
-    const t = setInterval(() => setShow((v) => { const n = nextSlide(v.at, list.map((_, i) => !!here.current[i])); return n === v.at ? v : { at: n, was: v.at }; }), SLIDE_MS);
+    const t = setInterval(() => setShow((v) => { const n = nextSlide(v.at, Array.from({ length: count }, (_, i) => !!here.current[i])); return n === v.at ? v : { at: n, was: v.at }; }), SLIDE_MS);
     return () => clearInterval(t);
-  }, [moves, list]);
+  }, [moves, count]);
   const s = list[Math.min(at, list.length - 1)];
   return (
     <div className="ui-reel" data-open-photo="" data-moves={moves || undefined} data-turned={was !== null || undefined} aria-hidden={cap ? undefined : true}>
