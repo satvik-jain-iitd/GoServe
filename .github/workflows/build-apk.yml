@@ -76,15 +76,15 @@ jobs:
         run: |
           CODE=$(jq -r .appVersionCode twa-manifest.json)
           chmod +x ./gradlew
-          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" assembleRelease bundleRelease
+          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" assembleCustomerRelease bundleCustomerRelease
 
       - name: Name the files and make the QR
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           sudo apt-get install -y qrencode > /dev/null
-          cp ops/android/customer/app/build/outputs/apk/release/app-release.apk "goserve-${VERSION}.apk"
-          cp ops/android/customer/app/build/outputs/bundle/release/app-release.aab "goserve-${VERSION}.aab"
+          cp ops/android/customer/app/build/outputs/apk/customer/release/app-customer-release.apk "goserve-${VERSION}.apk"
+          cp ops/android/customer/app/build/outputs/bundle/customerRelease/app-customer-release.aab "goserve-${VERSION}.aab"
           qrencode -s 8 -m 2 -o goserve-qr.png "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/goserve-${VERSION}.apk"
           ls -l "goserve-${VERSION}.apk" "goserve-${VERSION}.aab" goserve-qr.png
 
