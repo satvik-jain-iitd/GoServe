@@ -1,4 +1,5 @@
 // Story #691 (boards T2 and T3): the rider's ping becomes a point on the map and the words under it. The words are the boards' words.
+import { distanceM } from "./geo";
 import { clock12 } from "./clock";
 
 export type Point = { lat: number; lng: number; at: string };
@@ -15,9 +16,7 @@ export function agoText(iso: string, now: number): string {
 
 // The same great-circle rule as distance_m in the database (earth radius 6371 km).
 export function metres(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const r = (d: number) => (d * Math.PI) / 180;
-  const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lng2 - lng1) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(a));
+  return distanceM({ lat: lat1, lng: lng1 }, { lat: lat2, lng: lng2 });
 }
 const fmtDistance = (m: number): string => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 export function distanceText(lat1: number, lng1: number, lat2: number, lng2: number): string {

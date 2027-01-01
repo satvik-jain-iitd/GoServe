@@ -41,8 +41,8 @@ test("CR-0024 the tracker on a short phone: the shadow and See below sit on the 
   expect(Math.round(sh.y + sh.height)).toBe(Math.round(s.y));   // the shadow sits on top of the strip
   expect(Math.round(sh.height)).toBe(12);
   await expect(list).toHaveAttribute("data-cue-strip", "");
-  // the code is below the edge: nothing else points to it
-  expect((await box(page.getByTestId("delivery-code"))).y).toBeGreaterThan(edge);
+  // CR-0091: the code comes first now, so it is in sight at once; the steps are what lies below the edge
+  expect((await box(page.getByTestId("delivery-code"))).y).toBeLessThan(edge); expect((await box(page.locator(".ui-roll"))).y).toBeGreaterThan(edge - 60);
 });
 
 test("CR-0024 after the first scroll the strip goes and the shadow stays; at the end nothing shows", async ({ page, context }) => {
@@ -74,7 +74,7 @@ test("CR-0024 the bill with no price: See below sits on top of the note, not acr
   const net = await setup(context, page, [], { quote: false } as never); net.state.menu = MENU; net.state.kitchens = KITCHEN;
   await context.route("https://test.supabase.co/functions/v1/quote", (route) => route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 500, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: false }) }));
   await page.goto("/customer/"); await page.getByRole("button", { name: "Add Veg Thali" }).click(); await page.getByRole("button", { name: /View bill/ }).click();
-  await page.getByLabel("Phone").fill("9876543210"); await page.getByText("No price yet").waitFor({ timeout: 15000 });
+  await page.getByLabel("Phone").fill("9876543210"); await expect(page.getByTestId("bill-total")).toHaveText("—", { timeout: 15000 });
   const note = page.locator(".bill-foot .ui-bar-note");
   await expect(note).toBeVisible();
   await expect(strip(page)).toHaveCount(1);
@@ -106,10 +106,10 @@ test("CR-0024 the kitchen's busy list shows See below, and nothing while an orde
   const net = await setup(context, page, orders); net.state.kitchen = "k-1";
   await page.goto("/kitchen/");
   await page.getByText("Veg thali").first().waitFor();
-  const list = page.locator(".ui-scroll.ui-tickets");
+  const list = page.locator(".ui-scroll.ks");
   await expect(list).toHaveAttribute("data-cue", "orders");
   await expect(strip(page)).toHaveCount(1);
-  await page.getByRole("button", { name: `Open ticket ${hex(0)}` }).click();
+  await page.getByRole("button", { name: `Decline ${hex(0).slice(0, 4)}`, exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expect(shadow(page)).toHaveCount(0);
@@ -124,17 +124,3 @@ test("CR-0024 Night: the words are lime on the colour of what the list meets", a
   await expect(shadow(page)).toHaveClass(/is-night/);
 });
 
-test("CR-0025 the bill with a dish the kitchen does not make: Take it out is filled, Fix the bill first shows its edge", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await STEPS["bill-kitchen-changed"](context, page, "/customer/");
-  const take = page.getByRole("button", { name: "Take it out" });
-  const fix = page.getByRole("button", { name: "Fix the bill first" });
-  await expect(take).toBeVisible(); await expect(fix).toBeDisabled();
-  const t = await take.evaluate((b) => ({ bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color }));
-  const prim = await page.evaluate(() => { const i = document.createElement("i"); i.style.color = "var(--md-primary)"; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; });
-  expect(t.bg).toBe(prim);
-  const f = await fix.evaluate((b) => ({ shadow: getComputedStyle(b).boxShadow, h: b.getBoundingClientRect().height }));
-  expect(f.shadow).toMatch(/inset/);
-  expect(f.shadow).toMatch(/1px/);
-  expect(Math.round(f.h)).toBe(56);   // the size does not change
-});

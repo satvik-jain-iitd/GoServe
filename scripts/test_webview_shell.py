@@ -4,7 +4,7 @@
 import os, re, unittest
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ops", "android", "customer", "app", "src", "main")
-ACT = os.path.join(SRC, "java", "in", "goserve", "customer", "LauncherActivity.java")
+ACT = os.path.join(SRC, "java", "in", "goserve", "customer", "LauncherActivity.kt")   # Kotlin since 26 Dec 2026; the rules are the same, the spelling is Kotlin's
 
 
 class WebViewShell(unittest.TestCase):
@@ -12,19 +12,19 @@ class WebViewShell(unittest.TestCase):
         self.text = open(ACT).read()
 
     def test_it_is_a_webview_not_a_chrome_hand_off(self):
-        self.assertIn("new WebView(", self.text)
+        self.assertIn("WebView(this)", self.text)
         self.assertNotIn("androidbrowserhelper", self.text)
 
     def test_the_webview_is_locked_down(self):
-        for line in ("setAllowFileAccess(false)", "setAllowContentAccess(false)", "MIXED_CONTENT_NEVER_ALLOW", "setJavaScriptEnabled(true)", "setDomStorageEnabled(true)"):
+        for line in ("allowFileAccess = false", "allowContentAccess = false", "MIXED_CONTENT_NEVER_ALLOW", "javaScriptEnabled = true", "domStorageEnabled = true"):
             self.assertIn(line, self.text)
         for path, _, files in os.walk(os.path.join(SRC, "java")):
             for f in files:
                 self.assertNotIn("addJavascriptInterface", open(os.path.join(path, f)).read(), f)
 
     def test_the_look_does_not_move(self):
-        self.assertIn("setTextZoom(100)", self.text)
-        self.assertRegex(self.text, r"setAlgorithmicDarkeningAllowed\(.*false\)|FORCE_DARK_OFF")
+        self.assertIn("textZoom = 100", self.text)
+        self.assertRegex(self.text, r"isAlgorithmicDarkeningAllowed = false|FORCE_DARK_OFF")
 
     def test_the_page_knows_it_is_in_the_app(self):
         self.assertRegex(self.text, r'GoServeApp/')
@@ -69,7 +69,7 @@ class WebViewShell(unittest.TestCase):
         theme = open(os.path.join(SRC, "res", "values", "shell_theme.xml")).read()
         self.assertIn("@drawable/shell_wait", theme)
         self.assertIn("shell_wait_mark", open(os.path.join(SRC, "res", "drawable", "shell_wait.xml")).read())
-        self.assertIn("setBackgroundColor(android.graphics.Color.TRANSPARENT)", self.text)
+        self.assertIn("setBackgroundColor(Color.TRANSPARENT)", self.text)
 
 
 if __name__ == "__main__":

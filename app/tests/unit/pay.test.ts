@@ -1,40 +1,86 @@
-// Story #552: the payment seam and the dev helper. The screens are tested in tests/e2e/pay.spec.ts.
+// CR-0075, CR-0076: opening a payment, and the run around it. The payment company is stood in for here; whether money came is only ever our server's word.
 import { describe, expect, it } from "vitest";
-import { devHelperOn, openGateway, placeholderLeft, signWebhook } from "../../src/lib/payGateway";
-import { PAY_METHODS, PAY_WINDOW_S } from "../../src/lib/payments";
+import { openGateway, type Created, type Io, type Went } from "../../src/lib/payGateway";
+import { NOT_OPENED, PayRun, type PayDeps } from "../../src/lib/payRun";
+import type { Way } from "../../src/lib/payWays";
 
-describe("the payment seam", () => {
-  it("the placeholder sheet opens nothing and says so", async () => {
-    expect(await openGateway({ provider: "fake", provider_order_id: "o1", amount_paise: 100 }, {})).toBe("placeholder");
+const made: Created = { provider: "razorpay", key: "rzp_test_1", provider_order_id: "order_1", amount_paise: 34500 }, who = { phone: "9876500001", name: "Asha" };
+type Call = [file: string, what: string, a?: unknown, b?: unknown];
+// what: how their app road ends ("payment.success", "payment.error", "hidden", "silent", "throws"); page: how their page ends
+const io = (o: { android?: boolean; shell?: boolean; app?: string; page?: "paid" | "closed"; broken?: string[] } = {}) => {
+  const calls: Call[] = []; let hide = () => undefined as void, late = () => undefined as void;
+  const made = (file: string) => class { on: Record<string, () => void> = {}; o: any; constructor(opt: object) { this.o = opt; calls.push([file, "new", opt]); (this as any).on = (e: string, f: () => void) => { this.h[e] = f; }; }
+    h: Record<string, () => void> = {};
+    createPayment(data: object, how: object) { calls.push([file, "createPayment", data, how]); if (o.app === "throws") throw new Error("x"); queueMicrotask(() => (o.app === "hidden" ? hide() : o.app === "silent" ? late() : this.h[o.app ?? "payment.success"]())); }
+    open() { calls.push([file, "open"]); queueMicrotask(() => (o.page === "closed" ? this.o.modal.ondismiss() : this.o.handler())); } };
+  const it: Io = { android: o.android ?? true, shell: o.shell ?? false, load: async (f) => { calls.push([f, "load"]); if (o.broken?.includes(f)) throw new Error("no network"); return made(f) as never; }, hidden: (f) => { hide = f; return () => undefined; }, wait: (_ms, f) => { late = f; return () => undefined; } };
+  return { it, calls, files: () => calls.filter((c) => c[1] === "load").map((c) => c[0]) };
+};
+const go = (way: Way, o?: Parameters<typeof io>[0]) => { const x = io(o); return openGateway(made, way, who, x.it).then((went) => ({ went, ...x })); };
+
+describe("opening a payment", () => {
+  it("a UPI app on an Android phone opens at once, by its own name; any other app is the phone's to offer", async () => {
+    for (const [way, app] of [["phonepe", "phonepe"], ["google_pay", "google_pay"], ["paytm", "paytm"], ["upi", "any"]] as const) {
+      const r = await go(way, { app: "hidden" });
+      expect([r.went, r.files()]).toEqual(["left", ["razorpay.js"]]);
+      expect(r.calls.find((c) => c[1] === "createPayment")!.slice(2)).toEqual([{ amount: 34500, currency: "INR", order_id: "order_1", contact: "+919876500001", method: "upi" }, { app }]);
+    }
   });
-  it("with the provider switched on, an unbuilt sheet is an error, not a silent wait", async () => {
-    expect(placeholderLeft({ VITE_PAYMENTS_PROVIDER: "razorpay" })).toBe(true);
-    await expect(openGateway({ provider: "razorpay", provider_order_id: "o1", amount_paise: 100 }, { VITE_PAYMENTS_PROVIDER: "razorpay" })).rejects.toThrow("owner click pending");
+  it("an app that does not open, says no, or whose script does not come: their page with UPI on it, never a dead button", async () => {
+    for (const o of [{ app: "silent" }, { app: "payment.error" }, { app: "throws" }, { broken: ["razorpay.js"] }]) {
+      const r = await go("phonepe", o);
+      expect([r.went, r.files()]).toEqual(["paid", ["razorpay.js", "checkout.js"]]);
+    }
   });
-  it("seam: the env this run was started with must not hold the placeholder with the provider on", () => {
-    expect(placeholderLeft(import.meta.env), "VITE_PAYMENTS_PROVIDER=razorpay needs the sheet in src/lib/payGateway.ts (owner click)").toBe(false);
+  it("on an iPhone or a computer, and for card, wallet and netbanking, their page opens with only that way on it", async () => {
+    for (const [way, method, android] of [["phonepe", "upi", false], ["card", "card", true], ["wallet", "wallet", true], ["netbanking", "netbanking", false]] as const) {
+      const r = await go(way, { android, page: "closed" }), o = r.calls.find((c) => c[1] === "new")![2] as any;
+      expect([r.went, r.files()]).toEqual(["closed", ["checkout.js"]]);
+      expect([o.key, o.order_id, o.amount, o.prefill, o.config.display.blocks.way.instruments, o.config.display.preferences, "webview_intent" in o]).toEqual(["rzp_test_1", "order_1", 34500, { contact: "+919876500001", name: "Asha", method }, [{ method }], { show_default_blocks: false }, false]);
+    }
+  });
+  it("in our Play app their page is told that it stands in an app", async () => {
+    expect(((await go("card", { shell: true })).calls.find((c) => c[1] === "new")![2] as any).webview_intent).toBe(true);
+  });
+  it("no payment company (the test project) opens nothing and loads nothing; a missing key or a page that does not load is an error", async () => {
+    const x = io();
+    expect([await openGateway({ ...made, provider: "fake", key: undefined }, "phonepe", who, x.it), x.calls]).toEqual(["none", []]);
+    await expect(openGateway({ ...made, key: undefined }, "card", who, x.it)).rejects.toThrow("no public key");
+    await expect(go("card", { broken: ["checkout.js"] })).rejects.toThrow("no network");
   });
 });
 
-describe("the dev helper", () => {
-  it("is absent unless VITE_PAYMENTS_PLACEHOLDER=1 and a dev secret is set", () => {
-    expect(devHelperOn({})).toBe(false);
-    expect(devHelperOn({ VITE_PAYMENTS_PLACEHOLDER: "1" })).toBe(false);
-    expect(devHelperOn({ VITE_PAYMENTS_DEV_SECRET: "s" })).toBe(false);
-    expect(devHelperOn({ VITE_PAYMENTS_PLACEHOLDER: "0", VITE_PAYMENTS_DEV_SECRET: "s" })).toBe(false);
-    expect(devHelperOn({ VITE_PAYMENTS_PLACEHOLDER: "1", VITE_PAYMENTS_DEV_SECRET: "s" })).toBe(true);
-  });
-  it("signs the way the webhook checks: hex HMAC-SHA256 over provider_order_id|provider_payment_id", async () => {
-    const sig = await signWebhook("secret", "order_1", "pay_1");
-    expect(sig).toMatch(/^[0-9a-f]{64}$/);
-    expect(sig).toBe("52115a0d3400de9e86aade1f1b6eba9e8974604f4e267a9e9a16633a4c8dd2cb");   // the same value node's crypto gives
-    expect(await signWebhook("secret", "order_1", "pay_2")).not.toBe(sig);
-  });
-});
+const run = (o: { create?: object; went?: Went | Error; checks?: (boolean | null)[] } = {}) => {
+  const said: string[] = [], waits: number[] = [], checks = [...(o.checks ?? [])]; let hold: (() => void) | null = null;
+  const d: PayDeps = {
+    create: async () => (o.create ?? { ok: true, ...made }) as never, open: async () => { if (o.went instanceof Error) throw o.went; return o.went ?? "left"; },
+    check: async () => checks.shift() ?? false, say: (s, e) => void said.push(e ? `${s}: ${e}` : s), paid: () => void said.push("PAID"), wait: async (ms) => { waits.push(ms); if (hold) await new Promise<void>((r) => { hold = r; }); },
+  };
+  return { r: new PayRun("o1", d), said, waits };
+};
 
-describe("the choices", () => {
-  it("are cash first, then UPI, then Card, and the window matches the database expiry of 15 minutes", () => {
-    expect(PAY_METHODS.map((m) => m.id)).toEqual(["cod", "upi", "card"]);
-    expect(PAY_WINDOW_S).toBe(900);
+describe("the run", () => {
+  it("the customer leaves for the app: Open the app; back with the money: paid", async () => {
+    const x = run({ checks: [false, null, true] });
+    await x.r.pay(); expect(x.said).toEqual(["starting", "waiting"]);
+    await x.r.back(); expect([x.said, x.waits]).toEqual([["starting", "waiting", "PAID"], [2000, 4000]]);
+  });
+  it("back without paying: the button stays Open the app, nobody is told it failed", async () => {
+    const x = run(); await x.r.pay(); await x.r.back(); expect(x.said).toEqual(["starting", "waiting"]);
+  });
+  it("their page was closed: one look at the books, then Try again", async () => {
+    const no = run({ went: "closed" }), yes = run({ went: "closed", checks: [true] });
+    await no.r.pay(); await yes.r.pay(); expect([no.said, yes.said]).toEqual([["starting", "waiting", "failed"], ["starting", "waiting", "PAID"]]);
+  });
+  it("their page says paid and our server has not heard yet: it is never called a failure", async () => {
+    const x = run({ went: "paid" }); await x.r.pay(); expect([x.said, x.waits]).toEqual([["starting", "waiting", "waiting"], [2000, 4000, 8000]]);
+  });
+  it("nothing could be opened, the server refused, or it was paid already", async () => {
+    const shut = run({ went: new Error("x") }), no = run({ create: { ok: false, error: "network", message: "Could not start the payment. Try again." } }), done = run({ create: { ok: false, error: "already_paid", message: "x" } });
+    await shut.r.pay(); await no.r.pay("failed"); await done.r.pay();
+    expect([shut.said, no.said, done.said]).toEqual([["starting", `failed: ${NOT_OPENED}`], ["starting", "failed: Could not start the payment. Try again."], ["starting", "PAID"]]);
+  });
+  it("another order or another way was taken in the meantime: the old run says nothing more", async () => {
+    const x = run({ went: "closed" }), p = x.r.pay(); x.r.stop(); await p; expect(x.said).toEqual(["starting"]);
   });
 });

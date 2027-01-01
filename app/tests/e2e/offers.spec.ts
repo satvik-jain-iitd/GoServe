@@ -67,21 +67,22 @@ test("S2 Apply on another offer asks the quote with that code and moves the mark
 test("S3 a typed code that is not valid shows the server's line, keeps the text and keeps the bill (C2)", async ({ page, context }) => {
   await withQuote(context, page, best);
   await toBill(page);
-  const field = page.getByLabel("Have a code?");
+  await page.getByRole("button", { name: "Add a code" }).click();
+  const field = page.getByRole("textbox", { name: "Code" });
   await field.fill("save99");
-  await page.getByRole("button", { name: "Apply code" }).click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "SAVE99 is not a valid code." })).toBeVisible();
   await expect(field).toHaveValue("SAVE99");
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByTestId("bill-total")).toHaveText("₹310");
 });
 
-test("S4 the quote is down: the Bill says No price yet with Try again (story 1766), no Offers block", async ({ page, context }) => {
+test("S4 the quote is down: the Bill names no price and offers Try again (story 1766), no Offers block", async ({ page, context }) => {
   await withQuote(context, page, () => ({ status: 502, body: { ok: false, error: "quote_unavailable" } }));
   await toBill(page);
   await expect(page.getByText("To pay", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Offers" })).toHaveCount(0);
-  await expect(page.getByTestId("bill-total")).toHaveText("No price yet");
+  await expect(page.getByTestId("bill-total")).toHaveText("—");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 

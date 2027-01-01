@@ -1,15 +1,16 @@
+import { distanceM } from "./geo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderBill } from "./orders";
 // What the kitchen sees: the orders of this session, newest first, and the one button each order can have (story #49).
 // The rider's steps (out for delivery, delivered) belong to story #50, so after Ready the kitchen has no button.
 export type OrderLine = { menu_item_id: string; name: string; qty: number; price_paise: number; extras_paise?: number };
 export type Order = {
-  id: string; session_id: string; status: string; address: string; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
+  id: string; session_id: string; status: string; address?: string | null; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
   payment_method?: string | null; paid_at?: string | null;   // story #552: online orders wait for the payment
   customer_name?: string | null; customer_phone?: string | null;
   kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
   money_due_reason?: string | null; money_due_note?: string | null;   // story #1319
-  drop_lat?: number | null; drop_lng?: number | null;   // story #1182: the customer's exact pin, when the order has one
+  drop_lat?: number | null; drop_lng?: number | null; landmark?: string | null;   // story #1182: the customer's exact pin, when the order has one
 };
 
 export const shortId = (id: string): string => id.slice(0, 8);   // the order number the customer and the kitchen both say
@@ -57,7 +58,9 @@ export const kitchenOrders = (orders: Order[]): Order[] => orders.filter((o) => 
 // Story H11 (#194): the Ink boards split the kitchen's work into New (placed), Cooking (accepted, preparing) and Ready (waiting for the rider).
 // Oldest first: the kitchen cooks in the order the tickets came.
 const oldestFirst = (a: Order, b: Order) => a.created_at.localeCompare(b.created_at);
-export const newTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "placed").sort(oldestFirst);
+// 24 Dec: an online order that is not paid yet is not the kitchen's: the server refuses Accept (awaiting_payment), so it neither shows nor rings. It comes the moment it is paid. Same rule as kitchen_can_accept in the database.
+export const canAccept = (o: Order): boolean => o.status === "placed" && (o.payment_method !== "online" || !!o.paid_at);
+export const newTickets = (orders: Order[]): Order[] => orders.filter(canAccept).sort(oldestFirst);
 export const cookingTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "accepted" || o.status === "preparing").sort(oldestFirst);
 export const readyTickets = (orders: Order[]): Order[] => orders.filter((o) => o.status === "ready").sort(oldestFirst);
 /** Story 230: a ticket the cook had on Cooking that turned cancelled stays a minute, stamped Cancelled, so the cook knows. `seen` = ids that were on Cooking.
@@ -99,15 +102,17 @@ export const hhmmOf = (t: string | null | undefined): string | null => (t ? t.sl
 export const mergeOrder = (orders: Order[], incoming: Order): Order[] => {
   const old = orders.find((o) => o.id === incoming.id);
   if (old && Date.parse(old.updated_at) > Date.parse(incoming.updated_at)) return orders;
-  const next = old?.paid_by && !incoming.paid_by ? { ...incoming, paid_by: old.paid_by } : incoming;
+  // The live line does not carry the person (people.ts): what is known of him stays.
+  const who = old && incoming.address === undefined ? { address: old.address, customer_name: old.customer_name, customer_phone: old.customer_phone, drop_lat: old.drop_lat, drop_lng: old.drop_lng, money_due_note: old.money_due_note } : {};
+  const next = { ...incoming, ...who, ...(old?.paid_by && !incoming.paid_by ? { paid_by: old.paid_by } : {}) };
   return [...orders.filter((o) => o.id !== incoming.id), next].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 };
 
 // ---- Story #50: the rider's buttons and the customer's progress list ----
-export type RiderAction = { kind: "status"; to: string; label: string } | { kind: "event"; event: "order.arriving"; label: string } | { kind: "refused"; label: string };
+export type RiderAction = { kind: "status"; to: string; label: string } | { kind: "event"; event: "order.arriving"; label: string };
 export const riderActions = (status: string): RiderAction[] => {
   if (status === "ready") return [{ kind: "status", to: "out_for_delivery", label: "Pick up" }];
-  if (status === "out_for_delivery") return [{ kind: "event", event: "order.arriving", label: "Arriving" }, { kind: "status", to: "delivered", label: "Delivered" }, { kind: "refused", label: "Not delivered" }];
+  if (status === "out_for_delivery") return [{ kind: "event", event: "order.arriving", label: "Arriving" }, { kind: "status", to: "delivered", label: "Delivered" }];
   return [];
 };
 // Item 2: an order older than this is stuck (the rider never reached it): it goes after the fresh ones, so it cannot hide a new job.
@@ -124,7 +129,8 @@ export const trackerSteps = (status: string): { status: string; label: string; s
 };
 
 // Story #229: the evening hand-over. The kitchen confirms a rider's cash; the rows are stamped cash_handed_at and leave "in hand" on both screens.
-export const isCash = (o: Done): boolean => !o.paid_by || o.paid_by === "cash";
+// Only what was written down as cash is cash. An empty paid_by is an order whose money nobody has written down (not collected, or the customer said yes first): it is not in the rider's pocket.
+export const isCash = (o: Done): boolean => o.paid_by === "cash";
 export const cashInHand = (today: Done[]): number => today.filter((o) => isCash(o) && !o.cash_handed_at).reduce((n, o) => n + o.total_paise, 0);
 export const handedOver = (today: Done[]): number => today.filter((o) => isCash(o) && !!o.cash_handed_at).reduce((n, o) => n + o.total_paise, 0);
 /** One line per rider with cash: what they hold from today, what they handed over today, and older cash never handed over (the rpc stamps that too, so the row must show it). */
@@ -133,16 +139,10 @@ export const cashByRider = <T extends Done>(today: T[], all: T[]): { rider_id: s
   return [...new Set([...today, ...held].filter((o) => o.rider_id && isCash(o)).map((o) => o.rider_id as string))]
     .map((rider_id) => { const own = today.filter((o) => o.rider_id === rider_id); return { rider_id, inHand: cashInHand(own), handed: handedOver(own), older: cashInHand(held.filter((o) => o.rider_id === rider_id && !today.includes(o))) }; });
 };
-export const confirmHandover = async (c: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> }, riderId: string): Promise<string | null> =>
-  (await c.rpc("kitchen_handover", { p_rider: riderId })).error?.message ?? null;
 
 // Story #231: how far the rider is, from their last location. Null when the location is older than ten minutes or either point is unknown.
 type Point = { lat: number | null; lng: number | null };
-const kmBetween = (a: Point, b: Point): number => {   // haversine
-  const r = Math.PI / 180, dLat = (b.lat! - a.lat!) * r, dLng = (b.lng! - a.lng!) * r;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat! * r) * Math.cos(b.lat! * r) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-};
+const kmBetween = (a: Point, b: Point): number => distanceM({ lat: a.lat!, lng: a.lng! }, { lat: b.lat!, lng: b.lng! }) / 1000;
 export const minutesAway = (rider: Point & { updated_at: string }, kitchen: Point, now = new Date(), speedKmh = 18, freshMs = 10 * 60_000): number | null => {
   if (rider.lat == null || rider.lng == null || kitchen.lat == null || kitchen.lng == null) return null;
   if (now.getTime() - Date.parse(rider.updated_at) > freshMs) return null;

@@ -80,7 +80,7 @@ class PaymentStateConsistent(unittest.TestCase):
         again = f"do $$ begin perform rider_refused('{O1}'); exception when others then insert into res (r) values (jsonb_build_object('error', sqlerrm)); end $$"
         one = run(ONLINE, INS % "paid", to("out_for_delivery"), refuse())
         two = run(ONLINE, INS % "paid", to("out_for_delivery"), refuse(), again)
-        self.assertEqual(two["rs"][-1], {"error": "order_not_found"}, two)
+        self.assertNotIn("error", str(two["rs"]), two)   # 24 Dec 2026: the second tap after a lost answer is a yes, and writes nothing
         self.assertEqual((two["pay"], two["n_ev"]), ("refund_due", one["n_ev"]), (one, two))
 
     def test_confirmed_paid_online_stays_paid_and_delivered(self):

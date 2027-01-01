@@ -71,8 +71,8 @@ class KitchenHandover(unittest.TestCase):
     def test_right_code_moves_it_once_and_names_the_kitchen(self):
         r = run(ON, READY, hand(KIT_U, CODE), hand(KIT_U, CODE))
         self.assertEqual(r["rs"][0]["ok"], True, r)
-        self.assertEqual((r["status"], r["actors"]), ("out_for_delivery", ["kitchen"]), r)
-        self.assertEqual(r["rs"][1]["ok"], False, r)
+        self.assertEqual((r["status"], r["actors"]), ("out_for_delivery", ["kitchen"]), r)   # one step written, though the code came twice
+        self.assertEqual(r["rs"][1]["ok"], True, r)   # 24 Dec 2026: the same code after a lost answer is a yes
 
     def test_missing_and_wrong_codes_are_refused_and_counted(self):
         r = run(ON, READY, hand(KIT_U, None), hand(KIT_U, ""), hand(KIT_U, WRONG))

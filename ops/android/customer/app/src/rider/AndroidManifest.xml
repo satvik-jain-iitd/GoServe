@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 26 Dec 2026: what the rider app has more than the customer's: the bell that rings with the app closed, over the lock screen. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <application>
+        <service android:name=".RingService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".NoticeActionReceiver" android:exported="false"/>
+        <service android:name=".RiderPlaceService" android:exported="false" android:foregroundServiceType="location"/>
+    </application>
+</manifest>

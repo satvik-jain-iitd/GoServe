@@ -15,7 +15,7 @@ test("S1 in airplane mode Autopilot plays the whole order story from local data,
   await expect(page.getByText("Offline demo")).toBeVisible();
   await expect(page.getByRole("heading", { name: /^(Order placed|Your order)$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible({ timeout: 8000 });
-  await expect(page.locator(".ui-bottom").getByRole("link", { name: "Share feedback" })).toBeVisible();   // the end slip: its one button is Share feedback (story 1658; before: Back to menu, story 1676; the thank-you line left in story 1324)
+  await expect(page.locator(".ui-bottom").getByRole("button", { name: "Share feedback" })).toBeVisible();   // the end slip: its one button is Share feedback (story 1658; before: Back to menu, story 1676; the thank-you line left in story 1324)
   expect(net.calls.status).toHaveLength(0);   // nothing was sent
   expect(net.calls.decide).toHaveLength(0);
   expect(net.calls.orderReads).toHaveLength(readsBefore);   // the live list was not read either
@@ -31,7 +31,7 @@ test("S1 the other screens follow the same local story: kitchen card, rider list
   await page.clock.pauseAt(new Date(T0.getTime() + 60_000));   // from here the test moves the page clock one step at a time
   await page.getByRole("button", { name: "Autopilot" }).click();
   await page.getByRole("button", { name: "Kitchen" }).click();
-  const ticket = page.getByText(/No\. [0-9a-f]{8}/);
+  const ticket = page.getByText(/No\. [0-9a-f]{4}/);
   await expect.poll(async () => (await ticket.isVisible()) || (await page.clock.runFor(STEP_MS), false), { intervals: [100] }).toBe(true);   // one autopilot step at a time until the kitchen has the order
   await expect(ticket).toBeVisible();   // H11: the ticket number
   await page.clock.resume();   // the rest of the story at its own pace, as before

@@ -94,7 +94,7 @@ test("TC 20.5 20 of one dish: More stops at 20, and a clear cap in our words sho
     await expect(qty).toHaveText(String(n));   // each step waits for the counter, no sleeps
   }
   await expect(more).toBeDisabled();
-  await expect(page.getByRole("button", { name: "View bill (20) · ₹6400" })).toBeVisible();   // 20 x Rs 320: the bar counts 20 too
+  await expect(page.getByRole("button", { name: "View bill (20) · ₹6,400" })).toBeVisible();   // 20 x Rs 320: the bar counts 20 too
   // Expected: a visible line that names the limit of 20 in our words. The app shows no such line today (#1207).
   test.fail(true, "#1207: at 20 the + is disabled with no words; the app shows no cap message");
   await expect(page.getByText(/\b20\b/).filter({ hasText: /at most|limit|maximum|up to|max/i })).toBeVisible();

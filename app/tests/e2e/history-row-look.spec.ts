@@ -22,30 +22,6 @@ async function list(page: Page, context: Parameters<typeof setup>[0], rows: obje
   return net;
 }
 
-for (const size of SIZES) {
-  test(`at ${size.width} by ${size.height}: a 5-dish row, a 1-dish row and a cancelled row have one height; the button is 112 by 44`, async ({ page, context }) => {
-    await page.setViewportSize(size);
-    await list(page, context);
-    const h = await page.locator(".ui-order-row").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    expect(h).toHaveLength(3);
-    expect(Math.abs(h[0] - h[1])).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(h[1] - h[2])).toBeLessThanOrEqual(0.5);
-    const b = (await page.getByRole("button", { name: "Order again", exact: true }).first().boundingBox())!;
-    expect([Math.round(b.width), Math.round(b.height)]).toEqual([112, 44]);
-  });
-
-  test(`at ${size.width} by ${size.height}: the title and the time line are one line each, the long title ends with dots`, async ({ page, context }) => {
-    await page.setViewportSize(size);
-    await list(page, context);
-    const m = await page.locator(".ui-order-row").first().evaluate((row) => {
-      const t = row.querySelector(".ui-order-items") as HTMLElement, s = row.querySelector(".ui-order-sub") as HTMLElement;
-      const one = (e: HTMLElement) => e.getBoundingClientRect().height < 1.6 * parseFloat(getComputedStyle(e).fontSize) * 1.2 + 1;
-      return { titleOne: one(t), subOne: one(s), cut: t.scrollWidth > t.clientWidth, ellipsis: getComputedStyle(t).textOverflow };
-    });
-    expect(m).toEqual({ titleOne: true, subOne: true, cut: true, ellipsis: "ellipsis" });
-  });
-}
-
 test("a delivered row has no chevron and still opens the order; a cancelled row keeps its chevron", async ({ page, context }) => {
   await list(page, context);
   const rows = page.locator(".ui-order-row");

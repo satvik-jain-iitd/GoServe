@@ -61,7 +61,7 @@ test("S6 Back on the bill shows the menu, with the cart as it was", async ({ pag
   await expect(page.locator(".ui-sticky .ui-btn")).toBeVisible();
   await page.goBack();
   await onMenu(page);
-  await expect(page.getByRole("button", { name: /View bill/ })).toContainText("1 item");
+  await expect(page.getByRole("button", { name: /^1 item, .*View bill/ })).toBeVisible();
 });
 
 test("S7 Back on the tracker shows the screen under it (the menu)", async ({ page, context }) => {

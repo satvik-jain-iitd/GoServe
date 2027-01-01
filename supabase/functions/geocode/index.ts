@@ -2,6 +2,7 @@
 // The key never reaches a browser: this function holds the OAuth client credentials (secrets OLA_MAPS_CLIENT_ID and OLA_MAPS_CLIENT_SECRET) and asks Ola for one place at the moment of need.
 // Ola's terms (clauses 6.a.X, XIV, XVI, XV): an answer is shown to the customer and kept only on that customer's own order or address. It is never stored in a table of ours, never cached by place, never sent to a model.
 // The data sources are injected so the tests need no network.
+import { serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { olaToken } from "../_shared/ola.ts";
@@ -77,14 +78,14 @@ export const makeOla = (o: { id: string; secret: string; fetchFn?: typeof fetch;
 };
 
 const url = () => Deno.env.get("SUPABASE_URL")!;
-const service = () => { const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; return { apikey: k, authorization: `Bearer ${k}`, "content-type": "application/json" }; };
+const service = () => { const k = serverKey(); return keyHeaders(k); };
 const FREE_CALLS = 100_000;   // Ola's free calls per month for this API (pricing page, 8 Nov 2026)
 let ola: ReturnType<typeof makeOla> | undefined;
 const live: Deps = {
   session: async (req) => {
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
     if (!token) return null;
-    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, authorization: `Bearer ${token}` } });
+    const res = await fetch(`${url()}/auth/v1/user`, { headers: { apikey: publicKey(), authorization: `Bearer ${token}` } });
     return res.ok ? ((await res.json()).id ?? null) : null;
   },
   provider: async () => {

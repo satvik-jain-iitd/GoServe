@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { setup } from "./helpers";
 
-for (const app of ["kitchen", "rider", "ops", "admin"]) {
+for (const app of ["kitchen", "rider", "admin"]) {   // the open /ops/ page went with CR-0153; an address that is no page of ours opens the customer app (CR-0151)
   test(`S2 /${app}/ reads no menu_items`, async ({ page, context }) => {
     const net = await setup(context, page);
     net.state.admin = true;

@@ -32,12 +32,17 @@ class Workflow(unittest.TestCase):
         self.assertRegex(self.t, r"rm -f .*\.jks")
         self.assertRegex(self.t, r"permissions:\s*\n\s*contents:\s*write")
 
+    # The shell has four flavors (customer, kitchen, rider, admin): a release is the customer app only, and its files carry the flavor name.
+    def test_only_the_customer_flavor_is_built_and_its_own_files_are_taken(self):
+        self.assertIn("app/build/outputs/apk/customer/release/app-customer-release.apk", self.t)
+        self.assertNotRegex(self.t, r"\b(assemble|bundle)(Release|Kitchen|Rider|Admin)")
+
     # Story 1846 (30 Nov 2026): the project in ops/android/customer is committed and carries our own code (the FCM bridge, the notification card, LauncherActivity).
     # "bubblewrap update" regenerates the project from twa-manifest.json and can overwrite it, so the release is built with gradlew on the committed project.
     def test_the_release_is_built_with_gradlew_on_the_committed_project_never_bubblewrap(self):
         self.assertNotRegex(self.t, r"(?i)bubblewrap\s+(update|build|init)")
         self.assertNotIn("@bubblewrap/cli", self.t)
-        self.assertRegex(self.t, r"\./gradlew [^\n]*assembleRelease[^\n]*bundleRelease")
+        self.assertRegex(self.t, r"\./gradlew [^\n]*assembleCustomerRelease[^\n]*bundleCustomerRelease")
         self.assertIn("working-directory: ops/android/customer", self.t)
 
     def test_gradle_gets_the_version_and_the_keystore_from_the_workflow(self):
@@ -58,7 +63,7 @@ class Workflow(unittest.TestCase):
     # Story #254: the bundle goes to the Play internal testing track. Never to production.
     def test_the_bundle_is_attached_and_sent_to_the_internal_track_only(self):
         self.assertIn("goserve-${VERSION}.aab", self.t)
-        self.assertIn("app/build/outputs/bundle/release/app-release.aab", self.t)
+        self.assertIn("app/build/outputs/bundle/customerRelease/app-customer-release.aab", self.t)
         # The action receives the Play key, so it is pinned to the commit of v1.1.5, not to a tag that can move.
         self.assertRegex(self.t, r"uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1\.1\.5")
         self.assertRegex(self.t, r"tracks: internal\s*\n")

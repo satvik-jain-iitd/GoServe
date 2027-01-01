@@ -79,8 +79,8 @@ class RiderDeliverCode(unittest.TestCase):
     def test_right_code_delivers_once_with_method_and_rider_actor(self):
         r = run(ON, READY, deliv(RID, CODE, "upi_door"), deliv(RID, CODE, "upi_door"))
         self.assertEqual(r["rs"][0]["ok"], True, r)
-        self.assertEqual((r["status"], r["actors"], r["paid"]), ("delivered", ["rider"], "upi_door"), r)
-        self.assertEqual(r["rs"][1]["ok"], False, r)
+        self.assertEqual((r["status"], r["actors"], r["paid"]), ("delivered", ["rider"], "upi_door"), r)   # one step written, though the code came twice
+        self.assertEqual(r["rs"][1]["ok"], True, r)   # 24 Dec 2026: the same code after a lost answer is a yes
 
     def test_missing_and_wrong_codes_are_refused_and_counted(self):
         r = run(ON, READY, deliv(RID, None), deliv(RID, ""), deliv(RID, WRONG))

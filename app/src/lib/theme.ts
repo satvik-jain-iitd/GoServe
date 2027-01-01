@@ -18,6 +18,6 @@ export function pinTheme(store: Store | null, doc: Document, theme: Theme | null
 export function applyTheme(store: Store | null, doc: Document, pin: Theme | null = readPin(store)): Theme {
   const theme = resolveTheme(pin);
   doc.documentElement.dataset.theme = theme;
-  doc.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "night" ? "#0b1220" : "#e4e6d9");
+  doc.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "night" ? "#1c2740" : "#45654e");
   return theme;
 }

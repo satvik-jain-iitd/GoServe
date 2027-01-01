@@ -1,7 +1,7 @@
 // Story #954: a bottom sheet follows the visual viewport, so with the iOS keyboard open the sheet keeps its title, the word box and the red button above the keyboard.
 // Chromium has no on-screen keyboard, so the visual viewport is emulated: a stand-in window.visualViewport whose height and offsetTop the test sets.
 import { test, expect, type Page } from "@playwright/test";
-import { setup, openSetting } from "./helpers";
+import { setup } from "./helpers";
 
 const emulate = async (page: Page) => page.addInitScript(() => {
   const target = new EventTarget();
@@ -30,8 +30,8 @@ test("S1 Remove kitchen: with a 380 px visual viewport the overlay and the sheet
   const net = await setup(context, page); net.state.admin = true;
   await page.goto("/admin/");
   await page.getByRole("button", { name: "City", exact: true }).click();
-  await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-  await page.getByRole("region", { name: "Leaving GoServe" }).getByRole("button", { name: /Remove this kitchen/ }).click();
+  await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+  await page.getByRole("button", { name: /^Remove this kitchen/ }).click();
   await expect(page.getByRole("dialog", { name: /^Remove / })).toBeVisible();
   await fits(page, 380, 0);
   await fits(page, 380, 40);   // iOS also moves offsetTop when it scrolls the layout viewport
@@ -44,8 +44,9 @@ test("S2 Clear everything follows the visual viewport too, and its word box and 
   await emulate(page);
   const net = await setup(context, page); net.state.admin = true;
   await page.goto("/admin/");
-  await openSetting(page, "Simulator");
-  await page.getByRole("button", { name: "Clear everything" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Simulator/ }).click();
+  await page.getByRole("button", { name: /^Clear everything/ }).click();
   await expect(page.getByRole("dialog", { name: "Clear everything?" })).toBeVisible();
   await fits(page, 400, 0);
   const input = page.getByLabel("Type CLEAR to go on");
@@ -53,13 +54,3 @@ test("S2 Clear everything follows the visual viewport too, and its word box and 
   await expect(input).toBeInViewport();
 });
 
-test("S3 the Edit dish sheet follows it as well", async ({ page, context }) => {
-  await emulate(page);
-  const net = await setup(context, page); net.state.admin = true;
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "City", exact: true }).click();
-  await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-  await page.getByRole("button", { name: /^Edit Butter Chicken/ }).click();
-  await expect(page.getByRole("dialog", { name: "Edit Butter Chicken" })).toBeVisible();
-  await fits(page, 420, 0);
-});

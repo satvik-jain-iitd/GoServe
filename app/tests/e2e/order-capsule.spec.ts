@@ -36,7 +36,7 @@ test("S3 the capsule never covers the cart bar: it sits 12 px above View bill", 
   net.state.menu = MENU;
   await toMenu(page);
   await page.getByRole("button", { name: /^Add/ }).first().click();
-  const bar = await box(page, ".ui-sticky .ui-btn.bar"); const c = await box(page, ".ui-capsule");
+  const bar = await box(page, ".ui-cart .ui-btn.big"); const c = await box(page, ".ui-capsule");
   expect(c.y + c.height).toBeLessThanOrEqual(bar.y - 8);
 });
 

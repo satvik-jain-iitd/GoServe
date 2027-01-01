@@ -4,7 +4,7 @@
 import type { Page, TestType, Expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions } from "@playwright/test";
 import { signinSetup, slip, toCode, toMobile, typeCode } from "./signin-steps";
 
-const tops = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ui-welcome-title, .ui-field, .ui-signin-line, .ui-btn")].map((e) => Math.round(e.getBoundingClientRect().top)));
+const tops = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("h1, .ui-field, .ui-btn, .ui-pair")].map((e) => Math.round(e.getBoundingClientRect().top)));
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? "");
 
 export function keyboardCases(test: TestType<PlaywrightTestArgs & PlaywrightTestOptions, PlaywrightWorkerArgs & PlaywrightWorkerOptions>, expect: Expect) {
@@ -25,7 +25,7 @@ export function keyboardCases(test: TestType<PlaywrightTestArgs & PlaywrightTest
     const field = slip(page).getByLabel("Mobile", { exact: true });
     await field.fill("9876543210");
     await field.focus();
-    await page.locator(".ui-welcome-title").click();
+    await slip(page).getByRole("heading", { level: 1 }).click();
     expect(await focused(page)).not.toBe("INPUT");
     expect(c.sends).toEqual([]);
     await expect(slip(page).getByRole("heading", { name: "Where do we reach you?" })).toBeVisible();

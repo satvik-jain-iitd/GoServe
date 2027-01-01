@@ -27,7 +27,7 @@ const cancel = (page: Page) => bar(page).getByRole("button", { name: "Cancel", e
 const save = (page: Page) => bar(page).getByRole("button", { name: "Save", exact: true });
 
 for (const [w, h] of SIZES) {
-  test(`the edit form's answers are a half and half pair at the thumb: Cancel left, Save right, equal, 44 px or more, one line, bottom gap 24 px (${w}x${h})`, async ({ page, context }) => {
+  test(`the edit form's answers are a half and half pair at the thumb: Cancel left, Save right, equal, 44 px or more, one line, bottom gap 20 px (${w}x${h})`, async ({ page, context }) => {
     await open(page, context, w, h);
     await expect(bar(page)).toHaveCount(0);   // closed form: no bar
     await edit(page);
@@ -42,9 +42,9 @@ for (const [w, h] of SIZES) {
     expect(Math.abs(b.x + b.w - (pg.x + pg.w - pad.r))).toBeLessThanOrEqual(1);
     for (const l of [await lines(cancel(page)), await lines(save(page))]) expect(l.text).toBeLessThan(1.5 * l.line);
     expect(Math.abs(br.y + br.h - (pg.y + pg.h))).toBeLessThanOrEqual(1);   // the bar's bottom edge is the screen's bottom
-    expect(Math.abs(pg.y + pg.h - (b.y + b.h) - 24)).toBeLessThanOrEqual(1);   // 24 px under the buttons (no safe area in this browser)
-    expect(await save(page).evaluate((e) => e.classList.contains("ghost"))).toBe(false);   // Save is the filled one
-    expect(await cancel(page).evaluate((e) => e.classList.contains("ghost"))).toBe(true);
+    expect(Math.abs(pg.y + pg.h - (b.y + b.h) - 21)).toBeLessThanOrEqual(1);   // CR-0083: 20 px and the 1 px edge of the bar; before 24 px under the buttons (no safe area in this browser)
+    expect(await save(page).evaluate((e) => e.classList.contains("main"))).toBe(true);   // Save is the filled one
+    expect(await cancel(page).evaluate((e) => e.classList.contains("main"))).toBe(false);
     expect(await bar(page).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.locator(".ui-you-page").evaluate((e) => getComputedStyle(e).backgroundColor));   // the page's own background
     await expect(page.getByTestId("account").getByRole("button", { name: "Save", exact: true })).toHaveCount(0);   // the buttons left the card
     await cancel(page).click();

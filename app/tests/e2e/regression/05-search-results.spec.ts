@@ -51,7 +51,7 @@ test("TC 5.3 tap the saved row: that address is chosen and the menu opens for it
   await expect(page.getByRole("button", { name: /^Home\b/ })).toBeVisible();   // and it carries the chosen address
 });
 
-test("TC 5.4 tap a Not yet place: the pin map opens on it with Invite the founders here", async ({ page, context }) => {
+test("TC 5.4 tap a Not yet place: the pin map opens on it with Tell me when you come here", async ({ page, context }) => {
   await STEPS["deliver-to-search"](context, page, PATH);
   await answer(context, GEOCODE, 200, { ok: true, address: "Green Park Extension, Delhi", pin: "110049", locality: "Green Park Extension", town: "Delhi" });   // the pin there is a valid pin no kitchen reaches
   await answer(context, SERVE, 200, { ok: true, serviceable: false, request_here: false, kitchens: [] });
@@ -59,7 +59,7 @@ test("TC 5.4 tap a Not yet place: the pin map opens on it with Invite the founde
   await page.getByRole("listitem").filter({ hasText: "Not yet" }).getByRole("button").click();
   await expect(pinMap(page)).toBeVisible();
   await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: a no is said only after the one lookup, on Confirm
-  await expect(page.getByRole("button", { name: "Invite the founders here" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tell me when you come here" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & proceed" })).toHaveCount(0);
 });
 

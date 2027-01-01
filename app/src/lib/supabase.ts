@@ -1,6 +1,7 @@
 // The Supabase side of the phone: an anonymous session (its id is the session id, ADR-010) and the menu read.
 // The client is made on first use, so a missing key shows a message instead of a blank page.
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import { abortIn, endingFetch } from "./abortIn";
 import { leaveDevice, wasSignedIn } from "./deviceOwner";
 import type { Dish } from "./menu";
 
@@ -9,7 +10,7 @@ export const getClient = (): SupabaseClient => {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("The app is not set up: missing Supabase keys.");
-  return (client ??= createClient(url, key));
+  return (client ??= createClient(url, key, { global: { fetch: endingFetch() } }));   // every read and login has an end, so Try again can ask again
 };
 
 // Every Sign out button ends this phone's login only. The default scope is global and ends the same person's logins on every phone and app (story 1583).
@@ -21,7 +22,10 @@ export const isLeaving = () => leaving;
 // Story 1996: it also drops the person's details kept on this phone (leaveDevice), so the next person does not see them.
 // Review of 1996 (e2e G4): the staff apps share the login with the customer tab, not the customer's bag, so their sign out leaves the phone's details alone.
 const staffApp = (path: string) => /^\/(admin|kitchen|rider)(\/|$)/.test(path);
-export const signOutHere = (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0], path: string = typeof window === "undefined" ? "/" : window.location.pathname) => { markLeaving(); if (!staffApp(path)) leaveDevice(s); return c.auth.signOut({ scope: "local" }); };
+// 24 Dec: whoever signs out is told nothing more on this phone, in all four apps (main.tsx says how; it never holds the sign out for more than 2 seconds).
+let lastThing: (() => Promise<void>) | null = null;
+export const beforeSignOut = (f: () => Promise<void>) => { lastThing = f; };
+export const signOutHere = async (c: SupabaseClient = getClient(), s?: Parameters<typeof leaveDevice>[0], path: string = typeof window === "undefined" ? "/" : window.location.pathname) => { markLeaving(); if (!staffApp(path)) leaveDevice(s); await lastThing?.(); return c.auth.signOut({ scope: "local" }); };
 
 // Retries are off and the wait is short: with a bad network the saved menu should show in seconds, not after the library's retries.
 const MENU_TIMEOUT_MS = 4000;
@@ -36,7 +40,7 @@ export async function fetchMenuRows(kitchenId?: string): Promise<Dish[]> {
   let q = getClient().from("menu_items").select("id, name, price_paise, image_url, image_credit, veg, category, available, description");   // story #619: a sold-out dish comes too, with its flag
   if (kitchenId) q = q.eq("kitchen_id", kitchenId);
   const { data, error } = await q.order("name")
-    .retry(false).abortSignal(AbortSignal.timeout(MENU_TIMEOUT_MS));
+    .retry(false).abortSignal(abortIn(MENU_TIMEOUT_MS));
   if (error) throw error;
   return data ?? [];
 }

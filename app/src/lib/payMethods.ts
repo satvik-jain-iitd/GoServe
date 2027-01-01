@@ -1,5 +1,6 @@
 // Story #1263 (epic #1259, board A10-PayMethods): the admin's payment methods switches and the UPI QR, and the rider's read of the QR.
 // The database is the truth (migrations 20261110130000 and 20261110150000); the screens only show what it answers.
+import { newId } from "./newId";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DoorMethod } from "./doorMethods";
 
@@ -39,7 +40,7 @@ export const qrFileProblem = (f: { type: string; size: number }): string | null 
 export async function uploadQr(c: Pick<SupabaseClient, "rpc" | "storage">, file: File): Promise<string | null> {
   const problem = qrFileProblem(file);
   if (problem) return problem;
-  const path = `qr-${crypto.randomUUID()}.${QR_TYPES[file.type]}`;
+  const path = `qr-${newId()}.${QR_TYPES[file.type]}`;
   const up = await c.storage.from("upi-qr").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
   if (up.error) return /401|403|jwt|expired|not authori/i.test(`${(up.error as { statusCode?: string }).statusCode ?? ""} ${up.error.message}`) ? "Your session ended. Sign in again, then pick the picture." : "The picture could not be uploaded. Check the network and try again.";
   const { data, error } = await c.rpc("upi_qr_set_v2", { p_object: path });

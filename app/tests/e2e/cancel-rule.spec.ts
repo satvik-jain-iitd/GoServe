@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { ID, order, setup } from "./helpers";
 
-const COOKING = "The kitchen has started cooking, so this order cannot be cancelled now. Call the kitchen if you need to.";
+const COOKING = "Cooking has started, so it cannot be cancelled now.";
 const CONNECTION = "Could not reach GoServe. Check your connection and try again.";
 
 test("S1 at accepted the Cancel button shows, and tapping it asks the database", async ({ page, context }) => {

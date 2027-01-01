@@ -4,13 +4,13 @@
 import { test, expect } from "@playwright/test";
 import { atNine, NINE, STEPS } from "./screensSteps";
 
-test("story 2014: the tracker-rider-row step draws updated 20 sec ago on a slow load", async ({ page, context }) => {
+test("story 2014: the tracker-rider-row step draws a fresh place on a slow load, never an old one", async ({ page, context }) => {
   await page.clock.install({ time: NINE }); atNine.add(page);
   await page.setViewportSize({ width: 412, height: 915 });
   // a page route runs before the helpers' context routes, so the hold comes first
   await page.route("**/rest/v1/**", async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.fallback(); });
   await STEPS["tracker-rider-row"](context, page, "/customer/");
-  await expect(page.getByText(/updated 20 sec ago/i)).toBeVisible();
+  await expect(page.getByText("See him on the map", { exact: true })).toBeVisible();
 });
 
 // The eta-* steps read the clock too, but round up to the minute (etaView: Math.ceil): a slow load moves them only after

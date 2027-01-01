@@ -24,7 +24,7 @@ test("S1 Order again opens the Bill with the same dishes at today's prices, with
   await expect(page.getByText("Veg Thali")).toBeVisible();
   await expect(page.getByText("Roti")).toBeVisible();
   await expect(page.getByText("₹230").first()).toBeVisible();   // 180 + 2 x 25 at today's prices, not the old 50
-  await expect(page.getByLabel(/Note for the kitchen/)).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Add a note for the kitchen" })).toBeVisible();   // folded: there is no note (CR-0055)
 });
 
 test("S2 a sold-out dish is left out of the Bill, the rest is in it", async ({ page, context }) => {

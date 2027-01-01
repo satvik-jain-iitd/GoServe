@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { placeOrderV2 as send, PriceChanged, type PlaceV2Input, type V2Deps } from "../../src/lib/ordersV2";
 import { PlaceError } from "../../src/lib/orders";
 
-const input = { kitchenId: "k-1", pin: "110016", items: [{ menu_item_id: "d1", qty: 2 }], address: " Flat 4, Green Park ", key: "key-12345678", expectedPaise: 29000, code: null as string | null, none: false };
+const input = { kitchenId: "k-1", pin: "110016", items: [{ menu_item_id: "d1", qty: 2 }], address: " Flat 4, Green Park ", key: "test-order-key", expectedPaise: 29000, code: null as string | null, none: false };
 const placeOrderV2 = (i: Omit<PlaceV2Input, "drop">, d: V2Deps) => send({ ...i, drop: { lat: 28.5677, lng: 77.2432 } }, d);   // story 1528: every order has a point
 const deps = (status: number, body: unknown, token = "tok") => {
   const fetchFn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -22,7 +22,7 @@ describe("placeOrderV2", () => {
     expect(init.headers.authorization).toBe("Bearer tok");
     expect(init.headers.apikey).toBe("anon");
     expect(JSON.parse(init.body)).toEqual({ kitchen_id: "k-1", lines: [{ menu_item_id: "d1", qty: 2, option_ids: [] }], address: { pin_code: "110016", text: "Flat 4, Green Park", lat: 28.5677, lng: 77.2432 },
-      idempotency_key: "key-12345678", expected_to_pay_paise: 29000 });
+      app: { platform: "other", version: "dev" }, idempotency_key: "test-order-key", expected_to_pay_paise: 29000 });
     expect(r.order).toMatchObject({ id: "o1", status: "placed", total_paise: 29000, updated_at: "2026-10-29T10:00:00Z" });
     expect(r.created).toBe(true);
   });
@@ -83,7 +83,7 @@ describe("placeOrderV2 on a 401 (story 1580)", () => {
     expect(r.order.id).toBe("o1");
     expect(renew).toHaveBeenCalledTimes(1);
     expect(d.calls).toHaveLength(2);
-    expect(JSON.parse(d.calls[1][1].body as string).idempotency_key).toBe("key-12345678");
+    expect(JSON.parse(d.calls[1][1].body as string).idempotency_key).toBe("test-order-key");
   });
   it("a sign-in that could not be renewed sends no second request and shows the sign-in line", async () => {
     const d = seq(async () => false, [401, { ok: false, error: "unauthorized" }]);

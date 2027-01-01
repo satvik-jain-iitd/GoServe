@@ -1,0 +1,4 @@
+/* The two style files of the app, in this order, as one file. Imported one by one, the build put ui.css into a shared file (story.html links it too) that loaded after look.css, so the old rules won
+   on the real build and not on the development server (24 Dec 2026). */
+@import "./ui.css";
+@import "./look.css";

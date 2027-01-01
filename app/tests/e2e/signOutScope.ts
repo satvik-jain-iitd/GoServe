@@ -17,7 +17,8 @@ export function signOutScope() {
     const scopes = await watch(context);
     await page.goto("/admin/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("region", { name: "You" }).getByRole("button", { name: /Sign out/ }).click();
+    await page.getByRole("button", { name: /^Sign out/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
     await expect.poll(() => scopes).toEqual(["local"]);
   });
 
@@ -39,7 +40,8 @@ export function signOutScope() {
     const scopes = await watch(context);
     await page.goto("/kitchen/");
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await page.getByTestId("signed-in-row").getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: /^Signed in/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
     await expect.poll(() => scopes).toEqual(["local"]);
   });
 
@@ -49,7 +51,8 @@ export function signOutScope() {
     const scopes = await watch(context);
     await page.goto("/rider/");
     await page.getByRole("button", { name: "Me", exact: true }).click();
-    await page.getByText("Sign out").click();
+    await page.getByRole("button", { name: /Sign out/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
     await expect.poll(() => scopes).toEqual(["local"]);
   });
 

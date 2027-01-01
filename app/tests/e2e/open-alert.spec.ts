@@ -17,14 +17,15 @@ const tell = (page: import("@playwright/test").Page) => page.getByRole("button",
 
 test("S1 alerts not on yet: one tap allows them, then asks the database for this kitchen, and the button turns into a promise", async ({ page, context }) => {
   await phone(context, "default");
+  await context.addInitScript(() => localStorage.setItem("gs_alerts_asked", "1"));   // the question of the first open was answered with Not now
   const net = await setup(context, page);
   (net.state.kitchens[0] as { open?: boolean }).open = false;
   await page.goto("/customer/");
-  await expect(page.getByText(/^Kitchen closed/).first()).toBeVisible();
+  await expect(page.getByText("The kitchen is closed", { exact: true })).toBeVisible();
   await tell(page).click();
-  await expect(page.getByText("We will tell you when it opens.")).toBeVisible();
+  await expect(page.getByText(/We will tell you when it opens/)).toBeVisible();
   await expect(tell(page)).toHaveCount(0);
-  expect(calls(net, "save_push").length).toBe(1);
+  expect(calls(net, "device_save_v1").length).toBe(1);
   expect(calls(net, "open_alert_add_v2").map((c) => c.body)).toEqual([{ p_kitchen: "k-1" }]);
   await scan(page);
 });
@@ -35,10 +36,10 @@ test("S2 alerts already on: the tap only asks the database, it does not subscrib
   (net.state.kitchens[0] as { open?: boolean }).open = false;
   await page.goto("/customer/");
   await expect(tell(page)).toBeVisible();
-  const before = calls(net, "save_push").length;
+  const before = calls(net, "device_save_v1").length;
   await tell(page).click();
-  await expect(page.getByText("We will tell you when it opens.")).toBeVisible();
-  expect(calls(net, "save_push").length).toBe(before);
+  await expect(page.getByText(/We will tell you when it opens/)).toBeVisible();
+  expect(calls(net, "device_save_v1").length).toBe(before);
   expect(calls(net, "open_alert_add_v2").length).toBe(1);
 });
 

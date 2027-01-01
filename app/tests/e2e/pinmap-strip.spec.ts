@@ -50,9 +50,9 @@ test("the pin answer after Confirm wins over a place-only yes, and stays", async
   };
   await open(page, context, false, slow);
   await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: enabled once the place-only answer is in
-  await expect(page.getByText("Not in our area yet")).toBeVisible();
+  await expect(page.getByText("We don't reach here yet")).toBeVisible();
   await page.waitForTimeout(2_500);   // the slow place-only answer has landed by now
-  await expect(page.getByText("Not in our area yet")).toBeVisible();
+  await expect(page.getByText("We don't reach here yet")).toBeVisible();
   await expect(page.getByText(/We deliver here/)).toHaveCount(0);
 });
 

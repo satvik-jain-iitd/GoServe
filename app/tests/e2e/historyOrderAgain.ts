@@ -180,11 +180,11 @@ export function historyOrderAgain() {
     await expect(page.locator(".ui-slip-head span").first()).toContainText("Saket Kitchen", { timeout: 5000 });
     expect(await headBox(page)).toEqual(before);
   });
-  test("the kitchens read fails: the header shows the pin alone, never the present kitchen's name", async ({ page, context }) => {
+  test("the kitchens read fails: the header stays empty, never the present kitchen's name", async ({ page, context }) => {
     await history(page, context, [other()], undefined, (s) => { s.kitchensDown = true; });
     await page.getByRole("button", { name: /Veg Thali/ }).click();
     await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible();
-    await expect(page.locator(".ui-slip-head span").first()).toHaveText(/^\d{6}$/);
+    await expect(page.locator(".ui-slip-head span").first()).toHaveText("");
   });
   test("an order from the kitchen that cooks now shows its name at once", async ({ page, context }) => {
     await history(page, context, [past(3, "delivered", "2020-11-12T14:00:00Z", THALI_ROTI)], (s) => { s.kitchensDelay = 3000; });

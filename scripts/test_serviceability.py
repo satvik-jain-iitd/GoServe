@@ -25,9 +25,9 @@ class Serviceability(unittest.TestCase):
         for bad in ("radius_m = 50", "radius_m = 30000", "prep_minutes = -1"):
             self.assertIn("error", str(run(f"update kitchens set {bad} where id = {K}")), bad)
 
-    def test_a_customer_with_no_login_can_ask_request_here(self):
-        r = run("set local role anon", ASK, "reset role", "select count(*) as n from waitlist")
-        self.assertEqual(r[-1], {"n": 1}, r)
+    def test_the_waitlist_takes_nothing_from_an_app_any_more(self):   # 24 Dec 2026: Tell me when you come is area_request_add_v2, for a person who signed in
+        for role in ("anon", "authenticated"):
+            self.assertIn("permission denied", str(run(f"set local role {role}", ASK)), role)
 
     def test_nobody_but_the_service_role_can_read_the_waitlist(self):
         for role in ("anon", "authenticated"):
@@ -35,7 +35,7 @@ class Serviceability(unittest.TestCase):
 
     def test_the_waitlist_refuses_a_bad_place_and_a_bad_pin(self):
         for bad in ("(91, 77.9, '110099')", "(28.9, 181, '110099')", "(28.9, 77.9, '1100')"):
-            self.assertIn("error", str(run("set local role anon", f"insert into waitlist (lat, lng, pin_code) values {bad}")), bad)
+            self.assertIn("error", str(run(f"insert into waitlist (lat, lng, pin_code) values {bad}")), bad)
 
 
 if __name__ == "__main__":

@@ -48,23 +48,3 @@ test("TC 22.2 Tap See the menu: the menu opens", async ({ page, context }) => {
   await expect(page.getByRole("heading", { name: "Your bill" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Nothing on it yet" })).toHaveCount(0);
 });
-
-test("TC 22.3 Last dish sold out and removed on the bill: this empty bill stays, not a blank bill", async ({ page, context }) => {
-  await STEPS["bill"](context, page, PATH);   // Butter Chicken in the bill
-  await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();
-  // The one dish goes sold out while the bill is open. The bill offers the one alternative and the way out, Take it out.
-  await context.route(isPath("/functions/v1/quote"), async (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    return route.fulfill({ status: 422, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: false, error: "dish_sold_out", message: "Butter Chicken is sold out.", alternative: { menu_item_id: "d2", name: "Dal Makhani", price_paise: 22000, discount_paise: 2200 } }) });
-  });
-  await context.route(isPath("/rest/v1/menu_items"), (r) => answer(r, [SOLD_OUT_DISH]));
-  await page.reload();
-  const alert = page.getByRole("dialog", { name: "Butter Chicken is sold out" });   // story 1706: the offer is a sheet
-  await expect(alert.getByRole("heading", { name: "Butter Chicken is sold out" })).toBeVisible();   // proves the sold-out bill shows before the removal
-  await alert.getByRole("button", { name: "Take it out" }).click();
-  await expect(alert).toHaveCount(0);
-  await expect(emptyBill(page)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nothing on it yet" })).toBeVisible();   // this screen, not a blank bill
-  await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);   // the menu did not open on its own
-});

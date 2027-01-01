@@ -32,7 +32,6 @@ export async function callSim(action: SimAction, params: Record<string, number |
 // What the tab shows. The seed loads the fixed Delhi list (migration 0034), so only the riders are a choice. The knobs start where the database starts (0036).
 export const SEED_DEFAULTS = { riders_per_kitchen: 4, online_pct: 70 };
 export const KNOB_DEFAULTS: Knobs = { reject_pct: 5, sold_out_pct: 3, delay_pct: 10, rider_drop_pct: 2 };
-export const groupLine = (synthetic: number | undefined, real: number | undefined): string => `${synthetic ?? 0} synthetic · ${real ?? 0} real`;
 
 // Story #848 (board A-Sim-Clear): Clear everything is the admin's own call to the database, never the webhook and never the simulator token.
 // It shows only in a dev build (VITE_SIM_CLEAR=1). Story #941: it shows at once, asleep, and the database (sim_clear_allowed, a direct read) wakes it or removes it;
@@ -68,7 +67,6 @@ export async function clearAll(c: Pick<SupabaseClient, "rpc">, onProgress?: (t: 
   }
 }
 
-export const countsLine = (a: SimAnswer): string => `${a.kitchens ?? 0} kitchens · ${a.riders ?? 0} riders (${a.riders_online ?? 0} online) · ${a.dishes ?? 0} dishes`;
 export const tickLine = (a: SimAnswer): string => {
   if (a.skipped) return "Tick: the city is off, nothing moved.";
   const o = typeof a.orders === "object" ? a.orders : null;

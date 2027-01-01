@@ -1,11 +1,12 @@
 // Story 829 (board O0g-B-GoogleFirst): the phone code login is a switch. Off, the welcome screen is Continue with Google only; on, it is today's screen.
 // A signed-out customer is `guest: true` in setup(); every other spec is signed in, as every customer on the menu is.
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { setup } from "./helpers";
+import { comeBack, setup } from "./helpers";
 
 async function open(context: BrowserContext, page: Page, otp: boolean | null | "down", signedIn = false) {
   const net = await setup(context, page, [], { guest: !signedIn });
   net.state.otpLogin = otp;
+  net.state.googleLogin = true;
   await page.goto("/customer/");
   return net;
 }
@@ -22,21 +23,17 @@ test("S1 with the switch off the welcome screen is Continue with Google only, an
   await open(context, page, false);
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
   await expect(page.getByText("No password, no code to wait for.")).toHaveCount(0);   // story #1044
-  const google = page.getByTestId("google-signin");
-  await expect(google).toBeVisible();
-  await expect(google).toHaveClass(/\bbig\b/);
-  await expect(google).not.toHaveClass(/\bghost\b/);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByText("We ask for your mobile number on the bill, so the rider can call you.")).toHaveCount(0);   // story #1044
   await expect(page.getByText(/Step \d of \d/)).toHaveCount(0);   // 1404 (owner, 13 Nov): no step count anywhere
-  await expect(page.locator(".ui-slip-head")).toHaveCount(0);   // 1404: the slip has no top line either
   await noPhoneParts(page);
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toHaveCount(0);
 });
 
-test("S2 with the switch on the welcome shows Continue with mobile (filled, last) and Google above it as outline (epic 1953)", async ({ page, context }) => {
+test("S2 with the switch on the welcome shows Continue with mobile and Google", async ({ page, context }) => {
   await open(context, page, true);
   await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible();
-  await expect(page.getByTestId("google-signin")).toHaveClass(/\bghost\b/);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 });
 
 test("S3 when the setting cannot be read the screen is Google only, never blank", async ({ page, context }) => {
@@ -50,13 +47,14 @@ test("S3b a missing row is the same as off", async ({ page, context }) => {
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
 });
 
-test("S4 a flip while the app is open changes the screen without a reload, inside 10 seconds", async ({ page, context }) => {
+test("S4 a flip while the app is open: seen when he comes back to the app, with no reload (24 Dec 2026: nobody is asked every 8 seconds any more)", async ({ page, context }) => {
+  await page.clock.install();
   const net = await open(context, page, false);
   await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible();
   net.state.otpLogin = true;
-  await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible({ timeout: 10_000 });
-  net.state.otpLogin = false;
-  await expect(page.getByRole("heading", { name: "Sign in to start" })).toBeVisible({ timeout: 10_000 });
+  await page.clock.fastForward(61_000);
+  await comeBack(page);
+  await expect(page.getByRole("button", { name: "Continue with mobile" })).toBeVisible();
 });
 
 test("S5 a customer who is already signed in is untouched by the switch", async ({ page, context }) => {

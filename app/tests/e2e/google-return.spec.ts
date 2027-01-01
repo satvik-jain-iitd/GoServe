@@ -19,11 +19,11 @@ async function watchReturn(context: BrowserContext, page: Page) {
 }
 
 test("S1 a tap on Google on the welcome screen comes back to the menu", async ({ page, context }) => {
-  await setup(context, page, [], { guest: true });
+  const net = await setup(context, page, [], { guest: true }); net.state.googleLogin = true;
   await context.addInitScript(() => { try { localStorage.setItem("gs-otp-gate", "1"); } catch { /* blocked */ } });
   const written = await watchReturn(context, page);
   await page.goto("/customer/");
-  await page.getByTestId("google-signin").click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect.poll(() => written).toEqual(["menu"]);
 });
 

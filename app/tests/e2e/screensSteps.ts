@@ -1,5 +1,6 @@
 // The screens of docs/screens.txt and the steps that reach them. Shared by screens.spec.ts (pictures) and overflow.webkit.spec.ts (iPhone width gate, story #999).
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { firstOpenToMenu, toMapFromBill } from "./firstOpen";
 import { signinSetup, toCode, toEmail, toMobile } from "./signin-steps";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -40,7 +41,12 @@ const RECENT_ROWS = [   // invented samples: a recent has a name, the customer's
   { id: "r1", name: "Sample Nagar", address: "Flat 2, near the park gate, Sample Nagar", pin_code: "110016", lat: 28.5711, lng: 77.2460, house: "Flat 2", landmark: "the park gate", used_at: "2026-10-26T10:00:00Z" },
   { id: "r2", name: "Example Market", address: "Shop 9, Example Market, Sampletown", pin_code: "110016", lat: 28.5615, lng: 77.2389, house: "Shop 9", landmark: null, used_at: "2026-10-25T10:00:00Z" },
 ];
-const viaSheet = (page: Page) => page.getByRole("dialog", { name: "Where to bring your food?" }).getByRole("button", { name: "View all" }).click();   // stories 1529 and 1526: the phone was not found and there are saved addresses
+const viaSheet = async (page: Page) => {   // CR-0096: with more than two addresses the sheet has View all; else it is closed and the address on the menu's top opens the page
+  const sheet = page.getByRole("dialog", { name: "Where to bring your food?" }), all = sheet.getByRole("button", { name: /^View all/ });
+  await expect(sheet).toBeVisible();
+  if (await all.count()) return void (await all.click());
+  await page.keyboard.press("Escape"); await toDeliverTo(page);
+};   // stories 1529 and 1526: the phone was not found and there are saved addresses
 async function deliverFrom(context: BrowserContext, page: Page, path: string, rows: number, o: { serve?: boolean; locate?: boolean; recents?: object[] } = {}) {
   const net = await setup(context, page, [], { pin: o.locate === false ? null : "110016" });   // the test kitchen serves 110016; the rows keep the boards words. Phone not found: a new phone takes the address used last
   net.state.addresses = BOARD_ROWS.slice(0, rows);
@@ -80,7 +86,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.addresses = [home];
     await context.addInitScript((h) => { window.localStorage.setItem("gs-place", JSON.stringify({ address: h.address, pin: h.pin_code, lat: h.lat, lng: h.lng, house: "", landmark: "", confirmed: true, id: h.id })); window.localStorage.setItem("gs-pin", h.pin_code); window.localStorage.setItem("gs-draft", JSON.stringify({ step: "bill", cart: { d1: 1 }, address: h.address, name: "", phone: "9876543210" })); }, home);
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.6139, longitude: 77.209 });
-    await page.goto(path); await expect(page.getByText("Far from your current location")).toBeVisible();
+    await page.goto(path); await expect(page.getByText("You are far from this address")).toBeVisible();
   },
   // Story 1540 (review of PR 1546, note 16): the Bill after the place moved to another kitchen. The header line, one struck old price, one "is not made by this kitchen." row with "Take it out".
   "bill-kitchen-changed": async (context, page, path) => {
@@ -103,7 +109,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await page.getByLabel("House, street, colony, ward").fill("Flat 4"); await page.getByRole("button", { name: "Save address" }).click();
     await expect(page.getByText("Saket Kitchen · 110017")).toBeVisible();
     await expect(page.locator(".ui-head-under")).toHaveText("The kitchen changed. Prices are new.");
-    await expect(page.locator(".ui-slip-lines s")).toHaveText("320");
+    await expect(page.locator(".ui-slip-lines s.was")).toContainText("320");
     await expect(page.getByRole("button", { name: "Take it out" })).toBeVisible(); },
   account: async (context, page, path) => { const net = await setup(context, page); net.state.phoneUser = true; await page.goto(path);   // story 829: signed in by phone code (no Google name), so You shows the Google row as in the accepted picture
     await page.getByRole("button", { name: "Account" }).click(); await expect(page.getByTestId("account")).toBeVisible(); },
@@ -115,23 +121,15 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
     await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: "Add a kitchen" }).click();
     await expect(page.getByLabel("Kitchen name")).toBeVisible(); },
-  // Story 1052: the boards A11 and A12 with their own data (a kitchen in the sample town). The clock is fixed, so the row says "set 27 Oct" where the board says "set 6 Nov".
-  "kitchen-pin": async (context, page, path) => {   // board A12: the kitchen's place on the shared map, Save location
+  "kitchen-pin": async (context, page, path) => {   // CR-0131: the kitchen's place and its reach on one map
     const net = await setup(context, page); net.state.admin = true;
-    net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
-    await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.5377, longitude: 77.2532 });
     await page.goto(path); await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: "Add a kitchen" }).click();
-    await page.getByLabel("Kitchen name").fill("Sampletown chhole bhature"); await page.getByLabel("Pin codes").fill("900001");
-    await page.locator(".ui-locrow").click(); await page.getByRole("button", { name: "Current Location" }).click();
-    await expect(page.getByRole("button", { name: "Save location" })).toBeEnabled(); },   // story 1500: no lookup at rest, so no "Inside <pin>" line
-  "add-kitchen-location": async (context, page, path) => {   // board A11: the Add a kitchen form with the Location row filled
+    await page.getByRole("button", { name: /^Set the place/ }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 10_000 }); },
+  "add-kitchen-location": async (context, page, path) => {   // CR-0130: the form with its place set
     await STEPS["kitchen-pin"](context, page, path);
-    await page.getByRole("button", { name: "Save location" }).click();
-    await expect(page.getByRole("region", { name: "Pin map" })).toHaveCount(0);   // story 1500: Save location looks the address up first; the form is typed in after the map closed
-    await page.getByLabel("Address").fill("Sample lane, near bus stand"); await page.getByLabel("Phone").fill("9876500011");
-    await page.getByLabel("Opens at").fill("11:00"); await page.getByLabel("Closes at").fill("22:00");
-    await expect(page.locator(".ui-locrow")).toContainText("Sample Garden Colony, Sample Road"); await page.getByRole("heading", { name: "Add a kitchen" }).click(); },   // a click on the title takes the focus off Closes at: no ring in the picture
+    await page.getByRole("button", { name: "Save" }).click(); await expect(page.getByText(/^Up to 3 km/)).toBeVisible(); },
   // Story 1053: the boards T4 and T5 with their own words (Rahul, 1.2 km, 20 sec ago). The clock is fixed at NINE, so the door time is the test's, not the board's 8:12 pm.
   "tracker-rider-row": async (context, page, path) => {   // board T4: On the way with the rider row, no map in the page
     const net = await setup(context, page, [order("out_for_delivery", new Date(NINE.getTime() - 60_000).toISOString())]);   //
@@ -140,7 +138,7 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.tracking = { rider_lat: 28.5792, rider_lng: 77.26, eta_lo_min: 8, eta_hi_min: 18, eta_late: false, updated_at: new Date(NINE.getTime() - 20_000).toISOString() };
     await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await page.clock.setFixedTime(NINE);   // story 2014: the row reads the clock once when it mounts; a running clock drew 21 or 22 sec on a slow load. Timers still run
-    await page.goto(path); await expect(page.getByRole("link", { name: "See the rider on Google Maps" })).toBeVisible(); },
+    await page.goto(path); await expect(page.getByRole("link", { name: /is bringing your order/ })).toBeVisible(); },
   // Story #1015: the boards E2a (big number), E1b (running late) and E1c (working out the time) with the clock fixed at NINE: 25 min from 9:00 am; story 1742: no "By" clock line any more (the board still shows "By 8:12 pm").
   "eta-big": async (context, page, path) => {   // board E2a
     const net = await setup(context, page, [order("preparing", "2020-01-01T10:02:00Z")]);
@@ -169,13 +167,13 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     net.state.nearPin = "110099";   // no kitchen serves the place the phone is at
     await context.addInitScript((h) => { window.localStorage.setItem("gs-place", JSON.stringify({ address: h.address, pin: h.pin_code, lat: h.lat, lng: h.lng, house: "", landmark: "", confirmed: true, id: h.id })); window.localStorage.setItem("gs-pin", h.pin_code); }, home);
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.6139, longitude: 77.209 });
-    await page.goto(path); await expect(whereBox(page).getByText("We do not deliver here yet")).toBeVisible();
+    await page.goto(path); await expect(whereBox(page).getByText("We don't reach here yet")).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); },
   // Story #1049: the first-open boards. The first-open screen is the location ask (A1, with step 3 of 4); Use my location opens the pin map at the phone (A1p).
   "first-open-ask": async (context, page, path) => {   // board A1
     await setup(context, page, [], { pin: null }); await page.goto(path); await expect(page.getByRole("button", { name: "Use my current location" })).toBeVisible(); },
   "alerts-ask": async (context, page, path) => {   // story #1049 part 2, board N0: order alerts, step 2 of 4
-    await setup(context, page, [], { pin: null });
+    await setup(context, page, [], { pin: null, alerts: true });
     await context.addInitScript(() => { if (typeof Notification === "undefined") (window as unknown as { Notification: unknown }).Notification = function () {}; Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); });   // an iPhone tab has no Notification: the picture needs one
     await page.goto(path); await expect(page.getByRole("heading", { name: "Get order alerts" })).toBeVisible(); },
   "no-kitchen": async (context, page, path) => {   // story #1049 part 3, board NK-A: no kitchen near this pin
@@ -187,34 +185,29 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await typePlace(page, "110099", "Sector 62, Noida, Uttar Pradesh 201301");
  await page.getByRole("button", { name: "Tell me when you come here" }).click();
     await expect(page.getByRole("heading", { name: "You found us early. Thank you." })).toBeVisible(); await page.evaluate(() => document.fonts.ready); },
-  "first-open-pin": async (context, page, path) => {   // board A1p: after Use my location, the full map, the same screen as C6
+  "first-open-pin": async (context, page, path) => {   // board A1p: the map at the phone; since CR-0109 it opens from the bill, not on the first open
     const net = await setup(context, page, [], { pin: null });
     net.state.geocode = { status: 200, body: { ok: true, address: "Sample Garden Colony, Sample Road, Sampletown, Sample State 900001", pin: "900001", locality: "Sample Garden Colony", town: "Sampletown" } };
     await context.route("https://tiles.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4+vg+AAVYAqhyXHCrAAAAAElFTkSuQmCC", "base64") }));
     await context.grantPermissions(["geolocation"]); await context.setGeolocation({ latitude: 28.5377, longitude: 77.2532 });
-    await page.goto(path); await page.getByRole("button", { name: "Use my current location" }).click();
-    await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
+    await page.goto(path); await firstOpenToMenu(page); await toMapFromBill(page); await expect(page.getByText("We deliver here", { exact: true })).toBeVisible(); },
   "location-off": async (context, page, path) => {   // story #1056, board SW3: the sheet over the menu (bug 1526, board LF-SHEET-Blocked)
     const net = await setup(context, page, [], { pin: null });
-    net.state.addresses = [{ id: "h1", label: "Home", address: "Z-900, Sample Garden Colony, Sample Road, Sampletown", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" }];
+    net.state.addresses = BOARD_ROWS;   // CR-0096: the two last used, then View all 5
     await page.addInitScript(() => { Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: "denied" }) }, configurable: true }); });
     await page.goto(path); await expect(page.getByRole("dialog", { name: "Where to bring your food?" })).toBeVisible(); },
-  "add-dish": async (context, page, path) => {   // story 923: the admin's Add dish form
+  "add-dish": async (context, page, path) => {   // CR-0132
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
-  "kitchen-dishes": async (context, page, path) => {   // story 1899: the admin's open kitchen with its dish rows (no baseline; the card-inset sweep adds it)
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Menu/ }).click(); await page.getByRole("button", { name: "Add a dish" }).click(); await expect(page.getByLabel("Dish name")).toBeVisible(); },
+  "dish-edit": async (context, page, path) => {   // CR-0132
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await expect(page.getByRole("button", { name: "Edit Butter Chicken" })).toBeVisible(); },
-  "dish-edit": async (context, page, path) => {   // story 936: the Edit dish sheet, board M2-DishEdit
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Menu/ }).click(); await page.getByRole("button", { name: /^Butter Chicken/ }).click(); await expect(page.getByText("Delete this dish")).toBeVisible(); },
+  "edit-kitchen": async (context, page, path) => {   // CR-0130
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Edit Butter Chicken" }).click(); await expect(page.getByRole("dialog", { name: "Edit Butter Chicken" })).toBeVisible(); },
-  "edit-kitchen": async (context, page, path) => {   // story #990: the Edit details sheet, board K-EditKitchen
-    const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("button", { name: "Edit details" }).click(); await expect(page.getByRole("dialog", { name: "Edit Hauz Khas Kitchen" })).toBeVisible(); },
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Details/ }).click(); await expect(page.getByLabel("Kitchen name")).toHaveValue("Hauz Khas Kitchen"); },
   "deliver-to": async (context, page, path) => {   // story #976: the Deliver to page, board C2-AddressSheet
     const net = await setup(context, page, [], { pin: null }); net.state.addresses = [
       { id: "h1", label: "Home", address: "Z-4, Green Park Extension, New Delhi", pin_code: "110016", lat: 28.5677, lng: 77.2432, last_used_at: "2026-11-05T10:00:00Z" },
@@ -241,10 +234,10 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
   // Story 1051: the boards of batch B. The data is the boards' own (a phone in the sample town, the rows of C12), so the picture and the board can be laid side by side.
   "deliver-five": async (context, page, path) => {   // boards C12 (this; two rows and View all since story 1608)
     await deliverFrom(context, page, path, 5);
-    await expect(page.getByRole("button", { name: "View all" })).toBeVisible(); },
+    await expect(page.getByRole("listitem")).toHaveCount(5); },
   "deliver-all": async (context, page, path) => {   // board C13: View all opened
     await STEPS["deliver-five"](context, page, path);
-    await page.getByRole("button", { name: "View all" }).click(); await expect(page.getByRole("listitem")).toHaveCount(5); },
+    await expect(page.getByRole("listitem")).toHaveCount(5); },
   "deliver-recents": async (context, page, path) => {   // story 1530, board LF4b: two saved rows, then "Recently searched" with two rows
     await deliverFrom(context, page, path, 2, { recents: RECENT_ROWS });
     await expect(page.getByRole("region", { name: "Recently searched" }).getByRole("listitem")).toHaveCount(2); },
@@ -259,40 +252,36 @@ export const STEPS: Record<string, (context: BrowserContext, page: Page, path: s
     await deliverFrom(context, page, path, 3);
     await page.getByRole("button", { name: "Edit or remove Home" }).click(); await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Edit address" }).getByRole("button", { name: "Save changes" })).toBeVisible(); },
-  "pin-map-far": async (context, page, path) => {   // board C6b: the pin far from the phone and outside our area, both strips
+  "pin-map-far": async (context, page, path) => {   // board C6b: the pin far from the phone and outside our area; the no stands alone (v3-009)
     await deliverFrom(context, page, path, 3, { serve: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await expect(page.locator(".gs-here-dot")).toBeVisible();   // story 1502: the map follows the phone's first place; the phone moves only after that
     await context.setGeolocation({ latitude: 29.5677, longitude: 77.2432 });   // the phone moves away after the map opened: the pin is now far from it
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("Not in our area yet")).toBeVisible(); await expect(page.getByText(/^Far from your current location$/)).toBeVisible(); },
+    await expect(page.getByText("We don't reach here yet")).toBeVisible(); },
   "pin-map-far-off": async (context, page, path) => {   // board C6d-off: the pin far outside our area, the phone's location off, so no distance line
     await deliverFrom(context, page, path, 3, { serve: false, locate: false });
     await page.getByRole("button", { name: "Add new address" }).click();
     await page.getByRole("button", { name: "Confirm & proceed" }).click();   // story 1500: the no is said after Confirm's lookup
-    await expect(page.getByText("Not in our area yet")).toBeVisible();
-    await expect(page.getByText(/Far from your current location/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
+    await expect(page.getByText("We don't reach here yet")).toBeVisible();
+    await expect(page.getByText(/You are far from this address/)).toHaveCount(0);   // the counter is live: the sheet is up above, so zero is real
     await expect(page.getByText(/\b0 km\b/)).toHaveCount(0); },
   "pin-details": async (context, page, path) => {   // story #1038: the details sheet over the map, board C7-PinDetails
     await STEPS["pin-map"](context, page, path);
     await page.getByRole("button", { name: "Confirm & proceed" }).click();
     await expect(page.getByRole("dialog", { name: "Address details" })).toBeVisible(); },
-  "remove-kitchen": async (context, page, path) => {   // story 955: the danger sheet, board D1-RemoveKitchen
+  "remove-kitchen": async (context, page, path) => {   // CR-0133
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Open kitchen Hauz Khas Kitchen/ }).click();
-    await page.getByRole("region", { name: "Leaving GoServe" }).getByRole("button", { name: /Remove this kitchen/ }).click();
-    await expect(page.getByRole("dialog", { name: /^Remove / })).toBeVisible(); },
+    await page.getByRole("button", { name: "City", exact: true }).click(); await page.getByRole("button", { name: /^Hauz Khas Kitchen/ }).click();
+    await page.getByRole("button", { name: /^Remove this kitchen/ }).click(); await expect(page.getByRole("dialog", { name: /^Remove / })).toBeVisible(); },
   "clear-everything": async (context, page, path) => {   // story 955: the danger sheet, board D2-ClearEverything
     const net = await setup(context, page); net.state.admin = true; await page.goto(path);
-    await openSetting(page, "Simulator"); await page.getByRole("button", { name: "Clear everything" }).click();
+    await openSetting(page, "Simulator"); await page.getByRole("button", { name: /^Clear everything/ }).click();
     await expect(page.getByRole("dialog", { name: "Clear everything?" })).toBeVisible(); },
-  "order-sheet": async (context, page, path) => {   // story 934: board K3-OrderSheet
+  "order-decline": async (context, page, path) => {   // CR-0108
     const net = await setup(context, page, [order("placed")]); net.state.kitchen = "k-1"; await page.goto(path);
-    await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click(); await expect(page.getByRole("dialog", { name: "Order 0f0f0f0f" })).toBeVisible(); },
-  "order-decline": async (context, page, path) => {   // story 934: board K3-OrderDecline
-    const net = await setup(context, page, [order("placed")]); net.state.kitchen = "k-1"; await page.goto(path);
-    await page.getByRole("button", { name: "Open ticket 0f0f0f0f" }).click(); await page.getByRole("button", { name: "Decline 0f0f0f0f" }).click();
-    await page.getByLabel("Reason").fill("We are out of butter chicken tonight, so this order cannot be made."); },
+    await page.getByRole("button", { name: "Decline 0f0f" }).click();
+    await page.getByRole("button", { name: "A dish is sold out" }).click(); await expect(page.getByText("The customer reads")).toBeVisible(); },
   declined: async (context, page, path) => {   // story 934: board T2-Declined
     await setup(context, page, [{ ...order("cancelled", "2020-01-01T10:02:00Z"), cancel_reason: "We are out of butter chicken tonight, so this order cannot be made." }]);
     await page.goto(path); await page.getByRole("button", { name: "History" }).click(); await page.getByRole("button", { name: /Butter Chicken/ }).click();

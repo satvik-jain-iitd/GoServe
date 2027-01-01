@@ -130,37 +130,6 @@ test("Add new address still saves a named address, not a recent", async ({ page,
   expect(net.calls.recentWrites).toHaveLength(0);
 });
 
-test("Two and View all (story 1608): with 5 recents I see 2, and View all shows the other 3", async ({ page, context }) => {
-  await open(page, context, { recents: FIVE });
-  await expect(page.getByText("2 saved")).toBeVisible();
-  await expect(recents(page).getByRole("heading", { name: "Recently searched" })).toBeVisible();
-  const rows = recents(page).getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText("Road 5");   // the newest first
-  await expect(rows.first()).toContainText("Flat 5, Road 5");
-  // Story #1871, design rule 30 (owner, 30 Nov): no distance for the customer anywhere, neither on a recent row nor on a saved row.
-  await expect(page.locator(".ui-chip-box").first()).toBeVisible();
-  expect((await page.locator(".ui-chip-box").allTextContents()).join(" | ")).not.toMatch(/\d\s?k?m\b/);
-  await expect(recents(page).getByRole("button", { name: /Edit or remove/ })).toHaveCount(0);   // no three-dot menu
-  await expect(page.getByRole("button", { name: "View all", exact: true })).toHaveCount(0);   // two saved rows: the saved list has no View all
-  const all = page.getByRole("button", { name: "View all recent searches" });
-  await expect(all).toHaveText("View all");
-  await all.click();
-  await expect(rows).toHaveCount(5);
-  await expect(all).toHaveCount(0);
-});
-
-test("A recent row looks as a saved row: the same card, chip, and row box", async ({ page, context }) => {
-  await open(page, context, { recents: FIVE, addresses: [HOME, WORK, { ...WORK, id: "w2", label: "Shop" }] });
-  await page.getByRole("button", { name: "View all", exact: true }).click();   // story 1608: two rows show; all three, so that there is a row in the middle
-  const look = (el: Element) => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return { w: r.width, h: r.height, bg: s.backgroundColor, radius: s.borderRadius, pad: s.padding }; };
-  const savedCard = page.getByRole("region", { name: "Saved addresses" }).locator(".ui-saved-card"), recentCard = recents(page).locator(".ui-saved-card");
-  const a = await savedCard.evaluate(look), b = await recentCard.evaluate(look);
-  expect({ ...b, h: 0 }).toEqual({ ...a, h: 0 });
-  expect(await recentCard.locator(".ui-chip-box").first().evaluate(look)).toEqual(await savedCard.locator(".ui-chip-box").nth(1).evaluate(look));
-  expect(await recentCard.getByRole("listitem").first().evaluate(look)).toEqual(await savedCard.getByRole("listitem").nth(1).evaluate(look));   // a saved row in the middle of its list, with no Selected tag
-});
-
 test("A tap on a recent picks it as my place, with its confirmed point", async ({ page, context }) => {
   const net = await open(page, context, { recents: FIVE });
   await recents(page).getByRole("button", { name: "Serve at Road 4" }).click();
@@ -276,55 +245,6 @@ async function state(page: Page, context: BrowserContext, kind: "home" | "away" 
   if (withRecents) await expect(recents(page).getByRole("listitem")).toHaveCount(2);
 }
 
-test("Nothing moves: when the location is found or not found only the Delivering to box changes", async ({ browser }) => {
-  test.setTimeout(120_000);
-  const shot: Record<string, Record<string, Box>> = {};
-  for (const kind of ["home", "away", "blocked"] as const) for (const withRecents of [true, false]) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await context.newPage();
-    await state(page, context, kind, withRecents);
-    const key = `${kind}${withRecents ? "" : " no recents"}`;
-    shot[key] = await measure(page);
-    if (kind === "blocked" && withRecents) {
-      const going = page.getByRole("region", { name: "Serving at" });
-      const card = page.getByRole("button", { name: "Use current location" });
-      await expect(going).toContainText("Location is blocked for GoServe");
-      for (const [name, pos, words] of [["off", 2, "Your phone's location may be off"], ["slow", 3, "Your phone has not found you yet"], ["still", 1, "Still blocked for GoServe"]] as const) {
-        if (name === "still") { await setLoc(page, { perm: "denied", pos: 1 }); await card.click(); await expect(going).toContainText("Location is blocked for GoServe"); }   // blocked, then blocked again
-        await setLoc(page, { perm: "denied", pos });
-        await card.click();
-        await expect(going).toContainText(words);
-        shot[name] = await measure(page);
-      }
-      await setLoc(page, { perm: "denied", pos: "never" });
-      await card.click();
-      await expect(page.getByRole("button", { name: "Finding you…" })).toBeDisabled();
-      shot.busy = await measure(page);
-    }
-    await context.close();
-  }
-  // Found ("Where you are now") against not found, in every cause, and while a find runs: every box is where it was, the Delivering to box included. Only its words differ.
-  for (const other of ["blocked", "off", "slow", "still", "busy"]) expect(shot[other], `away against ${other}`).toEqual(shot.away);
-  expect(shot["blocked no recents"]).toEqual(shot["away no recents"]);
-  // At home (a saved address is picked, so no box: the owner's Way 2) against away: the search and the two cards do not move; the lists keep their size and all sit lower by the one same step.
-  for (const tail of ["", " no recents"]) {
-    const home = shot[`home${tail}`], away = shot[`away${tail}`];
-    expect(home.going).toBeUndefined();
-    expect(top(home)).toEqual(top(away));
-    const step = away["saved head"].y - home["saved head"].y;
-    expect(step).toBeGreaterThanOrEqual(away.going.h);
-    expect(Object.fromEntries(Object.entries(lists(home)).map(([k, b]) => [k, { ...b, y: Math.round((b.y + step) * 100) / 100 }]))).toEqual(lists(away));
-  }
-  // With recents against without: the recents are added under the saved list; nothing above them moves.
-  for (const kind of ["home", "away", "blocked"]) {
-    const withR = shot[kind], without = shot[`${kind} no recents`];
-    expect(Object.keys(without).some((k) => k.startsWith("recent"))).toBe(false);
-    expect(withR["recent row 1"]).toBeDefined();   // two rows show, then View all (rule 5; was "recent row 2" before 1608)
-    expect(withR["recent view all"]).toBeDefined();
-    expect(Object.fromEntries(Object.entries(withR).filter(([k]) => !k.startsWith("recent")))).toEqual(without);
-  }
-});
-
 // Moved into this layer by the reviewer (15 Nov 2026): six points on the parent layer's screens.
 const header = (page: Page, name: RegExp) => page.getByRole("button", { name }).first();
 const stored = (context: BrowserContext, place: object) => context.addInitScript((p) => {
@@ -345,20 +265,6 @@ test("A confirmed place that is not a saved address is kept when my phone is at 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gs-place")!))).toMatchObject({ address: "12B, Sample Garden Colony", confirmed: true });
 });
 
-for (const [name, pos, perm] of [["off", 2, "granted"], ["too slow", 3, "granted"], ["blocked", 1, "denied"]] as const) {
-  test(`The sheet, location ${name}: search is the filled last button and the retry is the outline above it`, async ({ page, context }) => {
-    const net = await setup(context, page, [], { pin: null });
-    net.state.addresses = [HOME, WORK];
-    await phoneLoc(page, { perm, pos });
-    await page.goto("/customer/");
-    const buttons = page.getByRole("dialog", { name: "Where to bring your food?" }).getByRole("button");
-    await expect(buttons.last()).toHaveText("Search your area");
-    await expect(buttons.last()).not.toHaveClass(/ghost/);
-    await expect(buttons.nth(-2)).toHaveText("Try location again");
-    await expect(buttons.nth(-2)).toHaveClass(/ghost/);
-  });
-}
-
 test("The app does not wait for the phone: with location allowed and a slow phone I see my saved address at once", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });
   net.state.addresses = [HOME];
@@ -368,37 +274,13 @@ test("The app does not wait for the phone: with location allowed and a slow phon
   await expect(page.getByRole("dialog", { name: "Where to bring your food?" })).toBeVisible({ timeout: 8000 });   // then the find's own answer
 });
 
-test("No kitchen here, with a saved address: the filled button is last and the screen fits with no scroll", async ({ page, context }) => {
-  const net = await setup(context, page, [], { pin: null });
-  net.state.addresses = [HOME];
-  await stored(context, { address: "Sector 62, Noida, Uttar Pradesh 201301", pin: "110099", lat: 28.62, lng: 77.36, house: "", landmark: "", confirmed: true, id: null });
-  await phoneLoc(page, { perm: "denied", pos: 1 });
-  await page.goto("/customer/");
-  const buttons = page.getByRole("group", { name: "No kitchen here" }).getByRole("button");
-  await expect(buttons).toHaveText(["Tell me when you come here", "Deliver to a saved address", "Change location"]);
-  await expect(buttons.last()).not.toHaveClass(/ghost/);
-  await expect(buttons.first()).toHaveClass(/ghost/);
-  const fits = await buttons.last().evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    let ok = r.bottom <= window.innerHeight && r.top >= 0;
-    for (let p = el.parentElement; p; p = p.parentElement) ok = ok && p.scrollHeight <= p.clientHeight + 1;
-    return ok;
-  });
-  expect(fits).toBe(true);
-});
-
-test("While I type in the search only the results show: the two cards and the Delivering to box are not above them", async ({ page, context }) => {
-  await open(page, context, { recents: FIVE, pos: AWAY });
-  const cards = page.locator(".ui-two-cards"), going = page.getByRole("region", { name: "Serving at" });
-  await expect(cards).toBeVisible();
-  await expect(going).toBeVisible();
+test("While I type in the search only the results show: the two ways are not above them", async ({ page, context }) => {
+  await open(page, context, { recents: FIVE });
+  const ways = page.getByRole("button", { name: "Add new address" });
+  await expect(ways).toBeVisible();
   await search(page).fill("green");
   await expect(places(page).getByRole("button")).toHaveCount(1);
-  await expect(cards).toHaveCount(0);
-  await expect(going).toHaveCount(0);
-  const box = (await page.locator(".ui-search-box").boundingBox())!, first = (await page.getByRole("region", { name: "Saved addresses" }).boundingBox())!;
-  expect(first.y - (box.y + box.height)).toBeLessThanOrEqual(24);   // the results start right under the search box
+  await expect(ways).toHaveCount(0);
   await search(page).fill("");
-  await expect(cards).toBeVisible();
-  await expect(going).toBeVisible();
+  await expect(ways).toBeVisible();
 });

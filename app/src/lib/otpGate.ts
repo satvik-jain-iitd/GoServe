@@ -32,3 +32,15 @@ export const emailLoginOn = (setting: boolean | null, storage?: Pick<Storage, "g
   if (setting !== null) return setting;
   try { return storage?.getItem(EMAIL_LAST_KEY) === "1"; } catch { return false; }
 };
+
+// CR-0052: the Google switch (settings row google_login_on). A phone that never read the row shows no Google way, unless nothing else is ready: then Google stands in, so no one is locked out.
+export const GOOGLE_LAST_KEY = "gs-google-last";
+export const rememberGoogleSetting = (on: boolean, storage: Pick<Storage, "setItem"> = window.localStorage): void => { try { storage.setItem(GOOGLE_LAST_KEY, on ? "1" : "0"); } catch { /* blocked storage: no memory */ } };
+export const googleLoginOn = (setting: boolean | null, storage?: Pick<Storage, "getItem">): boolean => {
+  if (setting !== null) return setting;
+  try { return storage?.getItem(GOOGLE_LAST_KEY) === "1"; } catch { return false; }
+};
+export type Ways = { email: boolean; mobile: boolean; google: boolean };
+export type Way = keyof Ways;
+/** The ways the welcome shows, in the order of the board: email, mobile, Google, with mobile always there when it is on. One is always shown. */
+export const waysShown = (w: Ways): Way[] => { const on = (["email", "mobile", "google"] as const).filter((k) => w[k]); return on.length ? on : ["google"]; };

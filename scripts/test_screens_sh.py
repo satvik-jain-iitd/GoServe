@@ -1,41 +1,42 @@
-# Issue #1975, item 3 (owner, 6 Dec 2026): the accepted screen pictures are made on Linux, so `scripts/screens.sh --check` on a Mac was red on every
-# run (45 screens) and red was ignored. Off Linux, --check now says so in one line and exits 0 without comparing; on Linux nothing changes; --update
-# and the plain render stay as they were. A fake `uname` and a fake `npx` on PATH stand in for the machine and the runner.
-# Run: python3 -m unittest scripts/test_screens_sh.py
+"""screens.sh --check runs the locked-design suite and CI calls it. Run: python3 scripts/test_screens_sh.py"""
 import os, subprocess, tempfile, unittest
+from pathlib import Path
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screens.sh")
+ROOT = Path(__file__).resolve().parent.parent
 
 
-def run(os_name, arg):
+def run(args, code=0):
+    """Run screens.sh with a stand-in npx that notes its arguments and exits with `code`."""
     with tempfile.TemporaryDirectory() as d:
-        log = os.path.join(d, "npx.log")
-        for name, body in (("uname", f"echo {os_name}"), ("npx", f'echo "$@" >> {log}')):
-            p = os.path.join(d, name)
-            open(p, "w").write(f"#!/bin/sh\n{body}\n")
-            os.chmod(p, 0o755)
-        env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"], SCREENS_OUT=d)
-        r = subprocess.run(["bash", SCRIPT, arg], capture_output=True, text=True, env=env)
-        called = open(log).read() if os.path.exists(log) else ""
-        return r.returncode, r.stdout + r.stderr, called
+        npx = Path(d) / "npx"
+        npx.write_text(f'#!/bin/sh\necho "$@" >> "{d}/calls"\nexit {code}\n')
+        npx.chmod(0o755)
+        env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "SCREENS_OUT": f"{d}/out"}
+        r = subprocess.run(["bash", str(ROOT / "scripts/screens.sh"), *args], env=env, capture_output=True, text=True)
+        calls = (Path(d) / "calls")
+        return r.returncode, calls.read_text().splitlines() if calls.exists() else []
 
 
 class ScreensSh(unittest.TestCase):
-    def test_check_off_linux_says_why_and_compares_nothing(self):
-        code, out, called = run("Darwin", "--check")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(called, "")
-        self.assertIn("made on Linux", out)
+    def test_check_runs_the_locked_suite_once(self):
+        self.assertEqual(run(["--check"]), (0, ["playwright test -c playwright.locked.config.ts"]))
 
-    def test_check_on_linux_still_compares(self):
-        code, out, called = run("Linux", "--check")
-        self.assertEqual(code, 0, out)
-        self.assertIn("tests/e2e/screens.spec.ts --project=chromium", called)
-        self.assertNotIn("--update-snapshots", called)
+    def test_check_fails_when_the_suite_fails(self):
+        self.assertEqual(run(["--check"], code=3)[0], 3)
 
-    def test_update_off_linux_is_unchanged(self):
-        code, out, called = run("Darwin", "--update")
-        self.assertIn("--update-snapshots", called)
+    def test_no_argument_still_draws_the_screens(self):
+        self.assertEqual(run([]), (0, ["playwright test tests/e2e/screens.spec.ts --project=chromium"]))
+
+    def test_an_unknown_argument_fails_and_runs_nothing(self):
+        for args in (["--chek"], ["--check", "x"]):
+            code, calls = run(args)
+            self.assertNotEqual(code, 0, args)
+            self.assertEqual(calls, [], args)
+
+    def test_ci_calls_the_check_and_not_the_suite_again(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual(ci.count("screens.sh --check"), 1)
+        self.assertNotIn("playwright.locked.config.ts", ci)
 
 
 if __name__ == "__main__":

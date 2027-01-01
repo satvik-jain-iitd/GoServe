@@ -7,9 +7,66 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:150601464637:android:e1d14e87c1d8a741b7a354",
+        "android_client_info": {
+          "package_name": "in.goserve.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJuPehwUyxBFzYMHuVgYMDkf7AO6oZgVI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:150601464637:android:2e7f70f4e761ad23b7a354",
         "android_client_info": {
           "package_name": "in.goserve.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJuPehwUyxBFzYMHuVgYMDkf7AO6oZgVI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:150601464637:android:a781371fbc65630bb7a354",
+        "android_client_info": {
+          "package_name": "in.goserve.kitchen"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJuPehwUyxBFzYMHuVgYMDkf7AO6oZgVI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:150601464637:android:03c4931021f186d9b7a354",
+        "android_client_info": {
+          "package_name": "in.goserve.rider"
         }
       },
       "oauth_client": [],

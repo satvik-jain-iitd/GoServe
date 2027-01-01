@@ -34,16 +34,17 @@ describe("story #1044: the removed texts stay removed", () => {
     expect(hits(/textTransform:\s*["']uppercase["']/)).toEqual([]);
   });
 
-  it("every pin code placeholder is 123456 (owner, 8 Nov 2026), never 000000", () => {
+  it("no pin code placeholder is 000000 (owner, 8 Nov 2026); the kitchen form shows 110016, as in the approved drawing ad-060", () => {
     expect(hits(/placeholder=["{][^>]*000000/)).toEqual([]);
-    expect(hits('placeholder="123456, 123457"')).toEqual(["src/screens/AdminCity.tsx"]);
+    expect(hits('label="Pin codes" placeholder="110016"')).toEqual(["src/screens/AdminKitchen.tsx"]);
   });
 
   it("a phone number shows as 10 digits together, with the country code in front", () => {
     expect(showPhone("9876543210")).toBe("+91 9876543210");
   });
 
-  it("the onboarding tagline is the one sentence, in the header", () => {
-    expect(hits("Hot meals from our kitchen for you in 20 mins").sort()).toEqual(["src/screens/AlertsAsk.tsx", "src/screens/AreaScreen.tsx", "src/screens/NoKitchen.tsx", "src/screens/OtpSheet.tsx"]);
+  it("the tagline is the one sentence, on the welcome only (CR-0079: every other step says what it asks), and nothing promises a number of minutes before an order runs (CR-0188)", () => {
+    expect(hits("Hot meals, brought to your door").sort()).toEqual(["src/legal/pages.ts", "src/screens/OtpSheet.tsx"]);   // and on the web page Get GoServe, in place of the drawn line with 20 mins (CR-0188)
+    expect(hits(/\b20 min/).filter((f) => !/Admin|Ops/.test(f))).toEqual([]);
   });
 });

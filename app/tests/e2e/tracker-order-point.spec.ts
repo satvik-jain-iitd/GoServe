@@ -6,7 +6,7 @@ import { SESSION, order, setup } from "./helpers";
 
 const SEEN = new Date(2026, 9, 29, 20, 0, 0);   // 8:00 pm on the phone's own clock
 const iso = (ms: number) => new Date(ms).toISOString();
-const row = (page: Page) => page.getByRole("link", { name: "See the rider on Google Maps" });   // story 1498: the row is a link to Google Maps; the app's own map is gone
+const row = (page: Page) => page.getByRole("link", { name: /is bringing your order/ });   // story 1498: the row is a link to Google Maps; the app's own map is gone
 
 async function onTheWay(page: Page, context: BrowserContext, tracking: object) {
   const net = await setup(context, page, [order("out_for_delivery", "2020-01-01T10:05:00Z")]);
@@ -17,10 +17,10 @@ async function onTheWay(page: Page, context: BrowserContext, tracking: object) {
   return net;
 }
 
-test("T1 given the order's door is 2 km from the rider and its postal code's point is 1.5 km away, the row says See your rider on the map: the distance is to the door", async ({ page, context }) => {
+test("T1 given the order's door is 2 km from the rider and its postal code's point is 1.5 km away, the row says See him on the map: the distance is to the door", async ({ page, context }) => {
   await onTheWay(page, context, { drop_lat: 28.598, drop_lng: 77.25 });   // the mock's postal code point stays at 28.59, 77.26
   await page.goto("/customer/");
-  await expect(row(page)).toContainText("See your rider on the map");
+  await expect(row(page)).toContainText("See him on the map");
 });
 
 test("T2 given the postal code has no point and the kitchen has no saved location, the row still shows: both come from the order", async ({ page, context }) => {
@@ -28,13 +28,13 @@ test("T2 given the postal code has no point and the kitchen has no saved locatio
   net.state.pinPoint = null;
   Object.assign(net.state.kitchens[0], { lat: null, lng: null });
   await page.goto("/customer/");
-  await expect(row(page)).toContainText("See your rider on the map");
+  await expect(row(page)).toContainText("See him on the map");
 });
 
 test("T3 given the order has no drop point, the row shows the rider with no distance, and its link has no route", async ({ page, context }) => {
   await onTheWay(page, context, { drop_lat: null, drop_lng: null });
   await page.goto("/customer/");
-  await expect(row(page)).toContainText("See your rider on the map");
+  await expect(row(page)).toContainText("See him on the map");
   await expect(row(page)).not.toContainText("away");
   await expect(row(page)).toHaveAttribute("href", /maps\/search\/\?api=1&query=/);   // story 1498: no drop point, so no route: the rider's place only
 });
@@ -56,7 +56,7 @@ test("T6 story 1686 given no realtime event, the rider's new place reaches the r
   await page.clock.install({ time: SEEN });
   const net = await onTheWay(page, context, { drop_lat: 28.598, drop_lng: 77.25 });
   await page.goto("/customer/");
-  await expect(row(page)).toContainText("See your rider on the map");
+  await expect(row(page)).toContainText("See him on the map");
   net.state.tracking = { ...net.state.tracking!, rider_lat: 28.59, rider_lng: 77.25 };   // 890 m from the door; no push, only a read can see it: the route link carries the new place
   await page.clock.runFor(10_000);
   await expect(row(page)).toHaveAttribute("href", /28\.59/);

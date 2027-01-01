@@ -11,10 +11,11 @@ const lstar = (rgb: number[]) => { const y = lum(rgb); return y > 0.008856 ? 116
 for (const theme of ["day", "night"] as const) {
   test(`S1 ${theme}: the knob is white off and on, the tracks differ, the off track has no border, a 3:1 edge, and is 30 L* lighter or darker than on`, async ({ page, context }) => {
     await context.addInitScript((t) => { try { localStorage.setItem("gs-theme", t); } catch { /* default */ } }, theme);
-    await setup(context, page);
+    const net = await setup(context, page); net.state.customer = { user_id: "u", name: "Asha", phone: "9876543210", address: "Flat 4, Green Park", pin_code: "110016" } as never;
     await page.goto("/customer/");
-    const sw = page.getByRole("switch", { name: /Veg only/ }).first();
-    await expect(sw).toBeVisible();
+    // the switch on an ordinary page; the one on the coloured top (Veg) is held to its drawing in locked/menu.spec.ts
+    await page.getByRole("button", { name: /^You/ }).click(); await page.getByRole("button", { name: /^Your data/ }).click();
+    const sw = page.getByRole("switch", { name: /Show my stars/ }); await expect(sw).toBeChecked(); await sw.uncheck(); await page.waitForTimeout(300);
     const read = () => sw.evaluate((el) => {
       const px = (v: string) => { const t = document.createElement("i"); t.style.color = v; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number); };   // the browser resolves var(--token) here
       const s = getComputedStyle(el), k = getComputedStyle(el, "::before");

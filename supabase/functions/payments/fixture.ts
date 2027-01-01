@@ -11,4 +11,5 @@ export const handler = makeHandler({
   markPaid: async (_p, orderId) => (orderId === "unknown" ? { ok: false, error: "payment_not_found", message: "No such payment." } : { ok: true, order_id: "7e57ab1e-0000-4000-8000-0000000000f1" }),
   switchCash: async (order) => (order.endsWith("dead") ? { ok: false, error: "order_not_found", message: "This order was not found." } : order.endsWith("f9") ? { ok: false, error: "already_paid", message: "This order is already paid." } : { ok: true }),
   secret: () => CONTRACT_SECRET,
+  tend: { secret: () => CONTRACT_SECRET, due: async () => [], sent: async () => {}, failed: async () => {}, open: async () => [], unsure: async () => [] },
 });

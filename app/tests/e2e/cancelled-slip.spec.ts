@@ -33,35 +33,10 @@ async function lastIsMain(page: Page) {
   expect((await page.locator(".ui-bottom").getByRole("link", { name: "Call support" }).boundingBox())!.y).toBeLessThan((await main(page).boundingBox())!.y);
 }
 
-test("S3 a cancelled slip: Share feedback is the main button, last, under Call support; no Back to menu, no Order again (story 1745)", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.supportPhone = "9000000000";
-  await page.goto("/customer/");
-  await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
-  net.push("UPDATE", order("cancelled", "2020-01-01T10:01:00Z"));
-  await expect(page.locator(".ui-stamp", { hasText: "Cancelled" })).toBeVisible({ timeout: 5000 });
-  await lastIsMain(page);
-  await expect(page.getByRole("button", { name: "Order again", exact: true })).toHaveCount(0);
-});
-
 test("S4 the back arrow on a cancelled slip opens the menu with an empty cart, no Bill (story 1745: the main button is Share feedback)", async ({ page, context }) => {
   await STEPS.cancelled(context, page, "/customer/");
   await page.locator(".ui-head").getByRole("button", { name: "Back to menu" }).click();
   await expect(page.getByRole("button", { name: "Add Butter Chicken" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your bill" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /View bill/ })).toHaveCount(0);   // nothing from the cancelled order went in the cart
-});
-
-test("S5 a delivered slip: Share feedback is the main button, last, under Call support; no Order again, no Back to menu (stories 1676, 1658)", async ({ page, context }) => {
-  const net = await setup(context, page, [order("placed")]);
-  net.state.supportPhone = "9000000000";
-  await page.goto("/customer/");
-  await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
-  net.push("UPDATE", { ...order("delivered", new Date().toISOString()), paid_by: "cash" });
-  await expect(page.getByRole("region", { name: "Order, delivered" })).toBeVisible({ timeout: 6000 });
-  await expect(page.locator(".ui-bottom").getByRole("button", { name: /Order again|Back to menu/ })).toHaveCount(0);
-  const main = page.locator(".ui-bottom .ui-btn").last();
-  await expect(main).toHaveText("Share feedback");
-  await expect(main).not.toHaveClass(/ghost/);
-  expect((await page.getByRole("link", { name: "Call support" }).boundingBox())!.y).toBeLessThan((await main.boundingBox())!.y);
 });

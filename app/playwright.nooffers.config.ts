@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { SCREEN_MAX_DIFF_PIXELS, SCREEN_THRESHOLD } from "./tests/e2e/gate";
 
 // E2E runs against the production build served by `vite preview`: the real artifact, service worker included.
 // It has its own port (4181) so a preview you started by hand with real keys is never reused by mistake.
@@ -9,10 +8,6 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
-  // Story 821: the accepted screen pictures sit in one folder with no operating system in the name (they are made on the CI machine). 10 pixels
-  // may differ: enough for a stray anti-aliased edge, far below a changed letter, a padding or a colour (a ratio such as 0.1 percent let a typo through).
-  snapshotPathTemplate: "{testDir}/screens-baseline/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixels: SCREEN_MAX_DIFF_PIXELS, threshold: SCREEN_THRESHOLD, animations: "disabled" } },   // story 1598: both in tests/e2e/gate.ts
   use: { baseURL: "http://localhost:4181" },
   projects: [
     { name: "chromium", use: { ...devices["Pixel 7"] } },

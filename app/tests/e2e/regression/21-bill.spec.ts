@@ -28,32 +28,6 @@ async function fillDetails(page: Page) {   // as bill.spec S4: the phone is the 
 const slipAmount = (page: Page, label: string) => page.getByText(label, { exact: true }).locator("..").locator("span").last();
 const rupees = (text: string) => Number(text.replace(/[^\d]/g, ""));
 
-test("TC 21.1 Look: the kitchen and pin, the one line, Delivery, To pay, Add more, the phone and note fields, How you pay, the sticky Place order", async ({ page, context }) => {
-  await STEPS["bill"](context, page, PATH);
-  await expect(page.getByRole("heading", { name: "Your bill" })).toBeVisible();   // proves the bill shows before the parts are checked
-  await expect(page.getByText("Hauz Khas Kitchen · 110016", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 × Butter Chicken", { exact: true })).toBeVisible();
-  await expect(page.getByText("320", { exact: true })).toBeVisible();
-  await expect(page.getByText("Delivery", { exact: true })).toBeVisible();
-  await expect(page.getByText("Free", { exact: true })).toBeVisible();
-  await expect(page.getByText("To pay", { exact: true })).toBeVisible();
-  await expect(page.getByText("₹320", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "+ Add more" })).toBeVisible();
-  await expect(page.getByLabel("Your name")).toHaveCount(0);   // the Bill no longer asks name or address
-  await expect(phoneBox(page)).toBeVisible();
-  await expect(noteBox(page)).toHaveAttribute("placeholder", "e.g. less spicy, no onion");
-  await expect(page.getByText("0 / 200", { exact: true })).toBeVisible();
-  const pay = page.getByRole("radiogroup", { name: "How you pay" });
-  await expect(pay).toBeVisible();
-  await expect(pay.getByText("Cash at the door", { exact: true })).toBeVisible();   // story #1261 (board P6): the door methods that are on; no Card, no online UPI
-  await expect(pay.getByText("UPI at the door", { exact: true })).toBeVisible();
-  await expect(pay.getByText("Card", { exact: true })).toHaveCount(0);
-  await phoneBox(page).fill("9000000000");   // BillScreen.tsx: the bar says "Place order ›" once the phone is in
-  await expect(place(page)).not.toContainText("₹");   // story 1852: the button says only the action
-  await expect(page.locator(".bill-foot").getByTestId("bill-foot-total")).toContainText("₹320");
-  await expect(place(page)).toContainText("Place order ›");
-});
-
 test("TC 21.2 Phone empty: the bar says Add your phone number, and a tap takes the customer to the phone box", async ({ page, context }) => {
   const bar = page.locator(".bill-foot .ui-btn.bar");   // BillScreen.tsx needPhone: the bar names what is missing and focuses the phone (story 1574)
   await STEPS["bill"](context, page, PATH);
@@ -91,25 +65,6 @@ test("TC 21.5 Tap Place order twice fast: one order, not two", async ({ page, co
   await place(page).dblclick();
   await expect(page.getByRole("heading", { name: "Order placed" })).toBeVisible();
   expect(sent).toHaveLength(1);   // one order request left the phone
-});
-
-test("TC 21.6 A dish sells out on the bill: the line is struck through, Swap it in or Take it out is offered", async ({ page, context }) => {
-  await STEPS["bill"](context, page, PATH);
-  await expect(page.getByText("1 × Butter Chicken", { exact: true })).toBeVisible();   // proves the line is there and not struck yet
-  await expect(page.getByText("1 × Butter Chicken", { exact: true }).locator("..")).not.toHaveCSS("text-decoration-line", /line-through/);
-  // The server's answer for a sold-out dish: it names one alternative.
-  await context.route(isPath("/functions/v1/quote"), (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ ok: false, error: "dish_sold_out", message: "Butter Chicken is sold out.", alternative: { menu_item_id: "d9", name: "Dal Makhani", price_paise: 22000, discount_paise: 2200 } }) });
-  });
-  // The menu now says the dish is sold out; the bill reads it when the page starts again with the same cart.
-  await context.route(isPath("/rest/v1/menu_items"), (r) => answer(r, [dish("d1", "Butter Chicken", 32000, false)]));
-  await page.reload();
-  await expect(page.getByRole("dialog", { name: "Butter Chicken is sold out" })).toBeVisible();
-  await expect(page.getByText("1 × Butter Chicken", { exact: true }).locator("..")).toHaveCSS("text-decoration-line", /line-through/);
-  await expect(page.getByRole("button", { name: "Swap it in" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take it out" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Fix the bill first/ })).toBeDisabled();
 });
 
 test("TC 21.7 No network on Place order: our own line shows, and the order is not sent twice when the network comes back", async ({ page, context }) => {

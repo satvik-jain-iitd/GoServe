@@ -30,8 +30,8 @@ class Coupons(unittest.TestCase):
         self.assertEqual(self.codes(r, 0), ["GOOD"], r)
 
     def test_a_coupon_used_up_is_not_listed(self):
-        used = f"update orders set bill = '{{\"item_total_paise\": 28000, \"to_pay_paise\": 28000, \"coupon\": {{\"code\": \"ONCE\"}}}}' where id = '{O}'"
-        r = run(coupon("ONCE", max_uses="1"), coupon("TWICE", max_uses="2"), valid(), used, valid())
+        used = "select set_config('goserve.reset', 'on', true)", f"update orders set bill = '{{\"item_total_paise\": 28000, \"to_pay_paise\": 28000, \"coupon\": {{\"code\": \"ONCE\"}}}}' where id = '{O}'"
+        r = run(coupon("ONCE", max_uses="1"), coupon("TWICE", max_uses="2"), valid(), *used, valid())   # the bill of an order is frozen; only a reset of a test may change it
         self.assertEqual((self.codes(r, 0), self.codes(r, 1)), (["ONCE", "TWICE"], ["TWICE"]), r)
 
     def test_a_coupon_is_found_by_its_code_in_any_case_and_only_when_valid(self):

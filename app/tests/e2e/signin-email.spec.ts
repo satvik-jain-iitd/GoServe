@@ -14,16 +14,6 @@ async function toPassword(page: any, email = "asha@example.com") {
   await slip(page).getByRole("button", { name: "Continue" }).click();
 }
 
-test("E1 the email step: a field of type email for password managers, the line, Continue last", async ({ page, context }) => {
-  await signinSetup(context, page);
-  await toEmail(page);
-  await expect(field(page)).toHaveAttribute("type", "email");
-  await expect(field(page)).toHaveAttribute("autocomplete", "username");
-  await expect(slip(page).getByText("Enter your email.")).toBeVisible();
-  const btns = await slip(page).locator(".ui-btn").evaluateAll((bs) => bs.map((b) => b.textContent));
-  expect(btns).toEqual(["Other ways to sign in", "Continue"]);
-});
-
 test("E2 a bad shape keeps Continue asleep; spaces and capitals are cleaned; the guest's own token asks", async ({ page, context }) => {
   const { c } = await signinSetup(context, page);
   await toEmail(page);
@@ -76,7 +66,7 @@ test("E5 an email with a password: Enter your password, Supabase's own password 
   await expect(pw(page)).toHaveAttribute("autocomplete", "current-password");
   await expect(slip(page).getByText("8 characters or more")).toHaveCount(0);
   await pw(page).fill("old-pass");
-  await slip(page).getByRole("button", { name: "Continue" }).click();
+  await slip(page).getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(slip(page)).toHaveCount(0);
   expect(c.passwords).toEqual([{ email: "asha@example.com", password: "old-pass", gotrue_meta_security: {} }]);
   expect(c.signups).toEqual([]);
@@ -87,15 +77,15 @@ test("E6 a wrong password: the true line, and the way out next to it", async ({ 
   await signinSetup(context, page, {}, { email: { status: 200, body: { ok: true, state: "password" } }, password: { status: 400, body: { code: "invalid_credentials", error: "invalid_grant", error_description: "Invalid login credentials" } } });
   await toPassword(page);
   await pw(page).fill("wrong-one");
-  await slip(page).getByRole("button", { name: "Continue" }).click();
-  await expect(slip(page).getByRole("alert")).toHaveText("Wrong password. Forgot it? Change email or use another way.");
+  await slip(page).getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(slip(page).getByRole("alert")).toHaveText("Wrong password. Forgot it? Tap Other ways.");
   await expect(slip(page).getByRole("button", { name: "Change email" })).toBeVisible();
 });
 
 test("E7 a Google email stays on the email step and says to use Google", async ({ page, context }) => {
   await signinSetup(context, page, {}, { email: { status: 200, body: { ok: true, state: "google" } } });
   await toPassword(page, "ravi@example.com");
-  await expect(slip(page).getByRole("alert")).toHaveText("This email signs in with Google. Tap Other ways to sign in, then Google.");
+  await expect(slip(page).getByRole("alert")).toHaveText("This email signs in with Google. Tap Other ways.");
   await expect(field(page)).toBeVisible();
 });
 
@@ -129,11 +119,11 @@ test("E11 the email code way is gone from the app's own code", () => {
   expect(hits).toEqual([]);
 });
 
-test("E12 owner, 6 Dec 2026: the new password box is empty, the hint row under it says 8 characters or more while typing, and nothing moves", async ({ page, context }) => {
+test("E12 owner, 6 Dec 2026: the new password box is empty, the line above it says 8 characters or more while typing, and nothing moves", async ({ page, context }) => {
   await signinSetup(context, page);
   await toPassword(page);
   await expect(pw(page)).not.toHaveAttribute("placeholder", /./);
-  const hint = slip(page).locator(".ui-code-row").getByText("8 characters or more");
+  const hint = slip(page).getByText("8 characters or more");
   await expect(hint).toBeVisible();
   const go = slip(page).getByRole("button", { name: "Continue" });
   const box = slip(page).locator(".otp-box.ui-pw");

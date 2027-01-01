@@ -4,7 +4,7 @@ import type { Report } from "./feedback";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getClient } from "./supabase";
 
-// The n8n webhook is now used only for the rider decision (story #940 moved placing and every order step to Supabase; story 1751 moved feedback).
+// Every call goes to our own server. The last webhook, and the token that stood in every page for it, went on 24 Dec 2026.
 export class PlaceError extends Error {
   constructor(message: string, public code: string) {
     super(message);
@@ -14,38 +14,8 @@ export type OrderBill = {
   early_friend_paise?: number; discount_paise?: number; fees?: { delivery_paise?: number; packaging_paise?: number }; tax_paise?: number; tax_mode?: "inclusive" | "exclusive";
 };   // story #1295: what the server took off, so the slip lines add up to the total
 export type PlacedOrder = { id: string; status: string; total_paise: number; updated_at: string; paid_by?: string | null; bill?: OrderBill | null };
-export type OrderDeps = { url: string; token: string; fetchFn: typeof fetch };
-export const orderDeps = (): OrderDeps => ({ url: import.meta.env.VITE_ORDER_URL, token: import.meta.env.VITE_DEMO_TOKEN, fetchFn: fetch.bind(window) });
 
 type ApiAnswer = { ok?: boolean; created?: boolean; order?: PlacedOrder; decision?: Decision; id?: string; already_done?: boolean; confirm_after_ready_min?: number; confirm_after_place_min?: number; error?: string; message?: string; opens_at?: string };
-
-// One call to the webhook. `need` names the part of the answer the caller must get; anything else becomes a plain message.
-async function callApi(body: object, deps: OrderDeps, need: "order" | "decision" | "id" = "order"): Promise<ApiAnswer> {
-  let res: Response;
-  try {
-    res = await deps.fetchFn(deps.url, { method: "POST", headers: { "content-type": "application/json", "x-gs-token": deps.token }, body: JSON.stringify(body) });
-  } catch {
-    throw new PlaceError(NO_INTERNET, "network");
-  }
-  let answer: ApiAnswer | null = null;
-  try {
-    answer = await res.json();
-  } catch {
-    answer = null;
-  }
-  if (res.ok && answer?.ok && answer[need]) return answer;
-  // The customer's calls (place, feedback) show our line for every refusal (story #659). The staff calls keep the server's line.
-  const kind = (body as { action?: string }).action;
-  const mine = kind === "place" || kind === "feedback" ? (kind as CustomerAction) : null;
-  const refused = answer && answer.ok === false && typeof answer.message === "string";
-  if (mine) {
-    const code = refused ? answer!.error ?? "unknown" : "unknown";
-    const line = customerLine(mine, code, refused ? answer!.message! : "", answer?.opens_at);
-    throw new PlaceError(line ?? "Already done.", code);
-  }
-  if (refused) throw new PlaceError(answer!.message!, answer!.error ?? "unknown");
-  throw new PlaceError("Something went wrong. Please try again.", "unknown");
-}
 
 // Story #940: every step after "placed" goes to POST /order-actions with the signed-in user's own token. The database reads who is asking
 // (auth.uid()) and decides who may do what. The phone sends the order and the step, never who it is or which session it belongs to.

@@ -92,6 +92,7 @@ Deno.test("quote: the 200, the 422 and the 400 answers are in the contract, and 
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D1, qty: 2, option_ids: [] }], coupon_code: "FLAT50" }));
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D1, qty: 2, option_ids: [] }], no_coupon: true }));   // story #589
   await checkAnswer("/quote", "post", await post({ ...base, lines: [{ menu_item_id: D2, qty: 1, option_ids: [] }] }));   // sold out: 422
+  await checkAnswer("/quote", "post", await post({ ...base, ask: true, lines: [{ menu_item_id: D1, qty: 1 }, { menu_item_id: D2, qty: 1 }] }));   // CR-0101: sold out, and still 200
   await checkAnswer("/quote", "post", await post({ ...base, lines: "no" }));   // 400
   const body = await (await post({ ...base, lines: [{ menu_item_id: D1, qty: 1, option_ids: [] }] })).json();
   body.lines[0].price = 1;   // not unit_paise
@@ -183,6 +184,11 @@ Deno.test("payments: create and webhook answer 200, 400, 401, 404 as the contrac
   await checkAnswer("/payments/webhook", "post", paid);
   await checkAnswer("/payments/webhook", "post", await post("webhook", { ...good, signature: "0".repeat(64) }, false));   // 400
   await checkAnswer("/payments/webhook", "post", await post("webhook", { ...good, provider_order_id: "unknown", signature: await sign(CONTRACT_SECRET, "unknown", "fake_pay_1") }, false));   // 404
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: O }));
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: O }, false));   // 401
+  await checkAnswer("/payments/check", "post", await post("check", { order_id: "7e57ab1e-0000-4000-8000-00000000dead" }));   // 404
+  await checkAnswer("/payments/tend", "post", await handler(new Request("https://x.test/payments/tend", { method: "POST", headers: { "x-money-secret": CONTRACT_SECRET } })));
+  await checkAnswer("/payments/tend", "post", await post("tend", {}));   // 401
   const body = await (await post("create", { order_id: O })).json();
   body.key_secret = "x";   // a gateway key must never be a field of the answer
   await assertRejects(() => checkAnswer("/payments/create", "post", new Response(JSON.stringify(body), { status: 200 })), Error, "additional properties");
@@ -234,6 +240,12 @@ Deno.test("push: register and notify answer 200, 400, 401, 404 as the contract s
   const wb = await (await post("web", { outbox_id: 1 }, sec)).json();
   wb.endpoint = "https://p.example/a";   // a subscription address must never be a field of the answer
   await assertRejects(() => checkAnswer("/push/web", "post", new Response(JSON.stringify(wb), { status: 200 })), Error);
+  // 24 Dec: /push/send
+  const told = await post("send", {}, sec);
+  assertEquals(told.status, 200);
+  await checkAnswer("/push/send", "post", told);
+  await checkAnswer("/push/send", "post", await post("send", {}, { "x-push-secret": "nope" }));   // 401
+  await assertRejects(() => checkAnswer("/push/send", "post", new Response(JSON.stringify({ ok: true, sent: 1, failed: 0, forgotten: 0, address: "x" }), { status: 200 })), Error);
 });
 
 Deno.test("payments: switch-to-cash answers 200, 401, 404, 409 as the contract says and a wrong field is red", async () => {
@@ -310,6 +322,8 @@ Deno.test("staff: /staff/mine, POST /staff and DELETE /staff answer as the contr
   assertEquals(mine.status, 200);
   await checkAnswer("/staff/mine", "get", mine);
   await checkAnswer("/staff/mine", "get", await call("GET", "/mine", undefined, false));   // 401
+  await checkAnswer("/staff/ready", "get", await call("GET", "/ready"));
+  await checkAnswer("/staff/ready", "get", await call("GET", "/ready", undefined, false));   // 401
   const added = await call("POST", "", { kitchen_id: KB, user_id: U, role: "staff" });
   assertEquals(added.status, 200);
   await checkAnswer("/staff", "post", added);
@@ -333,4 +347,13 @@ Deno.test("help: GET /help answers 200 as the contract says and a wrong field is
   const body = await (await handler(new Request("https://x.test/help"))).json();
   body.topics[0].items[0].id = 1;
   await assertRejects(() => checkAnswer("/help", "get", new Response(JSON.stringify(body), { status: 200 })), Error, "additional properties");
+});
+
+Deno.test("health: 200 and 503 as the contract says", async () => {
+  const { handler, sick } = await import("../supabase/functions/health/fixture.ts");
+  const ask = (h: typeof handler) => h(new Request("https://x.test/health"));
+  await checkAnswer("/health", "get", await ask(handler));
+  const res = await ask(sick);
+  assertEquals(res.status, 503);
+  await checkAnswer("/health", "get", res);
 });

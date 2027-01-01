@@ -35,7 +35,7 @@ class Settings(unittest.TestCase):
     def test_a_customer_reads_the_phone_code_switch_and_nothing_else(self):
         for who in ("set local role anon", "set local role authenticated"):
             r = run(who, "create temp table seen as select name from settings", "reset role", "select name from seen order by name")
-            self.assertEqual([x["name"] for x in r], ["email_login_on", "otp_login_on"], (who, r))
+            self.assertEqual([x["name"] for x in r], ["email_login_on", "google_login_on", "otp_login_on"], (who, r))
 
     def test_the_phone_code_switch_starts_off_and_holds_only_a_boolean(self):
         r = run("select value from settings where name = 'otp_login_on'")

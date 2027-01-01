@@ -35,7 +35,7 @@ export function incentiveFor(delivered: { updated_at: string; delivered_at?: str
   const amounts = new Set<number>();
   for (const o of delivered) {
     const t = Date.parse(deliveredAt(o));
-    const rate = sorted.filter((r) => Date.parse(r.at) <= t).at(-1);
+    const rate = sorted.filter((r) => Date.parse(r.at) <= t).pop();
     if (rate?.on) { count++; total += rate.amount_paise; amounts.add(rate.amount_paise); }
   }
   return { count, total_paise: total, amounts: [...amounts] };

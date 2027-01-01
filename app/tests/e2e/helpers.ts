@@ -1,5 +1,6 @@
 // Shared by the kitchen, rider and tracker specs (stories #49 and #50). Supabase REST, the live socket and the n8n webhook are answered by the test.
 // The live socket speaks the Phoenix protocol version 2 (arrays), as supabase-js 2.x does.
+import { askQuote, DEFAULT_RULES, nothingToPay, quote as quoteOf, type Ask as Asked } from "../../../supabase/functions/quote/quote.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, type Page } from "@playwright/test";
 
@@ -10,7 +11,7 @@ const JWT = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: SESSION, role: "a
 export const ID = "0f0f0f0f-1111-4222-8333-444444444444";
 export const order = (status: string, updated = "2020-01-01T10:00:00Z", created = "2020-01-01T10:00:00Z") => ({
   id: ID, session_id: SESSION, kitchen_id: "k-1", client_order_key: "k1", status, address: "Flat 4, Green Park",
-  items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 2, price_paise: 32000 }], total_paise: 64000, created_at: created, updated_at: updated,
+  items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 2, price_paise: 32000 }], total_paise: 64000, created_at: created, updated_at: updated, ...(status === "delivered" ? { paid_by: "cash" } : {}),   // the server writes down how it was paid the moment it is given
 });
 
 export const decisionOf = (over: object = {}) => ({
@@ -31,14 +32,23 @@ export async function shownHours(page: Page, kitchen: object) {
   await page.clock.install({ time: NOON_INDIA });
   Object.assign(kitchen, { opens_at: "00:00:00", closes_at: "23:59:00" });
 }
-export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true, intro = false } = {}) {
+export async function setup(context: BrowserContext, page: Page, initial: object[] = [], { pin = "110016" as string | null, guest = false, quote = true, intro = false, alerts = false } = {}) {
   // Design review card CR-0003: the welcome's intro plays on the first open of a phone and holds the buttons back for about 5 s. A spec gets a phone that
   // has seen it, unless it asks for the intro (intro: true).
-  if (!intro) await context.addInitScript(() => { try { window.localStorage.setItem("gs_intro_seen", "1"); } catch { /* blocked */ } });
+  // CR-0080: the opening plays on every open. A spec that is not about it does what a person in a hurry does: one tap, which goes straight on.
+  if (!intro) await context.addInitScript(() => {
+    try { window.localStorage.setItem("gs_intro_seen", "1"); } catch { /* blocked */ }
+    const tap = () => { const o = document.querySelector(".ui-open:not([data-tapped])"); if (o) { o.setAttribute("data-tapped", ""); o.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); o.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); } };
+    new MutationObserver(tap).observe(document, { childList: true, subtree: true });
+  });
+  // CR-0107: a phone with no answer about alerts is asked before anything else. A spec that is not about it gets a phone that has answered (alerts: true asks).
+  if (!alerts) await context.addInitScript(() => { try { window.localStorage.setItem("gs_alerts_asked", "1"); } catch { /* blocked */ } });
   // Story 1532: the phone holds one place, with its point, confirmed on the map (what a picked address leaves). Only when nothing is there, so a reload keeps what the app wrote.
   if (pin) await context.addInitScript((p) => { try { if (!window.localStorage.getItem("gs-pin")) { window.localStorage.setItem("gs-pin", p.pin); window.localStorage.setItem("gs-place", JSON.stringify(p)); } } catch { /* blocked */ } }, placeAt(pin));
   const calls: Calls = { place: [], riderWrites: [], customerWrites: [], menuReads: [], menuWrites: [], uploads: [], uploadMeta: [], kitchenWrites: [], signups: 0, status: [], decide: [], health: [], feedback: [], confirm: [], rpc: [], orderReads: [], staffReads: [], riderReads: [], sim: [], geocode: [], places: [], serve: [], addressWrites: [], recentWrites: [], engine: [] };
-  const state = { oldDishes: [] as object[], oldDishesDown: false, kitchensDown: false, kitchensDelay: 0, areaRequest: { ok: true, offer_paise: 10000 } as { ok?: boolean; message?: string; offer_paise?: number }, events: [] as { order_id: string; event: string }[], arrivingAt: null as string | null, changeReply: { ok: true } as object, incentive: { on: false, amount_paise: 1000, log: [] } as { on: boolean; amount_paise: number; log: object[] }, incentiveFail: false, incentiveSets: [] as { p_on: boolean; p_amount_paise: number }[], eventsDown: false, pastDays: 7, pastDaysFail: false, supportPhone: null as null | string, pastDaysSets: [] as number[], phoneUser: false, clearAllowedDelayMs: 0, simDelayMs: 0, otpLogin: false as boolean | null | "down", emailLogin: false as boolean | null | "down", otpReady: true as boolean | null, handover: { kitchen: false, customer: false }, pickupOn: false as boolean | "down", dropOn: false as boolean | "down", swapPct: 10, swapDelayMs: 0, feePaise: 2000, feeSets: [] as number[], feeFail: false, tracking: null as null | { rider_lat?: number | null; rider_lng?: number | null; updated_at: string; eta_lo_min?: number | null; eta_hi_min?: number | null; eta_late?: boolean; rider_at?: string | null; drop_lat?: number | null; drop_lng?: number | null }, pinPoint: { pin: "110016", lat: 28.59, lng: 77.26 } as null | { pin: string; lat: number; lng: number }, openAlert: { ok: true } as object, deleteReply: { ok: true } as object, feedbackReply: null as object | null, rpcError: null as null | { name: string; message: string; details?: string }, invites: [] as any[], inviteOnAdd: false, claimGrant: null as null | "kitchen" | "rider" | "admin" | "password", userEmail: null as null | string, avatar: null as null | string, geocode: null as null | { status: number; body: object }, places: null as null | PlacesAnswer | ((url: string) => PlacesAnswer), serve: null as null | { status: number; body: object }, addresses: [] as any[], recents: [] as any[], addressNear: 100, nearPin: "110016" as string | null, clearSlices: 1, clearCalls: 0, clearReply: null as null | object, removeReply: { ok: true } as object, doorMethods: ["cash", "upi_door"] as string[], doorFail: false, early: { on: false, amount_paise: 10000 } as { on: boolean; amount_paise: number }, earlyFail: false, earlySets: [] as { p_on: boolean; p_amount_paise: number }[], payAdmin: ["cash", "upi_door"] as string[], payFail: false, qrObject: null as string | null, qrFail: "" as string, qrSets: [] as string[], doorCalls: 0, doorDelayMs: 0, turnOnReply: { ok: true, changed: true } as object, turnOnStatus: 200, turnOnDelayMs: 0, offLog: [] as object[], confirmCfg: { confirm_after_ready_min: 3, confirm_after_place_min: 8 }, confirmDone: false, confirmAt: null as null | string, feedbackDown: false, rating: { food: null, rider: null, has_rider: true } as object, ratingDown: false, rateDown: false, orders: initial, reply: null as null | { status: number; body: unknown }, menuUp: true, kitchen: null as null | string, staffOther: null as null | string, otherRider: false, rider: { user_id: SESSION, name: "Rider", online: true, lat: null, lng: null } as null | { online: boolean; [k: string]: unknown }, customer: null as null | object, numbers: [] as object[], admin: false, people: [] as object[], kitchens: [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }] as object[], menu: [{ id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: null, image_credit: null }] as object[], riderCard: null as null | { name: string; phone: string }, anonymous: guest, riders: null as null | object[], ridersFail: false, decisions: [] as object[], runs: [] as object[], runCount: 0, sim: { enabled: false, kitchens: 10, riders: 40, riders_online: 29, dishes: 137, kitchens_real: 6, riders_real: 2, clear_allowed: true, knobs: { reject_pct: 5, sold_out_pct: 3, delay_pct: 10, rider_drop_pct: 2 } as Record<string, number | boolean | undefined> }, engine: { engine: "rules", version: 1, by: "system", changed_at: "2026-10-25T04:00:00Z" }, engineReply: null as null | { status: number; body: unknown }, menuByKitchen: {} as Record<string, object[]> };
+  const none = { needs: [], orders: [], done: 0, kitchens_open: 1 }, zero = { cash_paise: 0, orders: 0, delivered: 0, live: 0, cancelled: 0, on_time: 0, timed: 0, door_min: null, food: null, riders: null, people: 0, before: 0, kitchens: [] };
+  const answers: Record<string, unknown> = { admin_orders_v1: none, admin_order_v1: null, admin_numbers_v1: (b: { p_day: string }) => ({ day: b.p_day, ...zero }), admin_working_v1: { stopped_at: null, wrong: [], reach_s: 2, kitchens: [] }, admin_rider_v1: { today: 0, week: 0, said: null }, app_photos_get_v1: [] };   // the admin app of stage 7 on a quiet day
+  const state = { answers, ready: { ok: true, sms: false, code: true, online: false } as object | null, riderSaid: { orders: 0, rider: null, loved: [], better: [], words: [] } as object, placeYes: true, refuseReply: { ok: true } as object, kitchenDown: false, declineReply: { ok: true } as object, cashReply: { ok: true } as object, dayPhoto: null as null | object, kitchenSaid: { orders: 0, food: null, better: [], loved: [], words: [] } as object, said: [] as object[], sayDown: false, complaint: null as null | number, choices: { learn: true, stars: true }, consents: [] as object[], ratings: {} as object, payWays: null as null | object, gift: 0, clockAt: null as null | number, oldDishes: [] as object[], oldDishesDown: false, kitchensDown: false, kitchensDelay: 0, areaRequest: { ok: true, offer_paise: 10000 } as { ok?: boolean; message?: string; offer_paise?: number }, events: [] as { order_id: string; event: string }[], arrivingAt: null as string | null, changeReply: { ok: true } as object, incentive: { on: false, amount_paise: 1000, log: [] } as { on: boolean; amount_paise: number; log: object[] }, incentiveFail: false, incentiveSets: [] as { p_on: boolean; p_amount_paise: number }[], eventsDown: false, pastDays: 7, pastDaysFail: false, supportPhone: null as null | string, pastDaysSets: [] as number[], phoneUser: false, clearAllowedDelayMs: 0, simDelayMs: 0, otpLogin: false as boolean | null | "down", emailLogin: false as boolean | null | "down", googleLogin: false as null | boolean, kitchenPage: null as object | null, welcomePhotos: [] as object[], otpReady: true as boolean | null, handover: { kitchen: false, customer: false }, pickupOn: false as boolean | "down", dropOn: false as boolean | "down", swapPct: 10, phoneSaved: { ok: true, id: 1 } as object, swapDelayMs: 0, feePaise: 2000, feeSets: [] as number[], feeFail: false, tracking: null as null | { rider_lat?: number | null; rider_lng?: number | null; updated_at: string; eta_lo_min?: number | null; eta_hi_min?: number | null; eta_late?: boolean; rider_at?: string | null; drop_lat?: number | null; drop_lng?: number | null }, pinPoint: { pin: "110016", lat: 28.59, lng: 77.26 } as null | { pin: string; lat: number; lng: number }, openAlert: { ok: true } as object, deleteReply: { ok: true } as object, feedbackReply: null as object | null, rpcError: null as null | { name: string; message: string; details?: string }, invites: [] as any[], inviteOnAdd: false, claimGrant: null as null | "kitchen" | "rider" | "admin" | "password", userEmail: null as null | string, avatar: null as null | string, geocode: null as null | { status: number; body: object }, places: null as null | PlacesAnswer | ((url: string) => PlacesAnswer), serve: null as null | { status: number; body: object }, addresses: [] as any[], recents: [] as any[], addressNear: 100, nearPin: "110016" as string | null, clearSlices: 1, clearCalls: 0, clearReply: null as null | object, removeReply: { ok: true } as object, doorMethods: ["cash", "upi_door"] as string[], doorFail: false, early: { on: false, amount_paise: 10000 } as { on: boolean; amount_paise: number }, earlyFail: false, earlySets: [] as { p_on: boolean; p_amount_paise: number }[], payAdmin: ["cash", "upi_door"] as string[], payFail: false, qrObject: null as string | null, qrFail: "" as string, qrSets: [] as string[], doorCalls: 0, doorDelayMs: 0, turnOnReply: { ok: true, changed: true } as object, turnOnStatus: 200, turnOnDelayMs: 0, offLog: [] as object[], confirmCfg: { confirm_after_ready_min: 3, confirm_after_place_min: 8 }, confirmDone: false, confirmAt: null as null | string, feedbackDown: false, rating: { food: null, rider: null, has_rider: true } as object, ratingDown: false, rateDown: false, orders: initial, reply: null as null | { status: number; body: unknown }, menuUp: true, kitchen: null as null | string, staffOther: null as null | string, otherRider: false, rider: { user_id: SESSION, name: "Rider", online: true, lat: null, lng: null } as null | { online: boolean; [k: string]: unknown }, customer: null as null | object, numbers: [] as object[], admin: false, people: [] as object[], kitchens: [{ id: "k-1", name: "Hauz Khas Kitchen", address: null, phone: null, pin_codes: ["110016"], open: true, active: true, opens_at: null, closes_at: null }] as object[], menu: [{ id: "d1", name: "Butter Chicken", price_paise: 32000, image_url: null, image_credit: null }] as object[], riderCard: null as null | { name: string; phone: string }, anonymous: guest, riders: null as null | object[], ridersFail: false, decisions: [] as object[], runs: [] as object[], runCount: 0, sim: { enabled: false, kitchens: 10, riders: 40, riders_online: 29, dishes: 137, kitchens_real: 6, riders_real: 2, clear_allowed: true, knobs: { reject_pct: 5, sold_out_pct: 3, delay_pct: 10, rider_drop_pct: 2 } as Record<string, number | boolean | undefined> }, engine: { engine: "rules", version: 1, by: "system", changed_at: "2026-10-25T04:00:00Z" }, engineReply: null as null | { status: number; body: unknown }, menuByKitchen: {} as Record<string, object[]> };
   const json = (route: any, status: number, body: unknown) => route.fulfill({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
   // Epic #1953: the otp function keeps the gateway's JWT check (verify_jwt on), so a call with no "Bearer <token>" gets 401 before the function runs.
   // A page route runs before every spec's own context route, so each otp mock in the suite gets this check from here (dev answered 401 to /otp/ready, 6 Dec 2026).
@@ -50,15 +60,17 @@ export async function setup(context: BrowserContext, page: Page, initial: object
   await context.route("https://test.supabase.co/**", async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (req.url().includes("/functions/v1/staff/ready")) return state.ready ? json(route, 200, state.ready) : json(route, 502, { ok: false });   // CR-0153
     if (req.url().includes("/functions/v1/otp/ready")) return state.otpReady === null ? json(route, 502, { ok: false }) : json(route, 200, { ok: true, ready: state.otpReady });   // story #1959
-    if (req.url().includes("/auth/v1/signup")) {
-      calls.signups++;
+    if (req.url().includes("/auth/v1/signup") || req.url().includes("grant_type=refresh_token")) {   // a refresh gives the same user as the server knows him now
+      if (req.url().includes("/signup")) calls.signups++;
       return json(route, 200, { access_token: JWT, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r",
         user: { id: SESSION, aud: "authenticated", role: "authenticated", is_anonymous: state.anonymous, app_metadata: {}, email: state.userEmail ?? undefined, user_metadata: state.anonymous || state.phoneUser ? {} : { full_name: "Amit Kumar" }, created_at: new Date().toISOString() } });
     }
     if (req.url().includes("/rest/v1/rpc/")) {
       const name = req.url().split("/rest/v1/rpc/")[1].split("?")[0];
       calls.rpc.push({ name, body: JSON.parse(req.postData() ?? "{}") });
+      if (name in state.answers) { const a = state.answers[name]; return a === "down" ? json(route, 500, { message: "down" }) : json(route, 200, typeof a === "function" ? (a as (b: unknown) => unknown)(JSON.parse(req.postData() ?? "{}")) : a); }   // stage 7: what the server says to one function, as a value or worked out from the call
       if (state.rpcError && state.rpcError.name === name) return json(route, 400, { message: state.rpcError.message, details: state.rpcError.details });   // #466: one database function refuses with this code
       if (name === "feedback_save_v2" || name === "feedback_save_v3") {   // story 1751 (v3: story 2004): the report is saved by the database function; when feedbackDown is set the phone cannot reach the server
         if (state.feedbackDown) return route.abort("internetdisconnected");
@@ -77,11 +89,35 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         if (state.swapDelayMs) await new Promise((r) => setTimeout(r, state.swapDelayMs));   // a slow load
         return json(route, 200, { pct, updated_by: "owner@goserve.test", updated_at: "2026-10-29T14:10:00Z" });   // #619 layer d, board A9
       }
+      if (name === "app_status_v1") {   // 24 Dec 2026: the ways to sign in, one answer; "down" on any of them: the server did not answer
+        if ([state.otpLogin, state.emailLogin, state.googleLogin].includes("down" as never)) return json(route, 500, { message: "down" });
+        return json(route, 200, { ok: true, at: 0, level: 1, login: { otp: state.otpLogin === true, email: state.emailLogin === true, google: state.googleLogin === true }, pay_online: false, paused: false, too_old: false });
+      }
+      if (name === "device_save_v1") return json(route, 200, state.phoneSaved);   // CR-0175: this phone, for this app
+      if (name === "device_forget_v1") return json(route, 200, { ok: true, left: 0 });
       if (name === "support_phone_get_v2") return json(route, 200, { phone: "9000000000", updated_by: "owner@goserve.test", updated_at: "2026-11-19T03:40:00Z" });   // #1659 layer 2
       if (name === "support_phone") return json(route, 200, state.supportPhone);   // story 1718: the rider reads the number; null when none is set
       if (name === "support_phone_set_v2") return json(route, 200, { ok: true });
       if (name === "otp_login_get_v2") return json(route, 200, { on: state.otpLogin === true, updated_by: "owner@goserve.test", updated_at: "2026-11-03T10:00:00Z" });   // story 829: the phone code switch
       if (name === "otp_login_set_v2") { state.otpLogin = JSON.parse(req.postData() ?? "{}").p_on === true; return json(route, 200, { ok: true }); }
+      if (name === "kitchen_state_set_v1") {   // CR-0111: Open, Busy or Closed
+        if (state.kitchenDown) return json(route, 500, { message: "down" });
+        const b = JSON.parse(req.postData() ?? "{}"), k = (state.kitchens as any[]).find((x) => x.id === b.p_kitchen);
+        Object.assign(k ?? {}, { open: b.p_state !== "closed", busy_until: b.p_state === "busy" ? new Date((state.clockAt ?? Date.now()) + 3_600_000).toISOString() : null });
+        return json(route, 200, { ok: true, open: k?.open, busy_until: k?.busy_until });
+      }
+      if (name === "kitchen_decline_v1") return state.kitchenDown ? json(route, 500, { message: "down" }) : json(route, 200, state.declineReply);   // CR-0108
+      if (name === "rider_said_v1") return json(route, 200, state.riderSaid);   // CR-0123
+      if (name === "rider_place_yes_v1") return json(route, 200, state.placeYes);   // CR-0185
+      if (name === "rider_refused_v2") return state.kitchenDown ? json(route, 500, { message: "down" }) : json(route, 200, state.refuseReply);   // CR-0120
+      if (name === "kitchen_said_v1") return json(route, 200, state.kitchenSaid);   // CR-0114
+      if (name === "kitchen_photo_today_v1") return json(route, 200, state.dayPhoto);   // CR-0111
+      if (name === "kitchen_photo_add_v1") return state.kitchenDown ? json(route, 500, { message: "down" }) : json(route, 200, { ok: true });
+      if (name === "kitchen_handover_v2") return json(route, 200, state.cashReply);   // CR-0112
+      if (name === "kitchen_page_v1") return json(route, 200, state.kitchenPage);   // CR-0053, 0074, 0187: the photos, the most ordered dish and who cooks
+      if (name === "welcome_photos_v1") return json(route, 200, state.welcomePhotos);   // CR-0051
+      if (name === "google_login_get_v2") return json(route, 200, { on: state.googleLogin === true, updated_by: "owner@goserve.test", updated_at: "2026-12-25T10:00:00Z" });   // CR-0052: the Google switch
+      if (name === "google_login_set_v2") { state.googleLogin = JSON.parse(req.postData() ?? "{}").p_on === true; return json(route, 200, { ok: true }); }
       if (name === "email_login_get_v2") return json(route, 200, { on: state.emailLogin === true, updated_by: "owner@goserve.test", updated_at: "2026-12-06T10:00:00Z" });   // story #1961: the email switch
       if (name === "email_login_set_v2") { state.emailLogin = JSON.parse(req.postData() ?? "{}").p_on === true; return json(route, 200, { ok: true }); }
       if (name === "pickup_code_on") return state.pickupOn === "down" ? json(route, 500, { message: "down" }) : json(route, 200, state.pickupOn);   // story 1666: the kitchen handoff code switch, as the apps read it
@@ -144,6 +180,10 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         return json(route, 200, { ok: true, object: o });
       }
       if (name === "upi_qr_object") return state.qrFail === "read" ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, state.qrObject);
+      if (name === "pay_ways_v1") {   // CR-0076: every way to pay in one answer; a spec that sets only doorMethods gets the two ways at the door
+        state.doorCalls++; if (state.doorDelayMs) await new Promise((r) => setTimeout(r, state.doorDelayMs));
+        return state.doorFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, state.payWays ?? { ok: true, door: state.doorMethods, online: [] });
+      }
       if (name === "payment_methods_on") { state.doorCalls++; if (state.doorDelayMs) await new Promise((r) => setTimeout(r, state.doorDelayMs)); } if (name === "payment_methods_on") return state.doorFail ? json(route, 500, { code: "XX000", message: "boom" }) : json(route, 200, state.doorMethods);   // story #1261: the ways to pay at the door that are on
       if (name === "kitchen_turn_on") {   // story #1280 (board A13): the admin turns an off kitchen back on; it stays closed for orders
         if (state.turnOnDelayMs) await new Promise((r) => setTimeout(r, state.turnOnDelayMs));
@@ -186,16 +226,15 @@ export async function setup(context: BrowserContext, page: Page, initial: object
         if (state.claimGrant === "password") return json(route, 200, -1);   // epic 1953: an invite or the owner email waits, but the account has a password
         return json(route, 200, state.claimGrant ? 1 : 0);
       }
-      if (name === "my_order_rating_v1") return state.ratingDown ? json(route, 500, { message: "down" }) : json(route, 200, state.rating);   // story #1680: the saved stars
+      if (name === "my_order_rating_v2" || name === "my_order_rating_v1") return state.ratingDown ? json(route, 500, { message: "down" }) : json(route, 200, state.rating);   // story #1680: the saved stars
       if (name === "rate_my_order_v1") return state.rateDown ? route.abort("internetdisconnected") : json(route, 200, { ok: true });   // story #1680: one star saved
+      if (name === "order_say_v1") { state.said.push(JSON.parse(req.postData() ?? "{}").p); return state.sayDown ? route.abort("internetdisconnected") : json(route, 200, { ok: true, complaint: state.complaint }); }   // CR-0103: reasons, words, photo
+      if (name === "my_choices_v1") return json(route, 200, state.choices);
+      if (name === "consent_set_v1") { const b = JSON.parse(req.postData() ?? "{}") as { p_purpose: string; p_given: boolean }; state.consents.push(b); if (state.sayDown) return route.abort("internetdisconnected"); state.choices = { ...state.choices, [b.p_purpose === "P4" ? "learn" : "stars"]: b.p_given }; return json(route, 200, { ok: true }); }
+      if (name === "my_ratings_v1") return json(route, 200, state.ratings);
       if (name === "order_rider") return json(route, 200, state.riderCard ? [state.riderCard] : []);   // D2: the rider card
+      if (name === "day_numbers_v1") return json(route, 200, state.numbers);   // A4: the day's numbers (the old line below never saw it: this branch answers every function first)
       return json(route, 200, null);
-    }
-    if (req.url().includes("/rest/v1/settings")) {   // story 829: the public read of the phone code switch (one row, name = otp_login_on)
-      const v = req.url().includes("email_login_on") ? state.emailLogin : state.otpLogin;   // story #1961: the email switch is its own row
-      if (v === "down") return json(route, 500, { message: "down" });
-      if (v === null) return json(route, 406, { code: "PGRST116", message: "no rows" });
-      return json(route, 200, { value: v });
     }
     if (req.url().includes("/rest/v1/riders")) {   // A5: the rider's own row (online, location)
       if (req.method() === "GET") {
@@ -210,7 +249,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
       if (state.rider) Object.assign(state.rider, body);
       return route.fulfill({ status: 204, headers: CORS, body: "" });
     }
-    if (req.url().includes("/rest/v1/day_numbers")) return json(route, 200, state.numbers);   // A4: the day's numbers
+    if (req.url().includes("/rest/v1/day_numbers") || req.url().includes("/rpc/day_numbers_v1")) return json(route, 200, state.numbers);   // A4: the day's numbers
     if (req.url().includes("/rest/v1/recent_places")) {   // story 1530: the customer's recent searches (his own rows; a place he confirmed on the pin map)
       const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
       const body = req.postData() ? JSON.parse(req.postData()!) : null;
@@ -228,7 +267,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     if (req.url().includes("/rest/v1/addresses")) {   // story #976: the customer's saved addresses (row level security shows only their own rows)
       const id = new URL(req.url()).searchParams.get("id")?.replace("eq.", "");
       calls.addressWrites.push({ method: req.method(), body: req.postData() ? JSON.parse(req.postData()!) : null });
-      if (req.method() === "GET") return json(route, 200, [...state.addresses].sort((a, b) => b.last_used_at.localeCompare(a.last_used_at)));
+      if (req.method() === "GET") return json(route, 200, [...state.addresses].map((a) => ("house" in a ? a : { ...a, house: String((a as { address?: string }).address ?? "").split(",")[0] || null })).sort((a, b) => b.last_used_at.localeCompare(a.last_used_at)));   // a row of a spec that says nothing of the house line has one, as every row saved since story 1421; house: null is an old one
       if (req.method() === "POST") {
         const row = { id: `a${state.addresses.length + 1}`, lat: null, lng: null, last_used_at: new Date().toISOString(), ...JSON.parse(req.postData() ?? "{}") };
         state.addresses.push(row);
@@ -353,10 +392,14 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     const body = JSON.parse(req.postData() ?? "{}");
-    const price = Object.fromEntries(((state.menuByKitchen[body.kitchen_id] ?? state.menu) as { id: string; price_paise: number }[]).map((d) => [d.id, d.price_paise]));   // a spec that serves another kitchen's menu fills menuByKitchen, as the real server prices by kitchen
-    const item = (body.lines ?? []).reduce((n: number, l: { menu_item_id: string; qty: number }) => n + (price[l.menu_item_id] ?? 0) * l.qty, 0);
-    return json(route, 200, { ok: true, kitchen_id: body.kitchen_id, item_total_paise: item, fees: { delivery_paise: 0, packaging_paise: 0, total_paise: 0 }, discount_paise: 0, coupon: null, tax_paise: 0,
-      tax_mode: "inclusive", early_friend_paise: 0, to_pay_paise: item, saved_paise: 0, offers: [] });
+    // The server's own bill maths, on the test's menu: a sold-out dish, a swap and every total are what the real server says. A spec that serves another kitchen's menu fills menuByKitchen.
+    const menu = ((state.menuByKitchen[body.kitchen_id] ?? state.menu) as { id: string; name: string; price_paise: number; available?: boolean; veg?: boolean | null }[]).map((d) => ({ ...d, available: d.available !== false, veg: d.veg ?? null }));
+    const all = { options: {}, dishes: Object.fromEntries(menu.map((d) => [d.id, d])) }, open = { ...all, dishes: Object.fromEntries(menu.map((d) => [d.id, { ...d, available: true }])) };
+    const input = { lines: ((body.lines ?? []) as Asked[]).filter((l) => all.dishes[l.menu_item_id]), first_order: false, menu, swap_pct: 10 }, fine = () => ({ ok: true as const });
+    const gifted = <Q extends { ok: boolean }>(q: Q): Q => { const b = q as unknown as { ok: boolean; to_pay_paise: number; item_total_paise: number }; const g = b.ok ? Math.min(state.gift, b.item_total_paise) : 0; return (g > 0 ? { ...q, early_friend_paise: g, to_pay_paise: Math.max(0, b.to_pay_paise - g) } : q); };
+    const price = async (lines: Asked[], forSale: boolean) => gifted(quoteOf({ ...input, lines }, forSale ? open : all, DEFAULT_RULES, null, fine));
+    const out = body.ask ? await askQuote(input, all, fine, price, nothingToPay(DEFAULT_RULES)) : await price(input.lines, false);
+    return out.ok ? json(route, 200, { ...out, kitchen_id: body.kitchen_id, offers: [] }) : json(route, 422, out);
   });
   // Story #940: the customer places with POST /orders and every step after goes to POST /order-actions, both with the signed-in user's token.
   await context.route("https://test.supabase.co/functions/v1/orders", async (route) => {
@@ -371,7 +414,7 @@ export async function setup(context: BrowserContext, page: Page, initial: object
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     const body = JSON.parse(req.postData() ?? "{}");
-    const later = new Date(Date.now() + 1000).toISOString();
+    const later = new Date((state.clockAt ?? Date.now()) + 1000).toISOString();   // story 2039: a spec on a fixed page clock gives its time here
     if (body.action === "confirm") {   // story S-C: the customer's Yes
       calls.confirm.push({ headers: req.headers(), body });
       if (state.confirmDone) return json(route, 409, { ok: false, error: "already_done", message: "This step was already done." });

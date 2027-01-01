@@ -30,9 +30,9 @@ describe("watchForUpdates", () => {
   });
 
   it("reloads once when a new worker takes over an app that already had one", () => {
-    const s = fakeSw({}), doc = fakeDoc();
+    const s = fakeSw({}), doc = fakeDoc("hidden");
     let reloads = 0;
-    watchForUpdates(s.sw as never, doc.d as never, () => { reloads++; });
+    watchForUpdates(s.sw as never, doc.d as never, () => { reloads++; }, () => true, () => undefined);
     s.fire("controllerchange"); s.fire("controllerchange");
     expect(reloads).toBe(1);   // a second event in the same life does not loop
   });

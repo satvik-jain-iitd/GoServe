@@ -32,7 +32,7 @@ test("S12 address menu Edit, then the map: Back closes the map, Back shows the m
 
 test("S13 location-off sheet View all opens Deliver to: Back shows the menu, the next Back leaves the app", async ({ page, context }) => {
   const net = await setup(context, page, [], { pin: null });   // story 1547: the sheet opens by itself only on a phone that holds no place
-  net.state.addresses = [HOME, WORK];
+  net.state.addresses = [HOME, WORK, { ...WORK, id: "x1", label: "Parents", lat: 28.55 }];   // CR-0096: View all is there from the third address on
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: "denied" }) }, configurable: true });
     Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition: () => {} }, configurable: true });

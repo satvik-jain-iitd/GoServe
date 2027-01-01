@@ -1,7 +1,7 @@
 name: Build the signed APK
 
 # Story #251 (epic E22). A published release builds the customer APK with gradle (story 1846), signs it, and attaches it to the release
-# as goserve-<version>.apk, with a QR picture of the download link. The page app/public/get/ shows the latest one.
+# as goserve-<version>.apk, with a QR picture of the download link. Since 25 Dec 2026 the page /get/ (app/src/legal/pages.ts) leads to Google Play, not to this file (CR-0152).
 # Story #254: the signed bundle (.aab) is attached too and sent to the Play INTERNAL testing track, never to production.
 # Add the secret once, after the owner makes the Play Console app and a service account: PLAY_SERVICE_ACCOUNT_JSON (the whole JSON key).
 # Without it the build still works and the Play step is skipped. The first bundle of a new app is uploaded by hand in the Play Console.
@@ -76,15 +76,15 @@ jobs:
         run: |
           CODE=$(jq -r .appVersionCode twa-manifest.json)
           chmod +x ./gradlew
-          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" assembleRelease bundleRelease
+          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" assembleCustomerRelease bundleCustomerRelease
 
       - name: Name the files and make the QR
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           sudo apt-get install -y qrencode > /dev/null
-          cp ops/android/customer/app/build/outputs/apk/release/app-release.apk "goserve-${VERSION}.apk"
-          cp ops/android/customer/app/build/outputs/bundle/release/app-release.aab "goserve-${VERSION}.aab"
+          cp ops/android/customer/app/build/outputs/apk/customer/release/app-customer-release.apk "goserve-${VERSION}.apk"
+          cp ops/android/customer/app/build/outputs/bundle/customerRelease/app-customer-release.aab "goserve-${VERSION}.aab"
           qrencode -s 8 -m 2 -o goserve-qr.png "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/goserve-${VERSION}.apk"
           ls -l "goserve-${VERSION}.apk" "goserve-${VERSION}.aab" goserve-qr.png
 

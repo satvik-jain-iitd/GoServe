@@ -7,8 +7,8 @@ const openFeedback = async (page: Page) => {   // #242: the floating button live
   await page.goto("/console/");
   await page.getByRole("button", { name: "Kitchen", exact: true }).click();
   await page.getByRole("button", { name: "Cooking", exact: true }).click();   // H11: an accepted ticket is on the Cooking tab
-  await expect(page.getByText("No. 0f0f0f0f")).toBeVisible();
-  await page.getByRole("button", { name: "Start 0f0f0f0f" }).click();   // one tap so the trail has something in it
+  await expect(page.getByText("No. 0f0f")).toBeVisible();
+  await page.getByRole("button", { name: "Start 0f0f" }).click();   // one tap so the trail has something in it
   await page.getByRole("button", { name: "Feedback" }).click();
   await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
 };

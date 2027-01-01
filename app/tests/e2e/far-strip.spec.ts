@@ -28,7 +28,7 @@ async function open(page: Page, context: Parameters<typeof setup>[0], phone: { l
 }
 
 // The menu's parts, by measure in the browser.
-const parts = (page: Page) => page.evaluate(() => [".ui-top", ".ui-search-box", ".ui-scroll", ".ui-greet", ".ui-section", ".ui-tile-body"].map((sel) => {
+const parts = (page: Page) => page.evaluate(() => [".ui-top", ".ui-search-box", ".ui-scroll", ".ui-section", ".ui-tile-body"].map((sel) => {
   const el = document.querySelector(sel);
   if (!el) return `${sel} is not on the screen`;
   const r = el.getBoundingClientRect();

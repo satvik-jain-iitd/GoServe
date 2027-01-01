@@ -5,7 +5,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Field = "food" | "rider";
 export type RowState = { shown: number | null; saved: number | null; busy: boolean; failed: boolean };
-export type Saved = { food: number | null; rider: number | null; has_rider: boolean };
 
 export function rowSaver(field: Field, saved0: number | null, save: (field: Field, score: number) => Promise<boolean>, onState: (s: RowState) => void, count?: (p: { field: Field; score: number }) => void) {
   let saved = saved0, shown = saved0, busy = false, waiting: number | null = null;
@@ -31,12 +30,6 @@ export function rowSaver(field: Field, saved0: number | null, save: (field: Fiel
       void send(score);
     },
   };
-}
-
-export async function readRating(client: SupabaseClient, order: string): Promise<Saved | null> {
-  const { data, error } = await client.rpc("my_order_rating_v1", { p_order: order });
-  if (error) throw error;
-  return (data as Saved | null) ?? null;
 }
 
 export async function saveRating(client: SupabaseClient, order: string, field: Field, score: number): Promise<boolean> {

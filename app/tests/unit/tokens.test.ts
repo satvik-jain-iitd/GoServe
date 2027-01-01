@@ -22,10 +22,16 @@ describe("app design tokens (Ink v3)", () => {
   it("Night changes only paper and ink: every Night name is also a Day name", () => {
     for (const k of Object.keys(night)) expect(k in day, k).toBe(true);
   });
-  it("the original brand colours are still the Day colours (cream, deep green, ink green, sage, lime, yellow)", () => {
-    for (const [k, hex] of Object.entries({ cream: tokens.color.core.cream, "deep-green": tokens.color.core.deepGreen, "ink-green": tokens.color.core.inkGreen, sage: tokens.color.core.sage, lime: tokens.color.core.lime, "warm-yellow": tokens.color.core.warmYellow })) {
+  it("the brand colours are still the Day colours (deep green, ink green, lime, yellow)", () => {
+    for (const [k, hex] of Object.entries({ "deep-green": tokens.color.core.deepGreen, "ink-green": tokens.color.core.inkGreen, lime: tokens.color.core.lime, "warm-yellow": tokens.color.core.warmYellow })) {
       expect(day[k], k).toBe((hex as string).toLowerCase());
     }
+  });
+  it("the colour roles of the locked design (CR-0054, CR-0077, CR-0094): white pages, one top, one way forward, one rider's colour", () => {
+    for (const k of ["cream", "off-white", "raised"]) expect(day[k], k).toBe("#ffffff");
+    expect([day.top, day.action, day.rider, day["error-fill"]]).toEqual(["#45654e", "#45654e", "#c17d46", "#7a3b20"]);
+    expect([night.cream, night.top, night.action, night["on-action"], night.edge, night.quiet, night.busy]).toEqual(["#0b1220", "#1c2740", "#ffde59", "#263528", "#7c89a6", "#e3e8f2", "#2b3a5c"]);
+    expect(night.rider, "the rider keeps his colour in Night").toBeUndefined();
   });
   it("the three fonts are named: Bricolage Grotesque, Anek Latin, DM Mono", () => {
     expect(css).toContain("Bricolage Grotesque");

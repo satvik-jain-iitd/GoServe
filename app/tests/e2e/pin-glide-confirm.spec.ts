@@ -20,7 +20,7 @@ test("AC-1 while a hand still moves the map, Confirm stays off past the first re
   const confirm = page.getByRole("button", { name: "Confirm & proceed" });
   await expect(confirm).toBeDisabled();
   const b = (await map.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 80, b.y + 100, { steps: 6 });   // the hand is still on the map
+  await page.mouse.move(b.x + b.width / 2, b.y + 250); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 80, b.y + 250, { steps: 6 });   // the hand is still on the map
   await page.clock.runFor(1_000);   // the first rest's timer ends while the hand moves
   await expect(confirm).toBeDisabled();
   await page.mouse.up();

@@ -13,7 +13,7 @@ test.describe("day at any hour (#225)", () => {
       await page.goto("/customer/");
       await expect(page.locator("#root h2").first()).toBeVisible();
       expect(await theme(page)).toBe(want);
-      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#e4e6d9");   // the Day bar colour
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#45654e");   // the customer's top is coloured, and the phone's bar goes with it (CR-0047)
     });
   }
 });
