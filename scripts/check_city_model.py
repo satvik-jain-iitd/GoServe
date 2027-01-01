@@ -87,7 +87,7 @@ create temp table cx0 as select (select status from orders where id = '{O['own']
 do $$ begin begin update orders set status = 'accepted' where id = '{O['own']}'; create temp table cx1 as select false as v; exception when others then create temp table cx1 as select true as v; end; end $$;
 do $$ begin begin insert into kitchen_staff (kitchen_id, user_id, role) values ('{K1}', '{U['stranger']}', 'rider'); create temp table cx2 as select false as v; exception when others then create temp table cx2 as select true as v; end; end $$;
 insert into orders (kitchen_id, session_id, client_order_key, items, total_paise, address, created_at)
-  select '{K1}', 'cap-today', 'k' || g, '[]', 100, 'x', now() from generate_series(1, 20) g;
+  select '{K1}', 'cap-today', 'k' || g, '[]', 100, 'x', now() from generate_series(1, 100) g;
 insert into orders (kitchen_id, session_id, client_order_key, items, total_paise, address, created_at)
   select '{K1}', 'cap-old', 'k' || g, '[]', 100, 'x', now() - interval '2 days' from generate_series(1, 20) g;
 do $$ begin begin perform place_order('cap-today', 'new', '[{{"menu_item_id":"{DISH}","qty":1}}]'::jsonb, 'x'); create temp table cx3 as select false as v; exception when others then create temp table cx3 as select (sqlerrm like '%session_order_cap%') as v; end; end $$;

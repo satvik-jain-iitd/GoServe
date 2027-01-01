@@ -2,6 +2,8 @@
 # so an order and its event are written together or not at all. Every check ends in ROLLBACK (dev stays clean).
 # Needs SUPABASE_ACCESS_TOKEN (vault 02_databases.env); skipped without it.
 # Run: set -a; . ~/Desktop/Secrets/02_databases.env; set +a; python3 -m unittest scripts/test_order_rpc.py
+import os
+from pathlib import Path
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
@@ -12,8 +14,9 @@ PLACE = "select place_order('s1', 'key1', jsonb_build_array(jsonb_build_object('
 ID = "(select id from orders where session_id='s1')"
 
 
+CAP = "" if os.environ.get("SKIP_MIG") else (Path(__file__).resolve().parent.parent / "supabase/migrations/20270102110000_order_cap_100.sql").read_text().rstrip().rstrip(";")   # the cap of 100, tried inside the rolled-back transaction
 def run(*stmts):
-    return sql("begin; " + "; ".join(stmts) + "; rollback;")
+    return sql("begin; " + "; ".join(([CAP] if CAP else []) + list(stmts)) + "; rollback;")
 
 
 @unittest.skipUnless(TOKEN, "SUPABASE_ACCESS_TOKEN not set")
@@ -62,13 +65,13 @@ class OrderRpc(unittest.TestCase):
                 "select set_config('request.jwt.claims', '{\"sub\":\"00000000-0000-0000-0000-0000000000e1\",\"role\":\"authenticated\"}', true)", PLACE)
         self.assertRegex(str(r), "row-level security|permission denied")
 
-    def test_a_session_can_place_at_most_20_orders_but_a_retry_still_works(self):
-        fill = ("do $$ begin for i in 1..20 loop perform place_order('s1', 'k' || i, jsonb_build_array(jsonb_build_object("
+    def test_a_session_can_place_at_most_100_orders_but_a_retry_still_works(self):
+        fill = ("do $$ begin for i in 1..100 loop perform place_order('s1', 'k' || i, jsonb_build_array(jsonb_build_object("
                 f"'menu_item_id', {DISH}, 'qty', 1)), 'x'); end loop; end $$")
-        again = f"select place_order('s1', 'k20', jsonb_build_array(jsonb_build_object('menu_item_id', {DISH}, 'qty', 1)), 'x')"
-        over = f"select place_order('s1', 'k21', jsonb_build_array(jsonb_build_object('menu_item_id', {DISH}, 'qty', 1)), 'x')"
+        again = f"select place_order('s1', 'k100', jsonb_build_array(jsonb_build_object('menu_item_id', {DISH}, 'qty', 1)), 'x')"
+        over = f"select place_order('s1', 'k101', jsonb_build_array(jsonb_build_object('menu_item_id', {DISH}, 'qty', 1)), 'x')"
         r = run(fill, again, "select (select count(*) from orders where session_id='s1') as n")
-        self.assertEqual(r[-1], {"n": 20}, r)   # the retry of k20 is not a 21st order
+        self.assertEqual(r[-1], {"n": 100}, r)   # the retry of k100 is not a 101st order
         self.assertIn("session_order_cap", str(run(fill, over)))
         r = run(fill, "select place_order('s2', 'k1', jsonb_build_array(jsonb_build_object('menu_item_id', "
                       f"{DISH}, 'qty', 1)), 'x')")
