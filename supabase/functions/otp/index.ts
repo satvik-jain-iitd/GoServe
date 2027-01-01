@@ -4,6 +4,7 @@
 // provider (docs/product/founder-checklist.md). Until then this endpoint cannot log a real customer in.
 // The rules (how many codes for a person, a number, an internet address and a day; 5 tries; 10 minutes; one use) are in the database (20261225190000_safe_doors.sql). On the right code the phone is linked to the CALLER's own user,
 // so the user id does not change and the guest orders stay with the account. A phone that already belongs to another user answers phone_in_use.
+import { msg91Sender } from "./msg91.ts";
 import { withRunLog, writeRunLog } from "../_shared/runlog.ts";
 import { withCors } from "../_shared/cors.ts";
 import { callerIp, testServer, serverKey, publicKey, keyHeaders } from "../_shared/server.ts";
@@ -215,8 +216,8 @@ const live: Deps = {
     return token ? ((await identify(token))?.id ?? null) : null;
   },
   issue: (phone, person, ip) => rpc("otp_send_v3", { p_phone: phone, p_person: person, p_ip: ip }),
-  // FakeSms: delivers nothing. Swap this one line for the provider's sender when the owner clicks.
-  sms: async () => false,
+  // MSG91 when OTP_SMS_PROVIDER=msg91; else nothing is sent (msg91.ts).
+  sms: msg91Sender(),
   check: (phone, code, person, ip) => rpc("otp_verify_v3", { p_phone: phone, p_code: code, p_person: person, p_ip: ip }),
   link: async (userId, phone) => {
     const res = await fetch(`${url()}/auth/v1/admin/users/${userId}`, { method: "PUT", headers: keyHeaders(service()), body: JSON.stringify({ phone, phone_confirm: true }) });
