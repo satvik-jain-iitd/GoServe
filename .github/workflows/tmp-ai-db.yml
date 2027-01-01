@@ -1,0 +1,33 @@
+# TEMPORARY, never merged, no PR: runs the count-save test (CR-0195) on a throwaway database with the AI part laid on.
+name: tmp ai db test
+on:
+  push:
+    branches: ["tmp/linux-refs-*"]
+permissions:
+  contents: read
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GS_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with: { version: 3.4.0 }
+      - name: Start, replay, lay the AI part, test
+        run: |
+          mkdir -p "$RUNNER_TEMP/mig" "$RUNNER_TEMP/keep"
+          cp app/supabase/migrations/*.sql supabase/migrations/*.sql "$RUNNER_TEMP/mig/"
+          mv supabase/migrations/*.sql "$RUNNER_TEMP/keep/"
+          supabase db start
+          mv "$RUNNER_TEMP/keep"/*.sql supabase/migrations/
+          for f in $(ls "$RUNNER_TEMP/mig"/*.sql | sort); do
+            pre="scripts/db_replay/before_$(basename "$f")"
+            [ -f "$pre" ] && psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f "$pre"
+            psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f "$f" > /dev/null
+          done
+          psql "$GS_DB_URL" -X -q -1 -v ON_ERROR_STOP=1 -f scripts/db_replay/fixtures.sql
+          sh scripts/ai_sql.sh "$GS_DB_URL"
+          pip install "psycopg[binary]==3.2.*"
+          cd scripts && python3 -m unittest -v -k picked_from_the_menu -k the_count_is_saved -k kept_yesterday -k wrong_line_saves test_ai_web
