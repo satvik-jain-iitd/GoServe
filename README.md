@@ -19,3 +19,7 @@ The app the drawings were painted on: commit `4cf87c4faf71bf1afae106c19cc9df886e
 Not here: tomorrow's shopping (CR-0191), drawn a day later; older versions and working pictures of the review. Those are in the owner's private backup.
 
 Rule: nothing on this branch is changed. A new approved design gets a new dated branch.
+
+## Changes after 24 Dec
+
+The owner changed some screens on 1 Jan 2027 (CR-0192 to CR-0195). They are in `changes/2027-01-01/`, on branch `design/changes-2027-01-01`. Read its README first.
