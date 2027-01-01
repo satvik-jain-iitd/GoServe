@@ -232,7 +232,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--md-primary); ou
 .ui-pin-input:focus-visible { outline: none; border: 2px solid var(--md-primary); padding: 0 13px; }   /* story 1397: a tapped field shows its border, no ring */
 .ui-field-error { scroll-margin-bottom: calc(var(--gs-tap-big) + var(--gs-space-5)); margin: 0; font-size: var(--gs-text-sm); font-weight: 600; color: var(--md-error); }
 .ui-note { margin: 0; font-size: var(--gs-text-xs); color: var(--gs-text-muted); }
-.ui-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.ui-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; display: flex; flex-direction: column; }   /* story 2065: no iPhone bounce, so a pull never opens a gap under the bar */
 .ui-list { display: flex; flex-direction: column; padding: 0 var(--gs-gutter); }
 .ui-pad { padding: 0 var(--gs-gutter); }
 .ui-greet-line { margin: 0; font-family: var(--gs-font-mono); font-size: var(--gs-mono-sm); font-weight: 400; color: var(--gs-text-muted); }
