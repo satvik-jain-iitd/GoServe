@@ -17,6 +17,7 @@ type Props = {
   alerts: "ask" | "on" | "off" | "none"; onAlerts: () => void; alertsError?: string | null;
   askHow?: boolean | null; onAskHow?: (on: boolean) => void;   // CR-0174: the question after a meal; null while it is not known
   onGivenName: (name: string) => void;   // story 527: the Google first name fills an empty name
+  google: boolean;   // #2068: the admin's Google switch; off means no Google way anywhere
   onForget: () => void;
   onDeleteAccount: () => Promise<string | null>;   // story #771: deletes the account on the server; the answer is a message when it was refused, null when it worked
   onMenu: () => void; onAddresses: () => void; onOrders: () => void;   // story #1118: the Saved addresses and Your orders rows
@@ -24,7 +25,7 @@ type Props = {
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 
-export function AccountScreen({ name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, askHow = null, onAskHow, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
+export function AccountScreen({ google, name, phone, address, far, pin, photo, email, onName, onPhone, alerts, onAlerts, alertsError, askHow = null, onAskHow, onGivenName, onForget, onDeleteAccount, onMenu, onAddresses, onOrders }: Props) {
   const sheetRef = useSheetFit();   // story #975: the profile sheet follows the visual viewport too
   const [photoBad, setPhotoBad] = useState(false);
   const fit = useSheetFit();   // story #954: the overlay follows the visual viewport
@@ -72,7 +73,7 @@ export function AccountScreen({ name, phone, address, far, pin, photo, email, on
           )}
           <PlaceRow words={address} onChange={onAddresses} far={far} />   {/* story 1532: the place's words; Change opens Deliver to */}
         </section>
-        <div className="ui-google ui-you-google"><SignIn returnTo="account" onGivenName={onGivenName} /></div>
+        {google && <div className="ui-google ui-you-google"><SignIn returnTo="account" onGivenName={onGivenName} /></div>}
         <div className="ui-you-card">
           <button type="button" className="ui-row" onClick={onAddresses}><span>Saved addresses</span>{arrow}</button>
           <button type="button" className="ui-row" onClick={onOrders}><span>Your orders</span>{arrow}</button>
