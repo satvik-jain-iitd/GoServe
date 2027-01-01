@@ -116,6 +116,11 @@ class DbKnown(unittest.TestCase):
         self.assertEqual(db_known.check(self.run_of(one, "OK"), {}, floor=2), ["the runner says 0 skipped, the log has 1"])
         self.assertEqual(db_known.check(self.run_of(one, "OK (skipped=2)"), {}, floor=2), ["the runner says 2 skipped, the log has 1"])
 
+    def test_words_the_tests_print_after_the_last_line_are_not_the_last_line(self):   # CI, 1 Jan 2027: the pipe gives the tests' own prints after the runner's last line
+        one = ["test_a (test_x.X.test_a) ... ok", "test_d (test_x.X.test_d) ... skipped 'no cron'"]
+        self.assertEqual(db_known.check(self.run_of(one, "OK (skipped=1)\nChecks passed: {'dishes': 10}\nDry run. Nothing written."), {}, floor=2), [])
+        self.assertEqual(db_known.check(self.run_of(one, "OK (nonsense)\nOK (skipped=1)"), {}, floor=2), ["cannot read the last line: OK (nonsense)"])
+
     def test_every_test_the_runner_ran_must_have_its_result_in_the_log(self):
         self.assertEqual(db_known.check(self.run_of(["test_a (test_x.X.test_a) ... ok"], "OK", ran=1000), {}, floor=1000), ["the runner ran 1000 tests, the log has 1 results: the log is not whole"])
         self.assertEqual(db_known.check(self.run_of(["test_a (test_x.X.test_a) ... ok", "test_b (test_x.X.test_b) ... ok"], "OK", ran=1), {}, floor=1), ["the runner ran 1 tests, the log has 2 results: the log is not whole"])

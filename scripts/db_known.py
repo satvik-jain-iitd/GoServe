@@ -71,12 +71,12 @@ def last_line(tail):
     said = [x for x in tail.splitlines() if x.strip()]
     if not said:
         return "no last line 'OK' or 'FAILED (...)': the log is cut off"
-    m = re.fullmatch(r"(OK|FAILED)(?: \((.+)\))?", said[0]) if len(said) == 1 else None
+    m = re.fullmatch(r"(OK|FAILED)(?: \((.+)\))?", said[0])   # the first line after 'Ran': what the tests print comes later through the pipe
     items = [ITEM.fullmatch(x) for x in m.group(2).split(", ")] if m and m.group(2) else []
     counts = {x.group(1): int(x.group(2)) for x in items if x}
     bad = any(counts.get(k) for k in BAD)
     if not m or not all(items) or len(counts) != len(items) or 0 in counts.values() or bad != (m.group(1) == "FAILED"):
-        return f"cannot read the last line: {' / '.join(said)}"
+        return f"cannot read the last line: {said[0]}"
     return counts
 
 
