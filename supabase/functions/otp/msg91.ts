@@ -5,7 +5,7 @@ export const msg91Sender = (env: (k: string) => string | undefined = (k) => Deno
     if (env("OTP_SMS_PROVIDER") !== "msg91") return false;
     const key = env("MSG91_AUTH_KEY"), template = env("MSG91_OTP_TEMPLATE_ID");
     if (!key || !template) throw new Error("msg91 is not set up");
-    const query = new URLSearchParams(by === "call" ? { mobile: phone, retrytype: "voice" } : { template_id: template, mobile: phone, otp: code, otp_expiry: "10" });
+    const query = new URLSearchParams(by === "call" ? { authkey: key, mobile: phone, retrytype: "voice" } : { template_id: template, mobile: phone, otp: code, otp_expiry: "10" });
     const res = await get(`https://control.msg91.com/api/v5/otp${by === "call" ? "/retry" : ""}?${query}`, { method: by === "call" ? "GET" : "POST", headers: { authkey: key }, signal: AbortSignal.timeout(10_000) });
     const answer = await res.json().catch(() => null);
     if (!res.ok || answer?.type !== "success") throw new Error(`msg91 refused (${res.status})`);

@@ -15,7 +15,7 @@ Deno.test("msg91: with no provider set nothing is sent", async () => {
   assertEquals(asked.length, 0);
 });
 
-Deno.test("msg91: a text carries our code, the number and the template; the key is in the header only", async () => {
+Deno.test("msg91: a text carries our code, the number and the template; the key is in the header", async () => {
   const { f, asked } = fake({ type: "success", request_id: "r1" });
   assertEquals(await msg91Sender((k) => ENV[k], f)("919876543210", "482913", "sms"), true);
   const { url, init } = asked[0];
@@ -28,6 +28,7 @@ Deno.test("msg91: a call asks for the same code again by voice", async () => {
   const { f, asked } = fake({ type: "success" });
   assertEquals(await msg91Sender((k) => ENV[k], f)("919876543210", "482913", "call"), true);
   assertEquals([asked[0].url.pathname, asked[0].url.searchParams.get("retrytype"), asked[0].url.searchParams.get("mobile")], ["/api/v5/otp/retry", "voice", "919876543210"]);
+  assertEquals(asked[0].url.searchParams.get("authkey"), "test-authkey");   // MSG91's retry doc takes the key in the address
 });
 
 Deno.test("msg91: a refusal or a missing key is an error that holds no key, number or code", async () => {

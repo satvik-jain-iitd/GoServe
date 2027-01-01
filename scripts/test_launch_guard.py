@@ -17,15 +17,18 @@ class Guard(unittest.TestCase):
         self.assertIn("live_customers", r[0])
         self.assertIn("OTP_FIXED_CODE", r[0])
 
-    def test_red_with_the_fixed_code_beside_a_real_sender(self):
-        r = reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=False)
-        self.assertTrue(any("remove OTP_FIXED_CODE" in x and "OTP_SMS_PROVIDER" in x for x in r), r)
+    def test_the_fixed_code_may_stand_beside_a_real_sender_only_with_listed_numbers(self):
+        # Owner, 1 Jan 2027: our test number and the app shop's keep the fixed code beside a real sender.
+        self.assertEqual(reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER", "OTP_TEST_NUMBERS"}, live=False, capped=True), [])
+        r = reasons({"OTP_FIXED_CODE", "OTP_SMS_PROVIDER"}, live=False, capped=True)
+        self.assertEqual(len(r), 1)
+        self.assertIn("OTP_TEST_NUMBERS", r[0])
 
-    def test_red_with_a_real_sender_while_the_per_caller_cap_is_a_loan(self):
-        # Loan of epic 1953: no per-caller cap on code guesses; repaid before a real SMS sender is set. Remove this case with the cap.
-        r = reasons({"OTP_SMS_PROVIDER"}, live=False)
+    def test_red_with_a_real_sender_while_prod_has_no_per_caller_cap(self):
+        r = reasons({"OTP_SMS_PROVIDER"}, live=False, capped=False)
         self.assertEqual(len(r), 1)
         self.assertIn("#1966", r[0])
+        self.assertEqual(reasons({"OTP_SMS_PROVIDER"}, live=False, capped=True), [])
 
     def test_red_with_the_email_way_on_and_live_customers_while_the_sign_up_proves_nothing(self):
         # Loan of epic 1953: an email sign-up does not prove the email is the person's own (no mail sender yet, #1968). Fine while testing.
@@ -40,13 +43,13 @@ class Guard(unittest.TestCase):
 
     def test_main_exits_1_and_names_the_reason(self):
         out = []
-        code = main(read=lambda: ({"OTP_FIXED_CODE"}, True, False), say=out.append)
+        code = main(read=lambda: ({"OTP_FIXED_CODE"}, True, False, True), say=out.append)
         self.assertEqual(code, 1)
         self.assertTrue(any("live_customers" in o for o in out), out)
 
     def test_main_exits_0_when_quiet_and_never_prints_a_value(self):
         out = []
-        self.assertEqual(main(read=lambda: ({"OTP_FIXED_CODE"}, False, False), say=out.append), 0)
+        self.assertEqual(main(read=lambda: ({"OTP_FIXED_CODE"}, False, False, True), say=out.append), 0)
         self.assertFalse(any("123456" in o for o in out), out)
 
     def test_a_failed_read_is_red_not_quiet(self):
