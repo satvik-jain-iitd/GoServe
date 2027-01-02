@@ -153,13 +153,13 @@ The change:
 4. A thali with a count: the + becomes the counter at the same corner, as on every row (`t2-count-*`).
 5. A sold-out thali: the same as any sold-out dish, and it **stays in its section** (`t3-sold-*`). Today a sold-out thali vanishes from the top ("a sold-out thali is not today's thali"); that rule goes with the line.
 6. A kitchen with no thali: no Thali section, nothing else changes (`t4-none-*`, this is the app as it is).
-7. Search, filter and the closed kitchen already show the thali as a normal row. `filterSectionsOf` already puts Thali first; the plain menu can use the same order. Check the closed kitchen: today it puts the thali **after** the other rows (CR-0084); ask the owner before changing that.
+7. Search and filter already show the thali as a normal row, with Thali first (`filterSectionsOf`). **The closed kitchen: Thali is first too** (decided by the owner on 2 Jan 2027; `t5-closed-d|n|s`). Today the closed kitchen puts the thali **after** the other rows (`rowsOf` in `MenuScreen.tsx`, from CR-0084); that order is rejected. One order everywhere: Thali, then the other sections as they are. Nothing else on the closed menu changes: the closed card, the grey photos, no +, See below, Tell me when it opens.
 
 Nothing may jump: a thali row is 175 px high with no count, with a count and sold out, like every row. The top bar (152 high), the search and the banner (at y 156) stay where they are.
 
 Honest notes on the pictures: both thalis show the same photo (the test menu has one thali; Non veg thali is painted in) and Non veg thali has no non-veg mark. The app shows each thali's own photo and its own mark. Prices are samples. States 1 to 3 are painted from real rows; state 4 is the app.
 
-Files: `t1-top-d|n|s` (the menu), `t2-count-d|n`, `t3-sold-d|n`, `t4-none-d|n`. `rejected-today/`: the menu as it was.
+Files: `t1-top-d|n|s` (the menu), `t2-count-d|n`, `t3-sold-d|n`, `t4-none-d|n`, `t5-closed-d|n|s` (the closed kitchen; the real closed menu with its own Thali section moved to the start). `rejected-today/`: the menu as it was.
 
 These 44 older drawings show the rejected line under the banner and must be made again from the built app (found by searching the text of every menu drawing):
 - `drawings/aic/`: `zpx__013f-d`, `zpx__013f-n`, `zpx__013k-d`, `zpx__013k-n`

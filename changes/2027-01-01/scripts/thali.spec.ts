@@ -102,3 +102,13 @@ for (const v of ["d", "n"]) {
   test(`tf-sold-${v}`, async ({ context, page }) => { await open(context, page, `v3-m-top-${v}`, off("d4")); await here(page); await shot(page, `t3-sold-${v}`, await thali(page, { where: "first", from: [3, 1] })); });
   test(`tf-none-${v}`, async ({ context, page }) => { await open(context, page, `v3-m-top-${v}`, (n) => { n.state.menu = (n.state.menu as { id: string }[]).filter((d) => d.id !== "d0"); }); await here(page); await shot(page, `t4-none-${v}`, {}); });
 }
+// ---- CR-0197 addition (owner, 2 Jan 2027): in a closed kitchen the Thali section is first too ----
+const shut = (n: Net) => { n.state.kitchens = (n.state.kitchens as object[]).map((k) => ({ ...k, open: false })); };
+for (const [v, base, w, h] of [["d", "zp-013g-d", 412, 915], ["n", "zp-013g-n", 412, 915], ["s", "zp-013g-d", 360, 640]] as const) {
+  test(`tc-closed-${v}`, async ({ context, page }) => { await open(context, page, base, shut); await here(page); await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400); await page.screenshot({ path: `${TH}/fin/t0-closed-today-${v}.png` });
+    const info = await page.evaluate(async () => { const blocks = [...document.querySelectorAll(".ui-scroll > div")].filter((d) => d.querySelector(":scope > .ui-section")) as HTMLElement[]; const th = blocks.find((b) => b.querySelector("h2")!.textContent === "Thali")!; const was = blocks.map((b) => b.querySelector("h2")!.textContent);
+      blocks[0].before(th); th.querySelectorAll("img").forEach((i) => { i.loading = "eager"; }); await Promise.all([...th.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined))); document.querySelector<HTMLElement>(".ui-scroll")!.scrollTop = 0; await new Promise((r) => setTimeout(r, 500));
+      const now = ([...document.querySelectorAll(".ui-scroll > div")].filter((d) => d.querySelector(":scope > .ui-section")) as HTMLElement[]).map((b) => b.querySelector("h2")!.textContent); const r = th.getBoundingClientRect(), t = th.querySelector(".ui-tile")!.getBoundingClientRect();
+      return { was, now, block: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)], tile: Math.round(t.height), top: Math.round(document.querySelector(".ui-top")!.getBoundingClientRect().height) }; });
+    await shot(page, `t5-closed-${v}`, info); });
+}

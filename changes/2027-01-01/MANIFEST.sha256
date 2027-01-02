@@ -72,6 +72,7 @@ a3d0208674551490eea0b0bb0cc491e69e60fa7f1b614e013c03f9e8e0254701  ./CR-0196-unpa
 67a8fcfdfb354186a691807244985e4fb810f037460f268ed9a6e322363d80f5  ./CR-0196-unpaid-online-order/u5-paid-n.png
 e9c5e7d39b954c6515414c2f8d68bbd5f92ff33b3fd09b51fd4647d6b05a0bf5  ./CR-0196-unpaid-online-order/u6-unsure-d.png
 93e6f39c5824de02496c3c8f69991ef87a5abdf252d392236eed0a47cbdbffec  ./CR-0196-unpaid-online-order/u6-unsure-n.png
+0f4559ef9c7e94c327f4bb18071dc574aee6632ae3a236ccf3cf1280644e6bc0  ./CR-0197-thali-in-the-list/rejected-today/t0-closed-today-d.png
 28bc0d34c0a0babddd83b556c954826720ff8c455cca0e8dd26a346c7c2fc4f1  ./CR-0197-thali-in-the-list/rejected-today/t0-today-d.png
 806b99d19c1cc441dcde8ca4e21623f89262f3459bcb68195ce43fd76057484a  ./CR-0197-thali-in-the-list/rejected-today/t0-today-n.png
 58346ecde6e71b1f1089e451aaa76ca865946c9a1431c0efde9ef618fd2f6e98  ./CR-0197-thali-in-the-list/rejected-today/t0-today-s.png
@@ -84,12 +85,15 @@ e9c5e7d39b954c6515414c2f8d68bbd5f92ff33b3fd09b51fd4647d6b05a0bf5  ./CR-0196-unpa
 580f02d9382f94c7522f2544b1931d8ffffa12cab24d6417fcd0c80a05014dbc  ./CR-0197-thali-in-the-list/t3-sold-n.png
 0884fbf083b89ee83df30df27c6dc77fd64a0817cbc95d2a2a72e67f0edfabec  ./CR-0197-thali-in-the-list/t4-none-d.png
 f94a96f997194a3abb32b857beaa8430045b84cf72a272d695e353df835c8ee2  ./CR-0197-thali-in-the-list/t4-none-n.png
-72c640ca646c77a9c27243ffd1cf925e9f850de3476567d2ea0ae53853309356  ./README.md
+3260752d75289c5d35ecfe8d6fc87d6040d4d1e91213d588b5e03f053b3e5eeb  ./CR-0197-thali-in-the-list/t5-closed-d.png
+2280e1977a372dba7728fde6bfe17fc090c2582c496043bb5dc4cf6e47d913dd  ./CR-0197-thali-in-the-list/t5-closed-n.png
+df931f728ed16a64041d514bc0f258fa465bef391e1d758f741a2b53f3c5456f  ./CR-0197-thali-in-the-list/t5-closed-s.png
+8eab7fb14d3b1d44c645c6cb55d7773b6408c3aa4c7a68292a7bf78d2eb1a949  ./README.md
 71efaa8713663d25d604a3bfc78cb100981e1d89afbb288b562943d1cef4b519  ./scripts/final.spec.ts
 8976f9b851b30f9bbc9bb242fd953a1ab688b52fac744fc19799ae4c295a7ebc  ./scripts/left.spec.ts
 a073f0826d0ede1cc74b03c986a624a717c695e1df4c0e68f1da4d402d77289a  ./scripts/ph2.spec.ts
 6740c130fabfb1c8cf1d4aac22c1c8321aa1e3635ab58b2b870d53d415f0fa4e  ./scripts/ph3.spec.ts
 0cc62f9103fe32d4c070b227631ea55ffc9cf95a45cbd285781a8d659425d752  ./scripts/pill.spec.ts
 e9556b083732488e48daf391a43955b2f1b080be8a550f747cea227146751999  ./scripts/pw.config.ts
-a44a573ecc16ffebcbc35747e573c6a3f11f958d37b240f918f699f35e114ee7  ./scripts/thali.spec.ts
+90991da80bcef881fd130e9a9036e7eca68979aa901a58a8644f175fdec641bf  ./scripts/thali.spec.ts
 7f3a03b5b22f7264678843094eaaf412de8db260a72d1261ce377ce0df9182c8  ./scripts/unpaid.spec.ts
