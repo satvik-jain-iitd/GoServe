@@ -1176,7 +1176,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     const was = cameFrom.current;
     cameFrom.current = step;
     if (was === "placed" && step === "menu" && lock === "customer") void leaveUnpaid();
-  }, [step]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step]);
   async function leaveUnpaid() {
     const o = placed && (orders.find((x) => x.id === placed.id) as Order | undefined);
     if (!o || o.status !== "placed" || !unpaidOnline(o) || payState === "checking" || payState === "unsure") return;
