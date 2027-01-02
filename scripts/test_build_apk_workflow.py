@@ -83,5 +83,93 @@ class Workflow(unittest.TestCase):
         self.assertIn("ops/android/**/*.keystore", g)
 
 
+class DevWorkflowSdkLicenseTests(unittest.TestCase):
+    """Regression tests for the SDK license acceptance step in .github/workflows/build-apk-dev.yml."""
+
+    DEV_W = W.parent / "build-apk-dev.yml"
+
+    @classmethod
+    def _extract_sdk_step(cls) -> str:
+        lines = cls.DEV_W.read_text().splitlines()
+        in_step = False
+        in_run = False
+        run_indent = None
+        body = []
+        for line in lines:
+            if not in_step:
+                if line.strip() == "- name: Install Android SDK 36 components":
+                    in_step = True
+                continue
+            if not in_run:
+                if line.strip() == "run: |":
+                    in_run = True
+                continue
+            if not line.strip():
+                body.append("")
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if run_indent is None:
+                run_indent = indent
+            if indent < run_indent:
+                break
+            body.append(line[run_indent:])
+        assert body, "Install Android SDK 36 components run block not found"
+        return "\n".join(body)
+
+    def _run_sdk_step(self, sdk_script: str):
+        import stat, subprocess, tempfile
+
+        script = self._extract_sdk_step()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tmp_dir = tmp_path / "tmp"
+            tmp_dir.mkdir()
+
+            sdk_dir = tmp_path / "sdk" / "cmdline-tools" / "latest" / "bin"
+            sdk_dir.mkdir(parents=True)
+            sdk_bin = sdk_dir / "sdkmanager"
+            sdk_bin.write_text("#!/usr/bin/env bash\n" + sdk_script + "\n")
+            sdk_bin.chmod(sdk_bin.stat().st_mode | stat.S_IEXEC)
+
+            marker = tmp_path / "install_called"
+            stdin_capture = tmp_path / "stdin_captured"
+            env = {
+                "PATH": "/usr/bin:/bin",
+                "TMPDIR": str(tmp_dir),
+                "ANDROID_HOME": str(tmp_path / "sdk"),
+                "INSTALL_MARKER": str(marker),
+                "STDIN_CAPTURE": str(stdin_capture),
+            }
+            proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+            captured = stdin_capture.read_text() if stdin_capture.exists() else ""
+            leftovers = list(tmp_dir.iterdir())
+            return proc, marker.exists(), captured, leftovers
+
+    def test_uses_bounded_input_without_yes_pipestatus_or_or_true(self):
+        script = self._extract_sdk_step()
+        self.assertNotIn("yes ", script)
+        self.assertNotIn("PIPESTATUS", script)
+        self.assertNotIn("|| true", script)
+        self.assertIn("256", script)
+
+    def test_succeeds_with_256_affirmative_lines_and_cleans_up_tempfile(self):
+        proc, installed, captured, leftovers = self._run_sdk_step(
+            'if [ "$1" = "--licenses" ]; then cat > "$STDIN_CAPTURE"; exit 0; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(installed)
+        self.assertEqual(captured.splitlines(), ["y"] * 256)
+        self.assertEqual(leftovers, [])
+
+    def test_propagates_sdkmanager_failure_skips_install_and_cleans_up_tempfile(self):
+        proc, installed, captured, leftovers = self._run_sdk_step(
+            'if [ "$1" = "--licenses" ]; then cat > "$STDIN_CAPTURE"; exit 7; fi\ntouch "$INSTALL_MARKER"\nexit 0',
+        )
+        self.assertEqual(proc.returncode, 7, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
+        self.assertFalse(installed)
+        self.assertEqual(captured.splitlines(), ["y"] * 256)
+        self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()
