@@ -54,12 +54,12 @@ test("R4 the total row keeps its box (no layout shift)", async ({ page, context 
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
 });
 
-test("R5 #2076: once the money left, it says so, with the bank's days", async ({ page, context }) => {
+test("R5 story 2076: once the money left, it says so, with the bank's days", async ({ page, context }) => {
   await open(context, page, { payment_method: "online", paid_at: "2026-11-10T09:00:00Z" }, () => context.route(/rest\/v1\/payments/, (r) => r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([{ order_id: base.id, status: "refunded" }]) })));
   await expect(page.getByText("We sent your ₹640 back. Your bank may take 5 to 7 days.", { exact: true })).toBeVisible();
 });
 
-test("R6 #2076: before the tap, the cancel sheet promises nothing as done", async ({ page, context }) => {
+test("R6 story 2076: before the tap, the cancel sheet promises nothing as done", async ({ page, context }) => {
   await setup(context, page, [{ ...order("placed"), payment_method: "online", paid_at: "2026-11-10T09:00:00Z" }]);
   await page.goto("/customer/");
   await page.getByRole("button", { name: /^Cancel/ }).click();
