@@ -1,0 +1,84 @@
+name: Build the signed staff APKs
+
+# Story #2089: a published release also builds the Kitchen, Rider and Admin apps, signs them and attaches them to the release.
+# The customer app stays in build-apk.yml. Nothing here goes to Play.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach to, like v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-staff
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build, sign and attach
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Version from the tag
+        id: ver
+        run: |
+          VERSION=$(python3 scripts/apk_version.py "$TAG" ops/android/customer/twa-manifest.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_B64" || { echo "Secret ANDROID_KEYSTORE_B64 is not set"; exit 1; }
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/goserve-upload.jks"
+          chmod 600 "$RUNNER_TEMP/goserve-upload.jks"
+
+      - name: The Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" > /dev/null
+
+      - name: Build
+        working-directory: ops/android/customer
+        env:
+          GS_KEYSTORE: ${{ runner.temp }}/goserve-upload.jks
+          GS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.PROD_VITE_SUPABASE_URL }}
+          SUPABASE_ANON: ${{ secrets.PROD_VITE_SUPABASE_ANON_KEY }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON" || { echo "The prod database address or public key is not set"; exit 1; }
+          CODE=$(jq -r .appVersionCode twa-manifest.json)
+          chmod +x ./gradlew
+          ./gradlew --no-daemon -PgsVersionCode="$CODE" -PgsVersionName="$VERSION" -PgsSupabaseUrl="$SUPABASE_URL" -PgsSupabaseAnon="$SUPABASE_ANON" assembleKitchenRelease assembleRiderRelease assembleAdminRelease
+
+      - name: Name the files and attach to the release
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          for app in kitchen rider admin; do
+            cp "ops/android/customer/app/build/outputs/apk/$app/release/app-$app-release.apk" "goserve-$app-${VERSION}.apk"
+          done
+          gh release upload "$TAG" goserve-kitchen-${VERSION}.apk goserve-rider-${VERSION}.apk goserve-admin-${VERSION}.apk --clobber
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/goserve-upload.jks"
