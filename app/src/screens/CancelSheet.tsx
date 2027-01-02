@@ -22,7 +22,7 @@ export function CancelSheet({ paid, unsure, busy, onKeep: keepIt, onYes }: Props
     <div ref={fit} className="ui-sheet-back" onClick={onKeep}>
       <section className="ui-sheet ui-ask-sheet" role="dialog" aria-modal="true" aria-label="Cancel this order?" onClick={(e) => e.stopPropagation()}>
         <h2>Cancel this order?</h2>
-        <p>{unsure ? "Cooking has not started." : paid === null ? "Cooking has not started. You pay nothing." : <>Cooking has not started.<br />Your {formatRupees(paid)} comes back in 5 to 7 days.</>}</p>
+        <p>{unsure ? "Cooking has not started." : paid === null ? "Cooking has not started. You pay nothing." : <>Cooking has not started.<br />We will send your {formatRupees(paid)} back.</>}</p>
         <Pair parts={[{ icon: "close", word: "Yes, cancel", kind: "danger", busy, onClick: onYes }, { icon: "check", word: "Keep order", ref: keep, onClick: onKeep }]} />
       </section>
     </div>

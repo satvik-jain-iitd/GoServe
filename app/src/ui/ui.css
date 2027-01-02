@@ -1,4 +1,6 @@
 html { touch-action: pan-x pan-y; }   /* story 932: pan and scroll, never pinch */
+* { scrollbar-width: none; }   /* issue 2070: no scroll bar in any of our apps */
+*::-webkit-scrollbar { display: none; }
 /* Story 932, part two: the document never moves. iOS rubber-bands the whole document when a drag starts on something that does not scroll (the tab bar); only inner boxes scroll. */
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* GoServe Ink v3 component sheet (story H10). Same class names as before. Colours, spacing, radius and type come from tokens.css. Source: the approved J2 boards, ink.css. */

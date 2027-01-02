@@ -80,6 +80,6 @@ describe("loadMenu", () => {
     const storage = memory();
     await loadMenu(async () => dishes, storage);
     const r = await loadMenu(async () => [], storage);
-    expect(r).toEqual({ dishes, fromCache: true });
+    expect(r).toEqual({ dishes, fromCache: false });   // #1252: the server answered, so the phone is not "without connection"
   });
 });

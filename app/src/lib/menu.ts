@@ -37,7 +37,7 @@ export async function loadMenu(fetchRows: () => Promise<Dish[]>, storage: KeyVal
     const fresh = keep(first.dishes);
     if (fresh) return fresh;
     const saved = readCopy(storage, key);
-    return saved ? { dishes: saved, fromCache: true } : { dishes: [], fromCache: false };   // story #891: the server answered and has no dishes. That is a real answer, not "no internet".
+    return { dishes: saved ?? [], fromCache: false };   // #1252: the server answered, so nothing says "No connection". Story #891: the server answered and has no dishes. That is a real answer, not "no internet".
   }
   const saved = readCopy(storage, key);
   if (isOffline(first.error)) {

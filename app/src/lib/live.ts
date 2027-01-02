@@ -24,12 +24,14 @@ async function pages(client: SupabaseClient, scope: Scope, keep: string | null):
 const LIVE = "status.not.in.(delivered,cancelled)", CASH_HELD = "and(status.eq.delivered,cash_handed_at.is.null,paid_by.eq.cash)";
 // #2077: History hides an online order that was never paid, unless a payment row says money came for it.
 export async function withMoney(client: SupabaseClient, orders: Order[]): Promise<Order[]> {
+  const back = orders.filter((o) => o.status === "cancelled" && o.payment_method === "online").map((o) => o.id);   // #2076: has the money left yet?
   const ids = orders.filter(unpaidOnline).map((o) => o.id);
-  if (!ids.length) return orders;
-  const { data, error } = await client.from("payments").select("order_id, status").in("order_id", ids).in("status", ["paid", "late", "refund_due", "refunded"]);
-  if (error) return orders.map((o) => (ids.includes(o.id) ? { ...o, money: true } : o));   // not known: better to show an order than to hide one that money came for
+  if (!ids.length && !back.length) return orders;
+  const { data, error } = await client.from("payments").select("order_id, status").in("order_id", [...new Set([...ids, ...back])]).in("status", ["paid", "late", "refund_due", "refunded"]);
+  if (error) return orders.map((o) => (ids.includes(o.id) ? { ...o, money: true, moneyUnknown: true } : o));   // not known: better to show an order than to hide one that money came for. The slip claims nothing
   const came = new Set(((data ?? []) as { order_id: string }[]).map((r) => r.order_id));
-  return orders.map((o) => (came.has(o.id) ? { ...o, money: true } : o));
+  const sent = new Set(((data ?? []) as { order_id: string; status: string }[]).filter((r) => r.status === "refunded").map((r) => r.order_id));
+  return orders.map((o) => (came.has(o.id) ? { ...o, money: true, refunded: sent.has(o.id) } : o));
 }
 export async function fetchOrders(client: SupabaseClient, scope: Scope): Promise<Order[]> {
   // The kitchen reads what it shows: every live job, today and yesterday (a day can end after midnight), and cash a rider still holds. It used to read every order it ever had, every 30 seconds.
