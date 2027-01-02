@@ -50,6 +50,13 @@ export async function fetchMenuRows(kitchenId?: string): Promise<Dish[]> {
 export const unreachable = (e: unknown): boolean =>
   isAuthRetryableFetchError(e) || (typeof e === "object" && e !== null && (e as { unreachable?: unknown }).unreachable === true) || (typeof navigator !== "undefined" && navigator.onLine === false);
 
+// #1235: with no network getUser gives nobody. That is "not known", not "a guest", so the saved login answers.
+export async function whoAmI(c: Pick<SupabaseClient, "auth">): Promise<{ guest: boolean; email: string | null }> {
+  const { data, error } = await c.auth.getUser();
+  const user = data.user ?? (error && unreachable(error) ? (await c.auth.getSession()).data.session?.user : null);
+  return { guest: user?.is_anonymous !== false, email: user?.email ?? null };
+}
+
 // Two parts of the screen can ask at the same moment (the sign-in line and the order list): they share one request, so only one anonymous user is made.
 let starting: Promise<string> | null = null;
 export function ensureSession(): Promise<string> {

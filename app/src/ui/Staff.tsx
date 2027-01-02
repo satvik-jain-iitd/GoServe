@@ -1,7 +1,9 @@
 // The parts the staff apps share (CR-0105 and after): the top, a paper slip, the empty page with its round sign, a row of a list, three answers in one bar. The measures are the approved drawings'.
 import type { ReactNode } from "react";
 import type { OrderLine } from "../lib/kitchen";
+import { reloadPage } from "../lib/back";
 import { TornTop, VegMark } from "./index";
+import { Pair } from "./Pair";
 import "./staff.css";
 
 const D = {
@@ -128,3 +130,6 @@ export const StaffFoot = ({ text, loud, look, children }: { text?: string | null
 export function Three<K extends string>({ now, parts, label, onPick, busy }: { now: K; parts: [K, string][]; label: string; onPick: (k: K) => void; busy?: boolean }) {
   return <div className="ks-three" role="group" aria-label={label}>{parts.map(([k, w]) => <button key={k} type="button" aria-pressed={k === now} disabled={busy} onClick={() => { if (k !== now) onPick(k); }}>{w}</button>)}</div>;
 }
+
+/** #1235 gap 1: a staff gate whose read failed does not know who this is; it says so and reads again. */
+export const StaffDown = ({ title }: { title: string }) => <><StaffTop title={title} sub="Not loaded" /><StaffPage><Quiet sign="retry" title="Could not load">Check your internet and try again.</Quiet></StaffPage><StaffFoot><Pair parts={[{ icon: "retry", word: "Try again", kind: "main", onClick: () => reloadPage() }]} /></StaffFoot></>;

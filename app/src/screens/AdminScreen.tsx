@@ -5,13 +5,13 @@ import { isLive, readDay, type Day } from "../lib/adminDay";
 import { reloadPage } from "../lib/back";
 import { rereadEvery } from "../lib/live";
 import { onWorkerWord } from "../lib/phone";
-import { ensureSession, getClient, signOutHere } from "../lib/supabase";
+import { ensureSession, getClient, signOutHere, unreachable, whoAmI } from "../lib/supabase";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { Tabs, Waiting } from "../ui";
 import { Step } from "../ui/Admin";
-import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Ask, FoodPhoto } from "../ui/Ask";
 import { Pair } from "../ui/Pair";
-import { StaffTop } from "../ui/Staff";
+import { StaffDown, StaffTop } from "../ui/Staff";
 import { AddPerson, AdminCity, SendLink } from "./AdminCity";
 import { KitchenForm, KitchenHub, KitchenPhoto, PlacePage } from "./AdminKitchen";
 import { DishPage, MenuPage } from "./AdminMenu";
@@ -53,12 +53,12 @@ export function AdminScreen() {
     try {
       await ensureSession();
       const c = getClient();
-      try { const { data } = await c.auth.getUser(); setAnonymous(data.user?.is_anonymous !== false); setMe({ email: data.user?.email ?? null }); } catch { /* unknown: treat as not signed in */ }
+      try { const who = await whoAmI(c); setAnonymous(who.guest); setMe({ email: who.email }); } catch { /* unknown: treat as not signed in */ }
       setHasPassword((await claimInvites(c)) === -1);   // an admin invite that waits for this email is claimed before the check
       const ok = await isAdmin(c);
       setAllowed(ok);
       if (ok) { void readWrongPins(c).catch(() => []).then(setPins); await Promise.all([load(), loadCity()]); }   // the pins are looked at once in a visit: they change with whole deliveries, not with taps
-    } catch { setFailed(true); setAllowed((a) => a ?? false); }
+    } catch (e) { if (unreachable(e)) setAnonymous(false); setFailed(true); setAllowed((a) => a ?? false); }
   }, [load, loadCity]);
   useEffect(() => { void enter(); }, [enter]);
 
@@ -94,9 +94,9 @@ export function AdminScreen() {
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (allowed === null) return <><StaffTop title="Orders" sub="Loading…" /><Waiting /></>;
+  if (!allowed && failed && !anonymous) return <StaffDown title="Orders" />;
   if (!allowed) return anonymous ? <GoogleWelcome title="Admin" sub="The city in one hand." food="roti" error={failed ? "Could not load. Check your internet and try again." : null} /> : (
     <Ask look="staff" label="Not an admin" title="Not an admin account" sub={hasPassword ? HAS_PASSWORD : "Ask the owner to add this account."} photo={<FoodPhoto food="roti" />}>
-      <Line text={failed ? "Could not load. Check your internet and try again." : null} wrong />
       <p className="ks-signed">Signed in as <b>{me.email ?? "this account"}</b></p>
       <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
     </Ask>
