@@ -1,0 +1,23 @@
+# TEMPORARY, never merged, no PR: measures two screens on Linux for the locked references of CR-0196 and CR-0197.
+name: tmp linux refs
+on:
+  push:
+    branches: ["tmp/linux-refs-*"]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: { image: "mcr.microsoft.com/playwright:v1.64.0-noble", options: --ipc=host }   # the same image as the gate in ci.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Measure
+        working-directory: app
+        run: |
+          npm ci
+          LOCKED_DIR="$GITHUB_WORKSPACE/measured" npx playwright test -c playwright.locked.config.ts order.spec.ts menu.spec.ts -g "u6-unsure|zp-013g" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: measured, path: measured, retention-days: 7, if-no-files-found: error }
