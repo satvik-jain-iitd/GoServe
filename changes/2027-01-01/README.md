@@ -113,11 +113,13 @@ While we ask the bank, after the customer has paid again (`u4-checking-*`):
 
 When the bank did not answer (`u6-unsure-*`; added by the owner on 2 Jan 2027):
 - `Checking your payment` shows for **2 minutes at most**. After that the screen is the Not paid state again: the same heading `Pay to place your order`, the same stamp `Not paid`.
-- The line under the stamp says: `We could not confirm your payment. If money left your account, we place your order or send the money back.`
+- The line under the stamp says: `We could not confirm your payment` (one row).
+- In the bar, in the small line where `Nothing was charged` stands in the other state, it says: `If money left your account, it is not lost` (one row, 12 px, as that line is today).
 - Cancel and Try again are both **awake**.
-- The words `Nothing was charged` must **not** appear in this state. In the drawing their place in the bar is empty and keeps its height, so the bar does not move.
-- Measured: this line is three rows (61 px); in the other states it is one row (20 px). So in this state the bill and the steps stand 40 px lower (total at y 425, steps at 502). The heading, the stamp and the two buttons do not move, and it fits 390 x 844 with no scroll. The owner has been told; if he wants no shift at all, the line box must be three rows high in every state. Ask him, do not decide.
-- The promise in the line must be true before it ships: an order is placed, or the money is sent back, when the payment turns out to have gone through.
+- The words `Nothing was charged` must **not** appear in this state.
+- **Nothing moves.** Measured: the total at y 385, the steps at 461, the two buttons at 768, the same as in every other state. The bar line reads at 8.2 to 1 (Day) and 8.9 to 1 (Night).
+- The promise must be true before it ships: when a payment turns out to have gone through, the order is placed or the money is sent back.
+- Rejected (`rejected-long-line/`): the first wording was one long line under the stamp ("We could not confirm your payment. If money left your account, we place your order or send the money back."). It took three rows and pushed the bill and the steps down by 40 px. The owner asked for a shorter line and approved the two lines above.
 
 When the money has come (`u5-paid-*`): the normal Order placed screen, as the app has it today. No change.
 

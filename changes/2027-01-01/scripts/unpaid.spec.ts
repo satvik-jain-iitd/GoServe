@@ -206,3 +206,13 @@ for (const v of ["d", "n"]) test(`fin-6-unsure-${v}`, async ({ context, page }) 
   await top(page, UNSURE, `u6-unsure-${v}`);
   const after = await page.evaluate(() => { const p = document.querySelector(".ui-slip-body p")!; const r = p.getBoundingClientRect(); return { ph: Math.round(r.height), font: getComputedStyle(p).font, w: Math.round(r.width), text: document.body.innerText.includes("Nothing was charged") }; });
   writeFileSync(`${UO}/fin/u6-unsure-${v}.extra.json`, JSON.stringify({ before, after })); });
+// ---- CR-0196: a shorter line for "the bank did not answer", so that nothing moves ----
+const SHORT: Top = { head: "Pay to place your order", stamp: "Not paid", line: "We could not confirm your payment", ink: true, small: "If money left your account, it is not lost" };
+for (const v of ["d", "n"]) test(`fin-7-short-${v}`, async ({ context, page }) => { await paying(context, page, `zp-023r-${v}`, { provider: "razorpay" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+  const b = await page.evaluate(() => { const s = document.querySelector(".ui-payline small")!.getBoundingClientRect(); return [Math.round(s.width), Math.round(s.height)]; });
+  await top(page, SHORT, `u6-short-${v}`);
+  const a = await page.evaluate(() => { const lum = (c: string) => { const [r, g, bb] = c.match(/[\d.]+/g)!.slice(0, 3).map((x) => { const y = +x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bb; }; const bg = (e: Element | null) => { while (e) { const c = getComputedStyle(e).backgroundColor; if (!/, 0\)$/.test(c) && c !== "transparent") return c; e = e.parentElement; } return "rgb(255, 255, 255)"; };
+    const e = document.querySelector(".ui-payline small")!, s = e.getBoundingClientRect(), p = document.querySelector(".ui-slip-body p")!.getBoundingClientRect(), amt = [...document.querySelectorAll(".ui-payline *")].map((x) => x.getBoundingClientRect()).filter((r) => r.x > s.x + 100)[0]; const [x, y] = [lum(getComputedStyle(e).color), lum(bg(e))].sort((m, n) => n - m);
+    return { small: [Math.round(s.x), Math.round(s.width), Math.round(s.height)], right: Math.round(s.right), amountX: amt ? Math.round(amt.x) : null, font: getComputedStyle(e).font, lineH: Math.round(p.height), c: +((x + 0.05) / (y + 0.05)).toFixed(1) }; });
+  writeFileSync(`${UO}/fin/u6-short-${v}.extra.json`, JSON.stringify({ b, a })); });
