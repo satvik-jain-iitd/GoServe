@@ -8,6 +8,7 @@ export type Order = {
   id: string; session_id: string; status: string; address?: string | null; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
   payment_method?: string | null; paid_at?: string | null;   // story #552: online orders wait for the payment
   money?: boolean;   // #2077: a payment row says money came, also when paid_at is empty
+  moneyUnknown?: boolean;   // #2076: the payment read failed; the row shows, and nothing says that money came
   refunded?: boolean;   // #2076: a payment row says the money was sent back
   customer_name?: string | null; customer_phone?: string | null;
   kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;

@@ -90,3 +90,13 @@ test("R8 story 2076: declined while not paid: no day is promised", async ({ page
   await expect(page.getByText("If your money was taken, we will send it back.", { exact: true })).toBeVisible();
   await expect(page.getByText(/5 to 7/)).toHaveCount(0);
 });
+
+test("R9 story 2076: the payment read fails: the order stays in History and no money is claimed", async ({ page, context }) => {
+  await setup(context, page, [{ ...base, payment_method: "online", paid_at: null }]);
+  await context.route(/rest\/v1\/payments/, (r) => (r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" })));
+  await page.goto("/customer/");
+  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: /Butter Chicken/ }).click();
+  await expect(page.getByText("If your money was taken, we will send it back.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/You paid|We are sending/)).toHaveCount(0);
+});

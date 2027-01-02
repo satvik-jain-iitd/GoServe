@@ -28,7 +28,7 @@ export async function withMoney(client: SupabaseClient, orders: Order[]): Promis
   const ids = orders.filter(unpaidOnline).map((o) => o.id);
   if (!ids.length && !back.length) return orders;
   const { data, error } = await client.from("payments").select("order_id, status").in("order_id", [...new Set([...ids, ...back])]).in("status", ["paid", "late", "refund_due", "refunded"]);
-  if (error) return orders.map((o) => (ids.includes(o.id) ? { ...o, money: true } : o));   // not known: better to show an order than to hide one that money came for
+  if (error) return orders.map((o) => (ids.includes(o.id) ? { ...o, money: true, moneyUnknown: true } : o));   // not known: better to show an order than to hide one that money came for. The slip claims nothing
   const came = new Set(((data ?? []) as { order_id: string }[]).map((r) => r.order_id));
   const sent = new Set(((data ?? []) as { order_id: string; status: string }[]).filter((r) => r.status === "refunded").map((r) => r.order_id));
   return orders.map((o) => (came.has(o.id) ? { ...o, money: true, refunded: sent.has(o.id) } : o));

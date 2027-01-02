@@ -1499,7 +1499,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
             onBack={() => setStep("menu")} onPlace={place} />
         )}
         {step === "placed" && placed && (
-          <PlacedScreen order={tracked && "money" in tracked ? { ...placed, money: tracked.money, refunded: tracked.refunded } : placed} status={tracked?.status ?? placed.status} paidBy={tracked?.paid_by ?? null} bill={tracked && "bill" in tracked ? tracked.bill : placed.bill}
+          <PlacedScreen order={tracked && "money" in tracked ? { ...placed, money: tracked.money && !tracked.moneyUnknown, refunded: tracked.refunded } : placed} status={tracked?.status ?? placed.status} paidBy={tracked?.paid_by ?? null} bill={tracked && "bill" in tracked ? tracked.bill : placed.bill}
             placedAt={tracked?.created_at ?? placedAt} kitchenName={nameOf(placedOrder)} headWait={nameWait(placedOrder)} kitchenPhone={area?.kind === "ok" ? area.kitchen.phone ?? null : null}
             lines={tracked && "items" in tracked ? tracked.items.map((i) => ({ name: i.name, qty: i.qty, paise: i.price_paise * i.qty })) : placedLines}
             address={tracked && "address" in tracked ? tracked.address ?? address.trim() : address.trim()}
