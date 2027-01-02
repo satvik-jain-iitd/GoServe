@@ -1169,6 +1169,33 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
 
   const [cancelling, setCancelling] = useState(false);
   // The customer cancels until cooking starts: placed or accepted (stories B3, #904). The database checks the rule; the live list brings the new status.
+  // #2077 (owner, 2 Jan 2027): an unpaid online order was never placed. Back from its screen cancels it and puts the dishes back in the cart.
+  // While the payment is being checked money may have left: the order stays. A closed app or a trip to the UPI app is not Back.
+  const cameFrom = useRef(step);
+  useEffect(() => {
+    const was = cameFrom.current;
+    cameFrom.current = step;
+    if (was === "placed" && step === "menu" && lock === "customer") void leaveUnpaid();
+  }, [step]);   // eslint-disable-line react-hooks/exhaustive-deps
+  async function leaveUnpaid() {
+    const o = placed && (orders.find((x) => x.id === placed.id) as Order | undefined);
+    if (!o || o.status !== "placed" || !unpaidOnline(o) || payState === "checking" || payState === "unsure") return;
+    try { if (localStorage.getItem(checkKey(o.id))) return; } catch { /* blocked: the pay state above answers */ }
+    const kept = placed;
+    payRun.current?.stop();
+    setPayState(null);
+    setPlaced(null);
+    setCart((c) => (Object.keys(c).length ? c : Object.fromEntries(o.items.map((i) => [i.menu_item_id, i.qty]))));   // a dish that sold out meanwhile stays, and the bill asks about it
+    if (await Promise.race([checkPaid(o.id), new Promise<null>((go) => setTimeout(go, 10_000, null))])) {   // the money came: it is an order after all
+      setCart({});
+      setPlaced(kept);
+      setStep("placed");
+      return void live.again();
+    }
+    const { data } = await getClient().rpc("cancel_order", { p_order: o.id, p_reason: null });
+    if (data?.order) setOrders((cur) => mergeOrder(cur, data.order as Order));
+    else live.again();   // not answered: the order ends by itself after 15 minutes
+  }
   async function cancelOrder() {
     if (!placed) return;
     setCancelling(true);
