@@ -27,3 +27,15 @@ test("a new cook: the invite is claimed at the first open, and the waiting order
   await page.goto("/kitchen/");
   await expect(page.getByRole("button", { name: /^Accept/ })).toBeVisible({ timeout: 15_000 });
 });
+
+for (const [path, no] of [["/kitchen/", "Not kitchen staff yet"], ["/rider/", "Not a rider yet"], ["/admin/", "Not an admin account"]] as const)
+  test(`${path}: no connection says "Could not load" to a signed-in person, never a sign-in button`, async ({ page, context }) => {
+    const net = await setup(context, page, []); Object.assign(net.state, { anonymous: false, kitchen: "k-1", admin: true });
+    await page.goto(path);
+    await expect(page.getByText(no)).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    await context.route(/\/(rest|auth)\/v1\//, (r) => r.abort("internetdisconnected"));
+    await page.reload();
+    await expect(page.getByText("Could not load", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
+  });

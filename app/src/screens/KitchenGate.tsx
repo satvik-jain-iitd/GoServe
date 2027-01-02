@@ -8,7 +8,7 @@ import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { hhmm, hhmmOf, outsideHours } from "../lib/kitchen";
 import type { KitchenState } from "../lib/kitchenDay";
 import { myKitchen } from "../lib/session";
-import { ensureSession, getClient, signOutHere } from "../lib/supabase";
+import { ensureSession, getClient, signOutHere, unreachable, whoAmI } from "../lib/supabase";
 import { SignIn } from "./SignIn";
 import { Waiting } from "../ui";
 import { Ask, FoodPhoto } from "../ui/Ask";
@@ -38,7 +38,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
   useEffect(() => {
     ensureSession().then(async (id) => {
       let guest = true;
-      try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); setEmail(data.user?.email ?? null); } catch { /* unknown: treat as not signed in */ }
+      try { const me = await whoAmI(getClient()); guest = me.guest; setAnonymous(guest); setEmail(me.email); } catch { /* unknown: treat as not signed in */ }
       let k = await myKitchen(getClient(), id);
       const claimed = !k && !guest ? await claimInvites(getClient()) : 0;
       setHasPassword(claimed === -1);
@@ -47,7 +47,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
         setRow(await readRow(k));
       }
       setKitchenId(k);
-    }, () => setKitchenId(null)).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
+    }, (e) => { if (unreachable(e)) { setAnonymous(false); setError("Could not load your kitchen. Check your connection."); } setKitchenId(null); }).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
   }, [tries]);
   const [changing, setChanging] = useState(false);
   useEffect(() => {   // another phone of the kitchen, or the admin, may change it: read again each minute and when the page is looked at. A failed read changes nothing
