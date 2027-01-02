@@ -34,7 +34,7 @@ class Check(unittest.TestCase):
     def test_a_pull_request_compiles_all_four_apps_and_runs_the_android_tests(self):
         t = (ROOT / "android.yml").read_text()
         self.assertIn("pull_request:", t)
-        self.assertIn("testDebugUnitTest", t)
+        self.assertIn("gradlew --no-daemon test assembleDebug assembleRelease", t)
         self.assertIn("assembleDebug", t)
         self.assertNotIn("secrets.ANDROID", t)
 

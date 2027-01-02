@@ -1,6 +1,6 @@
 name: Android apps
 
-# Story #2089: a pull request that touches the Android project compiles all four apps and runs their unit tests. Debug builds, no signing key.
+# Story #2089: a pull request that touches the Android project compiles all four apps, debug and release (shrunk, unsigned), and runs their unit tests. No signing key.
 on:
   pull_request:
     paths: ["ops/android/**", ".github/workflows/android.yml", ".github/workflows/build-apk-staff.yml"]
@@ -26,7 +26,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon test assembleDebug assembleRelease
 
       - name: Keep the debug APKs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
