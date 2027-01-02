@@ -23,6 +23,7 @@ import { tooRough } from "./lib/geo";
 import { reloadedForBuild } from "./lib/updates";
 import { inTime } from "./lib/inTime";
 import { orderAnswered, orderKey } from "./lib/orderKey";
+import { inHistory, unpaidOnline } from "./lib/unpaid";
 import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
 import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
@@ -83,7 +84,7 @@ import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
 import { readRider, watchRider, type Tracked } from "./lib/riderTrack";
 import { readEta, type Eta } from "./lib/eta";
-import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
+import { CHECKING_LINE, capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
 import { OrderCapsule } from "./ui/OrderCapsule";
 import { noteLost } from "./lib/lostDemand";
 import { askMeHow, readChoices, wishDish, type AlertChoices } from "./lib/alertChoices";
@@ -1054,11 +1055,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const openOrderNow = orders.find((o) => !["delivered", "cancelled"].includes(o.status));
   // Story 1895 (board G2): the live order is a glass capsule on the menu, not a tag on You. The newest open order, else a declined one not yet opened.
   const [seenDeclined, setSeenDeclined] = useState(() => declinedSeen());
-  const capsuleRow = lock === "customer" && step === "menu" ? capsuleOrder(orders, seenDeclined) : null;
+  const capsuleRow = lock === "customer" && step === "menu" ? capsuleOrder(orders, seenDeclined, Date.now(), (id) => { try { return !!localStorage.getItem(checkKey(id)); } catch { return false; } }) : null;
+  const capsuleChecking = !!capsuleRow && capsuleRow.status === "placed" && unpaidOnline(capsuleRow);
   const capsuleDeclined = capsuleRow?.status === "cancelled";
-  const capsuleLive = useCapsuleLine(getClient, capsuleRow?.id ?? null, capsuleRow?.status ?? "placed", rider?.name ?? null, !!capsuleRow && !capsuleDeclined && !demo);
-  const capsule = capsuleRow && (capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive)
-    ? <OrderCapsule line={capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive!} onOpen={() => openOrder(capsuleRow)} /> : null;
+  const capsuleLive = useCapsuleLine(getClient, capsuleRow?.id ?? null, capsuleRow?.status ?? "placed", rider?.name ?? null, !!capsuleRow && !capsuleDeclined && !capsuleChecking && !demo);
+  const capsuleSays = capsuleChecking ? CHECKING_LINE : capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive;
+  const capsule = capsuleRow && capsuleSays
+    ? <OrderCapsule line={capsuleSays} onOpen={() => openOrder(capsuleRow)} /> : null;
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
   // Story 1594: this phone's row and the browser's subscription end before the sign-out (signOutHere, lib/supabase.ts).
   async function forgetMe() {
@@ -1166,6 +1169,36 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
 
   const [cancelling, setCancelling] = useState(false);
   // The customer cancels until cooking starts: placed or accepted (stories B3, #904). The database checks the rule; the live list brings the new status.
+  // #2077 (owner, 2 Jan 2027): an unpaid online order was never placed. Back from its screen cancels it and puts the dishes back in the cart.
+  // While the payment is being checked money may have left: the order stays. A closed app or a trip to the UPI app is not Back.
+  const cameFrom = useRef(step);
+  const made = useRef<{ id: string; items: { menu_item_id: string; qty: number }[]; online: boolean } | null>(null);   // the order this phone just made, for a list that has not answered yet
+  useEffect(() => {
+    const was = cameFrom.current;
+    cameFrom.current = step;
+    if (was === "placed" && step === "menu" && lock === "customer") void leaveUnpaid();
+  }, [step]);
+  async function leaveUnpaid() {
+    if (!placed || payState === "checking" || payState === "unsure") return;
+    const row = orders.find((x) => x.id === placed.id) as Order | undefined;
+    const o = row ?? (made.current?.id === placed.id && made.current.online ? { id: placed.id, status: placed.status, items: made.current.items } : undefined);
+    if (!o || o.status !== "placed" || (row && !unpaidOnline(row))) return;
+    try { if (localStorage.getItem(checkKey(o.id))) return; } catch { /* blocked: the pay state above answers */ }
+    const kept = placed;
+    payRun.current?.stop();
+    setPayState(null);
+    setPlaced(null);
+    const back = Object.fromEntries(o.items.map((i) => [i.menu_item_id, i.qty]));
+    setCart((c) => (Object.keys(c).length ? c : back));   // a dish that sold out meanwhile stays, and the bill asks about it
+    if (await Promise.race([checkPaid(o.id), new Promise<null>((go) => setTimeout(go, 10_000, null))])) {   // the money came: it is an order after all
+      setCart((c) => (c === back ? {} : c));   // a cart the customer changed meanwhile is his
+      if (stepNow.current === "menu") { setPlaced(kept); setStep("placed"); }
+      return void live.again();
+    }
+    const { data } = await getClient().rpc("cancel_order", { p_order: o.id, p_reason: null });
+    if (data?.order) setOrders((cur) => mergeOrder(cur, data.order as Order));
+    else live.again();   // not answered: the order ends by itself after 15 minutes
+  }
   async function cancelOrder() {
     if (!placed) return;
     setCancelling(true);
@@ -1254,6 +1287,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (lock === "customer") setSavedPhone(phone);   // story 1417: the next bill shows this phone on one line; not before the order stands, so nothing on this bill moves while it is sent
       if (later?.line) keepAnswer(getClient(), later.line, order.id, forLater);
       setLater(null); setForLater(false);
+      made.current = { id: order.id, items: lines.map((l) => ({ menu_item_id: l.dish.id, qty: l.qty })), online: !!way && isOnline(way) };
       setPlaced(order);
       capture("order_placed", { items_count: lines.length, phone_to_address_m: farM === null ? null : Math.round(farM) });   // story #1056, rule 10: how often the phone is far from the chosen address at an order
       setPlacedLines(offers.quote?.lines?.length ? offers.quote.lines.map((l) => ({ name: l.name, qty: l.qty, paise: l.line_paise })) : lines.map((l) => ({ name: l.dish.name, qty: l.qty, paise: l.line_paise })));
@@ -1450,7 +1484,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
             capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? (stillHere ? hereNear : where?.near ?? "") : address} label={isHere(where) ? (stillHere ? HERE : "Serving at") : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
         {step === "menu" && aboutFood && kitchenPage.food && <AboutFood food={kitchenPage.food} onBack={() => setAboutFood(false)} />}
-        {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
+        {step === "orders" && <OrdersScreen orders={lock === "customer" ? inHistory(orders) : orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
         {step === "account" && (
           <AccountScreen google={googleLoginOn(googleSetting, window.localStorage)} far={far} photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone}
             alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} askHow={choices?.how ?? null} onAskHow={(on) => void setAskHow(on)} onForget={forgetMe} onDeleteAccount={deleteAccount}

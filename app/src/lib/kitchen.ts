@@ -7,6 +7,7 @@ export type OrderLine = { menu_item_id: string; name: string; qty: number; price
 export type Order = {
   id: string; session_id: string; status: string; address?: string | null; items: OrderLine[]; total_paise: number; created_at: string; updated_at: string; paid_by?: string | null; bill?: OrderBill | null;
   payment_method?: string | null; paid_at?: string | null;   // story #552: online orders wait for the payment
+  money?: boolean;   // #2077: a payment row says money came, also when paid_at is empty
   customer_name?: string | null; customer_phone?: string | null;
   kitchen_id?: string; rider_id?: string | null; cash_handed_at?: string | null; delivered_at?: string | null; promised_at?: string | null; cancel_reason?: string | null; cancelled_by?: string | null; instructions?: string | null;
   money_due_reason?: string | null; money_due_note?: string | null;   // story #1319

@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cancelKind } from "./kitchen";
+import { unpaidOnline } from "./unpaid";
 import { etaView, holdView, readEta, type Eta, type EtaView } from "./eta";
 import { readArriving } from "./arriving";
 
 export type CapsuleState = "placed" | "cooking" | "ready" | "way" | "door" | "declined";
 export type CapsuleLine = { state: CapsuleState; head: string; sub: string };
-type Row = { id: string; status: string; created_at: string; updated_at: string; cancelled_by?: string | null; cancel_reason?: string | null };
+type Row = { payment_method?: string | null; paid_at?: string | null; id: string; status: string; created_at: string; updated_at: string; cancelled_by?: string | null; cancel_reason?: string | null };
 
 const DAY_MS = 24 * 3600 * 1000;
 export const DECLINED_SEEN_KEY = "gs-declined-seen";
@@ -25,6 +26,9 @@ export function capsuleView(status: string, view: EtaView, atDoor: boolean, ride
   return { state: "placed", head: "Order placed", sub: minutes(view) };
 }
 
+/** #2077: money may have left the phone: the bar says so and opens that screen. */
+export const CHECKING_LINE: CapsuleLine = { state: "placed", head: "Checking your payment", sub: "Asking your bank" };
+
 export function declinedSeen(store: Pick<Storage, "getItem"> = localStorage): Set<string> {
   try { const v = JSON.parse(store.getItem(DECLINED_SEEN_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []); } catch { return new Set(); }
 }
@@ -33,11 +37,11 @@ export function markDeclinedSeen(id: string, store: Store = localStorage): void 
 }
 
 /** The one order the capsule shows: the newest open order, else the customer's newest order of all when the kitchen or admin declined it, it is under 24 hours old and not yet opened, else none (story 1935: an older declined order never takes its place). */
-export function capsuleOrder<T extends Row>(orders: T[], seen: Set<string>, now = Date.now()): T | null {
+export function capsuleOrder<T extends Row>(orders: T[], seen: Set<string>, now = Date.now(), checking: (id: string) => boolean = () => false): T | null {
   const newest = (a: T, b: T) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
-  const open = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled").sort(newest)[0];
+  const open = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled" && (!unpaidOnline(o) || checking(o.id))).sort(newest)[0];
   if (open) return open;
-  const last = [...orders].sort(newest)[0];
+  const last = orders.filter((o) => !unpaidOnline(o)).sort(newest)[0];
   return last && cancelKind(last) === "declined" && !seen.has(last.id) && now - (Date.parse(last.updated_at) || 0) < DAY_MS ? last : null;
 }
 
