@@ -6,7 +6,8 @@ from test_schema import TOKEN, sql, migration_inside
 from test_order_tracking import CUST, K, O, OTHER, RIDER, SETUP, who
 
 MIG = [m for m in (migration_inside(["20261225180000_notices.sql"], "to_regclass('public.notices') is not null"),
-                   migration_inside(["20270102100000_refund_short.sql"], "to_regproc('public.refund_short') is not null")) if m]
+                   migration_inside(["20270102100000_refund_short.sql"], "to_regproc('public.refund_short') is not null"),
+                   migration_inside(["20270102130000_unpaid_is_not_placed.sql"], "exists (select 1 from pg_proc where proname = 'notices_for_order' and prosrc like '%#2077%')")) if m]
 COOK, COOK2, ADM, R2 = [f"00000000-0000-0000-0000-0000000000{x}" for x in ("c5", "c8", "c6", "c7")]
 O2, O3 = O.replace("f1", "f2"), O.replace("f1", "f3")
 D1, D2 = [f"00000000-0000-0000-0000-0000000000{x}" for x in ("d1", "d2")]
@@ -137,6 +138,15 @@ class Kitchen(unittest.TestCase):
         pay = f"update orders set paid_at = now() where id = '{O}'"
         self.assertEqual(run(cook, order(method="online"), TICK)["n"], [])
         self.assertEqual(len(lines(run(cook, order(method="online"), pay), kind="kitchen_ring")), 1)
+
+    def test_the_customer_is_told_placed_only_when_the_money_is_there_and_only_once(self):   # #2077
+        pay = f"update orders set paid_at = now() where id = '{O}'"
+        self.assertEqual(lines(run(cus, order(method="online"), TICK), app="customer"), [])
+        self.assertEqual(lines(run(cus, order(method="online"), pay, TICK), app="customer"), [("Order placed", "Working out the time.", None)])
+
+    def test_an_online_order_that_ends_unpaid_tells_the_customer_nothing(self):   # #2077
+        end = f"update orders set status = 'cancelled', cancel_reason = 'The payment was not finished in 15 minutes.' where id = '{O}'"
+        self.assertEqual(lines(run(cus, order(method="online"), end), app="customer"), [])
 
     def test_a_phone_that_comes_late_rings_at_the_next_look(self):
         r = run(order(), TICK, cook, TICK, TAKE)
