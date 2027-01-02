@@ -25,5 +25,6 @@ export const riderScope = (userId: string): Scope => ({ column: "rider_id", valu
 // An admin can read every staff row (RLS), so the query must ask for this user's row. A failed read counts as "not staff". One kitchen per user (migration 0023).
 export async function myKitchen(client: Pick<SupabaseClient, "from">, userId: string): Promise<string | null> {
   const { data, error } = await client.from("kitchen_staff").select("kitchen_id").eq("user_id", userId).limit(1);
-  return error ? null : ((data?.[0] as { kitchen_id?: string } | undefined)?.kitchen_id ?? null);
+  if (error) throw new Error(error.message);   // #1225: "not known" is not "not staff": the caller tries again
+  return (data?.[0] as { kitchen_id?: string } | undefined)?.kitchen_id ?? null;
 }
