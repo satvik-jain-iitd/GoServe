@@ -293,6 +293,9 @@ html:not(.gs-noglass) .ui-head::after { content: none; }   /* the coloured top h
 [data-theme="night"] .ui-banner .ui-reel { background: #5e6b88; }
 .ui-under ~ * { position: relative; z-index: 1; }   /* only what stands beside such a ground; on every page it also took the sheets of Kitchen and Admin out of their place over the page */
 .ui-under.menu { position: relative; top: auto; flex: none; height: 116px; margin-bottom: -116px; }
+/* #2085: the green ground reaches up behind the bar's round corners from the first px of scroll, and no pale lip hangs under the round bar */
+.ui-under.menu { box-shadow: 0 -20px 0 var(--gs-top); }
+.ui-top::after { display: none; }
 .ui-under.menu.wait { height: 95px; margin-bottom: -95px; }
 .ui-under.menu.card { height: 63px; margin-bottom: -63px; }
 .ui-state + div { margin-top: -16px; }   /* the list stands closer under the card of a closed kitchen */
