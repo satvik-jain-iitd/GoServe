@@ -183,7 +183,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           ) : null}
         </div>
       </div>
-      {mayCancel && askCancel && <CancelSheet paid={pay?.state === "paid" ? order.total_paise : null} onKeep={() => setAskCancel(false)} busy={cancelling} onYes={onCancel} />}
+      {mayCancel && askCancel && <CancelSheet paid={pay?.state === "paid" ? order.total_paise : null} unsure={pay?.state === "unsure"} onKeep={() => setAskCancel(false)} busy={cancelling} onYes={onCancel} />}
       {choosing && unpaid?.ways && <PaySheet ways={unpaid.ways} value={unpaid.way} last={null} total={order.total_paise} onPick={(w) => { setChoosing(false); if (isOnline(w)) unpaid.onWay(w); else unpaid.onCash(); }} onClose={() => setChoosing(false)} />}
       {saying && delivered && <SaySheet stars={end.stars} hasRider={end.hasRider} riderName={end.saved?.rider_name ?? null} dishes={dishes ?? []} said={end.saved?.said ?? {}} onSay={end.say} onPhoto={end.photo} onClose={() => setSaying(false)} />}
       <div className="ui-bottom">   {/* CR-0089, 0090: one bar, at most two answers */}

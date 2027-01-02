@@ -329,6 +329,9 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       now: Date.now, mark: (since) => { try { if (since) localStorage.setItem(checkKey(order), String(since)); else localStorage.removeItem(checkKey(order)); } catch { /* blocked: the check is not kept */ } },
     });
   }
+  useEffect(() => {   // the order is paid or over: its check is not kept
+    if (placed && tracked && (paidNow || tracked.status !== "placed")) try { localStorage.removeItem(checkKey(placed.id)); } catch { /* blocked */ }
+  }, [placed?.id, tracked?.status, paidNow]);
   const payFor = (order: string, by: Way, from: PayState = "ready") => newRun(order, by).pay(from);
   useEffect(() => {   // CR-0196: the app was closed while we asked the bank
     if (!placed || !resumedOnline) return;

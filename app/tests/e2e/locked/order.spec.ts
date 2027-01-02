@@ -51,8 +51,9 @@ for (const v of ["d", "n"]) test(`mm-023x-${v}: Cancel came too late`, async ({ 
 async function paying(context: BrowserContext, page: Page, name: string, made?: object) {
   await context.addInitScript(() => window.localStorage.setItem("gs_pay_last", "phonepe"));
   await context.route("https://test.supabase.co/functions/v1/payments/**", (r) => r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(r.request().url().endsWith("create") ? { ok: true, provider_order_id: "o1", amount_paise: 34500, currency: "INR", ...made } : { ok: true, paid: false }) }));
-  await open(context, page, name, rich("placed", { payment_method: "online", paid_at: null }), (n) => { n.state.payWays = { ok: true, door: ["cash", "upi_door"], online: ["upi", "card"] } as never; });
+  const net = await open(context, page, name, rich("placed", { payment_method: "online", paid_at: null }), (n) => { n.state.payWays = { ok: true, door: ["cash", "upi_door"], online: ["upi", "card"] } as never; });
   await context.route("https://test.supabase.co/functions/v1/payments/**", (r) => r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(r.request().url().endsWith("create") ? { ok: true, provider_order_id: "o1", amount_paise: 34500, currency: "INR", ...made } : { ok: true, paid: false }) }));
+  return net;
 }
 for (const v of ["d", "n", "s"]) test(`zp-023p-${v}: waiting for the payment`, async ({ context, page }) => { await paying(context, page, `zp-023p-${v}`); await locked(page, `zp-023p-${v}`, { known: TOUCH }); });
 test("zp-023q-d: the app is open", async ({ context, page }) => { await paying(context, page, "zp-023q-d", { provider: "fake" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Open the app" })).toBeVisible(); await page.waitForTimeout(500); await locked(page, "zp-023q-d", { known: TOUCH }); });
@@ -78,7 +79,7 @@ for (const v of ["d", "n"]) test(`zp-023t-${v}: checking the payment`, async ({ 
 // CR-0196, owner 2 Jan 2027: checking ends after 2 minutes. Not drawn yet.
 test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and no word that nothing was charged", async ({ context, page }) => {
   await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
-  await paying(context, page, "zp-023t-d", { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  const net = await paying(context, page, "zp-023t-d", { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
   for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
   const words = page.getByRole("status").filter({ hasText: "We could not confirm your payment. If money left your account, we place your order or send the money back." });
@@ -87,6 +88,11 @@ test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and n
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await expect(page.getByRole("button", { name: "Cancel order" })).toBeEnabled();
   await expect(page.getByText("Nothing was charged")).toHaveCount(0);
   if (process.env.LOCKED_DIR) await page.screenshot({ path: `${process.env.LOCKED_DIR}/unsure.png` });
+  await page.getByRole("button", { name: "Cancel order" }).click();   // money may have left: the sheet must not say that nothing is paid
+  await expect(page.getByRole("dialog")).toContainText("Cooking has not started."); await expect(page.getByRole("dialog")).not.toContainText("You pay nothing");
+  await page.getByRole("button", { name: "Keep order" }).click();
+  net.push("UPDATE", rich("placed", { payment_method: "online", paid_at: iso(200_000) }, iso(200_000)));   // the server hears of the money later: the live order line
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed");
 });
 
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
