@@ -27,8 +27,10 @@ describe("myKitchen (story S-M5, H3)", () => {
     await myKitchen(client({ data: [], error: null }, asked), "u-1");
     expect(asked).toEqual(["user_id=u-1"]);
   });
-  it("answers null when there is no row or the read fails", async () => {
+  it("answers null when there is no row", async () => {
     expect(await myKitchen(client({ data: [], error: null }), "u-1")).toBeNull();
-    expect(await myKitchen(client({ data: null, error: { message: "x" } }), "u-1")).toBeNull();
+  });
+  it("story 1225: a failed read is an error, never 'not staff', so the order list tries again", async () => {
+    await expect(myKitchen(client({ data: null, error: { message: "x" } }), "u-1")).rejects.toThrow("x");
   });
 });
