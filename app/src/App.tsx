@@ -23,6 +23,7 @@ import { tooRough } from "./lib/geo";
 import { reloadedForBuild } from "./lib/updates";
 import { inTime } from "./lib/inTime";
 import { orderAnswered, orderKey } from "./lib/orderKey";
+import { inHistory, unpaidOnline } from "./lib/unpaid";
 import { answered, loadSpots, MOVING_MPS, ROUGH_M, saveSpots, withSpot } from "./lib/asked";
 import { NoKitchen } from "./screens/NoKitchen";
 import { OrdersScreen } from "./screens/OrdersScreen";
@@ -83,7 +84,7 @@ import { loadDraft, saveDraft } from "./lib/draft";
 import { PlacedScreen, type Track } from "./screens/PlacedScreen";
 import { readRider, watchRider, type Tracked } from "./lib/riderTrack";
 import { readEta, type Eta } from "./lib/eta";
-import { capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
+import { CHECKING_LINE, capsuleOrder, capsuleView, declinedSeen, markDeclinedSeen, useCapsuleLine } from "./lib/capsule";
 import { OrderCapsule } from "./ui/OrderCapsule";
 import { noteLost } from "./lib/lostDemand";
 import { askMeHow, readChoices, wishDish, type AlertChoices } from "./lib/alertChoices";
@@ -1054,11 +1055,13 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   const openOrderNow = orders.find((o) => !["delivered", "cancelled"].includes(o.status));
   // Story 1895 (board G2): the live order is a glass capsule on the menu, not a tag on You. The newest open order, else a declined one not yet opened.
   const [seenDeclined, setSeenDeclined] = useState(() => declinedSeen());
-  const capsuleRow = lock === "customer" && step === "menu" ? capsuleOrder(orders, seenDeclined) : null;
+  const capsuleRow = lock === "customer" && step === "menu" ? capsuleOrder(orders, seenDeclined, Date.now(), (id) => { try { return !!localStorage.getItem(checkKey(id)); } catch { return false; } }) : null;
+  const capsuleChecking = !!capsuleRow && capsuleRow.status === "placed" && unpaidOnline(capsuleRow);
   const capsuleDeclined = capsuleRow?.status === "cancelled";
-  const capsuleLive = useCapsuleLine(getClient, capsuleRow?.id ?? null, capsuleRow?.status ?? "placed", rider?.name ?? null, !!capsuleRow && !capsuleDeclined && !demo);
-  const capsule = capsuleRow && (capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive)
-    ? <OrderCapsule line={capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive!} onOpen={() => openOrder(capsuleRow)} /> : null;
+  const capsuleLive = useCapsuleLine(getClient, capsuleRow?.id ?? null, capsuleRow?.status ?? "placed", rider?.name ?? null, !!capsuleRow && !capsuleDeclined && !capsuleChecking && !demo);
+  const capsuleSays = capsuleChecking ? CHECKING_LINE : capsuleDeclined ? capsuleView("cancelled", { kind: "working" }, false, null, true) : capsuleLive;
+  const capsule = capsuleRow && capsuleSays
+    ? <OrderCapsule line={capsuleSays} onOpen={() => openOrder(capsuleRow)} /> : null;
   // "Forget me on this phone": what this phone remembers is wiped and the session ends.
   // Story 1594: this phone's row and the browser's subscription end before the sign-out (signOutHere, lib/supabase.ts).
   async function forgetMe() {
@@ -1450,7 +1453,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
             capsule={capsule} onChangePin={() => setStep("deliver")} onOrders={() => setStep("orders")} address={isHere(where) ? (stillHere ? hereNear : where?.near ?? "") : address} label={isHere(where) ? (stillHere ? HERE : "Serving at") : saved?.find((r) => r.id === selectedId)?.label ?? "Serving at"} photo={photo} onProfile={() => setStep("account")} />
         )}
         {step === "menu" && aboutFood && kitchenPage.food && <AboutFood food={kitchenPage.food} onBack={() => setAboutFood(false)} />}
-        {step === "orders" && <OrdersScreen orders={orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
+        {step === "orders" && <OrdersScreen orders={lock === "customer" ? inHistory(orders) : orders} loading={live.loading} kitchenName={kitchenName} onOpen={(o) => { openOrder(o); setFromHistory(true); }} onAgain={orderAgain} againOff={shown?.kind === "closed" || againBusy} onMenu={() => setStep("menu")} kitchenId={kitchenId} kitchenNames={kitchenNames} />}
         {step === "account" && (
           <AccountScreen google={googleLoginOn(googleSetting, window.localStorage)} far={far} photo={photo} email={email} onGivenName={(n) => setName((v) => v || n)} name={name} phone={phone} address={address} pin={pin} onName={setName} onPhone={setPhone}
             alerts={reminder} onAlerts={toggleAlerts} alertsError={alertsError} askHow={choices?.how ?? null} onAskHow={(on) => void setAskHow(on)} onForget={forgetMe} onDeleteAccount={deleteAccount}

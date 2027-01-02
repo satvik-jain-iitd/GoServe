@@ -2,6 +2,7 @@
 // Both only see what row level security allows: the device's own session and the ones it joined (ADR-010, ADR-011), or the kitchen's orders for kitchen staff (S-M5).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Order } from "./kitchen";
+import { unpaidOnline } from "./unpaid";
 import { withPeople } from "./people";
 import type { Scope } from "./session";
 
@@ -21,10 +22,18 @@ async function pages(client: SupabaseClient, scope: Scope, keep: string | null):
   }
 }
 const LIVE = "status.not.in.(delivered,cancelled)", CASH_HELD = "and(status.eq.delivered,cash_handed_at.is.null,paid_by.eq.cash)";
+// #2077: History hides an online order that was never paid, unless a payment row says money came for it.
+async function withMoney(client: SupabaseClient, orders: Order[]): Promise<Order[]> {
+  const ids = orders.filter(unpaidOnline).map((o) => o.id);
+  if (!ids.length) return orders;
+  const { data } = await client.from("payments").select("order_id, status").in("order_id", ids).in("status", ["paid", "late", "refund_due", "refunded"]);
+  const came = new Set(((data ?? []) as { order_id: string }[]).map((r) => r.order_id));
+  return orders.map((o) => (came.has(o.id) ? { ...o, money: true } : o));
+}
 export async function fetchOrders(client: SupabaseClient, scope: Scope): Promise<Order[]> {
   // The kitchen reads what it shows: every live job, today and yesterday (a day can end after midnight), and cash a rider still holds. It used to read every order it ever had, every 30 seconds.
   if (scope.column === "kitchen_id") return await pages(client, scope, `${LIVE},created_at.gte.${daysAgo(1)},${CASH_HELD}`);
-  if (scope.column === "session_id") return await withPeople(client, await pages(client, scope, null));
+  if (scope.column === "session_id") return await withPeople(client, await withMoney(client, await pages(client, scope, null)));
   // Story 1496: the rider reads today, the admin's past days, every live job (any age) and every cash not yet handed over (any age).
   // A failed read of the number falls back to the largest range, never to a smaller one.
   const { data: pd } = await client.rpc("rider_past_days");
