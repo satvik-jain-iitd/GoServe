@@ -96,6 +96,14 @@ test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and n
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed");
 });
 
+for (const v of ["d", "n"]) test(`u6-unsure-${v}: the bank did not answer`, async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  await paying(context, page, `u6-unsure-${v}`, { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
+  for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await page.waitForTimeout(500); await locked(page, `u6-unsure-${v}`, { known: [/button extra: “If money left your account/] });
+});
+
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
 const sheet = async (page: Page) => { await page.waitForTimeout(500); return Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; };
 const calm = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };
