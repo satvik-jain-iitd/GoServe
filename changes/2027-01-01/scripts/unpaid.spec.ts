@@ -179,7 +179,7 @@ async function top(page: Page, t: Top | null, name: string, w = 390, h = 844) {
       h1.textContent = t.head; wrap.style.boxSizing = "border-box"; wrap.style.height = wrap.getBoundingClientRect().height + "px";
       st.textContent = t.stamp; if (t.ink) { st.style.color = ink; st.style.borderColor = ink; } p.textContent = t.line; p.style.color = ink;
       const li = document.querySelector<HTMLElement>(".ui-timeline li.now"); if (li) { li.className = "next"; li.querySelector(".mono")?.remove(); }
-      if (t.small) document.querySelector(".ui-payline small")!.textContent = t.small;
+      if (t.small !== undefined) document.querySelector(".ui-payline small")!.textContent = t.small;
       if (t.asleep) document.querySelectorAll<HTMLElement>(".ui-pair > button").forEach((b) => { b.style.opacity = "0.5"; });
     }
     return { head: h1.textContent, stamp: st.textContent, line: p.textContent, y: { slip: y(".ui-slip"), stamp: y(".ui-slip-stamp"), line: y(".ui-slip-body p"), rule: y(".ui-slip-rule"), total: y(".ui-slip-total"), steps: y(".ui-timeline"), bottom: y(".ui-bottom"), pair: y(".ui-pair") },
@@ -198,3 +198,11 @@ for (const v of ["d", "n"]) {
 
 test("fin-1-pay-s", async ({ context, page }) => { await paying(context, page, "zp-023p-s"); await top(page, NOTPAID, "u1-pay-s", 360, 640); });
 test("fin-2-app-412", async ({ context, page }) => { await paying(context, page, "zp-023q-d", { provider: "fake" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Open the app" })).toBeVisible(); await top(page, NOTPAID, "u2-app-412", 412, 915); });
+// ---- CR-0196 addition (owner, 2 Jan 2027): the bank did not answer within 2 minutes ----
+const UNSURE: Top = { head: "Pay to place your order", stamp: "Not paid", line: "We could not confirm your payment. If money left your account, we place your order or send the money back.", ink: true, small: "" };
+for (const v of ["d", "n"]) test(`fin-6-unsure-${v}`, async ({ context, page }) => { await paying(context, page, `zp-023r-${v}`, { provider: "razorpay" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+  const before = await page.evaluate(() => { const s = document.querySelector<HTMLElement>(".ui-payline small")!; const r = s.getBoundingClientRect(); s.style.display = "block"; s.style.minHeight = r.height + "px"; const p = document.querySelector(".ui-slip-body p")!.getBoundingClientRect(); return { small: document.querySelector(".ui-payline small")!.textContent, ph: Math.round(p.height) }; });
+  await top(page, UNSURE, `u6-unsure-${v}`);
+  const after = await page.evaluate(() => { const p = document.querySelector(".ui-slip-body p")!; const r = p.getBoundingClientRect(); return { ph: Math.round(r.height), font: getComputedStyle(p).font, w: Math.round(r.width), text: document.body.innerText.includes("Nothing was charged") }; });
+  writeFileSync(`${UO}/fin/u6-unsure-${v}.extra.json`, JSON.stringify({ before, after })); });

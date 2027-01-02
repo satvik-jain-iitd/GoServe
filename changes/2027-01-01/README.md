@@ -111,6 +111,14 @@ While we ask the bank, after the customer has paid again (`u4-checking-*`):
 - In the bar the small line says `Asking your bank`. Cancel and Try again stay in place and are asleep, so nobody pays twice.
 - Placed is not ticked yet. No guess about the result.
 
+When the bank did not answer (`u6-unsure-*`; added by the owner on 2 Jan 2027):
+- `Checking your payment` shows for **2 minutes at most**. After that the screen is the Not paid state again: the same heading `Pay to place your order`, the same stamp `Not paid`.
+- The line under the stamp says: `We could not confirm your payment. If money left your account, we place your order or send the money back.`
+- Cancel and Try again are both **awake**.
+- The words `Nothing was charged` must **not** appear in this state. In the drawing their place in the bar is empty and keeps its height, so the bar does not move.
+- Measured: this line is three rows (61 px); in the other states it is one row (20 px). So in this state the bill and the steps stand 40 px lower (total at y 425, steps at 502). The heading, the stamp and the two buttons do not move, and it fits 390 x 844 with no scroll. The owner has been told; if he wants no shift at all, the line box must be three rows high in every state. Ask him, do not decide.
+- The promise in the line must be true before it ships: an order is placed, or the money is sent back, when the payment turns out to have gone through.
+
 When the money has come (`u5-paid-*`): the normal Order placed screen, as the app has it today. No change.
 
 Nothing may jump. Measured in the drawings, in all five states, Day and Night: the slip at y 116, the stamp box 151, the line 237, the total 385, the steps 461, the two buttons 768. The stamp box keeps its height whatever the stamp says. No scroll at 390 x 844.
@@ -119,10 +127,10 @@ Contrast of the new words: heading 6.5 (Day), 14.9 (Night); Not paid and its lin
 Locked as drawn, the owner may still change these (he was asked and did not answer yet):
 1. When the money has come the bottom bar gets shorter (the way-to-pay line goes; its top edge comes down by 52 px; the buttons do not move). This is how the app is today. Leave it as it is unless he says otherwise.
 2. The line "Do not pay again" and the two sleeping buttons in the checking state were decided while drawing.
-3. How long checking may last before the screen says something else is not decided. Do not invent a timeout message; ask.
+3. Decided on 2 Jan 2027: checking lasts 2 minutes at most, then the state `u6-unsure` above.
 
 Files:
-- `u1-pay`, `u2-app`, `u3-notpaid`, `u4-checking`, `u5-paid`, each `-d` (Day) and `-n` (Night), 390 x 844. `u1-pay-s` is the short phone (360 x 640). `u2-app-412` is 412 x 915.
+- `u1-pay`, `u2-app`, `u3-notpaid`, `u4-checking`, `u5-paid`, `u6-unsure`, each `-d` (Day) and `-n` (Night), 390 x 844. `u1-pay-s` is the short phone (360 x 640). `u2-app-412` is 412 x 915.
 - `phones/ph-i-pay-d.png`: the iPhone board picture.
 - `rejected-today/`: the screen as it was, Day and Night. Rejected.
 
