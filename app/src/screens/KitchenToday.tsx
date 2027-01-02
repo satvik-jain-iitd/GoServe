@@ -43,7 +43,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
   const readAi = useCallback(async () => { const a = await readKitchenAi(getClient(), k); if (a) setAi(a); }, [k]);
   useEffect(() => { void readAi().catch(() => undefined); }, [readAi, done.length, quarter, day.state]);
   const ahead = useMemo(() => (ai ? dayAhead(ai, k, Object.fromEntries((dishes ?? []).map((d) => [d.id, d.name]))) : null), [ai, k, dishes]);
-  const before = day.state === "closed" && gate.outside && beforeOpening(gate.opensAt, now), pots = ai && dishes && day.state === "closed" && !before ? leftRows(ai, dishes) : [];
+  const before = day.state === "closed" && gate.outside && beforeOpening(gate.opensAt, now), countable = !!ai && !!dishes?.length && day.state === "closed" && !before, pots = countable ? leftRows(ai!, dishes!) : [];
   const pot = ahead && day.state !== "closed" ? potNow(ahead, now, new Set((dishes ?? []).filter((d) => d.available === false).map((d) => d.id))) : null;
   // CR-0191: the shopping list, and what is typed in for it; without an answer nothing of it shows. CR-0147: asking by voice comes with our installed app.
   const [buy, setBuy] = useState<BuyRead | null>(null), [shopping, setShopping] = useState(false), [hears, setHears] = useState(false), [asking, setAsking] = useState(false);
@@ -83,7 +83,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
         <div className="ks-list">
           {before && ahead && <Row sign="bell" tone="y" title={`About ${ahead.orders} ${ahead.orders === 1 ? "order" : "orders"} today`} sub={`Busiest from ${ahead.busiest}`} />}
           {pot && <Row sign="flame" tone="y" title={`Start ${pot.dishName} now`} sub={`${pot.portions} ${pot.portions === 1 ? "plate" : "plates"}${pot.forHours ? ` for ${pot.forHours}` : ""}`} />}
-          {pots.length > 0 && (ai!.counts.length > 0 ? <Row sign="bowl" tone="g" title={leftWords(ai!.counts)} sub={countedLine(ai!.counts)} onClick={() => setCounting(true)} /> : <Row sign="bowl" tone="y" title="Count what is left" sub="Not counted yet" onClick={() => setCounting(true)} />)}
+          {countable && (ai!.counts.length > 0 ? <Row sign="bowl" tone="g" title={leftWords(ai!.counts)} sub={countedLine(ai!.counts)} onClick={() => setCounting(true)} /> : <Row sign="bowl" tone="y" title="Count what is left" sub="Not counted yet" onClick={() => setCounting(true)} />)}
           {buy && <Row sign="bag" title="Tomorrow's shopping" sub={shoppingLine(shoppingOf(buy, k))} onClick={() => setShopping(true)} />}
           {hears && ahead && <Row sign="mic" title="Ask by voice" sub="Agla batch? Kitna baaki?" onClick={() => setAsking(true)} />}
           <Row sign="cam" image={photo ? photoUrl(photo.object) : null} title="Photo of today's food" sub={PHOTO_WORDS[photoState !== "none" ? photoState : photo?.state ?? "none"]} onClick={() => { if (photoState !== "sending") file.current?.click(); }} />
@@ -105,7 +105,7 @@ export function KitchenToday({ gate, orders, done, riders, now, top, onCashTaken
       </StaffPage>
       {shopping && buy && <ShoppingPage kitchen={k} a={buy} reload={readShop} onClose={() => setShopping(false)} />}
       {asking && ahead && <VoiceSheet kitchen={k} menu={(dishes ?? []).map((d) => ({ dishId: d.id, name: d.name }))} pots={ahead.pots} cooked={ai?.sold ?? {}} onClose={() => setAsking(false)} />}
-      {counting && ai && <KitchenLeft kitchen={k} day={ai.day} first={pots} onClose={() => setCounting(false)} onSaved={readAi} />}
+      {counting && ai && <KitchenLeft kitchen={k} day={ai.day} first={pots} menu={dishes ?? []} onClose={() => setCounting(false)} onSaved={readAi} />}
       {reading && said && <KitchenSaid said={said} now={now} onBack={() => setReading(false)} />}
       {cash && <CashSheet cash={cash} onClose={() => setCash(null)} onTake={async () => { const failed = await takeCash(getClient(), cash.rider, cash.orders.map((o) => o.id), cash.paise); if (!failed) { onCashTaken(cash.orders.map((o) => o.id)); setCash(null); } return failed; }} />}
       {leaving && <LeaveSheet what="New orders" email={gate.email} onClose={() => setLeaving(false)} onLeave={gate.signOut} />}

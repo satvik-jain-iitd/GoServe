@@ -24,7 +24,14 @@ for (const name of ["v3-m-two-d", "v3-m-two-n"]) test(`${name}: two added, scrol
 });
 for (const [name, words] of [["zp-013d-d", "chawal"], ["zp-013e-d", "pizza"]]) test(`${name}: search for ${words}`, async ({ context, page }) => { await open(context, page, name); await here(page); await page.getByRole("searchbox", { name: "Search dishes" }).fill(words); await page.waitForTimeout(400); await locked(page, name, { blur: true, known: PICS }); });
 for (const name of ["zp-013g-d", "zp-013g-n"]) test(`${name}: the kitchen is closed`, async ({ context, page }) => { await open(context, page, name, (n) => { n.state.kitchens = (n.state.kitchens as object[]).map((k) => ({ ...k, open: false })); }); await here(page); await locked(page, name, { known: [...PICS, /“(Delivery|History|Kadhi chawal details)”/, /0,850 412×65/, /icon extra: \d+,857 24×24/, /box extra: 252,/], below: 700 });
-  expect(Math.abs((await page.getByRole("heading", { name: "Mains" }).boundingBox())!.y - 286)).toBeLessThanOrEqual(4);   // read from the picture: this drawing's measurements hold only its lower part
+  expect(Math.abs((await page.getByRole("heading", { name: "Thali", exact: true }).boundingBox())!.y - 286)).toBeLessThanOrEqual(4);   // read from the picture: this drawing's measurements hold only its lower part
+});
+// CR-0197 (#2079): the thali is a normal row, in a first section named Thali
+test("CR-0197: the thali is a row in the first section, Thali, with no line under the banner", async ({ context, page }) => {
+  await open(context, page, "v3-m-top-d"); await here(page);
+  await expect(page.locator(".ui-section h2").first()).toHaveText("Thali");
+  await expect(page.locator(".ui-list").first().getByRole("button", { name: /thali details$/i }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today's thali" })).toHaveCount(0);
 });
 test("zp-013h-d: the menu is on its way", async ({ context, page }) => { await open(context, page, "zp-013h-d", (n) => { n.state.menu = []; }); await expect(page.getByText("The menu is on its way")).toBeVisible(); await page.waitForTimeout(400); await locked(page, "zp-013h-d", { known: [...PICS, /“(Delivery|History)”/, /0,850 412×65/, /icon extra: \d+,857 24×24/], below: 760 }); });
 for (const name of ["zp-014-d", "zp-014-n", "zp-014-s"]) test(`${name}: the filter`, async ({ context, page }) => { await open(context, page, name); await here(page); await page.getByRole("button", { name: "Filter the menu" }).click(); await page.getByLabel("Mains").check(); await page.waitForTimeout(400); await locked(page, name, { below: name.endsWith("s") ? 225 : 498, known: [...PICS, /box extra: 20,\d+ 22×22/] }); });

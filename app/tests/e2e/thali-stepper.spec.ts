@@ -13,7 +13,7 @@ test("S2 the thali stepper is the same component as a dish's: same classes, same
   net.state.menu = MENU;
   await page.goto("/customer/");
   await page.getByRole("button", { name: "Add Dal Makhani" }).click();
-  await page.getByRole("region", { name: "Today's thali" }).getByRole("button", { name: "Add Non-veg Thali" }).click();
+  await page.getByRole("button", { name: "Add Non-veg Thali" }).click();
   const classes = (name: string) => page.getByRole("status", { name: `Quantity of ${name}` }).locator("xpath=..").getAttribute("class");
   expect(await classes("Non-veg Thali")).toBe(await classes("Dal Makhani"));
 });

@@ -51,12 +51,58 @@ for (const v of ["d", "n"]) test(`mm-023x-${v}: Cancel came too late`, async ({ 
 async function paying(context: BrowserContext, page: Page, name: string, made?: object) {
   await context.addInitScript(() => window.localStorage.setItem("gs_pay_last", "phonepe"));
   await context.route("https://test.supabase.co/functions/v1/payments/**", (r) => r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(r.request().url().endsWith("create") ? { ok: true, provider_order_id: "o1", amount_paise: 34500, currency: "INR", ...made } : { ok: true, paid: false }) }));
-  await open(context, page, name, rich("placed", { payment_method: "online", paid_at: null }), (n) => { n.state.payWays = { ok: true, door: ["cash", "upi_door"], online: ["upi", "card"] } as never; });
+  const net = await open(context, page, name, rich("placed", { payment_method: "online", paid_at: null }), (n) => { n.state.payWays = { ok: true, door: ["cash", "upi_door"], online: ["upi", "card"] } as never; });
   await context.route("https://test.supabase.co/functions/v1/payments/**", (r) => r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(r.request().url().endsWith("create") ? { ok: true, provider_order_id: "o1", amount_paise: 34500, currency: "INR", ...made } : { ok: true, paid: false }) }));
+  return net;
 }
 for (const v of ["d", "n", "s"]) test(`zp-023p-${v}: waiting for the payment`, async ({ context, page }) => { await paying(context, page, `zp-023p-${v}`); await locked(page, `zp-023p-${v}`, { known: TOUCH }); });
 test("zp-023q-d: the app is open", async ({ context, page }) => { await paying(context, page, "zp-023q-d", { provider: "fake" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Open the app" })).toBeVisible(); await page.waitForTimeout(500); await locked(page, "zp-023q-d", { known: TOUCH }); });
 test("zp-023r-d: it did not go through", async ({ context, page }) => { await paying(context, page, "zp-023r-d", { provider: "razorpay" }); await page.getByRole("button", { name: "Pay now" }).click(); await expect(page.getByRole("button", { name: "Try again" })).toBeVisible(); await page.waitForTimeout(500); await locked(page, "zp-023r-d", { known: TOUCH }); });
+
+// CR-0196 (#2077): an online order that is not paid is not placed, and the page says so
+test("CR-0196: not paid says Pay to place your order, and Placed is not ticked", async ({ context, page }) => {
+  await paying(context, page, "zp-023p-d");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay to place your order");
+  await expect(page.locator(".ui-stamp")).toHaveText("Not paid");
+  await expect(page.getByRole("status").filter({ hasText: "The kitchen gets it when you pay" })).toBeVisible();
+  await expect(page.getByLabel("Order progress").getByText("Now")).toHaveCount(0);
+  await expect(page.getByLabel("Order progress").locator("[aria-current], .done, .now")).toHaveCount(0);
+});
+
+// CR-0196, picture u4: their page said paid and our server has not heard yet. The payment company's page is stood in for.
+for (const v of ["d", "n"]) test(`zp-023t-${v}: checking the payment`, async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  await paying(context, page, `zp-023t-${v}`, { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment"); await expect(page.getByRole("button", { name: "Try again" })).toBeDisabled(); await page.waitForTimeout(500); await locked(page, `zp-023t-${v}`, { known: TOUCH });
+});
+
+// CR-0196, pictures u6-unsure: checking ends after 2 minutes.
+test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and no word that nothing was charged", async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  const net = await paying(context, page, "zp-023t-d", { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
+  for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
+  const words = page.getByRole("status").filter({ hasText: /^We could not confirm your payment$/ });
+  await expect(words).toBeVisible();
+  await expect(page.locator(".ui-payline small")).toHaveText("If money left your account, it is not lost");   // CR-0196 u6: two short lines, one row each
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay to place your order");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await expect(page.getByRole("button", { name: "Cancel order" })).toBeEnabled();
+  await expect(page.getByText("Nothing was charged")).toHaveCount(0);
+  if (process.env.LOCKED_DIR) await page.screenshot({ path: `${process.env.LOCKED_DIR}/unsure.png` });
+  await page.getByRole("button", { name: "Cancel order" }).click();   // money may have left: the sheet must not say that nothing is paid
+  await expect(page.getByRole("dialog")).toContainText("Cooking has not started."); await expect(page.getByRole("dialog")).not.toContainText("You pay nothing");
+  await page.getByRole("button", { name: "Keep order" }).click();
+  net.push("UPDATE", rich("placed", { payment_method: "online", paid_at: iso(200_000) }, iso(200_000)));   // the server hears of the money later: the live order line
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed");
+});
+
+for (const v of ["d", "n"]) test(`u6-unsure-${v}: the bank did not answer`, async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  await paying(context, page, `u6-unsure-${v}`, { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
+  for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await page.waitForTimeout(500); await locked(page, `u6-unsure-${v}`, { known: [/button extra: “If money left your account/] });
+});
 
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
 const sheet = async (page: Page) => { await page.waitForTimeout(500); return Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; };

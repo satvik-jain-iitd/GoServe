@@ -59,7 +59,7 @@ type Props = {
 };
 export type Track = { you: LatLng | null; rider: Point; name: string; phone: string | null };   // story 1497: `you` is the order's own drop point; null when the order has none
 export type Pay = {
-  state: "ready" | "starting" | "waiting" | "failed" | "paid";
+  state: "ready" | "starting" | "checking" | "waiting" | "failed" | "unsure" | "paid";
   way: Way;
   ways: Ways | null;            // CR-0075: another way is one tap on the line away, also cash
   error: string | null;
@@ -104,9 +104,9 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const cancelled = status === "cancelled";
   const refund = cancelled && pay?.state === "paid";   // story #1793: money was taken online, so it is coming back
   const gone = cancelled && !declined;   // story 1745: the customer's own cancel; a declined order keeps its own page
-  const title = status === "placed" ? "Order placed" : cancelled ? (declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : "Your order") : "Your order";
+  const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null, checking = unpaid?.state === "checking", retry = unpaid?.state === "failed" || unpaid?.state === "unsure";   // CR-0196: an online order is not placed until it is paid
+  const title = checking ? "Checking your payment" : unpaid ? "Pay to place your order" : status === "placed" ? "Order placed" : cancelled ? (declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : "Your order") : "Your order";
   const mayCancel = status === "placed" || status === "accepted";
-  const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null;
   const riderName = rider?.name ?? track?.name ?? null, onMap = status === "out_for_delivery" && !atDoor ? track ?? null : null;
   const end = useOrderEnd(order.id, delivered || gone, hadRider), [saying, setSaying] = useState(false);
   const saidDish = dishes?.find((d) => (end.saved?.said.food?.dishes.length ? end.saved.said.food.dishes.includes(d.id) : dishes.length === 1)) ?? dishes?.find((d) => d.photo);
@@ -114,14 +114,15 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const mainIs = (p: Part): Part => ({ ...p, kind: "main" });
   const cancelPart: Part = { icon: "close", word: "Cancel", say: "Cancel order", kind: "warn", onClick: () => setAskCancel(true) };
   const foot: Part[] =
-    unpaid ? [cancelPart, { icon: unpaid.state === "waiting" ? "out" : unpaid.state === "failed" ? "retry" : "check", word: unpaid.state === "waiting" ? "Open the app" : unpaid.state === "failed" ? "Try again" : "Pay now", kind: "main", busy: unpaid.state === "starting", onClick: unpaid.onPay }]
+    checking ? [{ ...cancelPart, kind: "asleep", off: true }, { icon: "retry", word: "Try again", kind: "asleep", off: true }]
+    : unpaid ? [cancelPart, { icon: unpaid.state === "waiting" ? "out" : retry ? "retry" : "check", word: unpaid.state === "waiting" ? "Open the app" : retry ? "Try again" : "Pay now", kind: "main", busy: unpaid.state === "starting", onClick: unpaid.onPay }]
     : declined ? []
     : gone ? [...support, { icon: "chat", word: "Share feedback", kind: "main", onClick: () => window.dispatchEvent(new Event("gs-feedback")) }]
     : delivered ? (end.paidBack !== null ? [...support, mainIs(again)] : end.low ? (supportPhone ? [again, mainIs(support[0])] : [mainIs(again)]) : end.sent ? [...support, mainIs(again)]
       : [...support, { icon: "chat", word: "Share feedback", kind: end.starred ? "main" : "asleep", off: !end.starred, onClick: () => setSaying(true) }])
     : [...(mayCancel ? [cancelPart] : []),
        ...(riderPhone ? [{ icon: "call", word: "Call the rider", href: `tel:${riderPhone}`, onClick: onCall } as Part] : kitchenPhone && status !== "ready" && status !== "out_for_delivery" ? [{ icon: "call", word: "Call the kitchen", href: `tel:${kitchenPhone}` } as Part] : [])];
-  const line = error ?? (unpaid && unpaid.state !== "failed" ? unpaid.error : null);   // failed says itself: Not paid yet, Nothing was charged, Try again
+  const line = error ?? (unpaid && !checking && unpaid.state !== "failed" ? unpaid.error : null);   // failed says itself: Not paid yet, Nothing was charged, Try again
   const dayMonth = placed.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   return (
     <>
@@ -138,8 +139,8 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           <TornTop />
           <div className="ui-slip-body">
             <div className="ui-slip-head"><span>{headWait ? "" : kitchenName}</span><span>{`No. ${shortId(order.id)}`}</span></div>
-            <div className="ui-slip-stamp"><span className={`ui-stamp ${STAMP[status] ?? "placed"}`}>{declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
-            {unpaid && <p className="ui-clock ui-eta-by" role="status">{unpaid.state === "failed" ? "Not paid yet" : "Waiting for payment"}</p>}
+            <div className="ui-slip-stamp"><span className={`ui-stamp ${unpaid && !checking ? "unpaid" : STAMP[status] ?? "placed"}`}>{checking ? "Checking" : unpaid ? "Not paid" : declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
+            {unpaid && <p className="ui-clock ui-eta-by ui-unpaid-line" role="status">{checking ? "Asking your bank. Do not pay again." : unpaid.state === "unsure" ? "We could not confirm your payment" : "The kitchen gets it when you pay"}</p>}
             {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={fine ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{!fine && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
             {!unpaid && !cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
             {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b> · {dayMonth}</p>}
@@ -164,8 +165,8 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           )}
           {packed && (status === "ready" || status === "out_for_delivery") && <section className="ui-packed" aria-label="Your food, packed"><img src={packed.url} alt="" onError={() => setPacked(null)} /><span><b>Your food, packed</b><small>Photo from the kitchen, {agoText(packed.at, now)}</small></span></section>}
           {riderName && (status === "ready" || status === "out_for_delivery") && <RiderCardRow name={riderShortName(riderName)} track={onMap} />}
-          {!cancelled && !delivered && <Timeline rows={3} steps={steps.map((x) => (atDoor && x.status === "out_for_delivery" ? "Rider at your door" : STEP_WORDS[x.status] ?? x.label))} current={steps.findIndex((x) => x.state === "current")} label="Order progress"
-            right={steps.map((x) => (x.state === "current" ? "Now" : x.state !== "todo" && times?.[x.status] ? clock12(new Date(times[x.status])) : null))} />}   {/* story 1324 (PL6, PL4): three rows; story 1675: none on a delivered order, the stamp says it */}
+          {!cancelled && !delivered && <Timeline rows={3} steps={steps.map((x) => (atDoor && x.status === "out_for_delivery" ? "Rider at your door" : STEP_WORDS[x.status] ?? x.label))} current={unpaid ? -1 : steps.findIndex((x) => x.state === "current")} label="Order progress"
+            right={unpaid ? undefined : steps.map((x) => (x.state === "current" ? "Now" : x.state !== "todo" && times?.[x.status] ? clock12(new Date(times[x.status])) : null))} />}   {/* story 1324 (PL6, PL4): three rows; story 1675: none on a delivered order, the stamp says it */}
           {!delivered && !cancelled && address && <p className="mono ui-addr ph-no-capture">{address}</p>}
           {delivered && <RateCard end={end} photo={saidDish?.photo ?? null} />}
           {gone && <WhyCancel end={end} />}
@@ -182,12 +183,12 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           ) : null}
         </div>
       </div>
-      {mayCancel && askCancel && <CancelSheet paid={pay?.state === "paid" ? order.total_paise : null} onKeep={() => setAskCancel(false)} busy={cancelling} onYes={onCancel} />}
+      {mayCancel && askCancel && <CancelSheet paid={pay?.state === "paid" ? order.total_paise : null} unsure={pay?.state === "unsure"} onKeep={() => setAskCancel(false)} busy={cancelling} onYes={onCancel} />}
       {choosing && unpaid?.ways && <PaySheet ways={unpaid.ways} value={unpaid.way} last={null} total={order.total_paise} onPick={(w) => { setChoosing(false); if (isOnline(w)) unpaid.onWay(w); else unpaid.onCash(); }} onClose={() => setChoosing(false)} />}
       {saying && delivered && <SaySheet stars={end.stars} hasRider={end.hasRider} riderName={end.saved?.rider_name ?? null} dishes={dishes ?? []} said={end.saved?.said ?? {}} onSay={end.say} onPhoto={end.photo} onClose={() => setSaying(false)} />}
       <div className="ui-bottom">   {/* CR-0089, 0090: one bar, at most two answers */}
         {line && <p role="alert" className="ui-foot-line">{line}</p>}
-        {unpaid && <PayLine way={unpaid.way} label={unpaid.state === "waiting" ? "Finish in" : unpaid.state === "failed" ? "Nothing was charged" : "Pay using"} amount={formatRupees(order.total_paise)} rests={unpaid.state === "starting"} onOpen={unpaid.ways ? () => setChoosing(true) : undefined} />}
+        {unpaid && <PayLine way={unpaid.way} label={checking ? "Asking your bank" : unpaid.state === "waiting" ? "Finish in" : unpaid.state === "failed" ? "Nothing was charged" : unpaid.state === "unsure" ? "If money left your account, it is not lost" : "Pay using"} amount={formatRupees(order.total_paise)} rests={unpaid.state === "starting" || checking} onOpen={unpaid.ways && !checking ? () => setChoosing(true) : undefined} />}
         {foot.length > 0 && <Pair parts={foot} />}
         {declined && <Go onClick={onMenu}>Order something else</Go>}
       </div>

@@ -71,6 +71,7 @@ body { margin: 0; background: var(--md-background); color: var(--md-on-backgroun
 .ui-slip-total span { font-family: var(--gs-font-mono); font-weight: 500; font-size: var(--gs-mono-xl); }
 .ui-stamp { display: inline-block; padding: 8px 16px; border: 3px solid currentColor; border-radius: var(--gs-radius-none); color: var(--md-primary); font-family: var(--gs-font-display); font-weight: 800; font-size: var(--gs-stamp); line-height: 1; letter-spacing: 0.06em; transform: rotate(-6deg); animation: ui-stamp 90ms linear; }
 .ui-stamp.placed { color: var(--gs-status-placed); }
+.ui-stamp.unpaid, .ui-eta-by.ui-unpaid-line { color: var(--md-on-background); }   /* CR-0196: in the full ink of the slip */
 .ui-stamp.accepted { color: var(--gs-status-accepted); }
 .ui-stamp.cooking { color: var(--md-on-tertiary); background: var(--gs-status-cooking); border-color: var(--md-on-tertiary); }
 .ui-stamp.ready { color: var(--md-on-tertiary); background: var(--gs-status-ready); border-color: var(--md-on-tertiary); }

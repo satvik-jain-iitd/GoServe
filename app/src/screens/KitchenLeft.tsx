@@ -15,7 +15,8 @@ function Counter({ n, label, low = 0, onChange }: { n: number; label: string; lo
 const Where = ({ now, label, onPick }: { now: WasteFate | null; label: string; onPick: (f: WasteFate) => void }) => (
   <div className="ui-say-grid" role="group" aria-label={label}>{FATES.map(([k, words]) => <button key={k} type="button" aria-pressed={now === k} onClick={() => onPick(k)}><Sign name={SIGNS[k]} size={21} /><span>{words}</span></button>)}</div>
 );
-export function KitchenLeft({ kitchen, day, first, onClose, onSaved }: { kitchen: string; day: string; first: LeftRow[]; onClose: () => void; onSaved: () => Promise<void> }) {
+type MenuDish = { id: string; name: string; image_url?: string | null };
+export function KitchenLeft({ kitchen, day, first, menu, onClose, onSaved }: { kitchen: string; day: string; first: LeftRow[]; menu: MenuDish[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const [rows, setRows] = useState(first), [all, setAll] = useState<WasteFate | null>(() => { const own = [...new Set(first.map((r) => r.own).filter(Boolean))]; return own.length === 1 ? own[0] : null; });
   const [one, setOne] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   useBackCloses(true, () => { if (!busy) onClose(); });
@@ -28,17 +29,22 @@ export function KitchenLeft({ kitchen, day, first, onClose, onSaved }: { kitchen
     setBusy(false); setError(no);
   };
   const open = rows.find((r) => r.dish === one);
+  // CR-0195: cooked and never sold: the cook picks it from the menu and it joins the list at 0.
+  const [picking, setPicking] = useState(false), unlisted = menu.filter((d) => !rows.some((r) => r.dish === d.id));
+  const add = (d: MenuDish) => { setPicking(false); setRows((l) => [...l, { dish: d.id, name: d.name, image: d.image_url ?? null, sold: 0, kept: 0, left: 0, cooked: 0, own: null, fixed: false }]); };
   return (
     <section className="ui-page ks-left" role="dialog" aria-modal="true" aria-label="What is left?">
       <StaffTop title="What is left?" sub={`Today, ${date}`} onBack={onClose} />
       <StaffPage>
         <div className="ks-card ks-lead" style={{ marginTop: 0 }}>Plates left in each pot<small>All sold? Leave it at 0.</small></div>
         <div className="ks-list">{rows.map((r) => (
-          <div key={r.dish} className="ks-potrow"><Row sign="bowl" image={r.image} title={r.name} label={`${r.name}, correct it`} sub={`${r.sold} sold`} onClick={() => setOne(r.dish)} right={<></>} /><Counter n={r.left} label={`left of ${r.name}`} onChange={(n) => put(r.dish, (x) => setLeft(x, n))} /></div>
+          <div key={r.dish} className="ks-potrow"><Row sign="bowl" image={r.image} title={r.name} label={`${r.name}, correct it`} sub={r.sold > 0 ? `${r.sold} sold` : "Not sold today"} onClick={() => setOne(r.dish)} right={<></>} /><Counter n={r.left} label={`left of ${r.name}`} onChange={(n) => put(r.dish, (x) => setLeft(x, n))} /></div>
         ))}</div>
+        {unlisted.length > 0 && <button type="button" className="ks-add" onClick={() => setPicking(true)}><Sign name="plus" size={20} /><span>Another dish was left</span></button>}
         {left > 0 && <><h2 className="ks-group">{left === 1 ? "Where does the 1 plate go?" : `Where do the ${left} plates go?`}</h2><Where now={all} label="Where do they go?" onPick={(f) => { setError(null); setAll(f); setRows((l) => l.map((r) => ({ ...r, own: null }))); }} /></>}
       </StaffPage>
       <div className="ks-foot">{error && <p role="alert" className="ui-field-error">{error}</p>}<Pair parts={[{ icon: "close", word: "Close", off: busy, onClick: onClose }, { icon: "check", word: "Save", kind: "main", busy, onClick: () => void save() }]} /></div>
+      {picking && <PickSheet dishes={unlisted} onClose={() => setPicking(false)} onPick={add} />}
       {open && <DishSheet row={open} date={date} all={all} onClose={() => setOne(null)} onDone={(r) => { put(open.dish, () => r); setOne(null); }} />}
     </section>
   );
@@ -58,6 +64,19 @@ function DishSheet({ row, date, all, onClose, onDone }: { row: LeftRow; date: st
         </div>
         {r.left > 0 && <><p className="ks-ask">{r.left === 1 ? "Where does it go?" : "Where do they go?"}</p><Where now={r.own ?? all} label={`Where does ${row.name} go?`} onPick={(f) => setR((x) => ({ ...x, own: f }))} /></>}
         <Pair parts={[{ icon: "close", word: "Close", onClick: onClose }, { icon: "check", word: "Done", kind: "main", onClick: () => onDone(r) }]} />
+      </section>
+    </div>
+  );
+}
+function PickSheet({ dishes, onClose, onPick }: { dishes: MenuDish[]; onClose: () => void; onPick: (d: MenuDish) => void }) {
+  const fit = useSheetFit();
+  useBackCloses(true, onClose);
+  return (
+    <div ref={fit} className="ui-sheet-back" onClick={onClose}>
+      <section className="ui-sheet ks-sheet" role="dialog" aria-modal="true" aria-label="Which dish?" onClick={(e) => e.stopPropagation()}>
+        <div className="ui-sheet-head"><h2>Which dish?</h2><button type="button" className="ui-link ui-sheet-close" onClick={onClose}>Close</button></div>
+        <p className="ks-pick-note">On the menu, not in the list yet. Tap one.</p>
+        <div className="ks-pick">{dishes.map((d) => <button key={d.id} type="button" onClick={() => onPick(d)}>{d.image_url ? <img src={d.image_url} alt="" /> : <i aria-hidden="true"><Sign name="bowl" size={28} /></i>}<span>{d.name}</span></button>)}</div>
       </section>
     </div>
   );

@@ -51,13 +51,15 @@ describe("opening a payment", () => {
 });
 
 const run = (o: { create?: object; went?: Went | Error; checks?: (boolean | null)[] } = {}) => {
-  const said: string[] = [], waits: number[] = [], checks = [...(o.checks ?? [])]; let hold: (() => void) | null = null;
+  const said: string[] = [], waits: number[] = [], marks: (number | null)[] = [], checks = [...(o.checks ?? [])]; let hold: (() => void) | null = null, clock = 1_000_000;
   const d: PayDeps = {
     create: async () => (o.create ?? { ok: true, ...made }) as never, open: async () => { if (o.went instanceof Error) throw o.went; return o.went ?? "left"; },
-    check: async () => checks.shift() ?? false, say: (s, e) => void said.push(e ? `${s}: ${e}` : s), paid: () => void said.push("PAID"), wait: async (ms) => { waits.push(ms); if (hold) await new Promise<void>((r) => { hold = r; }); },
+    check: async () => checks.shift() ?? false, say: (s, e) => void said.push(e ? `${s}: ${e}` : s), paid: () => void said.push("PAID"), wait: async (ms) => { waits.push(ms); clock += ms; if (hold) await new Promise<void>((r) => { hold = r; }); },
+    now: () => clock, mark: (t) => void marks.push(t),
   };
-  return { r: new PayRun("o1", d), said, waits };
+  return { r: new PayRun("o1", d), said, waits, marks, now: () => clock };
 };
+const sum = (w: number[]) => w.reduce((a, b) => a + b, 0);
 
 describe("the run", () => {
   it("the customer leaves for the app: Open the app; back with the money: paid", async () => {
@@ -72,8 +74,18 @@ describe("the run", () => {
     const no = run({ went: "closed" }), yes = run({ went: "closed", checks: [true] });
     await no.r.pay(); await yes.r.pay(); expect([no.said, yes.said]).toEqual([["starting", "waiting", "failed"], ["starting", "waiting", "PAID"]]);
   });
-  it("their page says paid and our server has not heard yet: it is never called a failure", async () => {
-    const x = run({ went: "paid" }); await x.r.pay(); expect([x.said, x.waits]).toEqual([["starting", "waiting", "waiting"], [2000, 4000, 8000]]);
+  it("their page says paid and our server has not heard yet: checking for 2 minutes, then not known, never a failure", async () => {
+    const x = run({ went: "paid" }); await x.r.pay(); expect([x.said, sum(x.waits), x.marks]).toEqual([["starting", "checking", "unsure"], 120_000, [1_000_000]]);   // CR-0196, owner 2 Jan 2027
+  });
+  it("the money is heard of inside the 2 minutes: paid, and the mark goes", async () => {
+    const x = run({ went: "paid", checks: [false, null, true] }); await x.r.pay(); expect([x.said, x.marks]).toEqual([["starting", "checking", "PAID"], [1_000_000, null]]);
+  });
+  it("the app was closed and opened again: checking goes on for what is left of the 2 minutes", async () => {
+    const x = run(); await x.r.resume(x.now() - 100_000); expect([x.said, sum(x.waits)]).toEqual([["checking", "unsure"], 20_000]);
+    const late = run(); await late.r.resume(late.now() - 500_000); expect([late.said, late.waits]).toEqual([["unsure"], []]);
+  });
+  it("after not known, Try again that is closed stays not known: nothing is said about the money", async () => {
+    const x = run({ went: "closed" }); await x.r.pay("unsure"); expect(x.said).toEqual(["starting", "waiting", "unsure"]);
   });
   it("nothing could be opened, the server refused, or it was paid already", async () => {
     const shut = run({ went: new Error("x") }), no = run({ create: { ok: false, error: "network", message: "Could not start the payment. Try again." } }), done = run({ create: { ok: false, error: "already_paid", message: "x" } });

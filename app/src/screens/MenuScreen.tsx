@@ -1,8 +1,8 @@
-// The menu of the Ink v3 boards 02, 02a, 02b, 02c and 03 (story H10b, #193): header, greeting, thali hero, sections, filter sheet, dish sheet.
+// The menu of the Ink v3 boards 02, 02a, 02b, 02c and 03 (story H10b, #193): header, greeting, sections, filter sheet, dish sheet.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBackCloses } from "../lib/back";
 import { categoryKey, filterDishes } from "../lib/browse";
-import { filterSectionsOf, sectionsOf, thalisOf } from "../lib/home";
+import { filterSectionsOf } from "../lib/home";
 import type { KitchenFood } from "../lib/kitchenPage";
 import { creditLicence, creditLine, type Dish } from "../lib/menu";
 import { formatRupees } from "../lib/money";
@@ -83,21 +83,17 @@ export function MenuScreen(p: Props) {
   const initial = p.name.trim().charAt(0).toUpperCase();
   const all = p.dishes ?? [];
   const shown = filterDishes(all, { vegOnly, query, categories: cats });
-  const thali = thalisOf(shown.filter((d) => d.available !== false));   // a sold-out thali is not today's thali
-  const sections = sectionsOf(shown);
+  const sections = filterSectionsOf(shown);   // CR-0197: the thali is a dish in the list, in the first section, also when the kitchen is closed
   const rank = new Map(sections.flatMap((s) => s.dishes).map((d, i) => [d.id, i] as const));   // story #921: the first two photos load at once, the rest when they near the screen
-  const firstUrls = (() => {   // the photos of the first screenful, in the order they are drawn: today's thali cards, then the first rows
+  const firstUrls = (() => {   // the photos of the first screenful, in the order they are drawn: the first rows
     const seen = new Set<string>();
-    for (const d of [thali.veg, thali.nonveg, ...sections.flatMap((x) => x.dishes).slice(0, FIRST_VIEW)]) if (d?.image_url) seen.add(d.image_url);
+    for (const d of sections.flatMap((x) => x.dishes).slice(0, FIRST_VIEW)) if (d?.image_url) seen.add(d.image_url);
     return [...seen];
   })();
   const view = useFirstView(p.dishes !== null, firstUrls);
   const closed = p.closed !== null;
   const empty = p.dishes !== null && all.length === 0 && !p.error;   // story 891, board M7: the server answered and the kitchen has no dishes yet
-  const plain = query.trim() === "" && cats.length === 0;   // the whole menu: today's thali stands under the banner; a search or a filter shows every match as a row
-  // A closed kitchen has no banner and no thali on top, so its thali stands after the other rows: the whole menu can still be read (CR-0084).
-  const every = filterSectionsOf(shown), isThali = (x: { dishes: Dish[] }) => x.dishes.some((d) => d.id === thali.veg?.id || d.id === thali.nonveg?.id);
-  const rowsOf = closed ? [...every.filter((x) => !isThali(x)), ...every.filter(isThali)] : plain ? sections : every;
+  const plain = query.trim() === "" && cats.length === 0;   // the whole menu, with its banner: no search and no filter
   // CR-0053: Add is a round + on the photo's corner; with a count it turns into the counter, and at 0 back into the +. A closed kitchen shows no Add at all (story #1160).
   const add = (d: Dish) => (closed ? null : <button type="button" className="ui-add" aria-label={`Add ${d.name}`} onClick={() => p.onAdd(d.id)}><Icon name="plus" size={20} stroke={2.8} /></button>);
   if (p.dishes === null && p.error) return <OfflineEmpty onRetry={p.onRetry} />;   // story #637, board M6: nothing saved and no connection
@@ -140,14 +136,8 @@ export function MenuScreen(p: Props) {
         )}
         {!view.ready && !p.error && (view.late ? <Shapes /> : null)}
         {view.ready && !closed && !empty && plain && <Banner slides={slides} today={!!p.todayPhoto} />}
-        {view.ready && plain && !closed && [thali.veg, thali.nonveg].map((d) => d && (
-          <section key={d.id} className="ui-thali-row" aria-label="Today's thali">
-            <div><h3>{d.veg !== undefined && <VegMark veg={d.veg} />}{d.name}</h3><p className="ui-price">{formatRupees(d.price_paise)}</p></div>
-            {control(d)}
-          </section>
-        ))}
         {p.dishes !== null && all.length > 0 && shown.length === 0 && <div className="ui-pad"><Empty title="Nothing matches" hint="Try another word or clear the filters." /></div>}
-        {(view.ready ? rowsOf : []).map((s) => (
+        {(view.ready ? sections : []).map((s) => (
           <div key={s.id}>
             <div className="ui-section"><h2 id={s.id}>{s.title}</h2></div>
             <div className={closed ? "ui-list closed-grey" : "ui-list"}>

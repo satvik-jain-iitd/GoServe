@@ -5,9 +5,9 @@ import { formatRupees } from "../lib/money";
 import { useSheetFit } from "../ui";
 import { Pair } from "../ui/Pair";
 
-type Props = { paid: number | null; busy: boolean; onKeep: () => void; onYes: () => void };   // paid: what was taken online already. busy: the server is asked; the sheet waits and nothing on it closes it
+type Props = { paid: number | null; unsure?: boolean; busy: boolean; onKeep: () => void; onYes: () => void };   // paid: what was taken online already. unsure (CR-0196): money may have left, so nothing is said about it. busy: the server is asked; the sheet waits and nothing on it closes it
 
-export function CancelSheet({ paid, busy, onKeep: keepIt, onYes }: Props) {
+export function CancelSheet({ paid, unsure, busy, onKeep: keepIt, onYes }: Props) {
   const onKeep = () => { if (!waits.current) keepIt(); }, waits = useRef(busy);
   waits.current = busy;
   const fit = useSheetFit(), keep = useRef<HTMLButtonElement>(null);
@@ -22,7 +22,7 @@ export function CancelSheet({ paid, busy, onKeep: keepIt, onYes }: Props) {
     <div ref={fit} className="ui-sheet-back" onClick={onKeep}>
       <section className="ui-sheet ui-ask-sheet" role="dialog" aria-modal="true" aria-label="Cancel this order?" onClick={(e) => e.stopPropagation()}>
         <h2>Cancel this order?</h2>
-        <p>{paid === null ? "Cooking has not started. You pay nothing." : <>Cooking has not started.<br />Your {formatRupees(paid)} comes back in 5 to 7 days.</>}</p>
+        <p>{unsure ? "Cooking has not started." : paid === null ? "Cooking has not started. You pay nothing." : <>Cooking has not started.<br />Your {formatRupees(paid)} comes back in 5 to 7 days.</>}</p>
         <Pair parts={[{ icon: "close", word: "Yes, cancel", kind: "danger", busy, onClick: onYes }, { icon: "check", word: "Keep order", ref: keep, onClick: onKeep }]} />
       </section>
     </div>

@@ -3,12 +3,6 @@ import type { Dish } from "./menu";
 
 export const isThali = (d: Dish) => /thali/i.test(d.category ?? "");
 
-// The hero shows the veg and the non-veg thali when the kitchen has them (category "Thali"). No thali: no hero.
-export const thalisOf = (dishes: Dish[]): { veg?: Dish; nonveg?: Dish } => ({
-  veg: dishes.find((d) => isThali(d) && d.veg !== false),
-  nonveg: dishes.find((d) => isThali(d) && d.veg === false),
-});
-
 export type Section = { id: string; title: string; dishes: Dish[] };
 
 export const sectionsOf = (dishes: Dish[]): Section[] => {

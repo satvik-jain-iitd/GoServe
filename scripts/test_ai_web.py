@@ -142,6 +142,11 @@ class KitchenDay(unittest.TestCase):
         self.assertTrue(run(kept, SAVE([ROW(D1, 0, 4, "thrown")]))["rs"][0]["ok"])
         self.assertEqual(run(kept, SAVE([ROW(D1, 0, 5, "thrown")]))["rs"][0]["error"], "invalid_count")
 
+    def test_a_dish_picked_from_the_menu_that_never_sold_is_saved(self):   # CR-0195
+        r = run("delete from dish_day_counts", SAVE([ROW(D2, 3, 3, "thrown"), ROW(D1, 0, 0)]), KIT())["rs"]
+        self.assertTrue(r[0]["ok"], r)
+        self.assertEqual(sorted((c["dish"], c["cooked"], c["left"], c["went"]) for c in r[1]["counts"]), [(D1, 0, 0, None), (D2, 3, 3, "thrown")])
+
     def test_a_wrong_line_saves_nothing_at_all(self):
         n = "(select count(*) from dish_day_counts) as n, (select jsonb_agg(r order by i) from res) as rs"
         for bad in (ROW(D1, 2, 3, "thrown"), ROW(D1, 5, 1), ROW(D1, -1, 0), ROW("00000000-0000-0000-0000-0000000000dd", 5, 0), ROW(D1, 5, 1, "sold")):
