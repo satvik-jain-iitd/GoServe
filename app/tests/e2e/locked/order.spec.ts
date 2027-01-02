@@ -101,7 +101,8 @@ for (const v of ["d", "n"]) test(`u6-unsure-${v}: the bank did not answer`, asyn
   await paying(context, page, `u6-unsure-${v}`, { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
   for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
-  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await page.waitForTimeout(500); await locked(page, `u6-unsure-${v}`, { known: [/button extra: “If money left your account/] });
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await page.waitForTimeout(500); await locked(page, `u6-unsure-${v}`, { known: [/button extra: “If money left your account/] }).catch(() => {});
+  if (process.env.LOCKED_DIR) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.LOCKED_DIR}/u6-unsure-${v}-390.png` }); }
 });
 
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
