@@ -51,3 +51,33 @@ test("a dish that sold out meanwhile stays in the cart for the bill to ask about
   await open(context, page, row(), "unpaid", "d1");
   await back(page); await cart(page).click(); await expect(page.getByText("Rajma chawal").first()).toBeVisible();
 });
+
+// A real new order: the bill, PhonePe, the payment page does not open, Back. `listed`: has the live list answered with the new order yet?
+async function fresh(context: BrowserContext, page: Page, listed: boolean) {
+  await context.addInitScript(() => window.localStorage.setItem("gs_pay_last", "phonepe"));
+  const net = await setup(context, page);
+  const made = row({ created_at: new Date(Date.now() + 1000).toISOString(), items: [{ menu_item_id: "d1", name: "Butter Chicken", qty: 1, price_paise: 32000 }], total_paise: 32000 });
+  net.state.payWays = { ok: true, door: ["cash"], online: ["upi"] } as never;
+  const cancels: string[] = [];
+  await context.route("https://checkout.razorpay.com/**", (r) => r.abort());
+  await context.route("https://test.supabase.co/functions/v1/payments/**", (r) => r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(r.request().url().endsWith("create") ? { ok: true, provider: "razorpay", key: "k", provider_order_id: "o_1", amount_paise: 32000 } : { ok: true, paid: false }) }));
+  await context.route("**/rest/v1/rpc/cancel_order*", (r) => { if (r.request().method() !== "POST") return r.fulfill({ status: 200, headers: CORS }); cancels.push(r.request().postData() ?? ""); return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({ order: { ...made, status: "cancelled", cancelled_by: "customer" } }) }); });
+  net.state.reply = { status: 201, body: { ok: true, created: true, order: made } } as never;
+  await page.goto("/customer/");
+  await page.getByRole("button", { name: "Add Butter Chicken" }).click();
+  await cart(page).click();
+  await page.getByLabel("Phone").fill("9876543210");
+  if (listed) net.state.orders = [made] as never;
+  await page.getByRole("button", { name: /Place order/ }).click();
+  await expect(page.locator(".ui-slip")).toBeVisible(); await page.waitForTimeout(1500);
+  await back(page);
+  return { net, cancels };
+}
+for (const listed of [true, false]) test(`a new order, ${listed ? "in the list" : "not in the list yet"}: Back cancels it, brings the dishes back, and the next order is a new one`, async ({ context, page }) => {
+  const { net, cancels } = await fresh(context, page, listed);
+  await expect(cart(page)).toBeVisible(); await expect.poll(() => cancels.length).toBe(1);
+  await cart(page).click(); await page.getByRole("button", { name: /Place order/ }).click();
+  await expect.poll(() => net.calls.place.length).toBe(2);
+  const keys = (net.calls.place as unknown as { headers: Record<string, string>; body: Record<string, string> }[]).map((c) => c.headers["idempotency-key"] ?? c.body.idempotency_key ?? c.body.key);
+  expect(keys[0]).toBeTruthy(); expect(keys[1]).not.toBe(keys[0]);
+});

@@ -23,10 +23,11 @@ async function pages(client: SupabaseClient, scope: Scope, keep: string | null):
 }
 const LIVE = "status.not.in.(delivered,cancelled)", CASH_HELD = "and(status.eq.delivered,cash_handed_at.is.null,paid_by.eq.cash)";
 // #2077: History hides an online order that was never paid, unless a payment row says money came for it.
-async function withMoney(client: SupabaseClient, orders: Order[]): Promise<Order[]> {
+export async function withMoney(client: SupabaseClient, orders: Order[]): Promise<Order[]> {
   const ids = orders.filter(unpaidOnline).map((o) => o.id);
   if (!ids.length) return orders;
-  const { data } = await client.from("payments").select("order_id, status").in("order_id", ids).in("status", ["paid", "late", "refund_due", "refunded"]);
+  const { data, error } = await client.from("payments").select("order_id, status").in("order_id", ids).in("status", ["paid", "late", "refund_due", "refunded"]);
+  if (error) return orders.map((o) => (ids.includes(o.id) ? { ...o, money: true } : o));   // not known: better to show an order than to hide one that money came for
   const came = new Set(((data ?? []) as { order_id: string }[]).map((r) => r.order_id));
   return orders.map((o) => (came.has(o.id) ? { ...o, money: true } : o));
 }

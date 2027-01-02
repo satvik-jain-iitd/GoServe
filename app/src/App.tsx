@@ -1172,24 +1172,27 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
   // #2077 (owner, 2 Jan 2027): an unpaid online order was never placed. Back from its screen cancels it and puts the dishes back in the cart.
   // While the payment is being checked money may have left: the order stays. A closed app or a trip to the UPI app is not Back.
   const cameFrom = useRef(step);
+  const made = useRef<{ id: string; items: { menu_item_id: string; qty: number }[]; online: boolean } | null>(null);   // the order this phone just made, for a list that has not answered yet
   useEffect(() => {
     const was = cameFrom.current;
     cameFrom.current = step;
     if (was === "placed" && step === "menu" && lock === "customer") void leaveUnpaid();
   }, [step]);
   async function leaveUnpaid() {
-    const o = placed && (orders.find((x) => x.id === placed.id) as Order | undefined);
-    if (!o || o.status !== "placed" || !unpaidOnline(o) || payState === "checking" || payState === "unsure") return;
+    if (!placed || payState === "checking" || payState === "unsure") return;
+    const row = orders.find((x) => x.id === placed.id) as Order | undefined;
+    const o = row ?? (made.current?.id === placed.id && made.current.online ? { id: placed.id, status: placed.status, items: made.current.items } : undefined);
+    if (!o || o.status !== "placed" || (row && !unpaidOnline(row))) return;
     try { if (localStorage.getItem(checkKey(o.id))) return; } catch { /* blocked: the pay state above answers */ }
     const kept = placed;
     payRun.current?.stop();
     setPayState(null);
     setPlaced(null);
-    setCart((c) => (Object.keys(c).length ? c : Object.fromEntries(o.items.map((i) => [i.menu_item_id, i.qty]))));   // a dish that sold out meanwhile stays, and the bill asks about it
+    const back = Object.fromEntries(o.items.map((i) => [i.menu_item_id, i.qty]));
+    setCart((c) => (Object.keys(c).length ? c : back));   // a dish that sold out meanwhile stays, and the bill asks about it
     if (await Promise.race([checkPaid(o.id), new Promise<null>((go) => setTimeout(go, 10_000, null))])) {   // the money came: it is an order after all
-      setCart({});
-      setPlaced(kept);
-      setStep("placed");
+      setCart((c) => (c === back ? {} : c));   // a cart the customer changed meanwhile is his
+      if (stepNow.current === "menu") { setPlaced(kept); setStep("placed"); }
       return void live.again();
     }
     const { data } = await getClient().rpc("cancel_order", { p_order: o.id, p_reason: null });
@@ -1284,6 +1287,7 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
       if (lock === "customer") setSavedPhone(phone);   // story 1417: the next bill shows this phone on one line; not before the order stands, so nothing on this bill moves while it is sent
       if (later?.line) keepAnswer(getClient(), later.line, order.id, forLater);
       setLater(null); setForLater(false);
+      made.current = { id: order.id, items: lines.map((l) => ({ menu_item_id: l.dish.id, qty: l.qty })), online: !!way && isOnline(way) };
       setPlaced(order);
       capture("order_placed", { items_count: lines.length, phone_to_address_m: farM === null ? null : Math.round(farM) });   // story #1056, rule 10: how often the phone is far from the chosen address at an order
       setPlacedLines(offers.quote?.lines?.length ? offers.quote.lines.map((l) => ({ name: l.name, qty: l.qty, paise: l.line_paise })) : lines.map((l) => ({ name: l.dish.name, qty: l.qty, paise: l.line_paise })));
