@@ -9,9 +9,9 @@ import { ensureSession, getClient, signOutHere } from "../lib/supabase";
 import { useAlertLink, useAlerts } from "../lib/useAlerts";
 import { Tabs, Waiting } from "../ui";
 import { Step } from "../ui/Admin";
-import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Ask, FoodPhoto } from "../ui/Ask";
 import { Pair } from "../ui/Pair";
-import { StaffTop } from "../ui/Staff";
+import { StaffDown, StaffTop } from "../ui/Staff";
 import { AddPerson, AdminCity, SendLink } from "./AdminCity";
 import { KitchenForm, KitchenHub, KitchenPhoto, PlacePage } from "./AdminKitchen";
 import { DishPage, MenuPage } from "./AdminMenu";
@@ -94,9 +94,9 @@ export function AdminScreen() {
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (allowed === null) return <><StaffTop title="Orders" sub="Loading…" /><Waiting /></>;
+  if (!allowed && failed && !anonymous) return <StaffDown title="Orders" />;
   if (!allowed) return anonymous ? <GoogleWelcome title="Admin" sub="The city in one hand." food="roti" error={failed ? "Could not load. Check your internet and try again." : null} /> : (
     <Ask look="staff" label="Not an admin" title="Not an admin account" sub={hasPassword ? HAS_PASSWORD : "Ask the owner to add this account."} photo={<FoodPhoto food="roti" />}>
-      <Line text={failed ? "Could not load. Check your internet and try again." : null} wrong />
       <p className="ks-signed">Signed in as <b>{me.email ?? "this account"}</b></p>
       <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
     </Ask>
