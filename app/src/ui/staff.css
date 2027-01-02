@@ -10,7 +10,7 @@
 .ks-state i { width: 10px; height: 10px; border-radius: 50%; background: var(--gs-warm-yellow); }
 .ks-state.off i { background: transparent; box-shadow: inset 0 0 0 2px #fff; }
 .ks { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 20px 20px; }
-.ks > * { position: relative; flex: none; }
+.ks > :where(:not(.ui-wait)) { position: relative; flex: none; }   /* story 2073: the waiting screen stays full screen */
 .ks > .ks-under { position: absolute; left: 0; right: 0; top: -1px; height: 74px; border-radius: 0 0 20px 20px; background: var(--gs-top); }
 .ks-slip.ui-slip { margin: 10px 0 0; border-color: #e1e6dd; box-shadow: 0 6px 14px rgb(38 53 40 / 0.12); background: #fff; color: #263528; }
 [data-theme="night"] .ks-slip.ui-slip { border-color: #fff; box-shadow: none; }

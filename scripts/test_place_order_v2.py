@@ -4,6 +4,8 @@
 # then writes the order and its event, or refuses with a code. It must also write what today's place_order writes (contract tests below).
 # Every check ends in ROLLBACK (dev stays clean). Needs SUPABASE_ACCESS_TOKEN (vault 02_databases.env); skipped without it.
 # Run: set -a; . ~/Desktop/Secrets/02_databases.env; set +a; python3 -m unittest scripts/test_place_order_v2.py
+import os
+from pathlib import Path
 import json, os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_schema import TOKEN, sql
@@ -31,10 +33,11 @@ def place(key="k1", session="s1", lines=LINES, item_total=32000, bill=BILL, kitc
     return f"insert into res (r) select place_order_v2('{session}', '{key}', {kitchen}, '{lines}'::jsonb, '{address}', {item_total}, '{bill}'::jsonb)"
 
 
+CAP = "" if os.environ.get("SKIP_MIG") else (Path(__file__).resolve().parent.parent / "supabase/migrations/20270102110000_order_cap_100.sql").read_text().rstrip().rstrip(";")   # the cap of 100, tried inside the rolled-back transaction
 def run(*stmts, final=""):
     """Runs the setup and the statements in one transaction; answers one row: rs (every place() answer, in order) plus the columns of `final`."""
     last = f"select {RES} as rs" + (", " + final if final else "")
-    r = sql("begin; " + "; ".join(SETUP + ["create temp table res (i serial, r jsonb)"] + list(stmts) + [last]) + "; rollback;")
+    r = sql("begin; " + "; ".join(([CAP] if CAP else []) + SETUP + ["create temp table res (i serial, r jsonb)"] + list(stmts) + [last]) + "; rollback;")
     assert isinstance(r, list), r
     return r[-1]
 
@@ -74,10 +77,10 @@ class PlaceOrderV2(unittest.TestCase):
         r = run(place(), f"update kitchens set open = false where id = {K}", place())
         self.assertEqual((r["rs"][1]["ok"], r["rs"][1]["created"]), (True, False), r)
 
-    def test_a_session_cannot_place_a_21st_order_in_a_day(self):
-        r = run(*[place(key=f"k{i}") for i in range(21)])
-        self.assertEqual([x["ok"] for x in r["rs"][:20]], [True] * 20)
-        self.assertEqual(r["rs"][20]["error"], "session_order_cap", r["rs"][20])
+    def test_a_session_cannot_place_a_101st_order_in_a_day(self):
+        r = run(*[place(key=f"k{i}") for i in range(101)])
+        self.assertEqual([x["ok"] for x in r["rs"][:100]], [True] * 100)
+        self.assertEqual(r["rs"][100]["error"], "session_order_cap", r["rs"][100])
 
     def test_a_missing_key_or_address_is_refused(self):
         self.assertEqual(run(place(key=""))["rs"][0]["error"], "invalid_request")

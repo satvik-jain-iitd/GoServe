@@ -96,6 +96,7 @@ OWN_MARKER = {
     "20261225130000_money_owed.sql": "table:refunds",
     "20261225150000_cash_book.sql": "table:money_log",
     "20261227120000_admin_day.sql": "table:admin_answers",   # its constraint has the name Postgres gives the column check of 20261226110000
+    "20270102110000_order_cap_100.sql": "body:order_cap_100",   # it makes no object; it changes a number inside place_order_v2 (PRESENT_SQL reads it)
 }
 
 
@@ -119,7 +120,8 @@ PRESENT_SQL = ("select 'table:' || table_name as m from information_schema.table
                "union all select 'function:' || p.proname || '/' || p.pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' "
                "union all select 'index:' || indexname from pg_indexes where schemaname = 'public' "
                "union all select 'policy:' || policyname from pg_policies "
-               "union all select 'constraint:' || conname from pg_constraint where connamespace = 'public'::regnamespace")
+               "union all select 'constraint:' || conname from pg_constraint where connamespace = 'public'::regnamespace "
+               "union all select 'body:order_cap_100' from pg_proc where proname = 'place_order_v2' and prosrc like '%>= 100 then%'")
 
 
 def secret_gaps(dev_names, prod_names, will_set):

@@ -29,7 +29,7 @@ test("S1 a tap on Google on the welcome screen comes back to the menu", async ({
 
 test("S2 a tap on Google on You comes back to You", async ({ page, context }) => {
   const net = await setup(context, page);
-  net.state.phoneUser = true;   // story 829: signed in by phone code, so You still offers Google
+  net.state.phoneUser = true; net.state.googleLogin = true;   // story 829: signed in by phone code, so You still offers Google
   const written = await watchReturn(context, page);
   await page.goto("/customer/");
   await page.getByRole("button", { name: /^You: / }).click();

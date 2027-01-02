@@ -48,6 +48,13 @@ Deno.test("what is worth asking again and what is not; no key and no secret ever
   assertThrows(() => razorpay(() => undefined), GatewayError);
 });
 
+Deno.test("a refund the balance cannot pay yet is asked again", async () => {
+  for (const description of ["invalid request sent", "Your account does not have enough balance to carry out the refund operation."]) {   // seen with test keys; Razorpay's page
+    const e = await assertRejects(() => make(() => ok({ error: { code: "BAD_REQUEST_ERROR", description } }, 400)).g.refund("p", 1, "goserve-refund-1"), GatewayError);
+    assertEquals([description, e.final], [description, false]);
+  }
+});
+
 Deno.test("a message is believed only with the signature over the raw body", async () => {
   const { g } = make(() => ok({}));
   const sent = async (b: unknown, secret = "hook") => { const raw = JSON.stringify(b); return g.word(raw, new Headers({ "x-razorpay-signature": await hmac(secret, raw) }), "hook"); };
