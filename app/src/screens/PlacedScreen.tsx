@@ -140,7 +140,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           <div className="ui-slip-body">
             <div className="ui-slip-head"><span>{headWait ? "" : kitchenName}</span><span>{`No. ${shortId(order.id)}`}</span></div>
             <div className="ui-slip-stamp"><span className={`ui-stamp ${unpaid && !checking ? "unpaid" : STAMP[status] ?? "placed"}`}>{checking ? "Checking" : unpaid ? "Not paid" : declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
-            {unpaid && <p className="ui-clock ui-eta-by ui-unpaid-line" role="status">{checking ? "Asking your bank. Do not pay again." : unpaid.state === "unsure" ? "We could not confirm your payment. If money left your account, we place your order or send the money back." : "The kitchen gets it when you pay"}</p>}
+            {unpaid && <p className="ui-clock ui-eta-by ui-unpaid-line" role="status">{checking ? "Asking your bank. Do not pay again." : unpaid.state === "unsure" ? "We could not confirm your payment" : "The kitchen gets it when you pay"}</p>}
             {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={fine ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{!fine && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
             {!unpaid && !cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
             {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b> · {dayMonth}</p>}
@@ -188,7 +188,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
       {saying && delivered && <SaySheet stars={end.stars} hasRider={end.hasRider} riderName={end.saved?.rider_name ?? null} dishes={dishes ?? []} said={end.saved?.said ?? {}} onSay={end.say} onPhoto={end.photo} onClose={() => setSaying(false)} />}
       <div className="ui-bottom">   {/* CR-0089, 0090: one bar, at most two answers */}
         {line && <p role="alert" className="ui-foot-line">{line}</p>}
-        {unpaid && <PayLine way={unpaid.way} label={checking ? "Asking your bank" : unpaid.state === "waiting" ? "Finish in" : unpaid.state === "failed" ? "Nothing was charged" : "Pay using"} amount={formatRupees(order.total_paise)} rests={unpaid.state === "starting" || checking} onOpen={unpaid.ways && !checking ? () => setChoosing(true) : undefined} />}
+        {unpaid && <PayLine way={unpaid.way} label={checking ? "Asking your bank" : unpaid.state === "waiting" ? "Finish in" : unpaid.state === "failed" ? "Nothing was charged" : unpaid.state === "unsure" ? "If money left your account, it is not lost" : "Pay using"} amount={formatRupees(order.total_paise)} rests={unpaid.state === "starting" || checking} onOpen={unpaid.ways && !checking ? () => setChoosing(true) : undefined} />}
         {foot.length > 0 && <Pair parts={foot} />}
         {declined && <Go onClick={onMenu}>Order something else</Go>}
       </div>

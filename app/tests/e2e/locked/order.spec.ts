@@ -76,14 +76,15 @@ for (const v of ["d", "n"]) test(`zp-023t-${v}: checking the payment`, async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment"); await expect(page.getByRole("button", { name: "Try again" })).toBeDisabled(); await page.waitForTimeout(500); await locked(page, `zp-023t-${v}`, { known: TOUCH });
 });
 
-// CR-0196, owner 2 Jan 2027: checking ends after 2 minutes. Not drawn yet.
+// CR-0196, pictures u6-unsure: checking ends after 2 minutes.
 test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and no word that nothing was charged", async ({ context, page }) => {
   await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
   const net = await paying(context, page, "zp-023t-d", { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
   for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
-  const words = page.getByRole("status").filter({ hasText: "We could not confirm your payment. If money left your account, we place your order or send the money back." });
+  const words = page.getByRole("status").filter({ hasText: /^We could not confirm your payment$/ });
   await expect(words).toBeVisible();
+  await expect(page.locator(".ui-payline small")).toHaveText("If money left your account, it is not lost");   // CR-0196 u6: two short lines, one row each
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay to place your order");
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await expect(page.getByRole("button", { name: "Cancel order" })).toBeEnabled();
   await expect(page.getByText("Nothing was charged")).toHaveCount(0);
