@@ -102,7 +102,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const placed = new Date(placedAt);
   const delivered = status === "delivered";
   const cancelled = status === "cancelled";
-  const refund = cancelled && pay?.state === "paid";   // story #1793: money was taken online, so it is coming back
+  const refund = cancelled && (pay?.state === "paid" || !!order.money);   // story #1793: money was taken online, so it is coming back. #2076: a payment row says so too
   const gone = cancelled && !declined;   // story 1745: the customer's own cancel; a declined order keeps its own page
   const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null, checking = unpaid?.state === "checking", retry = unpaid?.state === "failed" || unpaid?.state === "unsure";   // CR-0196: an online order is not placed until it is paid
   const title = checking ? "Checking your payment" : unpaid ? "Pay to place your order" : status === "placed" ? "Order placed" : cancelled ? (declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : "Your order") : "Your order";
@@ -178,7 +178,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
                 {refund && <><p>You paid {formatRupees(order.total_paise)} online.</p><p>{order.refunded ? `We sent your ${formatRupees(order.total_paise)} back. Your bank may take 5 to 7 days.` : `We are sending your ${formatRupees(order.total_paise)} back.`}</p></>}
                 <p className="mono ui-declined-when">{declined.by === "admin" ? "Cancelled" : "Declined"} {clock12(new Date(declined.at))} · {Math.max(0, Math.round((Date.parse(declined.at) - placed.getTime()) / 60_000))} min after you ordered</p>
               </div>
-              {!refund && <p className="ui-meta">{pay ? "Your money is not taken. If you paid online, it comes back in 5 to 7 days." : "Nothing was charged."}</p>}   {/* story #1261: a pay-at-door order never talks about paying online */}
+              {!refund && <p className="ui-meta">{pay ? "If your money was taken, we will send it back." : "Nothing was charged."}</p>}   {/* story #1261: a pay-at-door order never talks about paying online */}
             </>
           ) : null}
         </div>

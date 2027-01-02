@@ -65,3 +65,28 @@ test("R6 story 2076: before the tap, the cancel sheet promises nothing as done",
   await page.getByRole("button", { name: /^Cancel/ }).click();
   await expect(page.getByRole("dialog")).toContainText("We will send your ₹640 back.");
 });
+
+for (const status of ["late", "refunded"])
+  test(`R7 story 2076: no paid time but a ${status} payment: money came, so the slip never says it is not taken`, async ({ page, context }) => {
+    await setup(context, page, [{ ...base, payment_method: "online", paid_at: null }]);
+    await context.route(/rest\/v1\/payments/, (r) => (r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([{ order_id: base.id, status }]) })));
+    await page.goto("/customer/");
+    await page.getByRole("button", { name: "History" }).click();
+    await page.getByRole("button", { name: /Butter Chicken/ }).click();
+    await expect(page.locator(".ui-slip-total")).toContainText("₹640");
+    await expect(page.getByText(status === "refunded" ? "We sent your ₹640 back. Your bank may take 5 to 7 days." : "We are sending your ₹640 back.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/not taken/)).toHaveCount(0);
+  });
+
+test("R8 story 2076: declined while not paid: no day is promised", async ({ page, context }) => {
+  const o = { ...order("placed"), payment_method: "online", paid_at: null };
+  const net = await setup(context, page, [o]);
+  await context.route(/rest\/v1\/payments/, (r) => (r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "[]" })));   // no money is known
+  await page.goto("/customer/");
+  await expect(page.locator(".ui-slip")).toBeVisible();
+  await page.waitForTimeout(1500);
+  Object.assign(net.state.orders[0] as object, { status: "cancelled", cancelled_by: "admin", cancel_reason: "Out of stock tonight.", updated_at: new Date().toISOString() });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("If your money was taken, we will send it back.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/5 to 7/)).toHaveCount(0);
+});
