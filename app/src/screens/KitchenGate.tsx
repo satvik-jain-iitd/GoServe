@@ -8,12 +8,12 @@ import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { hhmm, hhmmOf, outsideHours } from "../lib/kitchen";
 import type { KitchenState } from "../lib/kitchenDay";
 import { myKitchen } from "../lib/session";
-import { ensureSession, getClient, signOutHere } from "../lib/supabase";
+import { ensureSession, getClient, signOutHere, unreachable, whoAmI } from "../lib/supabase";
 import { SignIn } from "./SignIn";
 import { Waiting } from "../ui";
-import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Ask, FoodPhoto } from "../ui/Ask";
 import { Pair } from "../ui/Pair";
-import { StaffTop } from "../ui/Staff";
+import { StaffDown, StaffTop } from "../ui/Staff";
 import { GoogleWelcome } from "./OtpSheet";
 
 export type KitchenGateState = { kitchenId: string; name: string; open: boolean | null; busyUntil: string | null; opensAt: string | null; closesAt: string | null; outside: boolean; lat: number | null; lng: number | null; email: string | null; setState: (s: KitchenState) => Promise<void>; changing: boolean; retry: () => void; signOut: () => void };   // open null: the row could not be read
@@ -38,7 +38,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
   useEffect(() => {
     ensureSession().then(async (id) => {
       let guest = true;
-      try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); setEmail(data.user?.email ?? null); } catch { /* unknown: treat as not signed in */ }
+      try { const me = await whoAmI(getClient()); guest = me.guest; setAnonymous(guest); setEmail(me.email); } catch { /* unknown: treat as not signed in */ }
       let k = await myKitchen(getClient(), id);
       const claimed = !k && !guest ? await claimInvites(getClient()) : 0;
       setHasPassword(claimed === -1);
@@ -47,7 +47,7 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
         setRow(await readRow(k));
       }
       setKitchenId(k);
-    }, () => setKitchenId(null)).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
+    }, (e) => { if (unreachable(e)) { setAnonymous(false); setError("Could not load your kitchen. Check your connection."); } setKitchenId(null); }).catch(() => { setError("Could not load your kitchen. Check your connection."); setKitchenId(null); });
   }, [tries]);
   const [changing, setChanging] = useState(false);
   useEffect(() => {   // another phone of the kitchen, or the admin, may change it: read again each minute and when the page is looked at. A failed read changes nothing
@@ -62,10 +62,10 @@ export function KitchenGate({ children }: { children: (gate: KitchenGateState) =
   useEffect(() => { if (kitchenId && !saidLater()) void askSet("kitchen").then((s) => { if (s && leftOver(s) > 0) setPhoneSet(s); }); }, [kitchenId]);
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (kitchenId === undefined) return <><StaffTop title="New" sub="Loading…" /><Waiting /></>;
+  if (!kitchenId && error && !anonymous) return <StaffDown title="New" />;
   if (!kitchenId || !row) return (   // K1 when there is no Google sign-in yet, K2 when the account is not on the staff list
     anonymous ? <GoogleWelcome title="Kitchen" sub="New orders ring on this phone." food="tadka" error={error} /> : (
     <Ask look="staff" label="Not kitchen staff" title="Not kitchen staff yet" sub={hasPassword ? HAS_PASSWORD : "Ask the admin to add this account."} photo={<FoodPhoto food="dal" />}>
-      <Line text={error} wrong />
       <p className="ks-signed">Signed in as <b>{email ?? "this account"}</b></p>
       <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
     </Ask>

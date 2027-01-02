@@ -35,6 +35,7 @@ export function useLiveOrders(active: boolean, appRole?: "kitchen" | "rider") {
         const kitchen = appRole === "kitchen" ? await myKitchen(client, await ensureSession()) : null;
         if (appRole === "kitchen" && !kitchen) {   // story H3: a kitchen app account that is not staff reads nothing; the screen says so
           if (alive) setLoading(false);
+          later(n);   // #1225: a new cook's invite is claimed by the gate after this read; look again
           return;
         }
         const scope = appRole === "rider" ? riderScope(await ensureSession()) : scopeFor(kitchen, sessionId);

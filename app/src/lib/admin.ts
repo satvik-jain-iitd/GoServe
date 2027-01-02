@@ -55,7 +55,8 @@ export const adminMessage = (error: { message?: string; details?: string } | nul
 type Client = Pick<SupabaseClient, "from" | "rpc">;
 export const isAdmin = async (c: Client): Promise<boolean> => {
   const { data, error } = await c.rpc("is_admin");
-  return !error && data === true;
+  if (error) throw new Error(error.message);   // #1235: "not known" is not "not an admin"
+  return data === true;
 };
 export async function listKitchens(c: Client): Promise<KitchenRow[]> {
   const { data, error } = await c.from("kitchens").select("id, name, address, city, phone, pin_codes, open, active, opens_at, closes_at, lat, lng, location_accuracy_m, location_at, busy_until, prep_minutes, radius_m, fssai").order("name");

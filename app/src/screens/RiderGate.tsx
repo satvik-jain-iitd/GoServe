@@ -3,11 +3,11 @@ import { reloadPage } from "../lib/back";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { claimInvites, HAS_PASSWORD } from "../lib/admin";
 import { getRider, sendLocation, setOnline, shouldSendLocation, type RiderGateState, type RiderRow } from "../lib/rider";
-import { ensureSession, getClient, signOutHere } from "../lib/supabase";
+import { ensureSession, getClient, signOutHere, unreachable, whoAmI } from "../lib/supabase";
 import { Waiting } from "../ui";
-import { Ask, FoodPhoto, Line } from "../ui/Ask";
+import { Ask, FoodPhoto } from "../ui/Ask";
 import { Pair } from "../ui/Pair";
-import { StaffTop } from "../ui/Staff";
+import { StaffDown, StaffTop } from "../ui/Staff";
 import { agreePlace, placeAgreed } from "../lib/riderDay";
 import { GoogleWelcome } from "./OtpSheet";
 import { RiderPlace } from "./RiderPlace";
@@ -31,14 +31,14 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
     ensureSession().then(async (id) => {
       setUid(id);
       let guest = true;
-      try { const { data } = await getClient().auth.getUser(); guest = data.user?.is_anonymous !== false; setAnonymous(guest); setEmail(data.user?.email ?? null); } catch { /* unknown: treat as not signed in */ }
+      try { const me = await whoAmI(getClient()); guest = me.guest; setAnonymous(guest); setEmail(me.email); } catch { /* unknown: treat as not signed in */ }
       let r = await getRider(getClient(), id);
       const claimed = !r && !guest ? await claimInvites(getClient()) : 0;
       setHasPassword(claimed === -1);
       if (claimed > 0) r = await getRider(getClient(), id);   // story 875: an invite the sign-up trigger missed
       if (r) setAgreed(await placeAgreed(getClient()).catch(() => false));
       setRider(r);
-    }, () => setRider(null))
+    }, (e) => { if (unreachable(e)) { setAnonymous(false); setError("Could not load your rider details. Check your connection."); } setRider(null); })
       .catch(() => { setError("Could not load your rider details. Check your connection."); setRider(null); });
   }, []);
 
@@ -69,10 +69,10 @@ export function RiderGate({ children }: { children: (gate: RiderGateState) => Re
 
   const signOut = async () => { try { await signOutHere(); } catch { /* offline */ } reloadPage(); };
   if (rider === undefined) return <><StaffTop title="Delivery" sub="Loading…" /><Waiting /></>;
+  if (!rider && error && !anonymous) return <StaffDown title="Delivery" />;
   if (!rider) return (   // R1 when there is no Google sign-in yet, R2 when the account is not on the rider list
     anonymous ? <GoogleWelcome title="Rider" sub="Your next delivery shows here." food="tray" error={error} /> : (
     <Ask look="staff" label="Not a rider" title="Not a rider yet" sub={hasPassword ? HAS_PASSWORD : "Ask the admin to add this account."} photo={<FoodPhoto food="tray" />}>
-      <Line text={error} wrong />
       <p className="ks-signed">Signed in as <b>{email ?? "this account"}</b></p>
       <Pair parts={[{ icon: "out", word: "Sign out", onClick: () => void signOut() }, { icon: "retry", word: "Check again", kind: "main", onClick: () => reloadPage() }]} />
     </Ask>
