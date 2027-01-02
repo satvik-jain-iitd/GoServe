@@ -75,6 +75,20 @@ for (const v of ["d", "n"]) test(`zp-023t-${v}: checking the payment`, async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment"); await expect(page.getByRole("button", { name: "Try again" })).toBeDisabled(); await page.waitForTimeout(500); await locked(page, `zp-023t-${v}`, { known: TOUCH });
 });
 
+// CR-0196, owner 2 Jan 2027: checking ends after 2 minutes. Not drawn yet.
+test("CR-0196: no answer in 2 minutes: not paid again, both buttons awake, and no word that nothing was charged", async ({ context, page }) => {
+  await context.route("https://*.razorpay.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.Razorpay=class{constructor(o){this.o=o}on(){}createPayment(){throw 1}open(){this.o.handler()}}" }));
+  await paying(context, page, "zp-023t-d", { provider: "razorpay", key: "rzp_test_1" }); await page.getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checking your payment");
+  for (let i = 0; i < 15; i++) await page.clock.runFor(10_000);
+  const words = page.getByRole("status").filter({ hasText: "We could not confirm your payment. If money left your account, we place your order or send the money back." });
+  await expect(words).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay to place your order");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled(); await expect(page.getByRole("button", { name: "Cancel order" })).toBeEnabled();
+  await expect(page.getByText("Nothing was charged")).toHaveCount(0);
+  if (process.env.LOCKED_DIR) await page.screenshot({ path: `${process.env.LOCKED_DIR}/unsure.png` });
+});
+
 // Cancel asks first; what lies behind a sheet is out of focus in the drawing, so only the sheet is compared
 const sheet = async (page: Page) => { await page.waitForTimeout(500); return Math.round((await page.locator(".ui-sheet").boundingBox())!.y) - 6; };
 const calm = async (page: Page) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };

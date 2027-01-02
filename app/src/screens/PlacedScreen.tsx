@@ -59,7 +59,7 @@ type Props = {
 };
 export type Track = { you: LatLng | null; rider: Point; name: string; phone: string | null };   // story 1497: `you` is the order's own drop point; null when the order has none
 export type Pay = {
-  state: "ready" | "starting" | "checking" | "waiting" | "failed" | "paid";
+  state: "ready" | "starting" | "checking" | "waiting" | "failed" | "unsure" | "paid";
   way: Way;
   ways: Ways | null;            // CR-0075: another way is one tap on the line away, also cash
   error: string | null;
@@ -104,7 +104,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const cancelled = status === "cancelled";
   const refund = cancelled && pay?.state === "paid";   // story #1793: money was taken online, so it is coming back
   const gone = cancelled && !declined;   // story 1745: the customer's own cancel; a declined order keeps its own page
-  const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null, checking = unpaid?.state === "checking";   // CR-0196: an online order is not placed until it is paid
+  const unpaid = pay && status === "placed" && pay.state !== "paid" ? pay : null, checking = unpaid?.state === "checking", retry = unpaid?.state === "failed" || unpaid?.state === "unsure";   // CR-0196: an online order is not placed until it is paid
   const title = checking ? "Checking your payment" : unpaid ? "Pay to place your order" : status === "placed" ? "Order placed" : cancelled ? (declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : "Your order") : "Your order";
   const mayCancel = status === "placed" || status === "accepted";
   const riderName = rider?.name ?? track?.name ?? null, onMap = status === "out_for_delivery" && !atDoor ? track ?? null : null;
@@ -115,7 +115,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
   const cancelPart: Part = { icon: "close", word: "Cancel", say: "Cancel order", kind: "warn", onClick: () => setAskCancel(true) };
   const foot: Part[] =
     checking ? [{ ...cancelPart, kind: "asleep", off: true }, { icon: "retry", word: "Try again", kind: "asleep", off: true }]
-    : unpaid ? [cancelPart, { icon: unpaid.state === "waiting" ? "out" : unpaid.state === "failed" ? "retry" : "check", word: unpaid.state === "waiting" ? "Open the app" : unpaid.state === "failed" ? "Try again" : "Pay now", kind: "main", busy: unpaid.state === "starting", onClick: unpaid.onPay }]
+    : unpaid ? [cancelPart, { icon: unpaid.state === "waiting" ? "out" : retry ? "retry" : "check", word: unpaid.state === "waiting" ? "Open the app" : retry ? "Try again" : "Pay now", kind: "main", busy: unpaid.state === "starting", onClick: unpaid.onPay }]
     : declined ? []
     : gone ? [...support, { icon: "chat", word: "Share feedback", kind: "main", onClick: () => window.dispatchEvent(new Event("gs-feedback")) }]
     : delivered ? (end.paidBack !== null ? [...support, mainIs(again)] : end.low ? (supportPhone ? [again, mainIs(support[0])] : [mainIs(again)]) : end.sent ? [...support, mainIs(again)]
@@ -140,7 +140,7 @@ export function PlacedScreen({ order, status, paidBy, bill, confirmedAt, placedA
           <div className="ui-slip-body">
             <div className="ui-slip-head"><span>{headWait ? "" : kitchenName}</span><span>{`No. ${shortId(order.id)}`}</span></div>
             <div className="ui-slip-stamp"><span className={`ui-stamp ${unpaid && !checking ? "unpaid" : STAMP[status] ?? "placed"}`}>{checking ? "Checking" : unpaid ? "Not paid" : declined ? (declined.by === "admin" ? "Cancelled" : "Declined") : statusLabel(status)}</span></div>
-            {unpaid && <p className="ui-clock ui-eta-by ui-unpaid-line" role="status">{checking ? "Asking your bank. Do not pay again." : "The kitchen gets it when you pay"}</p>}
+            {unpaid && <p className="ui-clock ui-eta-by ui-unpaid-line" role="status">{checking ? "Asking your bank. Do not pay again." : unpaid.state === "unsure" ? "We could not confirm your payment. If money left your account, we place your order or send the money back." : "The kitchen gets it when you pay"}</p>}
             {!unpaid && !cancelled && !delivered && view.kind === "time" && <><p className="display ui-eta-big">{view.min} min</p><p className={fine ? "ui-clock ui-eta-line" : "ui-clock ui-eta-line ui-eta-wait"} role="status">{!fine && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor" /></svg>}{view.line}</p></>}
             {!unpaid && !cancelled && !delivered && view.kind === "working" && <p className="ui-clock ui-eta-by">Working out the time</p>}
             {gone && cancelledAt && <p className="ui-clock">Cancelled at <b>{clock12(new Date(cancelledAt))}</b> · {dayMonth}</p>}

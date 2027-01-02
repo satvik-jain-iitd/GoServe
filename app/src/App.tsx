@@ -319,17 +319,26 @@ export function App({ lock }: { lock?: Exclude<Role, "split"> } = {}) {
     if (payState === "waiting" && trackedPay?.payment_method === "cod") setPayState("failed");
   }, [payState, trackedPay?.payment_method]);
   const payWay = wayPick && isOnline(wayPick) ? wayPick : wayLast && isOnline(wayLast) ? wayLast : "upi";   // the way of the order that is being paid
-  function payFor(order: string, by: Way, from: PayState = "ready") {
+  const checkKey = (order: string) => `gs-checking:${order}`;
+  function newRun(order: string, by: Way) {
     payRun.current?.stop();
-    const run = payRun.current = new PayRun(order, {
-      create: createPayment, open: (made) => openGateway(made, by, { phone, name: name.trim() || signInName }), check: checkPaid, wait: (ms) => new Promise((go) => setTimeout(go, ms)),
+    return payRun.current = new PayRun(order, {
+      create: createPayment, open: (made) => openGateway(made, by, { phone, name: name.trim() || signInName }), wait: (ms) => new Promise((go) => setTimeout(go, ms)),
+      check: (id) => Promise.race([checkPaid(id), new Promise<null>((go) => setTimeout(go, 10_000, null))]),   // a call that never answers must not hold the check open
       say: (state, error) => { setPayState(state); setPayError(error); }, paid: () => { setPayError(null); live.again(); },
+      now: Date.now, mark: (since) => { try { if (since) localStorage.setItem(checkKey(order), String(since)); else localStorage.removeItem(checkKey(order)); } catch { /* blocked: the check is not kept */ } },
     });
-    return run.pay(from);
   }
+  const payFor = (order: string, by: Way, from: PayState = "ready") => newRun(order, by).pay(from);
+  useEffect(() => {   // CR-0196: the app was closed while we asked the bank
+    if (!placed || !resumedOnline) return;
+    let since = 0;
+    try { since = Number(localStorage.getItem(checkKey(placed.id))); } catch { /* blocked */ }
+    if (since) void newRun(placed.id, payWay).resume(since);
+  }, [placed?.id, resumedOnline]);
   const payNow = () => { if (placed) void payFor(placed.id, payWay, payState ?? "ready"); };
   useEffect(() => {   // back from the UPI app: our server looks in the payment company's books at once
-    if (payState !== "waiting" || paidNow) return;
+    if ((payState !== "waiting" && payState !== "unsure") || paidNow) return;
     const seen = () => { if (document.visibilityState === "visible") void payRun.current?.back(); };
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
