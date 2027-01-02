@@ -38,7 +38,7 @@ test("S9 a declined order that was paid online says what comes back (story 1793)
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
-  await expect(page.getByText("It comes back in 5 to 7 days.", { exact: true })).toBeVisible();
+  await expect(page.getByText("We are sending your ₹640 back.", { exact: true })).toBeVisible();   // #2076: no day is promised before the money left
   await expect(page.getByText("Nothing was charged.")).toHaveCount(0);
 });
 

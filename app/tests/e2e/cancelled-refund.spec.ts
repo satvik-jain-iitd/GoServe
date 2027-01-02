@@ -5,8 +5,9 @@ import { order, setup } from "./helpers";
 const SHOT = "/Users/satvikjain/Documents/GoServe/.worktrees/hc/.claude/handoff/dev/1793-money-390x844.png";
 const base = { ...order("cancelled", "2020-01-01T10:02:00Z"), cancelled_by: "admin", cancel_reason: "Out of stock tonight.", total_paise: 64000 };
 
-async function open(context: BrowserContext, page: Page, extra: object) {
+async function open(context: BrowserContext, page: Page, extra: object, after?: () => Promise<unknown>) {
   await setup(context, page, [{ ...base, ...extra }]);
+  await after?.();
   await page.goto("/customer/");
   await page.getByRole("button", { name: "History" }).click();
   await page.getByRole("button", { name: /Butter Chicken/ }).click();
@@ -22,7 +23,7 @@ test("R1 paid online + admin cancel: Coming back to you, two full-ink lines, no 
   const ps = page.locator(".ui-declined p");
   await expect(ps.nth(1)).toHaveText("“Out of stock tonight.”");
   await expect(ps.nth(2)).toHaveText("You paid ₹640 online.");
-  await expect(ps.nth(3)).toHaveText("It comes back in 5 to 7 days.");
+  await expect(ps.nth(3)).toHaveText("We are sending your ₹640 back.");
   await expect(ps.nth(4)).toHaveClass(/ui-declined-when/);
   await expect(page.getByText("Nothing was charged.")).toHaveCount(0);
   await page.screenshot({ path: SHOT });
@@ -51,4 +52,9 @@ test("R4 the total row keeps its box (no layout shift)", async ({ page, context 
   const b = (await page.locator(".ui-slip-total").boundingBox())!;
   expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+});
+
+test("R5 #2076: once the money left, it says so, with the bank's days", async ({ page, context }) => {
+  await open(context, page, { payment_method: "online", paid_at: "2026-11-10T09:00:00Z" }, () => context.route(/rest\/v1\/payments/, (r) => r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([{ order_id: base.id, status: "refunded" }]) })));
+  await expect(page.getByText("We sent your ₹640 back. Your bank may take 5 to 7 days.", { exact: true })).toBeVisible();
 });
